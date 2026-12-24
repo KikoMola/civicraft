@@ -21,6 +21,8 @@ public enum Faction {
     TAIGA(0x3F9E6B, UnitType.FOX, UnitType.WOLVES, UnitType.PANDA),
     /** Saqueadores de las colinas. Viven de lo ajeno: arrasar una mejora o tomar una ciudad adelanta su produccion. */
     RAIDERS(0x8E9BA8, UnitType.PATROL, UnitType.VINDICATOR, UnitType.RAVAGER),
+    /** Piglins de los bosques carmesies y de las junglas. Sacan oro de sus ciudades y sus minas, y con el pagan a sus tropas. */
+    PIGLINS(0xB5324A, UnitType.STRIDER, UnitType.HOGLIN, UnitType.PIGLIN_BRUTE),
     /** Los monstruos de los campamentos. No los lleva nadie; ver {@link Barbarians}. */
     BARBARIANS(0x6F7A68, UnitType.SPIDER, UnitType.ZOMBIE, UnitType.CREEPER);
 
@@ -34,6 +36,7 @@ public enum Faction {
     private static final int WOODCRAFT = 5;
     private static final int SPOILS = 8;
     private static final int SACK = 30;
+    private static final int CITY_GOLD = 1;
 
     public final int accentColor;
     /** Explora desde el primer turno. */
@@ -59,6 +62,7 @@ public enum Faction {
             case SAVANNA -> tile.terrain() == Terrain.PLAINS;
             case TAIGA -> tile.feature() == Feature.FOREST;
             case RAIDERS -> tile.relief() == Relief.HILLS;
+            case PIGLINS -> tile.feature() == Feature.JUNGLE;
             case BARBARIANS -> false;
         };
     }
@@ -113,6 +117,16 @@ public enum Faction {
     /** Produccion que adelantan al tomar una ciudad. */
     int sack() {
         return this == RAIDERS ? SACK : 0;
+    }
+
+    /** Si puede acabar una tropa pagandola con oro. */
+    boolean barters() {
+        return this == PIGLINS;
+    }
+
+    /** Oro que da una de sus ciudades cada turno. @param mines las que tiene en marcha */
+    int gold(int mines) {
+        return barters() ? CITY_GOLD + mines : 0;
     }
 
     public String id() {

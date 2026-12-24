@@ -414,7 +414,7 @@ public final class ClientGame {
                 }
             }
             if (created && unit.owner() == viewer) {
-                notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
+                notify(Component.translatable("civicraft.notice.unit", Guise.text("civicraft.unit." + unit.type().id())));
             }
         }
         callIfAwaited();
@@ -769,7 +769,7 @@ public final class ClientGame {
     }
 
     public static Component unitName(Unit unit) {
-        Component name = Component.translatable("civicraft.unit." + unit.type().id());
+        Component name = Guise.text("civicraft.unit." + unit.type().id());
         return unit.herd() ? Component.translatable("civicraft.unit.herd", name) : name;
     }
 
@@ -935,7 +935,7 @@ public final class ClientGame {
 
     public Component projectName(Project project, Faction faction) {
         UnitType unit = project.unit(faction);
-        return Component.translatable(unit != null ? "civicraft.unit." + unit.id() : "civicraft.project." + project.id());
+        return Guise.text(unit != null ? "civicraft.unit." + unit.id() : "civicraft.project." + project.id());
     }
 
     /** Lo que hace una unidad: lo mismo que se lee al encargarla. */
@@ -943,7 +943,7 @@ public final class ClientGame {
         Faction faction = faction(unit.owner());
         MutableComponent text = Component.empty().append(Arrays.stream(Project.values()).filter(project -> project.unit(faction) == unit.type())
                 .findFirst().map(project -> projectDescription(project, faction))
-                .orElseGet(() -> Component.translatable("civicraft.unit." + unit.type().id() + ".desc")));
+                .orElseGet(() -> Guise.text("civicraft.unit." + unit.type().id() + ".desc")));
         if (unit.herd()) {
             text.append("\n").append(Component.translatable("civicraft.unit.herd.desc", Strike.HERD).withStyle(ChatFormatting.GOLD));
         }
@@ -956,7 +956,7 @@ public final class ClientGame {
 
     /** Las tropas propias de una faccion se describen por lo que son; lo demas, por lo que hace. */
     public static Component projectDescription(Project project, Faction faction) {
-        return Component.translatable(project.isPeculiar() ? "civicraft.unit." + project.unit(faction).id() + ".desc"
+        return Guise.text(project.isPeculiar() ? "civicraft.unit." + project.unit(faction).id() + ".desc"
                 : "civicraft.project." + project.id() + ".desc");
     }
 
@@ -1001,7 +1001,7 @@ public final class ClientGame {
     }
 
     public static Component technologyName(Technology technology) {
-        return Component.translatable("civicraft.technology." + technology.id());
+        return Guise.text("civicraft.technology." + technology.id());
     }
 
     // --- Produccion ---
@@ -1033,11 +1033,11 @@ public final class ClientGame {
     }
 
     public static Component resourceName(Resource resource) {
-        return Component.translatable("civicraft.resource." + resource.id());
+        return Guise.text("civicraft.resource." + resource.id());
     }
 
     public static Component improvementName(Improvement.Kind kind) {
-        return Component.translatable("civicraft.improvement." + kind.id());
+        return Guise.text("civicraft.improvement." + kind.id());
     }
 
     @Nullable
@@ -1063,6 +1063,11 @@ public final class ClientGame {
     }
 
     /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
+    /** Paga con oro la tropa que esta formando la ciudad elegida. */
+    public void buy() {
+        PacketDistributor.sendToServer(new Payloads.Buy(selectedCity));
+    }
+
     public void editQueue(int index, boolean promote) {
         PacketDistributor.sendToServer(new Payloads.EditQueue(selectedCity, index, promote));
     }

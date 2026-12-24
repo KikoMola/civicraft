@@ -8,6 +8,7 @@ import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.BoardMap;
 import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.MapColors;
 import io.github.kikomola.civicraft.core.Tile;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -49,7 +50,7 @@ public final class MapTexture implements AutoCloseable {
                     shade = shore ? 0.55 : 0.9;
                 }
                 tiles[py * width + px] = map.grid().index(cell.col(), Math.clamp(cell.row(), 0, map.grid().rows() - 1));
-                colors[py * width + px] = scaled(tile.mapColor(), shade);
+                colors[py * width + px] = scaled(MapColors.of(map.world(), tile), shade);
                 image.setPixelRGBA(px, py, abgr(colors[py * width + px]));
             }
         }

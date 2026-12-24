@@ -9,10 +9,16 @@ public final class BoardMap {
     private final HexGrid grid;
     private final Tile[] tiles;
     private final long seed;
+    private final World world;
     /** Lo ultimo que se ha calculado de lo que se ve desde cada casilla. */
     private volatile Sight.Panorama panorama = new Sight.Panorama(new BitSet());
 
     BoardMap(HexGrid grid, Tile[] tiles, long seed) {
+        this(grid, tiles, seed, World.OVERWORLD);
+    }
+
+    BoardMap(HexGrid grid, Tile[] tiles, long seed, World world) {
+        this.world = world;
         this.grid = grid;
         this.tiles = tiles;
         this.seed = seed;
@@ -20,6 +26,10 @@ public final class BoardMap {
 
     public HexGrid grid() {
         return grid;
+    }
+
+    public World world() {
+        return world;
     }
 
     public long seed() {
@@ -38,6 +48,20 @@ public final class BoardMap {
 
     public Tile tile(int index) {
         return tiles[index];
+    }
+
+    /** Si es tierra pegada a un mar, una costa o un lago de lava. */
+    public boolean isScorching(int index) {
+        if (!world.isMolten() || tiles[index].terrain().water) {
+            return false;
+        }
+        for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+            int nb = grid.neighbor(index, d);
+            if (nb >= 0 && tiles[nb].isNavigable()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Acepta cualquier columna (da la vuelta) y cualquier fila (mas alla de los polos solo hay hielo). */

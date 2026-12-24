@@ -17,11 +17,13 @@ import java.util.stream.Collectors;
  * Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo.
  *
  * @param research lo que sabe cada jugador. A quien no aparezca se le supone sin tecnologias
+ * @param gold oro que ha reunido cada jugador. A quien no aparezca se le supone sin nada
  * @param camps campamentos de los barbaros
  * @param fog lo que alcanza a ver quien mira este estado. El estado real no tiene niebla; las reglas solo se
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
-public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research, List<Camp> camps, Fog fog) {
+public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
+        List<Integer> gold, List<Camp> camps, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -42,6 +44,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int MOST_HUNT = 10;
     /** Movimiento que le queda tras atacar a quien no se detiene a luchar. */
     private static final int SKIRMISH_MOVES = 2;
+    /** Movimiento que le queda a quien se ensana tras acabar con su presa. Con eso puede volver a atacar. */
+    private static final int RAMPAGE_MOVES = 1;
     /** Parte del dano que recibe al defenderse quien se hace una bola. */
     private static final double ARMOR = 0.5;
     /** Produccion que saca de un saqueo quien sabe aprovecharlo. */
@@ -55,13 +59,14 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         units = List.copyOf(units);
         cities = List.copyOf(cities);
         research = List.copyOf(research);
+        gold = List.copyOf(gold);
         camps = List.copyOf(camps);
         // Los identificadores no se reutilizan: asi nadie confunde una unidad nueva con una desaparecida.
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research) {
-        this(turn, units, cities, nextUnit, research, List.of(), Fog.CLEAR);
+        this(turn, units, cities, nextUnit, research, List.of(), List.of(), Fog.CLEAR);
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities) {
@@ -70,21 +75,21 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, research, camps, fog);
+        return new GameState(turn, units, cities, nextUnit, research, gold, camps, fog);
     }
 
     GameState with(List<Camp> newCamps, List<Unit> newUnits, int newNextUnit) {
-        return new GameState(turn, newUnits, cities, newNextUnit, research, newCamps, fog);
+        return new GameState(turn, newUnits, cities, newNextUnit, research, gold, newCamps, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit, research, camps, fog);
+        return new GameState(turn, newUnits, cities, nextUnit, research, gold, camps, fog);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
-                research, camps, fog);
+                research, gold, camps, fog);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -430,7 +435,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, camps, fog);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, gold, camps, fog);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -438,7 +443,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map))).toList(), cities, nextUnit, research, camps, fog);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map))).toList(), cities, nextUnit, research, gold, camps, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             next = next.withCity(next.fed(city, setup, map).repaired(setup.faction(city.owner())));
@@ -453,22 +458,34 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (int player = 0; player < setup.players().size(); player++) {
             learned.add(research(player).advanced(science(player)));
         }
-        return Barbarians.muster(next.withResearch(learned), setup, map);
+        return Barbarians.muster(next.withResearch(learned).mined(setup), setup, map);
     }
 
     /**
      * Vida que recupera al pasar turno. Con un allay propio al lado, siempre algo; lo demas, solo si ha descansado, y mas
-     * cuanto mejor este a cubierto.
+     * cuanto mejor este a cubierto. Junto a la lava, en cambio, la pierde.
      */
     private int healing(Unit unit, BoardMap map) {
         int nursing = units.stream().anyMatch(other -> other.type() == UnitType.ALLAY && other.owner() == unit.owner()
                 && map.grid().distance(other.tile(), unit.tile()) == 1) ? NURSING : 0;
+        if (isScorched(unit, unit.tile(), map)) {
+            return nursing - Math.clamp(unit.health() - World.SCORCH, 0, World.SCORCH);
+        }
         if (!unit.isRested()) {
             return nursing;
         }
         City land = territoryOf(unit.tile());
         boolean home = land != null && land.owner() == unit.owner();
         return nursing + (!home ? 10 : land.tile() == unit.tile() ? 20 : 15) + research(unit.owner()).healing();
+    }
+
+    /**
+     * Si la lava de al lado de una casilla quemaria a una unidad que acabase en ella el turno. En su territorio esta a salvo,
+     * y a los barbaros, que viven alli, no les hace nada.
+     */
+    public boolean isScorched(Unit unit, int tile, BoardMap map) {
+        return unit.type().medium == UnitType.Medium.LAND && unit.owner() != Barbarians.OWNER && map.isScorching(tile)
+                && !isHome(unit.owner(), tile);
     }
 
     // --- Investigacion ---
@@ -479,7 +496,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withResearch(List<Research> newResearch) {
-        return new GameState(turn, units, cities, nextUnit, newResearch, camps, fog);
+        return new GameState(turn, units, cities, nextUnit, newResearch, gold, camps, fog);
     }
 
     /** Ciencia que reune un jugador por turno. */
@@ -665,8 +682,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (Unit unit : units) {
             if (unit == attacker) {
                 if (!strike.attackerFalls()) {
-                    after.add(unit.hurt(strike.taken()).movedTo(strike.advances() ? strike.target() : strike.from(), 0)
-                            .striking(unit.type().trait == UnitType.Trait.SKIRMISH ? SKIRMISH_MOVES : 0));
+                    Unit spent = unit.hurt(strike.taken()).movedTo(strike.advances() ? strike.target() : strike.from(), 0);
+                    after.add(unit.type().trait == UnitType.Trait.RAMPAGE && strike.targetFalls() && city == null
+                            ? spent.movedTo(spent.tile(), RAMPAGE_MOVES)
+                            : spent.striking(unit.type().trait == UnitType.Trait.SKIRMISH ? SKIRMISH_MOVES : 0));
                 }
             } else if (unit != victim) {
                 after.add(unit);
@@ -795,7 +814,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int strongest = Faith.strongestAround(city, cities, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
-        return new GameState(turn, units, after, nextUnit, research, camps, fog);
+        return new GameState(turn, units, after, nextUnit, research, gold, camps, fog);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -963,6 +982,56 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return this;
         }
         return withCity(city.with(city.industry().promote(index)));
+    }
+
+    // --- Oro ---
+
+    /** Oro que ha reunido un jugador. */
+    public int goldOf(int player) {
+        return player >= 0 && player < gold.size() ? gold.get(player) : 0;
+    }
+
+    /** Oro que reune un jugador cada turno: el que le dan sus ciudades y sus minas, si su faccion sabe para que sirve. */
+    public int income(int player, Faction faction) {
+        return cities.stream().filter(city -> city.owner() == player).mapToInt(city -> faction.gold((int) city.improvements().stream()
+                .filter(improvement -> improvement.kind() == Improvement.Kind.MINE && !improvement.pillaged()).count())).sum();
+    }
+
+    private GameState withGold(List<Integer> newGold) {
+        return new GameState(turn, units, cities, nextUnit, research, newGold, camps, fog);
+    }
+
+    /** Este estado con lo que cada jugador ha sacado de sus minas este turno. */
+    private GameState mined(GameSetup setup) {
+        List<Integer> hoards = new ArrayList<>();
+        for (int player = 0; player < setup.players().size(); player++) {
+            hoards.add(goldOf(player) + income(player, setup.faction(player)));
+        }
+        return hoards.stream().allMatch(hoard -> hoard == 0) ? this : withGold(hoards);
+    }
+
+    /** Lo que cuesta en oro terminar ya la tropa que esta formando una ciudad, o -1 si no hay nada que se pueda comprar. */
+    public int price(City city, Faction faction) {
+        if (!faction.barters() || city.industry().queue().isEmpty()) {
+            return -1;
+        }
+        Industry.Job job = city.industry().queue().getFirst();
+        UnitType type = job.project().unit(faction);
+        return type == null || type.isCivilian() || job.remaining() == 0 ? -1 : job.remaining();
+    }
+
+    /** Paga la tropa que esta formando una ciudad, que saldra al pasar turno, o devuelve este mismo estado si no es legal. */
+    public GameState buy(int cityTile, int player, GameSetup setup) {
+        City city = cityAt(cityTile);
+        int price = city == null || city.owner() != player ? -1 : price(city, setup.faction(player));
+        if (price < 0 || price > goldOf(player)) {
+            return this;
+        }
+        List<Industry.Job> queue = new ArrayList<>(city.industry().queue());
+        queue.set(0, queue.getFirst().advanced(price));
+        List<Integer> left = new ArrayList<>(gold);
+        left.set(player, goldOf(player) - price);
+        return withCity(city.with(city.industry().with(queue))).withGold(left);
     }
 
     /** Un turno de trabajo en el primer puesto de la cola. Lo que se queda sin su recurso se aparta, con lo avanzado. */

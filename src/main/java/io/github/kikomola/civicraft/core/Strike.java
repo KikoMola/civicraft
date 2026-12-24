@@ -30,9 +30,10 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
         return Math.max(1, (int) Math.round(EVEN_DAMAGE * Math.exp((attack - defense) / SCALE)));
     }
 
-    /** Fuerza de una unidad segun su estado: pierde un punto por cada diez de vida. {@link GameState#strength} cuenta ademas donde esta. */
+    /** Fuerza de una unidad segun su estado: pierde un punto por cada diez de vida, salvo que no sienta las heridas. {@link GameState#strength} cuenta ademas donde esta. */
     static int strength(Unit unit) {
-        return Math.max(1, unit.type().strength + (unit.herd() ? HERD : 0) - (Unit.MAX_HEALTH - unit.health()) / 10);
+        return Math.max(1, unit.type().strength + (unit.herd() ? HERD : 0)
+                - (unit.type().trait == UnitType.Trait.RELENTLESS ? 0 : (Unit.MAX_HEALTH - unit.health()) / 10));
     }
 
     static int cover(Tile tile) {

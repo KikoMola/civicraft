@@ -31,7 +31,13 @@ final class LivestockModels {
     /** @param resource un recurso de ganado */
     static void animal(PoseStack pose, MultiBufferSource buffers, Resource resource, float yaw, float time, float walk) {
         switch (resource) {
-            case PIGS -> grazer(pose, buffers, pig, "pig/pig", 1, 0, yaw, time, walk);
+            case PIGS -> {
+                if (Guise.isNether()) {
+                    PiglinModels.boar(pose, buffers, yaw, time, walk, 0, 0.62F);
+                } else {
+                    grazer(pose, buffers, pig, "pig/pig", 1, 0, yaw, time, walk);
+                }
+            }
             case COWS -> grazer(pose, buffers, cow, "cow/cow", 0.9F, 5, yaw, time, walk);
             case SHEEP -> {
                 grazer(pose, buffers, sheep, "sheep/sheep", 0.95F, 6, yaw, time, walk);

@@ -10,6 +10,7 @@ import javax.annotation.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Project;
@@ -260,7 +261,7 @@ public class ResearchScreen extends Screen {
     private List<FormattedCharSequence> tooltip(ClientGame game, Research research, int science, Technology technology) {
         List<FormattedCharSequence> lines = new ArrayList<>();
         lines.add(name(technology).copy().withColor(Ui.GOLD & 0xFFFFFF).getVisualOrderText());
-        lines.addAll(font.split(Component.translatable("civicraft.technology." + technology.id() + ".desc"), 190));
+        lines.addAll(font.split(Guise.text("civicraft.technology." + technology.id() + ".desc"), 190));
         Faction faction = game.faction(Math.max(0, game.viewer()));
         for (Project project : technology.projects) {
             lines.addAll(font.split(Component.translatable("civicraft.research.project", game.projectName(project, faction))

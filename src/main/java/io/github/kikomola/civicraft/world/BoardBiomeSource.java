@@ -11,6 +11,7 @@ import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Tile;
+import io.github.kikomola.civicraft.core.World;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.github.kikomola.civicraft.game.ServerSettings;
 import net.minecraft.core.Holder;
@@ -52,16 +53,37 @@ public final class BoardBiomeSource extends BiomeSource {
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
         return Stream.of(Biomes.FROZEN_OCEAN, Biomes.OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.PLAINS, Biomes.SAVANNA,
-                Biomes.JUNGLE, Biomes.SWAMP, Biomes.DESERT, Biomes.TAIGA, Biomes.SNOWY_PLAINS).map(biomes::getOrThrow);
+                Biomes.JUNGLE, Biomes.SWAMP, Biomes.DESERT, Biomes.TAIGA, Biomes.SNOWY_PLAINS, Biomes.CRIMSON_FOREST, Biomes.WARPED_FOREST,
+                Biomes.SOUL_SAND_VALLEY, Biomes.BASALT_DELTAS, Biomes.NETHER_WASTES).map(biomes::getOrThrow);
     }
 
     @Override
     public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ, Climate.Sampler sampler) {
         HexGrid.Cell cell = HexGrid.cellAt(quartX * 4 + 2, quartZ * 4 + 2);
-        return biomes.getOrThrow(biomeOf(board.map().tile(cell.col(), cell.row())));
+        return biomes.getOrThrow(biomeOf(board.setup().world(), board.map().tile(cell.col(), cell.row())));
     }
 
-    private static ResourceKey<Biome> biomeOf(Tile tile) {
+    private static ResourceKey<Biome> biomeOf(World world, Tile tile) {
+        return switch (world) {
+            case OVERWORLD -> overworld(tile);
+            case NETHER -> nether(tile);
+        };
+    }
+
+    private static ResourceKey<Biome> nether(Tile tile) {
+        return switch (tile.feature()) {
+            case FOREST -> Biomes.WARPED_FOREST;
+            case JUNGLE -> Biomes.CRIMSON_FOREST;
+            default -> switch (tile.terrain()) {
+                case GRASSLAND -> Biomes.CRIMSON_FOREST;
+                case DESERT -> Biomes.SOUL_SAND_VALLEY;
+                case TUNDRA, SNOW -> Biomes.BASALT_DELTAS;
+                default -> Biomes.NETHER_WASTES;
+            };
+        };
+    }
+
+    private static ResourceKey<Biome> overworld(Tile tile) {
         if (tile.feature() == Feature.JUNGLE) {
             return Biomes.JUNGLE;
         }

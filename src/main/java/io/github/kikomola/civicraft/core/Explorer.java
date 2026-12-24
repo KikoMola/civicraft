@@ -59,7 +59,7 @@ public final class Explorer {
                 if (nb < 0 || !view.fog().isExplored(nb) || !view.canEnter(unit, nb, map) || occupied.contains(nb)) {
                     continue;
                 }
-                int total = cost[tile] + costs.applyAsInt(nb);
+                int total = cost[tile] + costs.applyAsInt(nb) + (view.isScorched(unit, nb, map) ? World.DETOUR : 0);
                 if (total < cost[nb]) {
                     cost[nb] = total;
                     from[nb] = tile;

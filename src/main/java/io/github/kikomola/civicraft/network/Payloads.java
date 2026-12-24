@@ -160,6 +160,17 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: pagar con oro la tropa que esta formando una ciudad. */
+    public record Buy(int city) implements CustomPacketPayload {
+        public static final Type<Buy> TYPE = new Type<>(CiviCraft.id("buy"));
+        public static final StreamCodec<ByteBuf, Buy> CODEC = ByteBufCodecs.VAR_INT.map(Buy::new, Buy::city);
+
+        @Override
+        public Type<Buy> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: adelantar o retirar un trabajo de la cola. */
     public record EditQueue(int city, int index, boolean promote) implements CustomPacketPayload {
         public static final Type<EditQueue> TYPE = new Type<>(CiviCraft.id("edit_queue"));

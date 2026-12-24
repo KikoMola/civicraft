@@ -19,6 +19,8 @@ public enum UnitType {
     FOX(4, 10, 1, 3, Trait.THIEF),
     /** Tres ballestas: tambien ataca a distancia. */
     PATROL(3, 10, 2, 3),
+    /** Camina sobre la lava, y tambien sobre el agua, menos en alta mar. */
+    STRIDER(3, 10, 1, 3, 0.2, Medium.AMPHIBIOUS, Trait.NONE),
     /** Explora los mares, en todas las facciones. */
     DOLPHIN(6, 8, 1, 3, 0.1, Medium.SEA, Trait.NONE),
 
@@ -33,6 +35,8 @@ public enum UnitType {
     WOLVES(3, 17, 1, 2, Trait.PACK),
     VINDICATOR(2, 18, 1, 2, Trait.FRENZY),
 
+    HOGLIN(2, 19, 1, 2, Trait.RAMPAGE),
+
     // Tropas pesadas, una por faccion.
     SNIFFER(2, 34, 1, 2, 0.4, Medium.LAND, Trait.FORAGER),
     POLAR_BEAR(2, 32, 1, 2, 0.4, Medium.LAND, Trait.TERRITORIAL),
@@ -42,6 +46,7 @@ public enum UnitType {
     PANDA(1, 40, 1, 2, 0.5, Medium.LAND, Trait.NONE),
     /** Embiste las murallas con todo su peso. */
     RAVAGER(2, 30, 1, 2, 1, Medium.LAND, Trait.NONE),
+    PIGLIN_BRUTE(2, 34, 1, 2, 0.4, Medium.LAND, Trait.RELENTLESS),
 
     IRON_GOLEM(2, 42, 1, 2, 0.3, Medium.LAND, Trait.NONE),
     /** Rompemurallas: su estampido sonico las derriba. */
@@ -61,6 +66,8 @@ public enum UnitType {
     TRACKER(3, 25, 1, 2, Trait.HUNTER),
     /** Asedia sin acercarse. */
     SIEGE_BEAST(2, 26, 2, 2, 0.8, Medium.LAND, Trait.NONE),
+    /** La carga mas fuerte que hay. */
+    BRUTE_RIDER(3, 36, 1, 2, 0.4, Medium.LAND, Trait.CHARGE),
 
     // Los de los campamentos.
     /** A quien captura lo convierte en otro como el. */
@@ -73,6 +80,8 @@ public enum UnitType {
     /** Anda por el fondo tan bien como por la orilla. */
     DROWNED(2, 17, 1, 2, 0.2, Medium.AMPHIBIOUS, Trait.NONE),
     SPIDER_JOCKEY(3, 15, 2, 2, 0.1, Medium.LAND, Trait.CLIMBER),
+    /** Lo que toca se marchita. Solo los hay en el Nether. */
+    WITHER_SKELETON(2, 27, 1, 2, 0.2, Medium.LAND, Trait.VENOM),
 
     /** Barca con cofre: lleva a una unidad de tierra. Tan indefensa como un civil. */
     BOAT(4, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
@@ -115,6 +124,10 @@ public enum UnitType {
         HUNTER,
         /** Pega mas fuerte de lo que aguanta. */
         FRENZY,
+        /** Si acaba con su presa puede volver a atacar. */
+        RAMPAGE,
+        /** Las heridas no le quitan fuerza. */
+        RELENTLESS,
         /** Cruza montanas. */
         CLIMBER,
         /** Muere al atacar. */
@@ -174,7 +187,7 @@ public enum UnitType {
     /** Si sabe explorar sola. */
     public boolean isScout() {
         return switch (this) {
-            case CAMEL_SCOUT, SNOW_GOLEM, HORSE_RIDER, PARROT, FOX, PATROL, DOLPHIN, BOAT -> true;
+            case CAMEL_SCOUT, SNOW_GOLEM, HORSE_RIDER, PARROT, FOX, PATROL, STRIDER, DOLPHIN, BOAT -> true;
             default -> false;
         };
     }
@@ -201,7 +214,7 @@ public enum UnitType {
     /** Si es una montura: dos unidades que ya no se separan. */
     public boolean isMount() {
         return switch (this) {
-            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER, SIEGE_BEAST, SPIDER_JOCKEY -> true;
+            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER, SIEGE_BEAST, BRUTE_RIDER, SPIDER_JOCKEY -> true;
             default -> false;
         };
     }

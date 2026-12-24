@@ -9,6 +9,7 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
+import io.github.kikomola.civicraft.core.World;
 import io.github.kikomola.civicraft.core.Skill;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -22,6 +23,7 @@ public final class ServerSettings {
             "La partida que se crea cuando el servidor arranca sin mundo y con level-type=civicraft\\:board en server.properties",
             "The game created when the server starts without a world and with level-type=civicraft\\:board in server.properties")
             .push("game");
+    private static final ModConfigSpec.EnumValue<World> WORLD = BUILDER.defineEnum("world", World.OVERWORLD);
     private static final ModConfigSpec.EnumValue<MapShape> SHAPE = BUILDER.defineEnum("shape", MapShape.CONTINENTS);
     private static final ModConfigSpec.EnumValue<MapSize> SIZE = BUILDER.defineEnum("size", MapSize.SMALL);
     private static final ModConfigSpec.IntValue PLAYERS = BUILDER
@@ -57,7 +59,7 @@ public final class ServerSettings {
         for (int i = 0; i < players; i++) {
             factions.add(faction(i < names.size() ? names.get(i) : RANDOM, random));
         }
-        return new GameSetup(size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions,
+        return new GameSetup(loaded ? WORLD.get() : World.OVERWORLD, size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions,
                 loaded ? RIVALS.get() : Skill.NORMAL, loaded && BARBARIANS.get());
     }
 

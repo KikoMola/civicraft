@@ -15,6 +15,7 @@ final class ResourcePlacer {
     private static final int SHORE_PER_FISH = 14;
     private static final int COAST_PER_PRISMARINE = 60;
 
+    private final World world;
     private final HexGrid grid;
     private final Tile[] tiles;
     private final Resource[] placed;
@@ -23,7 +24,8 @@ final class ResourcePlacer {
     private final long seed;
     private final Random random;
 
-    private ResourcePlacer(HexGrid grid, Tile[] tiles, long seed) {
+    private ResourcePlacer(World world, HexGrid grid, Tile[] tiles, long seed) {
+        this.world = world;
         this.grid = grid;
         this.tiles = tiles;
         this.placed = new Resource[tiles.length];
@@ -38,8 +40,8 @@ final class ResourcePlacer {
         java.util.Arrays.fill(placed, Resource.NONE);
     }
 
-    static Tile[] place(HexGrid grid, Tile[] tiles, long seed) {
-        return new ResourcePlacer(grid, tiles, seed).run();
+    static Tile[] place(World world, HexGrid grid, Tile[] tiles, long seed) {
+        return new ResourcePlacer(world, grid, tiles, seed).run();
     }
 
     private Tile[] run() {
@@ -88,6 +90,9 @@ final class ResourcePlacer {
 
     /** Que animales pastan en una casilla. Se decide aparte: los mapas de siempre conservan sus pastos donde estaban. */
     private Resource livestock(int tile) {
+        if (world == World.NETHER) {
+            return Resource.PIGS; // alli solo hay hoglins
+        }
         List<Resource> herds = tiles[tile].relief() == Relief.HILLS ? List.of(Resource.SHEEP, Resource.PIGS)
                 : tiles[tile].terrain() == Terrain.GRASSLAND ? List.of(Resource.COWS, Resource.PIGS, Resource.CHICKENS)
                 : List.of(Resource.COWS, Resource.SHEEP, Resource.CHICKENS);

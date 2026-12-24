@@ -80,6 +80,23 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
                     Map.entry(Blocks.OAK_PRESSURE_PLATE, Blocks.DARK_OAK_PRESSURE_PLATE), Map.entry(Blocks.WHITE_TERRACOTTA, Blocks.LIGHT_GRAY_TERRACOTTA),
                     Map.entry(Blocks.YELLOW_WOOL, Blocks.GRAY_WOOL), Map.entry(Blocks.WHITE_WOOL, Blocks.WHITE_WOOL)));
 
+    /** Casas de adobe del desierto, levantadas con piedra negra y remates de oro. */
+    private static final Style PIGLINS = new Style(houses("desert", "small_house_", 1, 2, 3, 4, 6, 7), houses("desert", "small_house_", 2, 4, 5, 6, 7, 8),
+            "village/desert/houses/desert_temple_2", "village/desert/houses/desert_weaponsmith_1",
+            Blocks.GOLD_BLOCK, Blocks.CRIMSON_PLANKS, Blocks.NETHER_WART_BLOCK, Blocks.CRIMSON_FENCE, Blocks.BLACKSTONE,
+            Blocks.CRIMSON_STEM, Blocks.CRIMSON_FENCE, Blocks.CRIMSON_PLANKS,
+            Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.GILDED_BLACKSTONE, Blocks.CRACKED_POLISHED_BLACKSTONE_BRICKS, Map.ofEntries(
+                    Map.entry(Blocks.SMOOTH_SANDSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS), Map.entry(Blocks.CUT_SANDSTONE, Blocks.CRIMSON_PLANKS),
+                    Map.entry(Blocks.SMOOTH_SANDSTONE_STAIRS, Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS),
+                    Map.entry(Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.CRIMSON_SLAB), Map.entry(Blocks.SANDSTONE_SLAB, Blocks.CRIMSON_SLAB),
+                    Map.entry(Blocks.SANDSTONE_WALL, Blocks.POLISHED_BLACKSTONE_BRICK_WALL), Map.entry(Blocks.SANDSTONE, Blocks.BLACKSTONE),
+                    Map.entry(Blocks.SANDSTONE_STAIRS, Blocks.BLACKSTONE_STAIRS), Map.entry(Blocks.CHISELED_SANDSTONE, Blocks.CHISELED_POLISHED_BLACKSTONE),
+                    Map.entry(Blocks.TERRACOTTA, Blocks.GOLD_BLOCK), Map.entry(Blocks.JUNGLE_DOOR, Blocks.CRIMSON_DOOR),
+                    Map.entry(Blocks.JUNGLE_BUTTON, Blocks.CRIMSON_BUTTON), Map.entry(Blocks.POTTED_CACTUS, Blocks.POTTED_CRIMSON_FUNGUS),
+                    Map.entry(Blocks.POTTED_DEAD_BUSH, Blocks.POTTED_CRIMSON_ROOTS), Map.entry(Blocks.CACTUS, Blocks.GOLD_BLOCK),
+                    Map.entry(Blocks.LIME_GLAZED_TERRACOTTA, Blocks.RED_GLAZED_TERRACOTTA), Map.entry(Blocks.COBBLESTONE, Blocks.GILDED_BLACKSTONE),
+                    Map.entry(Blocks.WALL_TORCH, Blocks.SOUL_WALL_TORCH), Map.entry(Blocks.TORCH, Blocks.SOUL_TORCH)));
+
     public static Style of(Faction faction) {
         return switch (faction) {
             case SIROCCO -> SIROCCO;
@@ -87,6 +104,7 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
             case MEADOW -> MEADOW;
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
+            case PIGLINS -> PIGLINS;
             case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }

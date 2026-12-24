@@ -25,6 +25,7 @@ import io.github.kikomola.civicraft.core.Industry;
 import io.github.kikomola.civicraft.core.Knowledge;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
+import io.github.kikomola.civicraft.core.World;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
@@ -55,6 +56,8 @@ public final class GameCodecs {
     }
 
     public static final Codec<GameSetup> SETUP = RecordCodecBuilder.create(i -> i.group(
+            // Las partidas de antes de que hubiera otros mundos eran de la superficie.
+            enumCodec(World.class).optionalFieldOf("world", World.OVERWORLD).forGetter(GameSetup::world),
             enumCodec(MapSize.class).fieldOf("size").forGetter(GameSetup::size),
             enumCodec(MapShape.class).fieldOf("shape").forGetter(GameSetup::shape),
             Codec.LONG.fieldOf("seed").forGetter(GameSetup::seed),
@@ -187,8 +190,10 @@ public final class GameCodecs {
             CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities),
             Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit),
             RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research),
+            Codec.INT.listOf().optionalFieldOf("gold", List.of()).forGetter(GameState::gold),
             CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps)
-    ).apply(i, (turn, units, cities, next, research, camps) -> new GameState(turn, units, cities, next, research, camps, Fog.CLEAR)));
+    ).apply(i, (turn, units, cities, next, research, gold, camps) ->
+            new GameState(turn, units, cities, next, research, gold, camps, Fog.CLEAR)));
 
     public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),

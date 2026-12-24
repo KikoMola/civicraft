@@ -37,6 +37,7 @@ public final class Diorama {
     private static final List<Placed> SAVANNA = savanna();
     private static final List<Placed> TAIGA = taiga();
     private static final List<Placed> RAIDERS = raiders();
+    private static final List<Placed> PIGLINS = piglins();
 
     private Diorama() {
     }
@@ -48,6 +49,7 @@ public final class Diorama {
             case MEADOW -> MEADOW;
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
+            case PIGLINS -> PIGLINS;
             case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }
@@ -253,6 +255,31 @@ public final class Diorama {
         b.put(3, 0, -2, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH)).put(3, 0, -3, Blocks.HAY_BLOCK);
         b.put(2, 0, 1, Blocks.CAMPFIRE).put(3, -1, 2, Blocks.STONE).put(1, -1, 0, Blocks.GRAVEL).put(0, -1, 1, Blocks.COBBLESTONE)
                 .put(-1, -1, 2, Blocks.GRAVEL);
+        return b.blocks;
+    }
+
+    /** Un rincon de un bastion, con su tesoro, bajo un hongo carmesi. */
+    private static List<Placed> piglins() {
+        Builder b = new Builder().floor(Blocks.CRIMSON_NYLIUM, Blocks.NETHERRACK);
+        for (int x = -3; x <= 0; x++) {
+            boolean post = x == -3 || x == 0;
+            b.put(x, 0, -3, post ? Blocks.CHISELED_POLISHED_BLACKSTONE : Blocks.GILDED_BLACKSTONE)
+                    .put(x, 1, -3, post ? Blocks.POLISHED_BASALT : Blocks.POLISHED_BLACKSTONE_BRICKS)
+                    .put(x, 2, -3, post ? Blocks.POLISHED_BASALT : Blocks.POLISHED_BLACKSTONE_BRICKS)
+                    .put(x, 3, -3, stairs(Blocks.POLISHED_BLACKSTONE_BRICK_STAIRS, Direction.NORTH));
+        }
+        b.put(-2, 0, -2, Blocks.GOLD_BLOCK).put(-1, 0, -2, Blocks.GOLD_BLOCK).put(-2, 1, -2, Blocks.RAW_GOLD_BLOCK).put(-3, 0, 0, Blocks.GOLD_BLOCK)
+                .put(-3, 0, 1, Blocks.BARREL).put(-3, 1, 0, Blocks.LANTERN);
+        for (int y = 0; y <= 2; y++) {
+            b.put(2, y, -2, Blocks.CRIMSON_STEM);
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                b.put(2 + dx, 3, -2 + dz, dx == 1 && dz == 1 ? Blocks.SHROOMLIGHT : Blocks.NETHER_WART_BLOCK);
+            }
+        }
+        b.put(2, 4, -2, Blocks.NETHER_WART_BLOCK).put(2, 0, 1, Blocks.CRIMSON_FUNGUS).put(-1, 0, 2, Blocks.CRIMSON_ROOTS).put(3, 0, 0, Blocks.CRIMSON_ROOTS);
+        b.put(1, -1, 0, Blocks.NETHERRACK).put(0, -1, 1, Blocks.NETHERRACK).put(3, -1, 2, Blocks.MAGMA_BLOCK).put(2, -1, 2, Blocks.MAGMA_BLOCK);
         return b.blocks;
     }
 

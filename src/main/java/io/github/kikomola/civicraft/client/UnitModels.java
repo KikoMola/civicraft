@@ -43,6 +43,8 @@ public final class UnitModels {
     private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final ItemStack SWORD = new ItemStack(Items.IRON_SWORD);
     private static final ItemStack PICKAXE = new ItemStack(Items.IRON_PICKAXE);
+    private static final ItemStack GOLDEN_SWORD = new ItemStack(Items.GOLDEN_SWORD);
+    private static final ItemStack GOLDEN_PICKAXE = new ItemStack(Items.GOLDEN_PICKAXE);
     private static final ItemStack BOOK = new ItemStack(Items.ENCHANTED_BOOK);
     private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
     private static final ItemStack ARROW = new ItemStack(Items.ARROW);
@@ -103,6 +105,8 @@ public final class UnitModels {
         IllagerModels.bake(models);
         LivestockModels.bake(models);
         MonsterModels.bake(models);
+        NetherModels.bake(models);
+        PiglinModels.bake(models);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
@@ -160,7 +164,13 @@ public final class UnitModels {
             case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk, stance.swing());
             case WARDEN -> warden(pose, buffers, stance);
             case GHAST -> ghastRider(pose, buffers, faction, stance);
-            case BOAT -> boat(pose, buffers, faction, stance);
+            case BOAT -> {
+                if (Guise.isNether()) {
+                    NetherModels.ferry(pose, buffers, faction, stance, () -> passenger(pose, buffers, faction, stance));
+                } else {
+                    boat(pose, buffers, faction, stance);
+                }
+            }
             case GUARDIAN -> guardianRider(pose, buffers, faction, stance, GUARDIAN_SIZE, "guardian");
             case ELDER_GUARDIAN -> guardianRider(pose, buffers, faction, stance, ELDER_SIZE, "guardian_elder");
             case HORSE_RIDER -> BeastModels.horseRider(pose, buffers, faction, stance);
@@ -173,7 +183,13 @@ public final class UnitModels {
             case WOLVES -> BeastModels.wolves(pose, buffers, stance);
             case PANDA -> BeastModels.panda(pose, buffers, stance);
             case ALLAY -> FlyerModels.allay(pose, buffers, stance);
-            case DOLPHIN -> dolphin(pose, buffers, stance);
+            case DOLPHIN -> {
+                if (Guise.isNether()) {
+                    NetherModels.cub(pose, buffers, stance);
+                } else {
+                    dolphin(pose, buffers, stance);
+                }
+            }
             case DUNE_LANCER -> MountModels.duneLancer(pose, buffers, faction, stance);
             case BEAR_GUNNER -> MountModels.bearGunner(pose, buffers, stance);
             case CAVALRY -> MountModels.cavalry(pose, buffers, faction, stance);
@@ -183,12 +199,35 @@ public final class UnitModels {
             case VINDICATOR -> IllagerModels.vindicator(pose, buffers, stance);
             case RAVAGER -> IllagerModels.ravager(pose, buffers, stance);
             case SIEGE_BEAST -> IllagerModels.siegeBeast(pose, buffers, stance);
-            case ZOMBIE -> MonsterModels.zombies(pose, buffers, stance);
-            case SKELETON -> MonsterModels.skeletons(pose, buffers, stance);
+            case ZOMBIE -> {
+                if (Guise.isNether()) {
+                    PiglinModels.zombified(pose, buffers, stance);
+                } else {
+                    MonsterModels.zombies(pose, buffers, stance);
+                }
+            }
+            case SKELETON -> {
+                if (Guise.isNether()) {
+                    NetherModels.blazes(pose, buffers, stance);
+                } else {
+                    MonsterModels.skeletons(pose, buffers, stance);
+                }
+            }
             case SPIDER -> MonsterModels.spider(pose, buffers, stance);
             case CREEPER -> MonsterModels.creepers(pose, buffers, stance);
-            case DROWNED -> MonsterModels.drowned(pose, buffers, stance);
+            case DROWNED -> {
+                if (Guise.isNether()) {
+                    NetherModels.magmaCubes(pose, buffers, stance);
+                } else {
+                    MonsterModels.drowned(pose, buffers, stance);
+                }
+            }
             case SPIDER_JOCKEY -> MonsterModels.jockey(pose, buffers, stance);
+            case WITHER_SKELETON -> MonsterModels.witherSkeletons(pose, buffers, stance);
+            case STRIDER -> PiglinModels.striderRider(pose, buffers, stance);
+            case HOGLIN -> PiglinModels.hoglin(pose, buffers, stance);
+            case PIGLIN_BRUTE -> PiglinModels.brute(pose, buffers, stance);
+            case BRUTE_RIDER -> PiglinModels.bruteRider(pose, buffers, stance);
         }
         overlay = OverlayTexture.NO_OVERLAY;
     }
@@ -201,7 +240,7 @@ public final class UnitModels {
         }
         float gap = switch (type) {
             case GHAST, ELDER_GUARDIAN -> 1.4F;
-            case SNIFFER, POLAR_BEAR, PANDA, RAVAGER, COWS, WARDEN, ZOMBIE, IRON_GOLEM, GUARDIAN -> 1;
+            case SNIFFER, POLAR_BEAR, PANDA, RAVAGER, COWS, WARDEN, ZOMBIE, IRON_GOLEM, GUARDIAN, HOGLIN -> 1;
             default -> 0.75F;
         };
         for (int i = 0; i < 2; i++) {
@@ -240,7 +279,9 @@ public final class UnitModels {
             case DUNE_LANCER, BEAR_GUNNER -> 8.5F;
             case CAVALRY, TRACKER -> 10;
             case FALCONER -> 13;
-            case PATROL, ZOMBIE, SKELETON, DROWNED -> 9;
+            case PATROL, ZOMBIE, SKELETON, DROWNED, WITHER_SKELETON -> 9;
+            case STRIDER, BRUTE_RIDER -> 9;
+            case HOGLIN -> 11;
             case SPIDER -> 11;
             case SPIDER_JOCKEY -> 9.5F;
             case RAVAGER -> 9.5F;
@@ -258,6 +299,10 @@ public final class UnitModels {
             float yaw, float time, float walk) {
         if (Look.of(faction).people() == Look.People.ILLAGERS) {
             IllagerModels.figure(pose, buffers, profession, yaw, time, walk);
+            return;
+        }
+        if (Look.of(faction).people() == Look.People.PIGLINS) {
+            PiglinModels.figure(pose, buffers, profession, yaw, time, walk);
             return;
         }
         villager.getAllParts().forEach(ModelPart::resetPose);
@@ -307,6 +352,10 @@ public final class UnitModels {
     private static void armed(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession, ItemStack tool,
             float yaw, float time, float walk, float swing) {
         villager(pose, buffers, faction, profession, yaw, time, walk);
+        if (Look.of(faction).people() == Look.People.PIGLINS) {
+            PiglinModels.tool(pose, buffers, tool == SWORD ? GOLDEN_SWORD : tool == PICKAXE ? GOLDEN_PICKAXE : tool, yaw, swing);
+            return;
+        }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(0.12F, 1.15F, 0.5F);
@@ -422,10 +471,17 @@ public final class UnitModels {
         pose.scale(0.72F, 0.72F, 0.72F);
         villager(pose, buffers, faction, "fisherman", 0, stance.time, 0);
         pose.popPose();
+        pose.translate(0, 0.17F * BOAT_SIZE, 0.4F * BOAT_SIZE);
+        passenger(pose, buffers, faction, stance);
+        pose.popPose();
+    }
+
+    /** A quien lleve a bordo, si lleva a alguien. */
+    private static void passenger(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
         if (stance.cargo != null) {
-            pose.translate(0, 0.17F * BOAT_SIZE, 0.4F * BOAT_SIZE);
             float size = switch (stance.cargo) {
-                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR, HORSE_RIDER, COWS, PANDA, DUNE_LANCER, BEAR_GUNNER, CAVALRY, TRACKER, RAVAGER, SIEGE_BEAST -> 0.55F;
+                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR, HORSE_RIDER, COWS, PANDA, DUNE_LANCER, BEAR_GUNNER, CAVALRY, TRACKER, RAVAGER, SIEGE_BEAST,
+                        STRIDER, HOGLIN, BRUTE_RIDER -> 0.55F;
                 default -> 0.72F;
             };
             pose.scale(size, size, size);
@@ -433,7 +489,6 @@ public final class UnitModels {
             unit(pose, buffers, stance.cargo, faction, new Stance(0, stance.time + 2, 0, 0, stance.hurt, stance.player, -1, null));
             overlay = glow;
         }
-        pose.popPose();
     }
 
     /** Guardian a medio sumergir, con arnes del color del jugador y un aldeano encima. Al cargar el rayo recoge las puas. */
@@ -458,7 +513,8 @@ public final class UnitModels {
         pose.pushPose();
         pose.translate(shake, -0.3F * size + 0.06F * Mth.sin(stance.time * 1.6F), 0);
         beginModel(pose, stance.yaw, size);
-        layer(pose, buffers, guardian, texture);
+        // En la lava se ha puesto al rojo.
+        layer(pose, buffers, guardian, texture, Guise.isNether() ? 0xFFFF8A4A : -1);
         pose.popPose();
 
         // El cuerpo es un cubo de un bloque apoyado en el origen, con las esquinas metidas.
@@ -626,14 +682,16 @@ public final class UnitModels {
     }
 
     static void layer(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture) {
+        layer(pose, buffers, model, texture, -1);
+    }
+
+    private static void layer(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture, int tint) {
         ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
-        model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay);
+        model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay, tint);
     }
 
     /** Una capa gris tenida del color de un jugador. */
     static void tinted(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture, int player) {
-        ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
-        model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay,
-                0xFF000000 | GameSetup.playerColor(player));
+        layer(pose, buffers, model, texture, 0xFF000000 | GameSetup.playerColor(player));
     }
 }

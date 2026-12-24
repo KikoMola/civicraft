@@ -8,6 +8,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.BoardMap;
 import io.github.kikomola.civicraft.core.City;
@@ -203,6 +204,25 @@ final class CityPanel {
                 queueButton(g, font, "▲", right + WIDTH - 32, rowY, mouseX, mouseY);
             }
             queueButton(g, font, "✕", right + WIDTH - 19, rowY, mouseX, mouseY);
+            int price = i == 0 ? game.state().price(city, game.faction(city.owner())) : -1;
+            if (price >= 0) {
+                boolean rich = price <= game.state().goldOf(city.owner());
+                int bx = right + WIDTH - 32;
+                boolean lit = mouseX >= bx && mouseX < bx + 12 && mouseY >= rowY && mouseY < rowY + 12;
+                g.fill(bx, rowY, bx + 12, rowY + 12, lit && rich ? 0xFF6A5520 : Ui.INK_LIGHT);
+                if (rich) {
+                    Ui.frame(g, bx, rowY, 12, 12, Ui.GOLD);
+                }
+                g.pose().pushPose();
+                g.pose().translate(bx + 1, rowY + 1, 0);
+                g.pose().scale(0.625F, 0.625F, 1);
+                g.renderItem(new ItemStack(rich ? Items.GOLD_INGOT : Items.NETHERITE_SCRAP), 0, 0);
+                g.pose().popPose();
+                if (lit) {
+                    g.renderTooltip(font, Component.translatable(rich ? "civicraft.city.buy" : "civicraft.city.buy_later", price,
+                            game.state().goldOf(city.owner())), mouseX, mouseY);
+                }
+            }
         }
     }
 
@@ -287,7 +307,7 @@ final class CityPanel {
     /** Nombre de una tropa con su fuerza y su movimiento. */
     static Component unitFigures(UnitType type) {
         return Component.translatable(type.isRanged() ? "civicraft.unit.figures_ranged" : "civicraft.unit.figures",
-                Component.translatable("civicraft.unit." + type.id()), type.strength, type.movement);
+                Guise.text("civicraft.unit." + type.id()), type.strength, type.movement);
     }
 
     private static Component turns(ClientGame game, City city, int points) {
@@ -310,8 +330,8 @@ final class CityPanel {
             case IRON_GOLEM -> Items.IRON_BLOCK;
             case WARDEN -> Items.SCULK_SHRIEKER;
             case GHAST -> Items.FIRE_CHARGE;
-            case BOAT -> Look.of(faction).boatItem();
-            case DOLPHIN -> Items.HEART_OF_THE_SEA;
+            case BOAT -> Guise.isNether() ? Items.SADDLE : Look.of(faction).boatItem();
+            case DOLPHIN -> Guise.isNether() ? Items.WARPED_FUNGUS : Items.HEART_OF_THE_SEA;
             case ALLAY -> Items.GOLDEN_APPLE;
             case GUARDIAN -> Items.PRISMARINE_CRYSTALS;
             case ELDER_GUARDIAN -> Items.WET_SPONGE;
@@ -343,6 +363,9 @@ final class CityPanel {
             case LLAMA -> Items.RED_CARPET;
             case ARMADILLO -> Items.ARMADILLO_SCUTE;
             case FOX -> Items.SWEET_BERRIES;
+            case STRIDER -> Items.WARPED_FUNGUS_ON_A_STICK;
+            case HOGLIN -> Items.CRIMSON_FUNGUS;
+            case PIGLIN_BRUTE -> Items.GOLDEN_AXE;
             case PATROL -> Items.CROSSBOW;
             case VINDICATOR -> Items.IRON_AXE;
             case RAVAGER -> Items.OMINOUS_BOTTLE;
@@ -390,6 +413,8 @@ final class CityPanel {
         if (x >= right && row >= 0 && row < city.industry().queue().size()) {
             if (x >= right + WIDTH - 19 && x < right + WIDTH - 7) {
                 game.editQueue(row, false);
+            } else if (row == 0 && x >= right + WIDTH - 32 && x < right + WIDTH - 20) {
+                game.buy();
             } else if (row > 0 && x >= right + WIDTH - 32 && x < right + WIDTH - 20) {
                 game.editQueue(row, true);
             }

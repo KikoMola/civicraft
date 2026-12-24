@@ -41,9 +41,14 @@ final class BattleEffects {
             case FALCONER -> play(SoundEvents.PARROT_AMBIENT, 1);
             case PATROL, SIEGE_BEAST -> play(SoundEvents.CROSSBOW_LOADING_END.value(), 1);
             case CREEPER -> play(SoundEvents.CREEPER_PRIMED, 1);
-            case ZOMBIE -> play(SoundEvents.ZOMBIE_AMBIENT, 1);
-            case DROWNED -> play(SoundEvents.DROWNED_AMBIENT, 1);
-            case SKELETON, SPIDER_JOCKEY -> play(SoundEvents.SKELETON_AMBIENT, 1);
+            case ZOMBIE -> play(Guise.isNether() ? SoundEvents.ZOMBIFIED_PIGLIN_ANGRY : SoundEvents.ZOMBIE_AMBIENT, 1);
+            case DROWNED -> play(Guise.isNether() ? SoundEvents.MAGMA_CUBE_JUMP : SoundEvents.DROWNED_AMBIENT, 1);
+            case SKELETON -> play(Guise.isNether() ? SoundEvents.BLAZE_AMBIENT : SoundEvents.SKELETON_AMBIENT, 1);
+            case SPIDER_JOCKEY -> play(SoundEvents.SKELETON_AMBIENT, 1);
+            case WITHER_SKELETON -> play(SoundEvents.WITHER_SKELETON_AMBIENT, 1);
+            case HOGLIN, BRUTE_RIDER -> play(SoundEvents.HOGLIN_ANGRY, 1);
+            case PIGLIN_BRUTE -> play(SoundEvents.PIGLIN_BRUTE_ANGRY, 1);
+            case STRIDER -> play(SoundEvents.STRIDER_AMBIENT, 1);
             case SPIDER -> play(SoundEvents.SPIDER_AMBIENT, 1);
             case VINDICATOR -> play(SoundEvents.VINDICATOR_AMBIENT, 1);
             case RAVAGER -> play(SoundEvents.RAVAGER_ROAR, 1);
@@ -115,8 +120,10 @@ final class BattleEffects {
             case SNIFFER -> SoundEvents.SNIFFER_DROP_SEED;
             case POLAR_BEAR -> SoundEvents.POLAR_BEAR_WARNING;
             case BEES -> SoundEvents.BEE_STING;
-            case PATROL, SIEGE_BEAST, SKELETON, SPIDER_JOCKEY -> SoundEvents.ARROW_HIT;
-            case VINDICATOR -> SoundEvents.PLAYER_ATTACK_CRIT;
+            case SKELETON -> Guise.isNether() ? SoundEvents.BLAZE_SHOOT : SoundEvents.ARROW_HIT;
+            case PATROL, SIEGE_BEAST, SPIDER_JOCKEY -> SoundEvents.ARROW_HIT;
+            case HOGLIN, BRUTE_RIDER -> SoundEvents.HOGLIN_ATTACK;
+            case VINDICATOR, PIGLIN_BRUTE -> SoundEvents.PLAYER_ATTACK_CRIT;
             case COWS, RAVAGER -> SoundEvents.RAVAGER_ATTACK;
             case LLAMA -> SoundEvents.LLAMA_SPIT;
             case ARMADILLO -> SoundEvents.ARMADILLO_ROLL;
@@ -147,15 +154,20 @@ final class BattleEffects {
                 burst(game, target, ParticleTypes.CRIT, 25, 2);
                 burst(game, target, ParticleTypes.ITEM_SLIME, 45, 2.5);
             }
+            case SKELETON -> burst(game, target, Guise.isNether() ? ParticleTypes.FLAME : ParticleTypes.CRIT, 40, 2);
+            case WITHER_SKELETON -> {
+                burst(game, target, ParticleTypes.CRIT, 25, 2);
+                burst(game, target, ParticleTypes.SMOKE, 50, 2);
+            }
             case LLAMA -> burst(game, target, ParticleTypes.SPIT, 30, 1.5);
-            case COWS, PANDA, RAVAGER -> {
+            case COWS, PANDA, RAVAGER, HOGLIN, BRUTE_RIDER -> {
                 burst(game, target, ParticleTypes.CRIT, 50, 2);
                 burst(game, target, ParticleTypes.CLOUD, 25, 2);
             }
             case WARDEN -> sonicBoom(game, battle.strike.from(), target);
             case GUARDIAN, ELDER_GUARDIAN -> {
                 burst(game, target, ParticleTypes.ENCHANTED_HIT, type == UnitType.GUARDIAN ? 40 : 90, 2.5);
-                burst(game, target, ParticleTypes.BUBBLE_POP, 40, 2.5);
+                burst(game, target, Guise.isNether() ? ParticleTypes.LAVA : ParticleTypes.BUBBLE_POP, 40, 2.5);
                 if (battle.city != null && type == UnitType.ELDER_GUARDIAN) {
                     play(SoundEvents.ELDER_GUARDIAN_CURSE, 1);
                     burst(game, target, ParticleTypes.DOLPHIN, 60, 6);

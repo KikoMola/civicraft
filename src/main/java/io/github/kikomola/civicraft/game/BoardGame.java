@@ -269,6 +269,11 @@ public final class BoardGame extends SavedData {
         return replace(state().enqueue(city, project, site, player, board().map()));
     }
 
+    public boolean buy(int player, int city) {
+        begin();
+        return replace(state().buy(city, player, board().setup()));
+    }
+
     /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
     public boolean editQueue(int player, int city, int index, boolean promote) {
         begin();
