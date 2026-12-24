@@ -34,7 +34,10 @@ final class BattleEffects {
             case GHAST -> play(SoundEvents.GHAST_WARN, 1);
             case GOAT -> play(SoundEvents.GOAT_PREPARE_RAM, 1);
             case COWS -> play(SoundEvents.COW_AMBIENT, 0.7F);
-            case WOLVES -> play(SoundEvents.WOLF_GROWL, 1);
+            case WOLVES, TRACKER -> play(SoundEvents.WOLF_GROWL, 1);
+            case CAVALRY -> play(SoundEvents.HORSE_GALLOP, 1);
+            case DUNE_LANCER -> play(SoundEvents.CAMEL_DASH, 1);
+            case FALCONER -> play(SoundEvents.PARROT_AMBIENT, 1);
             case GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 1.2F);
             case ELDER_GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 0.8F);
             default -> {
@@ -46,6 +49,13 @@ final class BattleEffects {
     static void emerge(ClientGame game, int tile) {
         play(SoundEvents.WARDEN_EMERGE, 1);
         burst(game, tile, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SCULK.defaultBlockState()), 80, 1.5);
+    }
+
+    /** Dos unidades se convierten en una. */
+    static void union(ClientGame game, int tile) {
+        play(SoundEvents.HORSE_SADDLE, 1);
+        play(SoundEvents.PLAYER_LEVELUP, 1.4F);
+        burst(game, tile, ParticleTypes.HAPPY_VILLAGER, 40, 3);
     }
 
     /** Un clerigo predica en una ciudad. */
@@ -78,7 +88,7 @@ final class BattleEffects {
         }
         play(switch (type) {
             case IRON_GOLEM -> SoundEvents.IRON_GOLEM_ATTACK;
-            case SNOW_GOLEM -> SoundEvents.SNOW_BREAK;
+            case SNOW_GOLEM, BEAR_GUNNER -> SoundEvents.SNOW_BREAK;
             case CAT -> SoundEvents.CAT_HISS;
             case GOAT -> SoundEvents.GOAT_RAM_IMPACT;
             case SNIFFER -> SoundEvents.SNIFFER_DROP_SEED;
@@ -99,7 +109,7 @@ final class BattleEffects {
         }, 1);
         int target = battle.strike.target();
         switch (type) {
-            case SNOW_GOLEM -> burst(game, target, ParticleTypes.ITEM_SNOWBALL, 40, 2);
+            case SNOW_GOLEM, BEAR_GUNNER -> burst(game, target, ParticleTypes.ITEM_SNOWBALL, 40, 2);
             case GHAST -> {
                 burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
                 burst(game, target, ParticleTypes.FLAME, 40, 2);

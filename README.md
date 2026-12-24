@@ -45,7 +45,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 - **Veneno** (abejas): la víctima pierde 10 de vida al empezar cada uno de sus 2 turnos siguientes, y no se cura
   mientras tanto. No remata a nadie: siempre deja 1 de vida.
 - **Carga** (vacas): 4 de fuerza más por cada casilla que recorran antes de embestir, hasta 8.
-- **Manada** (lobos): 3 de fuerza más por cada otra tropa propia que esté junto a su presa, hasta 6.
+- **Caza en grupo** (lobos): al [cercar](#cerco) a su presa valen por dos.
 - **Coraza** (armadillo): cuando le atacan, recibe la mitad de daño.
 - **Ladrón** (zorro): al saquear una mejora, adelanta 8 de producción de lo que esté haciendo la ciudad propia más
   cercana.
@@ -80,7 +80,8 @@ jugador, así que lo que tapa la niebla también se lo tapa a ellos, y no recibe
 - **Hacen la guerra**: eligen la ciudad ajena que más vale para lo que cuesta llegar a ella y tomarla (antes una capital
   o una con un portal del End), se reúnen en su ciudad más próxima, salen cuando son bastantes y no la asaltan hasta que
   están delante las que hacen falta. Si les sobran tropas, van a por varias a la vez. Primero atacan las que disparan y
-  después las que se pegan a la ciudad. Saquean lo que pisan, y las heridas vuelven a casa.
+  después las que se pegan a la ciudad, y las que no caben a su alrededor se unen. Saquean lo que pisan, y las heridas
+  vuelven a casa. A sus exploradores, cuando ya no les queda nada por ver, les buscan una montura.
 - **Invaden por mar** cuando no hay ningún objetivo al que ir a pie y conocen la ruta. Arman hasta ocho barcas y tres
   guardianes que las escoltan, y embarcan antes a las tropas más fuertes. La flota espera cerca de casa hasta que lleva
   cinco tropas, zarpa junta, desembarca en las playas próximas a la ciudad y la asalta desde allí. Los barcos de guerra
@@ -139,7 +140,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | --- | --- | --- | --- |
 | Pesca | 10 | | Barcas con cofre, delfines, plataformas y +1 de comida en costa y lagos |
 | Alfarería | 10 | | Granero |
-| Ganadería | 10 | | Pastos |
+| Ganadería | 10 | | Pastos y [monturas](#uniones) |
 | Minería | 10 | | Minas |
 | Adiestramiento | 12 | | Campamento, milicianos y la tropa temprana de la facción |
 | Cartografía | 36 | Pesca | Guardianes, cruzar el océano y ver una casilla más lejos |
@@ -149,7 +150,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Fundición | 36 | Minería y adiestramiento | Cuartel y la tropa pesada de la facción |
 | Monumentos | 100 | Cartografía | Guardianes ancianos |
 | Alquimia | 80 | Escritura | Allays, y las unidades que descansan recuperan 10 de vida más |
-| Doma de ghasts | 90 | Regadío y fundición | Ghasts |
+| Doma de ghasts | 90 | Regadío y fundición | Ghasts y [manadas](#uniones) |
 | Redstone | 80 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
 | Resonancia | 90 | Cantería y fundición | Wardens |
 | El End | 1500 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
@@ -242,7 +243,7 @@ Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `cor
 ## Combate
 
 Con una unidad seleccionada, sus objetivos se marcan en rojo. Al pasar el ratón se ve el resultado exacto (no hay azar)
-y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
+y con clic derecho se ataca. Se ataca una vez por turno, y eso gasta todo el movimiento que quede.
 
 | Unidad | Fuerza | Alcance | Movimiento |
 | --- | --- | --- | --- |
@@ -257,6 +258,11 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 | Abejas | 14 | Cuerpo a cuerpo | 3 |
 | Llama | 15 | 2 casillas | 2 |
 | Lobos | 17 | Cuerpo a cuerpo | 3 |
+| Lancero de dunas | 26 | Cuerpo a cuerpo | 4 |
+| Oso artillero | 28 | 2 casillas | 2 |
+| Caballería | 24 | Cuerpo a cuerpo | 4 |
+| Cetrero | 26 | Cuerpo a cuerpo | 3 |
+| Rastreador | 25 | Cuerpo a cuerpo | 3 |
 | Sniffer | 34 | Cuerpo a cuerpo | 2 |
 | Oso polar | 32 | Cuerpo a cuerpo | 2 |
 | Vacas | 30 | Cuerpo a cuerpo | 3 |
@@ -280,11 +286,37 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
   (hasta 10) y la mitad de la fuerza de su guarnición. Solo una tropa cuerpo a cuerpo puede tomarlas: cambian de dueño,
   pierden un habitante y la cola, y conservan edificios y casas.
 
+### Cerco
+
+Quien ataca gana 3 de fuerza por cada otra tropa propia que esté pegada a su objetivo, hasta 6. Cuentan tropas y barcos
+de guerra, no los civiles, y vale para todos los ataques: cuerpo a cuerpo, a distancia y contra ciudades. Los lobos valen
+por dos, ataquen ellos o acompañen. Al pasar el ratón por el objetivo se lee cuánto suma.
+
+### Uniones
+
+Dos unidades vecinas que hagan buena pareja pueden unirse **para siempre**: con U, con el botón de la unidad o con clic
+derecho en la compañera, marcada en dorado. Antes de hacerlo se ve en qué se convierten. La que resulta se queda en la
+casilla de la segunda, con la media de vida de las dos y sin movimientos hasta el turno siguiente. Lo que ya está unido no
+se une otra vez.
+
+- **Manadas**, con doma de ghasts: dos tropas iguales pasan a ser una con 8 de fuerza más. No valen exploradores, barcos
+  de transporte ni monturas.
+- **Monturas**, con ganadería: cada facción tiene la suya.
+
+| Facción | Se unen | Resulta | Rareza |
+| --- | --- | --- | --- |
+| Siroco | Miliciano y camello | Lancero de dunas | Rápido como un explorador, y pega |
+| Ventisca | Gólem de nieve y oso polar | Oso artillero | Dispara a 2 casillas y aguanta cuerpo a cuerpo |
+| Pradera | Miliciano y jinete | Caballería | Después de atacar aún puede moverse 2 casillas |
+| Sabana | Miliciano y guacamayo | Cetrero | Ve a 5 casillas por encima de bosques y montañas |
+| Taiga | Miliciano y lobos | Rastreador | Gana 2 de fuerza por cada 10 de vida que le falten a su presa, hasta 10 |
+
 ### Asedio
 
 - Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
 - El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, el panda 0,5, las demás tropas
-  pesadas 0,4, el gólem de hierro y el guardián 0,3, las abejas, el guacamayo y el delfín 0,1 y el resto 0,2.
+  pesadas y el oso artillero 0,4, el gólem de hierro y el guardián 0,3, las abejas, el guacamayo y el delfín 0,1 y el
+  resto 0,2.
 - Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
 - El ghast vuela, como las abejas, el guacamayo y el allay: cruzan mares y montañas a 1 de movimiento por casilla. No
   toman ciudades ni capturan civiles.
@@ -376,6 +408,7 @@ solo lo ven si tienen a la vista a la víctima.
 | Atacar | Clic derecho en una casilla marcada en rojo |
 | Embarcar / desembarcar | Clic derecho en una barca propia vacía / en una casilla verde |
 | Fundar, construir, reparar, saquear o predicar | B, o el botón de la unidad |
+| Unir dos unidades | U, el botón de la unidad o clic derecho en la compañera, marcada en dorado |
 | Siguiente pendiente / centrar en la selección | Tab / C |
 | Esperar / dormir o despertar | Espacio / F |
 | Explorar en automático, o dejar de hacerlo | E |

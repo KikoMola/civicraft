@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.client.screen;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -18,6 +19,7 @@ import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.FoundingProblem;
+import io.github.kikomola.civicraft.core.Fusion;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Improvement;
@@ -85,6 +87,7 @@ public class BoardScreen extends Screen {
     private UiButton sleep;
     private UiButton explore;
     private UiButton auto;
+    private UiButton merge;
     /** Carteles de ciudad dibujados en este fotograma, para saber en cual se hace clic. */
     private final List<Plate> plates = new ArrayList<>();
 
@@ -130,6 +133,10 @@ public class BoardScreen extends Screen {
                 Component.empty(), UiButton.Style.NORMAL, game::toggleExploring));
         explore.setTooltip(Tooltip.create(Component.translatable("civicraft.order.explore.hint")));
         explore.visible = false;
+        merge = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 46, PANEL_WIDTH, 20,
+                Component.empty(), UiButton.Style.NORMAL, () -> propose(game)));
+        merge.setTooltip(Tooltip.create(Component.translatable("civicraft.fusion.hint")));
+        merge.visible = false;
     }
 
     @Override
@@ -151,6 +158,19 @@ public class BoardScreen extends Screen {
 
     private static boolean canAct(ClientGame game) {
         return game.canTryFounding() || game.task() != null;
+    }
+
+    /** Con quien puede unirse la unidad seleccionada. Primero, aquello para lo que ya no falta nada. */
+    @Nullable
+    private static Fusion fusion(ClientGame game) {
+        return game.fusions().stream().min(Comparator.comparing(fusion -> fusion.missing() != null)).orElse(null);
+    }
+
+    private static void propose(ClientGame game) {
+        Fusion fusion = fusion(game);
+        if (fusion != null) {
+            game.propose(fusion.partner().tile());
+        }
     }
 
     private void toggleAuto() {
@@ -524,10 +544,15 @@ public class BoardScreen extends Screen {
         Component cost = Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"
                 : strike.taken() == 0 ? "civicraft.strike.unharmed" : "civicraft.strike.takes",
                 strike.taken(), game.selected().health());
-        int w = Math.max(font.width(title), Math.max(font.width(outcome), font.width(cost))) + 16;
+        int siege = strike.captured() && city == null ? 0 : game.state().siege(game.selected(), strike.target(), game.board().map());
+        Component ring = Component.translatable("civicraft.strike.siege", siege);
+        int w = Math.max(Math.max(font.width(title), siege > 0 ? font.width(ring) : 0), Math.max(font.width(outcome), font.width(cost))) + 16;
         int x = width - MARGIN - w;
         int y = MARGIN + 45;
-        Ui.panel(g, x, y, w, 43);
+        Ui.panel(g, x, y, w, siege > 0 ? 54 : 43);
+        if (siege > 0) {
+            g.drawString(font, ring, x + 8, y + 40, Ui.GOLD, true);
+        }
         g.drawString(font, title, x + 8, y + 7, Ui.GOLD, true);
         g.drawString(font, outcome, x + 8, y + 18, GREEN, true);
         g.drawString(font, cost, x + 8, y + 29, strike.taken() == 0 ? Ui.PARCHMENT : RED, true);
@@ -733,6 +758,14 @@ public class BoardScreen extends Screen {
         Unit unit = raided || game.selected() == null ? null : game.shown(game.selected());
         action.visible = !raided && canAct(game);
         explore.visible = !raided && game.canExplore();
+        Fusion fusion = raided ? null : fusion(game);
+        merge.visible = fusion != null;
+        if (merge.visible) {
+            merge.setY(panelY(46) - 46 - (action.visible ? 22 : 0) - (explore.visible ? 22 : 0));
+            merge.active = fusion.missing() == null;
+            merge.setMessage(Ui.fit(fusion.missing() == null ? Component.translatable("civicraft.fusion.join", ClientGame.unitName(fusion.result()))
+                    : Component.translatable("civicraft.problem.missing_technology", ClientGame.technologyName(fusion.missing())), PANEL_WIDTH - 8));
+        }
         if (explore.visible) {
             boolean exploring = unit.order() == Order.EXPLORE;
             explore.setY(panelY(46) - (action.visible ? 68 : 46));
@@ -750,10 +783,9 @@ public class BoardScreen extends Screen {
         g.fill(x + 5, y + 5, x + 37, y + 41, Ui.INK_LIGHT);
         Ui.frame(g, x + 5, y + 5, 32, 36, 0xFF000000 | GameSetup.playerColor(unit.owner()));
         g.enableScissor(x + 6, y + 6, x + 36, y + 40);
-        Diorama.portrait(g, unit.type(), unit.cargo() == null ? null : unit.cargo().type(), game.faction(unit.owner()),
-                unit.owner(), x + 6, y + 6, Util.getMillis() % 3_600_000L / 1000F);
+        Diorama.portrait(g, unit, game.faction(unit.owner()), x + 6, y + 6, 1, Util.getMillis() % 3_600_000L / 1000F);
         g.disableScissor();
-        Component name = Component.translatable("civicraft.unit." + unit.type().id());
+        Component name = ClientGame.unitName(unit);
         Ui.scaled(g, name, x + 42, y + 8, Math.min(1, (w - 48F) / font.width(name)), Ui.GOLD);
         Ui.paragraph(g, unit.owner() == game.viewer()
                 ? Component.translatable(switch (unit.order()) {
@@ -813,7 +845,7 @@ public class BoardScreen extends Screen {
         if (unit == null) {
             return height;
         }
-        int rows = (canAct(game) ? 1 : 0) + (game.canExplore() ? 1 : 0);
+        int rows = (canAct(game) ? 1 : 0) + (game.canExplore() ? 1 : 0) + (fusion(game) != null ? 1 : 0);
         return panelY(46) - (unit.owner() == game.viewer() ? 22 : 0) - (rows == 0 ? 0 : 2 + rows * 22);
     }
 
@@ -971,6 +1003,7 @@ public class BoardScreen extends Screen {
             case GLFW.GLFW_KEY_P -> game.openPlayers();
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
             case GLFW.GLFW_KEY_B -> act(game);
+            case GLFW.GLFW_KEY_U -> propose(game);
             case GLFW.GLFW_KEY_R -> game.toggleResources();
             case GLFW.GLFW_KEY_C -> {
                 if (game.selected() != null) {

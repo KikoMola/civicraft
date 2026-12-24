@@ -119,6 +119,18 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: unir para siempre una unidad a otra que tiene al lado. */
+    public record Merge(int unit, int partner) implements CustomPacketPayload {
+        public static final Type<Merge> TYPE = new Type<>(CiviCraft.id("merge"));
+        public static final StreamCodec<ByteBuf, Merge> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Merge::unit, ByteBufCodecs.VAR_INT, Merge::partner, Merge::new);
+
+        @Override
+        public Type<Merge> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: que una unidad descanse, duerma o despierte. */
     public record OrderUnit(int unit, Order order) implements CustomPacketPayload {
         public static final Type<OrderUnit> TYPE = new Type<>(CiviCraft.id("order_unit"));

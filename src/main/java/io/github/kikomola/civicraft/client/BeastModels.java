@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.client;
 
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -27,8 +28,10 @@ final class BeastModels {
     private static final String[] CATS = {"calico", "red", "siamese"};
     private static final float GOAT_SIZE = 1.3F;
     private static final float BEAR_SIZE = 1.15F;
+    static final float BEAR_BACK = 1.33F * BEAR_SIZE;
     private static final float SNIFFER_SIZE = 0.85F;
     private static final float HORSE_SIZE = 1.05F;
+    static final float HORSE_BACK = 1.33F * HORSE_SIZE;
     private static final float COW_SIZE = 0.8F;
     private static final float LLAMA_SIZE = 1.1F;
     private static final float ARMADILLO_SIZE = 2;
@@ -129,6 +132,11 @@ final class BeastModels {
     }
 
     static void polarBear(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
+        polarBear(pose, buffers, stance, still -> rider(pose, buffers, faction, still, BEAR_BACK, -0.05F, 0.8F));
+    }
+
+    /** @param rider dibuja a quien va encima, con la postura del oso mirando al frente */
+    static void polarBear(PoseStack pose, MultiBufferSource buffers, Stance stance, Consumer<Stance> rider) {
         polarBear.getAllParts().forEach(ModelPart::resetPose);
         idleHead(polarBear.getChild("head"), stance);
         trot(polarBear, stance);
@@ -146,7 +154,7 @@ final class BeastModels {
         UnitModels.layer(pose, buffers, polarBear, "bear/polarbear");
         pose.popPose();
         blanket(pose, buffers, still, 1.38F * BEAR_SIZE, -0.05F, 0.98F * BEAR_SIZE, 0.6F * BEAR_SIZE);
-        rider(pose, buffers, faction, still, 1.33F * BEAR_SIZE, -0.05F, 0.8F);
+        rider.accept(still);
         pose.popPose();
     }
 
@@ -169,6 +177,12 @@ final class BeastModels {
     }
 
     static void horseRider(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
+        horse(pose, buffers, stance, "horse/horse_brown", false);
+        rider(pose, buffers, faction, stance, HORSE_BACK, -0.05F, 0.8F);
+    }
+
+    /** @param armored si lleva barda de hierro */
+    static void horse(PoseStack pose, MultiBufferSource buffers, Stance stance, String coat, boolean armored) {
         horse.getAllParts().forEach(ModelPart::resetPose);
         float time = stance.time();
         ModelPart neck = horse.getChild("head_parts");
@@ -177,10 +191,13 @@ final class BeastModels {
         horse.getChild("body").getChild("tail").zRot = 0.15F * Mth.sin(time * 1.9F);
         trot(horse, time, stance.walk());
         UnitModels.beginModel(pose, stance.yaw(), HORSE_SIZE);
-        UnitModels.layer(pose, buffers, horse, "horse/horse_brown");
+        UnitModels.layer(pose, buffers, horse, coat);
+        if (armored) {
+            pose.scale(1.03F, 1.03F, 1.03F);
+            UnitModels.layer(pose, buffers, horse, "horse/armor/horse_armor_iron");
+        }
         pose.popPose();
         blanket(pose, buffers, stance, 1.31F * HORSE_SIZE, -0.05F, 0.7F * HORSE_SIZE, 0.75F * HORSE_SIZE);
-        rider(pose, buffers, faction, stance, 1.33F * HORSE_SIZE, -0.05F, 0.8F);
     }
 
     /** Tres vacas que van a lo suyo hasta que se arrancan. */
@@ -268,23 +285,26 @@ final class BeastModels {
     }
 
     static void wolves(PoseStack pose, MultiBufferSource buffers, Stance stance) {
-        pack(pose, stance, 0.75F, (one, i) -> {
-            wolf.getAllParts().forEach(ModelPart::resetPose);
-            idleHead(wolf.getChild("head"), one);
-            wolf.getChild("head").xRot -= 0.5F * one.swing();
-            trot(wolf, one.time() * 1.3F, one.walk());
-            boolean angry = one.strike() > 0;
-            wolf.getChild("tail").xRot = angry ? 1.54F : 0.9F;
-            wolf.getChild("tail").yRot = angry ? 0 : 0.4F * Mth.sin(one.time() * 8) * Math.max(0, Mth.sin(one.time() * 0.9F));
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(one.yaw()));
-            pose.translate(0, 0.25F * one.swing(), 0.4F * one.swing());
-            UnitModels.beginModel(pose, 0, WOLF_SIZE);
-            UnitModels.layer(pose, buffers, wolf, "wolf/" + WOLVES[i] + (angry ? "_angry" : "_tame"));
-            UnitModels.tinted(pose, buffers, wolf, "wolf/wolf_collar", one.player());
-            pose.popPose();
-            pose.popPose();
-        });
+        pack(pose, stance, 0.75F, (one, i) -> wolf(pose, buffers, one, i));
+    }
+
+    /** @param coat cual de los tres pelajes */
+    static void wolf(PoseStack pose, MultiBufferSource buffers, Stance stance, int coat) {
+        wolf.getAllParts().forEach(ModelPart::resetPose);
+        idleHead(wolf.getChild("head"), stance);
+        wolf.getChild("head").xRot -= 0.5F * stance.swing();
+        trot(wolf, stance.time() * 1.3F, stance.walk());
+        boolean angry = stance.strike() > 0;
+        wolf.getChild("tail").xRot = angry ? 1.54F : 0.9F;
+        wolf.getChild("tail").yRot = angry ? 0 : 0.4F * Mth.sin(stance.time() * 8) * Math.max(0, Mth.sin(stance.time() * 0.9F));
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));
+        pose.translate(0, 0.25F * stance.swing(), 0.4F * stance.swing());
+        UnitModels.beginModel(pose, 0, WOLF_SIZE);
+        UnitModels.layer(pose, buffers, wolf, "wolf/" + WOLVES[coat] + (angry ? "_angry" : "_tame"));
+        UnitModels.tinted(pose, buffers, wolf, "wolf/wolf_collar", stance.player());
+        pose.popPose();
+        pose.popPose();
     }
 
     static void panda(PoseStack pose, MultiBufferSource buffers, Stance stance) {

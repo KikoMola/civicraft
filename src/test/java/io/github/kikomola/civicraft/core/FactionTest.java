@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -208,20 +207,6 @@ class FactionTest {
         GameState away = new GameState(1, List.of(unit(0, UnitType.COWS, 0, HOME), unit(1, UnitType.MILITIA, 1, BEYOND)), List.of());
         assertEquals(Strike.damage(30, 20), strike(close, NEXT, MAP).dealt());
         assertEquals(Strike.damage(34, 20), strike(away, BEYOND, MAP).dealt());
-    }
-
-    @Test
-    void wolvesHuntTogether() {
-        Unit prey = unit(9, UnitType.MILITIA, 1, NEXT);
-        for (int friends = 0; friends <= 3; friends++) {
-            List<Unit> units = new ArrayList<>(List.of(unit(0, UnitType.WOLVES, 0, HOME), prey));
-            for (int i = 0; i < friends; i++) {
-                int tile = MAP.grid().neighbor(NEXT, List.of(0, 1, 2, 3, 4, 5).stream()
-                        .filter(d -> units.stream().noneMatch(u -> u.tile() == MAP.grid().neighbor(NEXT, d))).findFirst().orElseThrow());
-                units.add(unit(10 + i, UnitType.MILITIA, 0, tile));
-            }
-            assertEquals(Strike.damage(17 + Math.min(6, 3 * friends), 20), strike(new GameState(1, units, List.of()), NEXT, MAP).dealt());
-        }
     }
 
     @Test

@@ -44,6 +44,7 @@ public class CiviCraft {
         registrar.playToServer(Payloads.Attack.TYPE, Payloads.Attack.CODEC, GameEvents::handleAttack);
         registrar.playToServer(Payloads.FoundCity.TYPE, Payloads.FoundCity.CODEC, GameEvents::handleFoundCity);
         registrar.playToServer(Payloads.Work.TYPE, Payloads.Work.CODEC, GameEvents::handleWork);
+        registrar.playToServer(Payloads.Merge.TYPE, Payloads.Merge.CODEC, GameEvents::handleMerge);
         registrar.playToServer(Payloads.OrderUnit.TYPE, Payloads.OrderUnit.CODEC, GameEvents::handleOrder);
         registrar.playToServer(Payloads.Enqueue.TYPE, Payloads.Enqueue.CODEC, GameEvents::handleEnqueue);
         registrar.playToServer(Payloads.EditQueue.TYPE, Payloads.EditQueue.CODEC, GameEvents::handleEditQueue);

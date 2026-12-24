@@ -252,6 +252,12 @@ public final class BoardGame extends SavedData {
         return player != Table.OBSERVER && replace(state().work(unitId, player, board().setup(), board().map()));
     }
 
+    /** Dos unidades pasan a ser una. */
+    public boolean merge(int player, int unitId, int partnerId) {
+        begin();
+        return player != Table.OBSERVER && replace(match.merge(unitId, partnerId, player));
+    }
+
     public boolean enqueue(int player, int city, Project project, int site) {
         begin();
         return replace(state().enqueue(city, project, site, player, board().map()));

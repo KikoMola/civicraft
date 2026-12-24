@@ -138,6 +138,10 @@ public final class GameEvents {
         act(context, (game, player) -> game.work(player, message.unit()));
     }
 
+    public static void handleMerge(Payloads.Merge message, IPayloadContext context) {
+        act(context, (game, player) -> game.merge(player, message.unit(), message.partner()));
+    }
+
     public static void handleEnqueue(Payloads.Enqueue message, IPayloadContext context) {
         act(context, (game, player) -> game.enqueue(player, message.city(), message.project(), message.site()));
     }

@@ -232,6 +232,11 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return path.subList(1, path.size()).stream().anyMatch(tile -> state.isTaken(tile, player));
     }
 
+    /** Une dos unidades propias para siempre. */
+    public Match merge(int unitId, int partnerId, int player) {
+        return with(state.merge(unitId, partnerId, player, board.map()));
+    }
+
     /** Funda una ciudad. Si lo impide una que el jugador no conocia, al menos se entera de que existe. */
     public Match foundCity(int unitId, int player) {
         GameState next = state.foundCity(unitId, player, board.setup(), board.map());

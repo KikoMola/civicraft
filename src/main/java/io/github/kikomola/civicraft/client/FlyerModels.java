@@ -102,6 +102,23 @@ final class FlyerModels {
         pose.popPose();
     }
 
+    /** Guacamayo posado. */
+    static void perched(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float size) {
+        parrot.getAllParts().forEach(ModelPart::resetPose);
+        ModelPart head = parrot.getChild("head");
+        head.yRot = 0.7F * Mth.sin(time * 1.1F);
+        head.getChild("feather").xRot = -0.2214F;
+        parrot.getChild("body").xRot = 0.4937F;
+        parrot.getChild("tail").xRot = 1.015F;
+        for (String wing : new String[] {"left_wing", "right_wing"}) {
+            parrot.getChild(wing).xRot = -0.6981F;
+            parrot.getChild(wing).yRot = -Mth.PI;
+        }
+        UnitModels.beginModel(pose, yaw, size);
+        UnitModels.layer(pose, buffers, parrot, "parrot/parrot_red_blue");
+        pose.popPose();
+    }
+
     static void allay(PoseStack pose, MultiBufferSource buffers, Stance stance) {
         float time = stance.time();
         float flap = Mth.cos(time * 7) * Mth.PI * 0.15F;

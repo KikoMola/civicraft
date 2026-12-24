@@ -23,6 +23,8 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
     private static final double SCALE = 25;
     /** Lo que suma a quien se defiende cada ventaja del terreno: colina y bosque. */
     private static final int COVER = 3;
+    /** Fuerza que gana una tropa cuando son dos. */
+    public static final int HERD = 8;
 
     static int damage(int attack, int defense) {
         return Math.max(1, (int) Math.round(EVEN_DAMAGE * Math.exp((attack - defense) / SCALE)));
@@ -30,7 +32,7 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
 
     /** Fuerza de una unidad segun su estado: pierde un punto por cada diez de vida. {@link GameState#strength} cuenta ademas donde esta. */
     static int strength(Unit unit) {
-        return Math.max(1, unit.type().strength - (Unit.MAX_HEALTH - unit.health()) / 10);
+        return Math.max(1, unit.type().strength + (unit.herd() ? HERD : 0) - (Unit.MAX_HEALTH - unit.health()) / 10);
     }
 
     static int cover(Tile tile) {

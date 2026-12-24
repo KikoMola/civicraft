@@ -72,9 +72,11 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("health", Unit.MAX_HEALTH).forGetter(Unit::health),
             Codec.INT.optionalFieldOf("charges", 0).forGetter(Unit::charges),
             self.optionalFieldOf("cargo").forGetter(unit -> Optional.ofNullable(unit.cargo())),
-            Codec.INT.optionalFieldOf("poison", 0).forGetter(Unit::poison)
-    ).apply(i, (id, type, owner, tile, movesLeft, order, health, charges, cargo, poison) ->
-            new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo.orElse(null), poison))));
+            Codec.INT.optionalFieldOf("poison", 0).forGetter(Unit::poison),
+            Codec.BOOL.optionalFieldOf("herd", false).forGetter(Unit::herd),
+            Codec.BOOL.optionalFieldOf("struck", false).forGetter(Unit::struck)
+    ).apply(i, (id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, herd, struck) ->
+            new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo.orElse(null), poison, herd, struck))));
 
     private static final Codec<Project> PROJECT = enumCodec(Project.class);
 

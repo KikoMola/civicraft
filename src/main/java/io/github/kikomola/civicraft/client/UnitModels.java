@@ -58,6 +58,11 @@ public final class UnitModels {
     private static final ResourceLocation BEAM = ResourceLocation.withDefaultNamespace("textures/entity/guardian_beam.png");
     private static final Vector3f KEYFRAME = new Vector3f();
 
+    /** Altura a la que va montado quien va en camello. */
+    static final float CAMEL_BACK = 1.55F;
+    /** Tamano de cada una de las dos mitades de una manada. */
+    private static final float HERD_SIZE = 0.82F;
+
     /** Capa que se superpone a lo que se esta dibujando: el rojo de los golpes. */
     private static int overlay = OverlayTexture.NO_OVERLAY;
 
@@ -144,7 +149,7 @@ public final class UnitModels {
             case CLERIC -> armed(pose, buffers, faction, "cleric", BOOK, yaw, time, walk, 0);
             case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
             case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk, stance.swing());
-            case MILITIA -> armed(pose, buffers, faction, "weaponsmith", SWORD, yaw, time, walk, stance.swing());
+            case MILITIA -> soldier(pose, buffers, faction, stance);
             case CAT -> BeastModels.cats(pose, buffers, stance);
             case GOAT -> BeastModels.goat(pose, buffers, stance);
             case SNIFFER -> BeastModels.sniffer(pose, buffers, faction, stance);
@@ -166,8 +171,34 @@ public final class UnitModels {
             case PANDA -> BeastModels.panda(pose, buffers, stance);
             case ALLAY -> FlyerModels.allay(pose, buffers, stance);
             case DOLPHIN -> dolphin(pose, buffers, stance);
+            case DUNE_LANCER -> MountModels.duneLancer(pose, buffers, faction, stance);
+            case BEAR_GUNNER -> MountModels.bearGunner(pose, buffers, stance);
+            case CAVALRY -> MountModels.cavalry(pose, buffers, faction, stance);
+            case FALCONER -> MountModels.falconer(pose, buffers, faction, stance);
+            case TRACKER -> MountModels.tracker(pose, buffers, faction, stance);
         }
         overlay = OverlayTexture.NO_OVERLAY;
+    }
+
+    /** Una unidad o, si es una manada, dos juntas y algo mas pequenas. */
+    static void troop(PoseStack pose, MultiBufferSource buffers, UnitType type, boolean herd, Faction faction, Stance stance) {
+        if (!herd) {
+            unit(pose, buffers, type, faction, stance);
+            return;
+        }
+        float gap = switch (type) {
+            case GHAST, ELDER_GUARDIAN -> 1.4F;
+            case SNIFFER, POLAR_BEAR, PANDA, COWS, WARDEN, IRON_GOLEM, GUARDIAN -> 1;
+            default -> 0.75F;
+        };
+        for (int i = 0; i < 2; i++) {
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(stance.yaw));
+            pose.translate((1 - 2 * i) * gap, 0, (1 - 2 * i) * 0.6F * gap);
+            pose.scale(HERD_SIZE, HERD_SIZE, HERD_SIZE);
+            unit(pose, buffers, type, faction, stance.facing(0).later(1.9F * i));
+            pose.popPose();
+        }
     }
 
     /** Escala con la que una unidad cabe en un recuadro de 30 por 34 de la interfaz. */
@@ -193,6 +224,9 @@ public final class UnitModels {
             case PANDA -> 11;
             case ALLAY -> 13;
             case DOLPHIN -> 10;
+            case DUNE_LANCER, BEAR_GUNNER -> 8.5F;
+            case CAVALRY, TRACKER -> 10;
+            case FALCONER -> 13;
             default -> 14;
         };
     }
@@ -222,6 +256,14 @@ public final class UnitModels {
 
     private static void camelRider(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time,
             float walk) {
+        camel(pose, buffers, yaw, time, walk);
+        pose.pushPose();
+        pose.translate(0, CAMEL_BACK + Math.abs(Mth.sin(time * 6)) * 0.06F * walk, 0);
+        villager(pose, buffers, faction, null, yaw, time, 0);
+        pose.popPose();
+    }
+
+    static void camel(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk) {
         camel.getAllParts().forEach(ModelPart::resetPose);
         ModelPart body = camel.getChild("body");
         body.getChild("head").yRot = Mth.sin(time * 0.5F) * 0.12F;
@@ -232,11 +274,11 @@ public final class UnitModels {
         beginModel(pose, yaw, 1);
         layer(pose, buffers, camel, "camel/camel");
         pose.popPose();
+    }
 
-        pose.pushPose();
-        pose.translate(0, 1.55F + Math.abs(Mth.sin(time * 6)) * 0.06F * walk, 0);
-        villager(pose, buffers, faction, null, yaw, time, 0);
-        pose.popPose();
+    /** Un miliciano. */
+    static void soldier(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
+        armed(pose, buffers, faction, "weaponsmith", SWORD, stance.yaw, stance.time, stance.walk, stance.swing());
     }
 
     /** Aldeano con un oficio y su herramienta en la mano. */
@@ -361,7 +403,7 @@ public final class UnitModels {
         if (stance.cargo != null) {
             pose.translate(0, 0.17F * BOAT_SIZE, 0.4F * BOAT_SIZE);
             float size = switch (stance.cargo) {
-                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR, HORSE_RIDER, COWS, PANDA -> 0.55F;
+                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR, HORSE_RIDER, COWS, PANDA, DUNE_LANCER, BEAR_GUNNER, CAVALRY, TRACKER -> 0.55F;
                 default -> 0.72F;
             };
             pose.scale(size, size, size);
@@ -492,7 +534,7 @@ public final class UnitModels {
         pose.popPose();
     }
 
-    private static void golem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk,
+    static void golem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk,
             float swing) {
         snowGolem.getAllParts().forEach(ModelPart::resetPose);
         ModelPart head = snowGolem.getChild("head");

@@ -7,6 +7,9 @@
 - **Tres facciones más**: la Pradera, que crece antes y tiene abejas venenosas y estampidas de vacas; la Sabana, que
   funda sin perder habitantes y tiene guacamayos, llamas y armadillos; y la Taiga, que lucha mejor entre los árboles, con
   zorros ladrones, lobos y pandas.
+- **Uniones**: dos unidades vecinas pueden formar una montura, distinta en cada facción, o una manada, dos tropas en una
+  más fuerte.
+- **Cerco**: cada tropa propia pegada al objetivo da 3 de fuerza a quien ataca, hasta 6.
 - **Allays** que curan a las tropas de al lado y **delfines** para explorar el mar.
 - **Vacas, ovejas y gallinas**, además de cerdos, en los pastos.
 - El **gólem de hierro** es ahora la tropa más fuerte, común a todas las facciones, y llega con la redstone.

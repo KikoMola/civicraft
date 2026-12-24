@@ -54,6 +54,8 @@ public final class Bot {
     private static final double WOUND = 0.04;
     /** Cuantas casillas mas lejos se va a buscar para una guardia a quien rinde mas en casa. */
     private static final int HOMEBODY = 4;
+    /** Hasta donde va a buscar pareja un explorador que ya no tiene nada que descubrir. */
+    private static final int COURTSHIP = 12;
 
     private final int player;
     private final Faction faction;
@@ -122,6 +124,9 @@ public final class Bot {
         for (Unit scout : own(unit -> unit.type().isScout() && unit.order() == Order.NONE && unit.cargo() == null && !isWounded(unit))) {
             if (!raid(scout)) {
                 act(match.explore(scout.id(), player));
+                if (view.unit(scout.id()).order() == Order.NONE) {
+                    pair(view.unit(scout.id()));
+                }
             }
         }
         int openSites = openSites();
@@ -622,6 +627,39 @@ public final class Bot {
         return true;
     }
 
+    // --- Uniones ---
+
+    /** Quien ya no tiene nada que descubrir busca a alguien con quien formar una montura. */
+    private void pair(Unit scout) {
+        UnitType rider = Fusion.rider(scout.type());
+        if (rider == null || !view.research(player).has(Fusion.RIDING)) {
+            return;
+        }
+        List<Unit> riders = own(unit -> unit.type() == rider && !unit.herd() && grid.distance(unit.tile(), scout.tile()) <= COURTSHIP);
+        if (!riders.isEmpty()) {
+            goTo(scout, riders.stream().flatMap(unit -> ring(unit.tile(), 1, 1).stream()).collect(Collectors.toSet()));
+            Unit arrived = view.unit(scout.id());
+            join(arrived, fusion -> true);
+        }
+    }
+
+    /** Une una unidad a la primera vecina que valga. @return si ha encontrado con quien */
+    private boolean join(Unit unit, Predicate<Fusion> wanted) {
+        return view.fusions(unit, map).stream().filter(fusion -> fusion.missing() == null && wanted.test(fusion))
+                .min(Comparator.comparingInt(fusion -> fusion.partner().id()))
+                .map(fusion -> record(new Deed(match, match.merge(unit.id(), fusion.partner().id(), player)))).orElse(false);
+    }
+
+    /** Una tropa que no cabe en un asedio se une a otra, si hay al lado una con la que pegue. */
+    private void huddle(Unit unit, int city) {
+        Unit now = view.unit(unit.id());
+        int range = unit.type().range;
+        if (now != null && now.movesLeft() > 0 && grid.distance(now.tile(), city) > range && grid.distance(now.tile(), city) <= General.CAMP_FAR
+                && ring(city, range, range).stream().noneMatch(tile -> view.unitAt(tile) == null && view.canEnter(now, tile, map))) {
+            join(now, fusion -> !guards.contains(fusion.partner().id()));
+        }
+    }
+
     // --- Clerigos ---
 
     /**
@@ -831,8 +869,11 @@ public final class Bot {
             }
             if (plan == null || isWounded(now) || plan.isOverseas() && !front.isAway()) {
                 rest(now);
+            } else if (front.siege() != null && now.struck()) {
+                goTo(now, ring(plan.target().tile(), General.CAMP_NEAR, General.CAMP_FAR)); // ya ha golpeado: que ocupe otra su sitio
             } else if (front.siege() != null) {
                 close(now, plan.target().tile());
+                huddle(now, plan.target().tile());
             } else {
                 int back = now.type().isRanged() ? 1 : 0;
                 goTo(now, front.isAway() ? ring(plan.target().tile(), General.CAMP_NEAR + back, General.CAMP_FAR)

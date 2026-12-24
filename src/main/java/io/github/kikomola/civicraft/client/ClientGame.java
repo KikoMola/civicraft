@@ -18,6 +18,7 @@ import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Explorer;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.FoundingProblem;
+import io.github.kikomola.civicraft.core.Fusion;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Order;
@@ -36,6 +37,7 @@ import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.client.screen.EndScreen;
+import io.github.kikomola.civicraft.client.screen.FusionScreen;
 import io.github.kikomola.civicraft.client.screen.PlayersScreen;
 import io.github.kikomola.civicraft.client.screen.ResearchScreen;
 import io.github.kikomola.civicraft.client.screen.VictoryScreen;
@@ -401,6 +403,13 @@ public final class ClientGame {
                     advance = false;
                 }
             }
+            Unit before = previous.unit(unit.id());
+            if (before != null && (before.herd() != unit.herd() || before.type() != unit.type())) {
+                BattleEffects.union(this, unit.tile());
+                if (unit.owner() == viewer) {
+                    notify(Component.translatable("civicraft.notice.union", unitName(unit)));
+                }
+            }
             if (created && unit.owner() == viewer) {
                 notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
             }
@@ -740,7 +749,8 @@ public final class ClientGame {
     }
 
     public static Component unitName(Unit unit) {
-        return Component.translatable("civicraft.unit." + unit.type().id());
+        Component name = Component.translatable("civicraft.unit." + unit.type().id());
+        return unit.herd() ? Component.translatable("civicraft.unit.herd", name) : name;
     }
 
     // --- Ritmo del turno ---
@@ -908,10 +918,17 @@ public final class ClientGame {
     /** Lo que hace una unidad: lo mismo que se lee al encargarla. */
     public Component unitDescription(Unit unit) {
         Faction faction = faction(unit.owner());
-        return Arrays.stream(Project.values()).filter(project -> project.unit(faction) == unit.type()).findFirst()
-                .map(project -> projectDescription(project, faction)).map(text -> unit.poison() == 0 ? text : Component.empty().append(text)
-                        .append("\n").append(Component.translatable("civicraft.unit.poisoned", Unit.POISON_DAMAGE, unit.poison())
-                                .withStyle(ChatFormatting.GREEN))).orElseThrow();
+        MutableComponent text = Component.empty().append(Arrays.stream(Project.values()).filter(project -> project.unit(faction) == unit.type())
+                .findFirst().map(project -> projectDescription(project, faction))
+                .orElseGet(() -> Component.translatable("civicraft.unit." + unit.type().id() + ".desc")));
+        if (unit.herd()) {
+            text.append("\n").append(Component.translatable("civicraft.unit.herd.desc", Strike.HERD).withStyle(ChatFormatting.GOLD));
+        }
+        if (unit.poison() > 0) {
+            text.append("\n").append(Component.translatable("civicraft.unit.poisoned", Unit.POISON_DAMAGE, unit.poison())
+                    .withStyle(ChatFormatting.GREEN));
+        }
+        return text;
     }
 
     /** Las tropas propias de una faccion se describen por lo que son; lo demas, por lo que hace. */
@@ -1172,6 +1189,25 @@ public final class ClientGame {
         }
     }
 
+    /** Con quien puede unirse la unidad propia seleccionada, aunque aun no sepa como. */
+    public List<Fusion> fusions() {
+        Unit unit = selected();
+        return unit == null || unit.owner() != viewer ? List.of() : state.fusions(unit, board.map());
+    }
+
+    /** Ensena en que se convertirian la unidad seleccionada y la que hay en una casilla. @return si pueden unirse */
+    public boolean propose(int tile) {
+        Fusion fusion = fusions().stream().filter(option -> option.missing() == null && option.partner().tile() == tile).findFirst().orElse(null);
+        if (fusion != null) {
+            Minecraft.getInstance().setScreen(new FusionScreen(selected, fusion.partner().id()));
+        }
+        return fusion != null;
+    }
+
+    public void merge(int unit, int partner) {
+        PacketDistributor.sendToServer(new Payloads.Merge(unit, partner));
+    }
+
     /** Casillas en las que tiene trabajo el constructor o el clerigo seleccionado, o el constructor que vaya en la barca. */
     public List<Integer> worksites() {
         Unit unit = selected();
@@ -1225,6 +1261,8 @@ public final class ClientGame {
             PacketDistributor.sendToServer(new Payloads.Attack(selected, tile));
         } else if (reachable().containsKey(tile) || landings().contains(tile)) {
             PacketDistributor.sendToServer(new Payloads.MoveUnit(selected, tile));
+        } else {
+            propose(tile);
         }
     }
 
