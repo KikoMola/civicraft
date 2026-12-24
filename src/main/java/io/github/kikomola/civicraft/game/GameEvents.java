@@ -143,6 +143,14 @@ public final class GameEvents {
         }
     }
 
+    public static void handleStudy(Payloads.Study message, IPayloadContext context) {
+        Player player = context.player();
+        BoardGame game = BoardGame.get(player.getServer());
+        if (game != null) {
+            update(game, player.getServer(), () -> game.study(game.playerOf(player.getUUID()), message.technology(), message.append()));
+        }
+    }
+
     public static void handleEndTurn(Payloads.EndTurn message, IPayloadContext context) {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());

@@ -4,6 +4,8 @@ import java.util.Locale;
 
 /** Motivo por el que una ciudad no puede empezar un proyecto. */
 public enum ProjectProblem {
+    /** El jugador aun no sabe hacerlo. */
+    MISSING_TECHNOLOGY,
     /** Falta el proyecto del que depende. */
     MISSING_REQUIREMENT,
     /** El jugador no explota el recurso que pide. */

@@ -49,9 +49,13 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities) {
         return city.territory().stream().anyMatch(seen::get);
     }
 
-    /** El estado tal y como lo conoce el jugador: sin las unidades que no ve y con las ciudades que recuerda. */
-    GameState view(GameState state) {
+    /** El estado tal y como lo conoce el jugador: sin las unidades que no ve ni lo que saben los demas, y con las ciudades que recuerda. */
+    GameState view(int player, GameState state) {
+        List<Research> own = new ArrayList<>();
+        for (int i = 0; i <= player; i++) {
+            own.add(i == player ? state.research(player) : Research.NONE);
+        }
         return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile())).toList(),
-                cities, state.nextUnit(), new Fog(explored, visible));
+                cities, state.nextUnit(), own, new Fog(explored, visible));
     }
 }

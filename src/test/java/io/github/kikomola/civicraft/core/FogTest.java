@@ -54,7 +54,7 @@ class FogTest {
     }
 
     private static BitSet look(Map<Integer, Tile> columns, UnitType type) {
-        return Sight.from(at(4), type, new GameState(1, List.of(), List.of()), map(columns));
+        return Sight.from(at(4), unit(0, type, 0, at(4)), new GameState(1, List.of(), List.of()), map(columns));
     }
 
     @Test
@@ -66,7 +66,7 @@ class FogTest {
     @Test
     void sightWrapsAroundTheMap() {
         BoardMap map = map(Map.of());
-        BitSet seen = Sight.from(at(0), UnitType.MILITIA, new GameState(1, List.of(), List.of()), map);
+        BitSet seen = Sight.from(at(0), unit(0, UnitType.MILITIA, 0, at(0)), new GameState(1, List.of(), List.of()), map);
         assertTrue(seen.get(at(23)));
         assertTrue(seen.get(at(22)));
         assertFalse(seen.get(at(21)));
@@ -123,7 +123,7 @@ class FogTest {
         Match after = before.move(0, at(7), 0);
         BitSet along = new BitSet();
         for (int col = 4; col <= 7; col++) {
-            along.or(Sight.from(at(col), UnitType.CAMEL_SCOUT, after.state(), after.board().map()));
+            along.or(Sight.from(at(col), unit(0, UnitType.CAMEL_SCOUT, 0, at(col)), after.state(), after.board().map()));
         }
         assertEquals(along, after.view(0).fog().explored());
     }

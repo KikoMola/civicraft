@@ -2,6 +2,7 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
@@ -11,10 +12,11 @@ import java.util.stream.Collectors;
 /**
  * Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo.
  *
+ * @param research lo que sabe cada jugador. A quien no aparezca se le supone sin tecnologias
  * @param fog lo que alcanza a ver quien mira este estado. El estado real no tiene niebla; las reglas solo se
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
-public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, Fog fog) {
+public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -25,30 +27,32 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public GameState {
         units = List.copyOf(units);
         cities = List.copyOf(cities);
+        research = List.copyOf(research);
         // Los identificadores no se reutilizan: asi nadie confunde una unidad nueva con una desaparecida.
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
     }
 
-    public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit) {
-        this(turn, units, cities, nextUnit, Fog.CLEAR);
+    public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research) {
+        this(turn, units, cities, nextUnit, research, Fog.CLEAR);
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities) {
-        this(turn, units, cities, 0);
+        this(turn, units, cities, 0, List.of());
     }
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, fog);
+        return new GameState(turn, units, cities, nextUnit, research, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit);
+        return new GameState(turn, newUnits, cities, nextUnit, research);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
-        return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit);
+        return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
+                research);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -121,12 +125,20 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Comida que daria una casilla tal y como esta ahora a una ciudad de esa faccion. */
     public int food(int index, BoardMap map, Faction faction) {
         Improvement improvement = improvementAt(index);
-        return faction.food(tile(index, map)) + (improvement == null ? 0 : improvement.food());
+        Tile tile = tile(index, map);
+        return faction.food(tile) + (improvement == null ? 0 : improvement.food()) + landlord(index).food(tile, improvement);
     }
 
     public int production(int index, BoardMap map) {
         Improvement improvement = improvementAt(index);
-        return tile(index, map).production() + (improvement == null ? 0 : improvement.production());
+        return tile(index, map).production() + (improvement == null ? 0 : improvement.production())
+                + landlord(index).production(improvement);
+    }
+
+    /** Lo que sabe el dueno de una casilla, que es quien le saca partido. */
+    private Research landlord(int tile) {
+        City city = territoryOf(tile);
+        return city == null ? Research.NONE : research(city.owner());
     }
 
     /** Si una unidad de ese jugador no puede entrar en la casilla por quien la ocupa. */
@@ -258,7 +270,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -266,13 +278,18 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u))).toList(), cities, nextUnit);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u))).toList(), cities, nextUnit, research);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             next = next.withCity(next.fed(city, setup, map).repaired());
             next = next.produce(next.cityAt(city.tile()), setup.players().get(city.owner()), map);
         }
-        return next;
+        // Al final: lo que se aprende este turno se nota a partir del siguiente.
+        List<Research> learned = new ArrayList<>();
+        for (int player = 0; player < setup.players().size(); player++) {
+            learned.add(research(player).advanced(science(player)));
+        }
+        return next.withResearch(learned);
     }
 
     /** Vida que recupera al pasar turno: solo si ha descansado, y mas cuanto mejor este a cubierto. */
@@ -282,7 +299,73 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         City land = territoryOf(unit.tile());
         boolean home = land != null && land.owner() == unit.owner();
-        return !home ? 10 : land.tile() == unit.tile() ? 20 : 15;
+        return (!home ? 10 : land.tile() == unit.tile() ? 20 : 15) + research(unit.owner()).healing();
+    }
+
+    // --- Investigacion ---
+
+    /** Lo que sabe un jugador. */
+    public Research research(int player) {
+        return player >= 0 && player < research.size() ? research.get(player) : Research.NONE;
+    }
+
+    private GameState withResearch(List<Research> newResearch) {
+        return new GameState(turn, units, cities, nextUnit, newResearch);
+    }
+
+    /** Ciencia que reune un jugador por turno. */
+    public int science(int player) {
+        return cities.stream().filter(c -> c.owner() == player).mapToInt(City::science).sum();
+    }
+
+    /** Si un jugador reune ciencia y no ha decidido en que emplearla. */
+    public boolean needsResearch(int player) {
+        return science(player) > 0 && research(player).isIdle();
+    }
+
+    /**
+     * Planea investigar una tecnologia y lo que haga falta para llegar a ella, o devuelve este mismo estado si no
+     * cambia nada.
+     *
+     * @param append dejarla para despues de lo ya planeado
+     */
+    public GameState study(Technology technology, boolean append, int player) {
+        Research before = research(player);
+        Research after = before.planning(technology, append);
+        if (player < 0 || after == before) {
+            return this;
+        }
+        List<Research> all = new ArrayList<>();
+        for (int i = 0; i < Math.max(research.size(), player + 1); i++) {
+            all.add(i == player ? after : research(i));
+        }
+        return withResearch(all);
+    }
+
+    /** Para partidas anteriores a las tecnologias: cada jugador conoce las que hacen falta para tener lo que ya tiene. */
+    public GameState inheritingResearch(GameSetup setup) {
+        List<Research> inherited = new ArrayList<>();
+        for (int player = 0; player < setup.players().size(); player++) {
+            Set<Project> projects = new HashSet<>();
+            Set<Improvement.Kind> kinds = new HashSet<>();
+            for (City city : cities) {
+                if (city.owner() == player) {
+                    projects.addAll(city.industry().built().keySet());
+                    projects.addAll(city.industry().shelved().keySet());
+                    city.industry().queue().forEach(job -> projects.add(job.project()));
+                    city.improvements().forEach(improvement -> kinds.add(improvement.kind()));
+                }
+            }
+            for (Unit unit : units) {
+                for (Project project : Project.values()) {
+                    if (unit.owner() == player && project.unit(setup.players().get(player)) == unit.type()) {
+                        projects.add(project);
+                    }
+                }
+            }
+            inherited.add(Research.knowing(Research.behind(projects, kinds)));
+        }
+        return withResearch(inherited);
     }
 
     // --- Combate ---
@@ -403,7 +486,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return there.pillaged() ? new Task(Task.Action.REPAIR, there.kind(), tired)
                     : new Task(Task.Action.BUILD, there.kind(), Task.Problem.ALREADY_THERE);
         }
-        return new Task(Task.Action.BUILD, kind, isImprovable(unit.tile(), land, map, faction) ? tired : Task.Problem.UNSUITABLE);
+        return new Task(Task.Action.BUILD, kind, !isImprovable(unit.tile(), land, map, faction) ? Task.Problem.UNSUITABLE
+                : !research(unit.owner()).allows(kind) ? Task.Problem.MISSING_TECHNOLOGY : tired);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -416,7 +500,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (City city : cities) {
             for (int tile : city.owner() == player ? city.territory() : List.<Integer>of()) {
                 Improvement there = city.improvementAt(tile);
-                if (there == null ? isImprovable(tile, city, map, faction) : there.pillaged()) {
+                if (there == null ? isImprovable(tile, city, map, faction)
+                        && research(player).allows(Improvement.fitting(map.tile(tile), faction)) : there.pillaged()) {
                     sites.add(tile);
                 }
             }
@@ -469,6 +554,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Que impide a una ciudad encargar un proyecto, o {@code null} si puede. */
     public ProjectProblem problem(City city, Project project, BoardMap map) {
+        if (!research(city.owner()).allows(project)) {
+            return ProjectProblem.MISSING_TECHNOLOGY;
+        }
         ProjectProblem problem = city.problem(project);
         boolean lacking = lacksResource(project, city.owner(), map);
         return (problem == null || problem == ProjectProblem.QUEUE_FULL) && lacking ? ProjectProblem.MISSING_RESOURCE : problem;
@@ -522,7 +610,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (city.industry().queue().isEmpty()) {
             return this;
         }
-        int points = city.production(map, faction);
+        int points = city.production(map, faction, research(city.owner()));
         Industry.Job job = city.industry().queue().getFirst();
         int leftover = points - job.remaining();
         List<Industry.Job> queue = new ArrayList<>(city.industry().queue());
@@ -573,7 +661,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** La ciudad tras comer un turno. Al crecer suma un habitante y una casilla. */
     private City fed(City city, GameSetup setup, BoardMap map) {
         Faction faction = setup.players().get(city.owner());
-        int food = city.food() + city.surplus(map, faction);
+        int food = city.food() + city.surplus(map, faction, research(city.owner()));
         if (food < city.foodToGrow()) {
             return city.grown(city.population(), food, city.territory());
         }

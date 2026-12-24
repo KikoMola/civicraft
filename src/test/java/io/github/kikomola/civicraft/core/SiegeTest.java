@@ -41,7 +41,8 @@ class SiegeTest {
     private static GameState siege(UnitType type, int walls) {
         City city = new City(1, 0, NEXT, 4, 0, List.of(NEXT), new Industry(List.of(),
                 walls > 0 ? Map.of(Project.WALLS, NEXT) : Map.of(), Map.of()), 1, City.MAX_HEALTH, walls);
-        return new GameState(1, List.of(unit(0, type, 0, HOME)), List.of(city));
+        return new GameState(1, List.of(unit(0, type, 0, HOME)), List.of(city), 0,
+                List.of(Research.NONE, Research.knowing(List.of(Technology.MASONRY))));
     }
 
     private static Strike strike(GameState state) {

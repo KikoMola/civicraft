@@ -41,7 +41,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge) {
 
     /** El estado tal y como lo conoce un jugador. */
     public GameState view(int player) {
-        return knowledge.get(player).view(state);
+        return knowledge.get(player).view(player, state);
     }
 
     /** Mueve la unidad casilla a casilla. Si topa con algo que su dueno no veia, se queda delante. */

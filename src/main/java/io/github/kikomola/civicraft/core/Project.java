@@ -19,6 +19,7 @@ public enum Project {
     /** Rodean la casilla de la ciudad. Si caen, hay que levantarlas de nuevo. */
     WALLS(Kind.BUILDING, 30, null),
     GRANARY(Kind.BUILDING, 18, null),
+    LIBRARY(Kind.BUILDING, 20, null),
     WORKSHOP(Kind.BUILDING, 24, null);
 
     public enum Kind {
