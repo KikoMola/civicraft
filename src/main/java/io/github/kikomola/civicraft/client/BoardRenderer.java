@@ -7,6 +7,7 @@ import java.util.Map;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
@@ -72,15 +73,35 @@ final class BoardRenderer {
         PoseStack pose = new PoseStack();
         double reach = game.camera().distance() * 1.6;
         float now = Util.getMillis() % 3_600_000L / 1000F;
-        for (Unit unit : game.state().units()) {
-            Vec3 at = position(game, unit);
-            float yaw = heading(game, unit);
-            float walk = game.segment(unit).t() > 0 ? 1 : 0;
+        for (Battle.Actor actor : game.actors()) {
+            Unit unit = actor.unit();
+            Vec3 at = position(game, actor);
+            UnitModels.Stance stance = new UnitModels.Stance(heading(game, actor), now + unit.id() * 1.7F,
+                    actor.walking() ? 1 : 0, actor.strike(), actor.hurt());
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {
                 pose.pushPose();
                 pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
                 pose.scale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
-                UnitModels.unit(pose, buffers, unit.type(), game.faction(unit.owner()), yaw, now + unit.id() * 1.7F, walk);
+                if (actor.fall() > 0) {
+                    // Cae de lado, como cualquier criatura del juego, y se encoge al desaparecer.
+                    pose.mulPose(Axis.ZP.rotationDegrees(90 * Math.min(1, actor.fall() * 2)));
+                    float size = Math.min(1, 2 - actor.fall() * 2);
+                    pose.scale(size, size, size);
+                }
+                UnitModels.unit(pose, buffers, unit.type(), game.faction(unit.owner()), stance);
+                pose.popPose();
+            });
+        }
+        Battle battle = game.battle();
+        if (battle != null && battle.projectile() >= 0) {
+            double t = battle.projectile();
+            Vec3 at = position(game, new Battle.Actor(battle.attacker, battle.strike.from(), battle.strike.target(), t,
+                    false, 0, false, 0)).add(0, 5 + 6 * t * (1 - t), 0);
+            forEachCopy(game.board(), at.x, eye.x, reach, x -> {
+                pose.pushPose();
+                pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
+                pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
+                UnitModels.projectile(pose, buffers, battle.attacker.type());
                 pose.popPose();
             });
         }
@@ -99,8 +120,7 @@ final class BoardRenderer {
         }
     }
 
-    private static Vec3 position(ClientGame game, Unit unit) {
-        ClientGame.Segment segment = game.segment(unit);
+    private static Vec3 position(ClientGame game, Battle.Actor segment) {
         Board board = game.board();
         Vec3 from = tileCenter(board, segment.from());
         Vec3 to = tileCenter(board, segment.to());
@@ -109,8 +129,7 @@ final class BoardRenderer {
         return new Vec3(x, game.surface().at(x, z), z);
     }
 
-    private static float heading(ClientGame game, Unit unit) {
-        ClientGame.Segment segment = game.segment(unit);
+    private static float heading(ClientGame game, Battle.Actor segment) {
         if (segment.from() == segment.to()) {
             return 25; // en reposo, de cara a la camara
         }
@@ -120,7 +139,7 @@ final class BoardRenderer {
         return (float) Math.toDegrees(Math.atan2(dx, to.z - from.z));
     }
 
-    private static Vec3 tileCenter(Board board, int tile) {
+    static Vec3 tileCenter(Board board, int tile) {
         int col = board.grid().col(tile);
         int row = board.grid().row(tile);
         return new Vec3(HexGrid.centerX(col, row), 0, HexGrid.centerZ(row));
@@ -141,7 +160,7 @@ final class BoardRenderer {
         int firstRow = Math.max(0, Mth.floor((game.camera().z() - reach) / HexGrid.ROW_SPACING));
         int lastRow = Math.min(grid.rows() - 1, Mth.floor((game.camera().z() + reach) / HexGrid.ROW_SPACING));
         Map<Integer, City> owners = new HashMap<>();
-        for (City city : game.state().cities()) {
+        for (City city : game.shownCities()) {
             city.territory().forEach(tile -> owners.put(tile, city));
         }
         City inspected = game.selectedCity();
@@ -149,6 +168,7 @@ final class BoardRenderer {
                 : inspected.worked(game.board().map(), game.faction(inspected.owner()));
         List<Integer> sites = game.placementSites();
         var reachable = game.reachable();
+        var strikes = game.strikes().keySet();
         Unit selected = game.selected();
         for (int row = firstRow; row <= lastRow; row++) {
             for (int col = firstCol; col <= lastCol; col++) {
@@ -171,13 +191,17 @@ final class BoardRenderer {
                 if (reachable.containsKey(tile)) {
                     ribbon.hexagon(col, row, 0.86, 0.95, 6, 0xC05CE0C8);
                 }
+                if (strikes.contains(tile)) {
+                    ribbon.hexagon(col, row, 0.80, 0.95, 6, tile == game.hovered() ? 0xFFFF5040 : 0xC0E03A30);
+                }
                 if (tile == game.hovered()) {
                     ribbon.hexagon(col, row, 0.93, 1.0, 6, 0xE0FFFFFF);
                 }
             }
         }
-        for (Unit unit : game.state().units()) {
-            Vec3 at = position(game, unit);
+        for (Battle.Actor actor : game.actors()) {
+            Unit unit = actor.unit();
+            Vec3 at = position(game, actor);
             int color = GameSetup.playerColor(unit.owner());
             boolean active = selected != null && selected.id() == unit.id();
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {

@@ -14,6 +14,7 @@ import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -27,7 +28,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Partida que esta viendo este cliente. */
 public final class ClientGame {
-    private static final double SECONDS_PER_TILE = 0.35;
     /** Pausa antes de pasar turno solo: deja ver que ha ocurrido y arrepentirse. */
     private static final long AUTO_TURN_MILLIS = 1200;
     private static final long NOTICE_MILLIS = 4000;
@@ -40,7 +40,7 @@ public final class ClientGame {
     /** Unidad en marcha: casillas por las que pasa y momento en que empezo. */
     private record Walk(List<Integer> path, long start) {
         double progress() {
-            return (Util.getMillis() - start) / 1000.0 / SECONDS_PER_TILE;
+            return (Util.getMillis() - start) / (double) Battle.MILLIS_PER_TILE;
         }
 
         boolean finished() {
@@ -48,8 +48,12 @@ public final class ClientGame {
         }
     }
 
-    /** Aviso breve para el jugador. */
+    /** Aviso breve para el jugador. {@code time} es cuando debe aparecer. */
     public record Notice(Component text, long time) {
+    }
+
+    /** Cifra de dano que sube y se desvanece sobre una casilla. {@code t} va de 0 a 1. */
+    public record DamageMark(int tile, int amount, float t) {
     }
 
     /** Algo que espera una decision: una unidad sin ordenes o una ciudad sin trabajo. Una de las dos es nula. */
@@ -64,6 +68,14 @@ public final class ClientGame {
     private final SurfaceCache surface;
     private final MapTexture minimap;
     private final Map<Integer, Walk> walks = new HashMap<>();
+    /** Ataque en escena, o {@code null}. */
+    @Nullable
+    private Battle battle;
+    /** Lo que puede atacar la unidad seleccionada. Se calcula al cambiar de estado o de seleccion. */
+    private Map<Integer, Strike> strikes = Map.of();
+    @Nullable
+    private GameState strikesState;
+    private int strikesUnit = -1;
     private GameState state;
     private int viewer;
     private int selected = -1;
@@ -126,7 +138,7 @@ public final class ClientGame {
             clear();
             current = new ClientGame(Board.of(message.setup()), message.state(), message.viewer());
         } else {
-            current.update(message.state(), message.viewer());
+            current.update(message.state(), message.viewer(), message.strike().orElse(null));
         }
     }
 
@@ -137,10 +149,21 @@ public final class ClientGame {
         }
     }
 
-    private void update(GameState next, int newViewer) {
+    private void update(GameState next, int newViewer, @Nullable Strike strike) {
+        if (newViewer != viewer) {
+            state = next;
+            viewer = newViewer;
+            endedTurn = -1;
+            select(null);
+            focusOnOwn();
+            return;
+        }
+        if (strike != null) {
+            stage(strike, next);
+        }
         for (Unit unit : next.units()) {
             Unit before = state.unit(unit.id());
-            if (before != null && before.tile() != unit.tile()) {
+            if (before != null && before.tile() != unit.tile() && (strike == null || strike.attacker() != unit.id())) {
                 var reachable = state.reachable(before, board.map(), faction(unit.owner()));
                 if (reachable.containsKey(unit.tile())) {
                     walks.put(unit.id(), new Walk(GameState.path(reachable, before.tile(), unit.tile()), Util.getMillis()));
@@ -159,6 +182,9 @@ public final class ClientGame {
             City before = previous.cityAt(city.tile());
             if (city.owner() != viewer) {
                 continue;
+            }
+            if (before != null && before.owner() != viewer) {
+                continue; // conquistada: ya se ha avisado al representar el ataque
             }
             if (before == null) {
                 notify(Component.translatable("civicraft.notice.founded", cityName(city)));
@@ -190,7 +216,152 @@ public final class ClientGame {
     }
 
     private void notify(Component text) {
-        notices.add(new Notice(text, Util.getMillis()));
+        notify(text, Util.getMillis());
+    }
+
+    private void notify(Component text, long when) {
+        notices.add(new Notice(text, when));
+    }
+
+    // --- Combate ---
+
+    /** Prepara la representacion de un ataque. {@link #state} es todavia el anterior. */
+    private void stage(Strike strike, GameState next) {
+        Unit attacker = state.unit(strike.attacker());
+        Unit defender = state.unitAt(strike.target());
+        City city = state.cityAt(strike.target());
+        List<Integer> approach = attacker.tile() == strike.from() ? List.of(attacker.tile())
+                : GameState.path(state.reachable(attacker, board.map(), faction(attacker.owner())), attacker.tile(), strike.from());
+        walks.remove(attacker.id());
+        battle = new Battle(strike, attacker, defender, city, approach);
+        long when = battle.impact();
+        if (strike.captured()) {
+            Component prize = city != null ? cityName(city) : unitName(defender);
+            boolean gain = attacker.owner() == viewer;
+            if (gain || (city != null ? city.owner() : defender.owner()) == viewer) {
+                notify(Component.translatable(gain ? "civicraft.notice.captured" : "civicraft.notice.lost", prize), when);
+            }
+        }
+        for (int player = 0; player < board.setup().players().size(); player++) {
+            if (state.isAlive(player) && !next.isAlive(player)) {
+                notify(Component.translatable("civicraft.notice.eliminated", player + 1), when);
+            }
+        }
+    }
+
+    /** Se llama en cada fotograma: efectos del impacto y final de la escena. */
+    void animate() {
+        if (battle == null) {
+            return;
+        }
+        if (battle.justLanded()) {
+            BattleEffects.impact(this, battle);
+        }
+        if (battle.isOver()) {
+            BattleEffects.end(this, battle);
+            battle = null;
+            touch();
+        }
+    }
+
+    @Nullable
+    Battle battle() {
+        return battle;
+    }
+
+    public boolean isFighting() {
+        return battle != null;
+    }
+
+    /** Altura de la superficie en un punto del mundo. */
+    public double heightAt(double x, double z) {
+        return surface.at(x, z);
+    }
+
+    /** Unidades que hay que dibujar, incluidas las que estan cayendo. */
+    List<Battle.Actor> actors() {
+        List<Battle.Actor> actors = new ArrayList<>();
+        for (Unit unit : state.units()) {
+            if (battle == null || unit.id() != battle.attacker.id() && (battle.defender == null || unit.id() != battle.defender.id())) {
+                actors.add(walking(unit));
+            }
+        }
+        if (battle != null) {
+            actors.add(battle.attackerNow());
+            if (battle.defender != null) {
+                Unit after = state.unit(battle.defender.id());
+                actors.add(battle.hasLanded() && after != null && battle.strike.captured()
+                        ? Battle.Actor.idle(after) : battle.defenderNow());
+            }
+        }
+        return actors;
+    }
+
+    /** La unidad como hay que mostrarla: hasta que llega el golpe, la de antes. */
+    public Unit shown(Unit unit) {
+        if (battle != null && !battle.hasLanded()) {
+            if (unit.id() == battle.attacker.id()) {
+                return battle.attacker;
+            }
+            if (battle.defender != null && unit.id() == battle.defender.id()) {
+                return battle.defender;
+            }
+        }
+        return unit;
+    }
+
+    /** Ciudades como hay que mostrarlas: la atacada no cambia hasta que llega el golpe. */
+    public List<City> shownCities() {
+        if (battle == null || battle.hasLanded() || battle.city == null) {
+            return state.cities();
+        }
+        return state.cities().stream().map(c -> c.tile() == battle.city.tile() ? battle.city : c).toList();
+    }
+
+    /** Si la unidad esta en pleno combate y por tanto puede no estar aun en su casilla. */
+    public boolean isFighting(Unit unit) {
+        return battle != null && battle.attacker.id() == unit.id();
+    }
+
+    public List<DamageMark> damageMarks() {
+        if (battle == null || !battle.hasLanded()) {
+            return List.of();
+        }
+        float t = battle.aftermath();
+        List<DamageMark> marks = new ArrayList<>();
+        if (battle.strike.dealt() > 0) {
+            marks.add(new DamageMark(battle.strike.target(), battle.strike.dealt(), t));
+        }
+        if (battle.strike.taken() > 0) {
+            marks.add(new DamageMark(battle.strike.from(), battle.strike.taken(), t));
+        }
+        return marks;
+    }
+
+    /** Casillas que puede atacar la unidad seleccionada, con lo que pasaria. */
+    public Map<Integer, Strike> strikes() {
+        if (strikesState != state || strikesUnit != selected) {
+            strikesState = state;
+            strikesUnit = selected;
+            strikes = new HashMap<>();
+            Unit unit = selected();
+            if (unit != null && unit.owner() == viewer) {
+                List<Integer> targets = new ArrayList<>();
+                state.units().stream().filter(u -> u.owner() != viewer).forEach(u -> targets.add(u.tile()));
+                state.cities().stream().filter(c -> c.owner() != viewer).forEach(c -> targets.add(c.tile()));
+                for (int target : targets) {
+                    Strike strike = state.strike(unit, target, board.setup(), board.map());
+                    if (strike != null) {
+                        strikes.put(target, strike);
+                    }
+                }
+            }
+        }
+        return strikes;
+    }
+
+    public static Component unitName(Unit unit) {
+        return Component.translatable("civicraft.unit." + unit.type().id());
     }
 
     // --- Ritmo del turno ---
@@ -225,12 +396,13 @@ public final class ClientGame {
 
     /** Si el turno va a pasar solo en un momento. */
     public boolean endingAlone() {
-        return ClientSettings.autoTurn() && viewer >= 0 && pending().isEmpty() && selectedCity() == null;
+        return ClientSettings.autoTurn() && viewer >= 0 && state.isAlive(viewer) && pending().isEmpty()
+                && selectedCity() == null;
     }
 
     /** Lleva la seleccion a lo siguiente pendiente y, si no queda nada, pasa turno. */
     public void tick() {
-        if (walks.values().stream().anyMatch(walk -> !walk.finished())) {
+        if (battle != null || walks.values().stream().anyMatch(walk -> !walk.finished())) {
             touch();
             return;
         }
@@ -255,8 +427,9 @@ public final class ClientGame {
 
     /** Avisos aun visibles, del mas antiguo al mas nuevo. */
     public List<Notice> notices() {
-        notices.removeIf(notice -> Util.getMillis() - notice.time() > NOTICE_MILLIS);
-        return notices;
+        long now = Util.getMillis();
+        notices.removeIf(notice -> now - notice.time() > NOTICE_MILLIS);
+        return notices.stream().filter(notice -> notice.time() <= now).toList();
     }
 
     public Component projectName(Project project, Faction faction) {
@@ -317,7 +490,7 @@ public final class ClientGame {
     public Component cityName(City city) {
         int round = city.name() / CITY_NAMES;
         MutableComponent name = Component.translatable(
-                "civicraft.city." + faction(city.owner()).id() + "." + city.name() % CITY_NAMES);
+                "civicraft.city." + faction(city.founder()).id() + "." + city.name() % CITY_NAMES);
         return round == 0 ? name : name.append(" " + (round + 1));
     }
 
@@ -443,8 +616,11 @@ public final class ClientGame {
         camera.lookAt(next.tile());
     }
 
-    public void orderMove(int tile) {
-        if (reachable().containsKey(tile)) {
+    /** Mueve la unidad seleccionada a una casilla o ataca lo que haya en ella. */
+    public void orderTo(int tile) {
+        if (strikes().containsKey(tile)) {
+            PacketDistributor.sendToServer(new Payloads.Attack(selected, tile));
+        } else if (reachable().containsKey(tile)) {
             PacketDistributor.sendToServer(new Payloads.MoveUnit(selected, tile));
         }
     }
@@ -456,20 +632,16 @@ public final class ClientGame {
         }
     }
 
-    /** Tramo que esta recorriendo una unidad: de una casilla a otra, con avance de 0 a 1. */
-    record Segment(int from, int to, double t) {
-    }
-
-    Segment segment(Unit unit) {
+    private Battle.Actor walking(Unit unit) {
         Walk walk = walks.get(unit.id());
         if (walk != null) {
             double progress = walk.progress();
             int leg = (int) progress;
             if (leg < walk.path().size() - 1) {
-                return new Segment(walk.path().get(leg), walk.path().get(leg + 1), progress - leg);
+                return new Battle.Actor(unit, walk.path().get(leg), walk.path().get(leg + 1), progress - leg, true, 0, false, 0);
             }
             walks.remove(unit.id());
         }
-        return new Segment(unit.tile(), unit.tile(), 0);
+        return Battle.Actor.idle(unit);
     }
 }

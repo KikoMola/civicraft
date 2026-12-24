@@ -108,6 +108,7 @@ public final class ClientEvents {
             game.camera().update(seconds);
         }
         mc.options.setCameraType(CameraType.FIRST_PERSON);
+        game.animate();
         Vec3 eye = game.camera().position();
         player.setDeltaMovement(Vec3.ZERO);
         player.moveTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 180, game.camera().pitch());

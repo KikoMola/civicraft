@@ -20,6 +20,7 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Relief;
+import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
 import io.github.kikomola.civicraft.core.Unit;
@@ -27,6 +28,7 @@ import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -144,6 +146,7 @@ public class BoardScreen extends Screen {
 
         g.pose().pushPose();
         g.pose().translate(0, 0, -50); // detras de los paneles: si no, su texto los atraviesa
+        renderHealth(g, game);
         renderPlates(g, game);
         g.pose().popPose();
         renderTurn(g, game);
@@ -154,6 +157,7 @@ public class BoardScreen extends Screen {
         endTurn.setMessage(Component.translatable(game.endingAlone() ? "civicraft.board.ending" : "civicraft.board.end_turn"));
         auto.setSelected(ClientSettings.autoTurn());
         renderTileInfo(g, game);
+        renderForecast(g, game);
         if (!governing) {
             renderMinimap(g, game); // la ciudad abierta ocupa su lado
         }
@@ -238,6 +242,33 @@ public class BoardScreen extends Screen {
         g.drawString(font, production, x + w - 8 - font.width(production), MARGIN + 18, 0xFFE39A5B, true);
     }
 
+    /** Lo que pasara si la unidad seleccionada ataca la casilla que hay bajo el raton. */
+    private void renderForecast(GuiGraphics g, ClientGame game) {
+        Strike strike = game.strikes().get(game.hovered());
+        if (strike == null || game.isFighting()) {
+            return;
+        }
+        City city = game.state().cityAt(strike.target());
+        Unit victim = game.state().unitAt(strike.target());
+        Component title = Component.translatable("civicraft.strike.title",
+                city != null ? game.cityName(city) : ClientGame.unitName(victim));
+        int health = city != null ? city.health() : victim.health();
+        Component outcome = Component.translatable(strike.captured()
+                ? city != null ? "civicraft.strike.takes_city" : "civicraft.strike.captures"
+                : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
+                : "civicraft.strike.deals", strike.dealt(), health);
+        Component cost = Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"
+                : strike.taken() == 0 ? "civicraft.strike.unharmed" : "civicraft.strike.takes",
+                strike.taken(), game.selected().health());
+        int w = Math.max(font.width(title), Math.max(font.width(outcome), font.width(cost))) + 16;
+        int x = width - MARGIN - w;
+        int y = MARGIN + 34;
+        Ui.panel(g, x, y, w, 43);
+        g.drawString(font, title, x + 8, y + 7, Ui.GOLD, true);
+        g.drawString(font, outcome, x + 8, y + 18, GREEN, true);
+        g.drawString(font, cost, x + 8, y + 29, strike.taken() == 0 ? Ui.PARCHMENT : RED, true);
+    }
+
     private void renderMinimap(GuiGraphics g, ClientGame game) {
         Ui.panel(g, mapX - 4, mapY - 4, mapWidth + 8, mapHeight + 8);
         // La vuelta que se ve es la que centra el mapa en la camara.
@@ -278,17 +309,58 @@ public class BoardScreen extends Screen {
         g.fill(x - radius, y - radius, x + radius, y + radius, color);
     }
 
+    // --- Combate ---
+
+    /** Barras de vida de las unidades heridas y cifras de dano de los golpes. */
+    private void renderHealth(GuiGraphics g, ClientGame game) {
+        for (Unit unit : game.state().units()) {
+            int health = game.shown(unit).health();
+            if (health < Unit.MAX_HEALTH && !game.isFighting(unit)) {
+                Vec2 at = onScreen(game, unit.tile(), 1, 5.5);
+                healthBar(g, (int) at.x - 11, (int) at.y, 22, (float) health / Unit.MAX_HEALTH);
+            }
+        }
+        for (ClientGame.DamageMark mark : game.damageMarks()) {
+            Vec2 at = onScreen(game, mark.tile(), 12 + 5 * mark.t(), 0);
+            String text = "-" + mark.amount();
+            int alpha = (int) (255 * Math.min(1, 2.2F * (1 - mark.t()))) << 24;
+            if ((alpha >>> 24) > 8) { // con menos, la fuente lo dibuja opaco
+                g.pose().pushPose();
+                g.pose().translate(at.x, at.y, 0);
+                g.pose().scale(2, 2, 1);
+                g.drawString(font, text, -font.width(text) / 2, 0, alpha | 0xFF6A55, true);
+                g.pose().popPose();
+            }
+        }
+    }
+
+    private static void healthBar(GuiGraphics g, int x, int y, int w, float share) {
+        g.fill(x - 1, y - 1, x + w + 1, y + 3, 0xE0101218);
+        g.fill(x, y, x + Math.max(1, Math.round(w * share)), y + 2, share > 0.6 ? GREEN : share > 0.3 ? 0xFFF2C14E : 0xFFE0503A);
+    }
+
+    /** Punto de la pantalla sobre una casilla, a {@code up} bloques del suelo y {@code south} al sur de su centro. */
+    private Vec2 onScreen(ClientGame game, int tile, double up, double south) {
+        HexGrid grid = game.board().grid();
+        int row = grid.row(tile);
+        double x = grid.nearestCopyX(HexGrid.centerX(grid.col(tile), row), game.camera().x());
+        double z = HexGrid.centerZ(row) + south;
+        Vec2 at = game.camera().project(new Vec3(x, game.heightAt(x, z) + up, z), aspect());
+        return new Vec2(at.x * width, at.y * height);
+    }
+
     // --- Ciudades ---
 
     /** Cartel sobre cada ciudad: habitantes, nombre y lo que falta para el siguiente. */
     private void renderPlates(GuiGraphics g, ClientGame game) {
         plates.clear();
         HexGrid grid = game.board().grid();
-        for (City city : game.state().cities()) {
+        for (City city : game.shownCities()) {
             int row = grid.row(city.tile());
             double x = grid.nearestCopyX(HexGrid.centerX(grid.col(city.tile()), row), game.camera().x());
-            double z = HexGrid.centerZ(row) - 9;
-            Vec2 at = game.camera().project(new Vec3(x, TerrainShape.LAND_Y + 12, z), aspect());
+            // Sobre la casa del norte: ni tapa a la guarnicion ni a quien este en la casilla de detras.
+            double z = HexGrid.centerZ(row) - 5;
+            Vec2 at = game.camera().project(new Vec3(x, TerrainShape.LAND_Y + 7, z), aspect());
             Component name = game.cityName(city);
             String population = String.valueOf(city.population());
             int box = Math.max(PLATE_HEIGHT, font.width(population) + 8);
@@ -309,6 +381,9 @@ public class BoardScreen extends Screen {
                     py + PLATE_HEIGHT - 1, GREEN);
             Ui.frame(g, px - 1, py - 1, w + 2, PLATE_HEIGHT + 2,
                     selected != null && selected.tile() == city.tile() ? Ui.GOLD : Ui.BRONZE_DARK);
+            if (city.health() < City.MAX_HEALTH) {
+                healthBar(g, px, py + PLATE_HEIGHT + 3, w, (float) city.health() / City.MAX_HEALTH);
+            }
             plates.add(new Plate(city, px, py, w));
         }
     }
@@ -350,7 +425,7 @@ public class BoardScreen extends Screen {
     }
 
     private void renderUnit(GuiGraphics g, ClientGame game) {
-        Unit unit = game.selected();
+        Unit unit = game.selected() == null ? null : game.shown(game.selected());
         found.visible = game.canTryFounding();
         skip.visible = sleep.visible = unit != null && unit.owner() == game.viewer();
         if (unit == null) {
@@ -375,6 +450,9 @@ public class BoardScreen extends Screen {
                 ? Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.asleep" : "civicraft.board.moves",
                         unit.movesLeft(), unit.type().movement)
                 : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
+        g.drawString(font, unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
+                : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), Strike.strength(unit)),
+                x + 42, y + 31, Ui.MUTED, true);
         skip.active = unit.needsOrders();
         sleep.setMessage(Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.wake" : "civicraft.order.sleep"));
         if (found.visible) {
@@ -457,7 +535,7 @@ public class BoardScreen extends Screen {
             draggingMinimap = true;
             lookAtMinimap(game, mouseX, mouseY);
         } else if (button == 1 && game.hovered() >= 0) {
-            game.orderMove(game.hovered());
+            game.orderTo(game.hovered());
         }
         return true;
     }
@@ -539,6 +617,8 @@ public class BoardScreen extends Screen {
                 minecraft.setScreen(null); // pauseGame no hace nada si ya hay una pantalla abierta
                 minecraft.pauseGame(false);
             }
+            case GLFW.GLFW_KEY_T -> // En diferido, para que la propia T no se escriba en el. Al cerrarse vuelve el tablero.
+                    minecraft.tell(() -> minecraft.setScreen(new ChatScreen("")));
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> endTurn();
             case GLFW.GLFW_KEY_TAB -> game.selectNext();
             case GLFW.GLFW_KEY_G -> game.toggleGrid();

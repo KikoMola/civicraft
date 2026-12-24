@@ -1,10 +1,13 @@
 package io.github.kikomola.civicraft.network;
 
+import java.util.Optional;
+
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -15,13 +18,18 @@ public final class Payloads {
     private Payloads() {
     }
 
-    /** Servidor a cliente: estado completo. El mapa no viaja, el cliente lo regenera desde la semilla. */
-    public record Sync(GameSetup setup, GameState state, int viewer) implements CustomPacketPayload {
+    /**
+     * Servidor a cliente: estado completo. El mapa no viaja, el cliente lo regenera desde la semilla.
+     *
+     * @param strike ataque que acaba de producir este estado, si lo ha habido
+     */
+    public record Sync(GameSetup setup, GameState state, int viewer, Optional<Strike> strike) implements CustomPacketPayload {
         public static final Type<Sync> TYPE = new Type<>(CiviCraft.id("sync"));
         public static final StreamCodec<ByteBuf, Sync> CODEC = StreamCodec.composite(
                 ByteBufCodecs.fromCodec(GameCodecs.SETUP), Sync::setup,
                 ByteBufCodecs.fromCodec(GameCodecs.STATE), Sync::state,
                 ByteBufCodecs.VAR_INT, Sync::viewer,
+                ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.STRIKE)), Sync::strike,
                 Sync::new);
 
         @Override
@@ -38,6 +46,18 @@ public final class Payloads {
 
         @Override
         public Type<MoveUnit> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: atacar lo que haya en una casilla. */
+    public record Attack(int unit, int target) implements CustomPacketPayload {
+        public static final Type<Attack> TYPE = new Type<>(CiviCraft.id("attack"));
+        public static final StreamCodec<ByteBuf, Attack> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Attack::unit, ByteBufCodecs.VAR_INT, Attack::target, Attack::new);
+
+        @Override
+        public Type<Attack> type() {
             return TYPE;
         }
     }

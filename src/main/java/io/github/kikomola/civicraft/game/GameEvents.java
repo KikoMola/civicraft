@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.game;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 import io.github.kikomola.civicraft.CiviCraft;
@@ -8,6 +9,7 @@ import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.network.Payloads;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
@@ -64,7 +66,7 @@ public final class GameEvents {
             if (game != null) {
                 player.setGameMode(GameType.SPECTATOR);
                 game.join(player.getUUID());
-                sync(game, player);
+                sync(game, player, Optional.empty());
             }
         }
     }
@@ -74,6 +76,19 @@ public final class GameEvents {
         BoardGame game = BoardGame.get(player.getServer());
         if (game != null && game.move(game.playerOf(player.getUUID()), message.unit(), message.tile())) {
             syncAll(game, player.getServer());
+        }
+    }
+
+    public static void handleAttack(Payloads.Attack message, IPayloadContext context) {
+        Player player = context.player();
+        BoardGame game = BoardGame.get(player.getServer());
+        if (game != null) {
+            GameState before = game.state();
+            Strike strike = game.attack(game.playerOf(player.getUUID()), message.unit(), message.target());
+            if (strike != null) {
+                syncAll(game, player.getServer(), Optional.of(strike));
+                rebuildCities(game, player.getServer(), before);
+            }
         }
     }
 
@@ -126,6 +141,10 @@ public final class GameEvents {
             return;
         }
         syncAll(game, server);
+        rebuildCities(game, server, before);
+    }
+
+    private static void rebuildCities(BoardGame game, MinecraftServer server, GameState before) {
         for (City city : game.state().cities()) {
             City old = before.cityAt(city.tile());
             if (old == null || !old.looksLike(city)) {
@@ -134,12 +153,17 @@ public final class GameEvents {
         }
     }
 
-    private static void syncAll(BoardGame game, MinecraftServer server) {
-        server.getPlayerList().getPlayers().forEach(player -> sync(game, player));
+    static void syncAll(BoardGame game, MinecraftServer server) {
+        syncAll(game, server, Optional.empty());
     }
 
-    private static void sync(BoardGame game, ServerPlayer player) {
+    /** @param strike ataque que ha llevado a este estado, para que los clientes lo representen */
+    private static void syncAll(BoardGame game, MinecraftServer server, Optional<Strike> strike) {
+        server.getPlayerList().getPlayers().forEach(player -> sync(game, player, strike));
+    }
+
+    private static void sync(BoardGame game, ServerPlayer player, Optional<Strike> strike) {
         PacketDistributor.sendToPlayer(player,
-                new Payloads.Sync(game.board().setup(), game.state(), game.playerOf(player.getUUID())));
+                new Payloads.Sync(game.board().setup(), game.state(), game.playerOf(player.getUUID()), strike));
     }
 }

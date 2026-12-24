@@ -2,6 +2,7 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Ciudad. Se identifica por su casilla.
@@ -9,8 +10,15 @@ import java.util.List;
  * @param name      posicion en la lista de nombres de su faccion
  * @param food      comida guardada para el proximo habitante
  * @param territory casillas propias, incluida la del centro
+ * @param founder   jugador que la fundo: de su faccion salen el nombre y las casas, la gobierne quien la gobierne
+ * @param health    defensas que le quedan; sin ellas, una unidad enemiga puede entrar
  */
-public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry) {
+public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
+        int founder, int health) {
+    public static final int MAX_HEALTH = 200;
+    /** Defensas que se reparan cada turno. */
+    private static final int REPAIR = 20;
+    private static final int BASE_STRENGTH = 10;
     /** Comida que consume cada habitante por turno. */
     public static final int UPKEEP = 2;
     /** Comida y produccion que da la casilla central, sea cual sea su terreno. */
@@ -21,18 +29,46 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     public City {
         territory = List.copyOf(territory);
+        founder = founder < 0 ? owner : founder;
     }
 
     public City(int owner, int name, int tile, int population, int food, List<Integer> territory) {
-        this(owner, name, tile, population, food, territory, Industry.EMPTY);
+        this(owner, name, tile, population, food, territory, Industry.EMPTY, owner, MAX_HEALTH);
     }
 
     City with(Industry newIndustry) {
-        return new City(owner, name, tile, population, food, territory, newIndustry);
+        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health);
     }
 
     City grown(int newPopulation, int newFood, List<Integer> newTerritory) {
-        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry);
+        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health);
+    }
+
+    // --- Defensa ---
+
+    /**
+     * Fuerza con la que se defiende.
+     *
+     * @param garrison unidad que hay dentro, o {@code null}
+     */
+    public int strength(Unit garrison) {
+        return BASE_STRENGTH + population + (garrison == null ? 0 : garrison.type().strength / 2);
+    }
+
+    City hurt(int damage) {
+        return new City(owner, name, tile, population, food, territory, industry, founder, Math.max(0, health - damage));
+    }
+
+    City repaired() {
+        return new City(owner, name, tile, population, food, territory, industry, founder,
+                Math.min(MAX_HEALTH, health + REPAIR));
+    }
+
+    /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
+    City capturedBy(int player) {
+        int left = Math.max(1, population - 1);
+        return new City(player, name, tile, left, Math.min(food, foodToGrow(left) - 1), territory,
+                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2);
     }
 
     /**
@@ -94,9 +130,9 @@ public record City(int owner, int name, int tile, int population, int food, List
                 .toList();
     }
 
-    /** Si se ve igual que otra: mismas casas, zonas y edificios. */
+    /** Si se ve igual que otra: misma bandera, casas, zonas y edificios. */
     public boolean looksLike(City other) {
-        return population == other.population && territory.equals(other.territory)
+        return owner == other.owner && population == other.population && territory.equals(other.territory)
                 && industry.built().equals(other.industry.built()) && industry.campSite() == other.industry.campSite();
     }
 
