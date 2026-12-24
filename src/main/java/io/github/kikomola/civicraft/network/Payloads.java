@@ -40,6 +40,18 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: fundar una ciudad con un colono. */
+    public record FoundCity(int unit) implements CustomPacketPayload {
+        public static final Type<FoundCity> TYPE = new Type<>(CiviCraft.id("found_city"));
+        public static final StreamCodec<ByteBuf, FoundCity> CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, FoundCity::unit, FoundCity::new);
+
+        @Override
+        public Type<FoundCity> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: pasar turno. */
     public record EndTurn() implements CustomPacketPayload {
         public static final Type<EndTurn> TYPE = new Type<>(CiviCraft.id("end_turn"));

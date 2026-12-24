@@ -1,12 +1,16 @@
 package io.github.kikomola.civicraft.game;
 
+import java.util.function.BooleanSupplier;
+
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.network.Payloads;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
+import io.github.kikomola.civicraft.world.CityWorks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -72,11 +76,34 @@ public final class GameEvents {
         }
     }
 
+    public static void handleFoundCity(Payloads.FoundCity message, IPayloadContext context) {
+        Player player = context.player();
+        BoardGame game = BoardGame.get(player.getServer());
+        if (game != null) {
+            updateCities(game, player.getServer(), () -> game.foundCity(game.playerOf(player.getUUID()), message.unit()));
+        }
+    }
+
     public static void handleEndTurn(Payloads.EndTurn message, IPayloadContext context) {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
-        if (game != null && game.endTurn(game.playerOf(player.getUUID()))) {
-            syncAll(game, player.getServer());
+        if (game != null) {
+            updateCities(game, player.getServer(), () -> game.endTurn(game.playerOf(player.getUUID())));
+        }
+    }
+
+    /** Aplica una accion y, si era legal, avisa a los jugadores y reconstruye las ciudades que han cambiado. */
+    private static void updateCities(BoardGame game, MinecraftServer server, BooleanSupplier action) {
+        GameState before = game.state();
+        if (!action.getAsBoolean()) {
+            return;
+        }
+        syncAll(game, server);
+        for (City city : game.state().cities()) {
+            City old = before.cityAt(city.tile());
+            if (old == null || old.population() != city.population() || !old.territory().equals(city.territory())) {
+                CityWorks.refresh(server.overworld(), game.board(), city);
+            }
         }
     }
 

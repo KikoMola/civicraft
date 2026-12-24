@@ -10,8 +10,30 @@ public record Tile(Terrain terrain, Relief relief, Feature feature) {
         return isLand() && relief != Relief.MOUNTAIN;
     }
 
+    /** La misma casilla con la vegetacion despejada, como queda al fundar una ciudad en ella. */
+    public Tile cleared() {
+        return new Tile(terrain, relief, Feature.NONE);
+    }
+
     public int movementCost() {
         return 1 + (relief == Relief.HILLS ? 1 : 0) + (feature.rough ? 1 : 0);
+    }
+
+    /** Comida que da por turno a la ciudad que la trabaja. */
+    public int food() {
+        if (relief == Relief.MOUNTAIN || feature == Feature.SEA_ICE) {
+            return 0;
+        }
+        int soil = switch (terrain) {
+            case GRASSLAND, LAKE -> 2;
+            case PLAINS, TUNDRA, COAST, OCEAN -> 1;
+            case DESERT, SNOW, POLAR_ICE -> 0;
+        };
+        return soil + switch (feature) {
+            case OASIS -> 3;
+            case JUNGLE, MARSH -> 1;
+            default -> 0;
+        };
     }
 
     /** Color de minimapa con el relieve y la vegetacion aplicados. */

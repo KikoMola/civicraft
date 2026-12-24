@@ -1,5 +1,10 @@
 package io.github.kikomola.civicraft.client.screen;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.annotation.Nullable;
+
 import org.lwjgl.glfw.GLFW;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -7,10 +12,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.kikomola.civicraft.client.BoardCamera;
 import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Diorama;
+import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Feature;
+import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Relief;
+import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
 import io.github.kikomola.civicraft.core.Unit;
 import net.minecraft.Util;
@@ -19,11 +27,21 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 /** Manejo de la partida: transparente, con el tablero detras. */
 public class BoardScreen extends Screen {
     private static final int MARGIN = 6;
+    private static final int PANEL_WIDTH = 150;
+    private static final int PLATE_HEIGHT = 15;
+    private static final int CITY_PANEL_HEIGHT = 88;
+    private static final int GREEN = 0xFF9BD05A;
+    private static final int RED = 0xFFE08A7A;
+    private static final long NOTICE_MILLIS = 4000;
+    private static final ItemStack FOOD = new ItemStack(Items.BREAD);
 
     private long lastFrame = Util.getMillis();
     private boolean draggingMinimap;
@@ -33,6 +51,15 @@ public class BoardScreen extends Screen {
     private int mapWidth;
     private int mapHeight;
     private UiButton endTurn;
+    private UiButton found;
+    /** Carteles de ciudad dibujados en este fotograma, para saber en cual se hace clic. */
+    private final List<Plate> plates = new ArrayList<>();
+
+    private record Plate(City city, int x, int y, int w) {
+        boolean contains(double mouseX, double mouseY) {
+            return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + PLATE_HEIGHT;
+        }
+    }
 
     public BoardScreen() {
         super(Component.translatable("civicraft.board.title"));
@@ -51,6 +78,9 @@ public class BoardScreen extends Screen {
         endTurn = addRenderableWidget(new UiButton(width - MARGIN - 110, height - MARGIN - 22, 110, 22,
                 Component.translatable("civicraft.board.end_turn"), UiButton.Style.PRIMARY, this::endTurn));
         endTurn.active = game.viewer() >= 0;
+        found = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 24, PANEL_WIDTH, 20,
+                Component.translatable("civicraft.board.found_city"), UiButton.Style.NORMAL, game::foundCity));
+        found.visible = false;
     }
 
     @Override
@@ -74,10 +104,13 @@ public class BoardScreen extends Screen {
                 : game.camera().cellAt((double) mouseX / width, (double) mouseY / height, aspect());
         game.setHovered(cell == null ? -1 : game.board().grid().index(cell.col(), cell.row()));
 
+        renderPlates(g, game);
         renderTurn(g, game);
         renderTileInfo(g, game);
         renderMinimap(g, game);
         renderUnit(g, game);
+        renderCity(g, game);
+        renderNotice(g, game);
         super.render(g, mouseX, mouseY, partialTick);
     }
 
@@ -104,7 +137,7 @@ public class BoardScreen extends Screen {
         if (game.hovered() < 0) {
             return;
         }
-        Tile tile = game.board().map().tile(game.hovered());
+        Tile tile = game.state().tile(game.hovered(), game.board().map());
         MutableComponent name = Component.translatable("civicraft.terrain." + tile.terrain().id());
         if (tile.relief() != Relief.FLAT) {
             name.append(" · ").append(Component.translatable("civicraft.relief." + tile.relief().id()));
@@ -116,11 +149,13 @@ public class BoardScreen extends Screen {
         Component cost = tile.isPassable()
                 ? Component.translatable("civicraft.board.cost", game.faction(player).movementCost(tile))
                 : Component.translatable("civicraft.board.impassable");
-        int w = Math.max(font.width(name), font.width(cost)) + 16;
+        Component food = Component.translatable("civicraft.board.food", game.faction(player).food(tile));
+        int w = Math.max(font.width(name), font.width(cost) + 10 + font.width(food)) + 16;
         int x = width - MARGIN - w;
         Ui.panel(g, x, MARGIN, w, 32);
         g.drawString(font, name, x + 8, MARGIN + 7, Ui.PARCHMENT, true);
-        g.drawString(font, cost, x + 8, MARGIN + 18, tile.isPassable() ? Ui.TEAL : 0xFFE08A7A, true);
+        g.drawString(font, cost, x + 8, MARGIN + 18, tile.isPassable() ? Ui.TEAL : RED, true);
+        g.drawString(font, food, x + w - 8 - font.width(food), MARGIN + 18, GREEN, true);
     }
 
     private void renderMinimap(GuiGraphics g, ClientGame game) {
@@ -131,14 +166,17 @@ public class BoardScreen extends Screen {
         pan -= Math.floor(pan);
         game.minimap().draw(g, mapX, mapY, mapWidth, mapHeight, pan);
         g.enableScissor(mapX, mapY, mapX + mapWidth, mapY + mapHeight);
+        for (City city : game.state().cities()) {
+            int color = GameSetup.playerColor(city.owner());
+            for (int tile : city.territory()) {
+                minimapMark(g, game, tile, pan, 1, 0xA0000000 | color);
+            }
+            minimapMark(g, game, city.tile(), pan, 3, 0xFF10131A);
+            minimapMark(g, game, city.tile(), pan, 2, 0xFF000000 | color);
+        }
         for (Unit unit : game.state().units()) {
-            int col = game.board().grid().col(unit.tile());
-            int row = game.board().grid().row(unit.tile());
-            double u = HexGrid.centerX(col, row) / lap - pan;
-            int x = mapX + (int) ((u - Math.floor(u)) * mapWidth);
-            int y = mapY + (int) (HexGrid.centerZ(row) / game.board().grid().depthInBlocks() * mapHeight);
-            g.fill(x - 2, y - 2, x + 2, y + 2, 0xFF10131A);
-            g.fill(x - 1, y - 1, x + 1, y + 1, 0xFF000000 | GameSetup.playerColor(unit.owner()));
+            minimapMark(g, game, unit.tile(), pan, 2, 0xFF10131A);
+            minimapMark(g, game, unit.tile(), pan, 1, 0xFF000000 | GameSetup.playerColor(unit.owner()));
         }
         Vec3 nw = game.camera().groundAt(0, 0, aspect());
         Vec3 se = game.camera().groundAt(1, 1, aspect());
@@ -151,18 +189,106 @@ public class BoardScreen extends Screen {
         g.disableScissor();
     }
 
-    private int unitPanelY() {
-        return height - MARGIN - 22 - 4 - 46;
+    /** Cuadrado centrado en una casilla del minimapa. */
+    private void minimapMark(GuiGraphics g, ClientGame game, int tile, double pan, int radius, int color) {
+        HexGrid grid = game.board().grid();
+        double u = HexGrid.centerX(grid.col(tile), grid.row(tile)) / grid.widthInBlocks() - pan;
+        int x = mapX + (int) ((u - Math.floor(u)) * mapWidth);
+        int y = mapY + (int) (HexGrid.centerZ(grid.row(tile)) / grid.depthInBlocks() * mapHeight);
+        g.fill(x - radius, y - radius, x + radius, y + radius, color);
+    }
+
+    // --- Ciudades ---
+
+    /** Cartel sobre cada ciudad: habitantes, nombre y lo que falta para el siguiente. */
+    private void renderPlates(GuiGraphics g, ClientGame game) {
+        plates.clear();
+        HexGrid grid = game.board().grid();
+        for (City city : game.state().cities()) {
+            int row = grid.row(city.tile());
+            double x = grid.nearestCopyX(HexGrid.centerX(grid.col(city.tile()), row), game.camera().x());
+            double z = HexGrid.centerZ(row) - 9;
+            Vec2 at = game.camera().project(new Vec3(x, TerrainShape.LAND_Y + 12, z), aspect());
+            Component name = game.cityName(city);
+            String population = String.valueOf(city.population());
+            int box = Math.max(PLATE_HEIGHT, font.width(population) + 8);
+            int w = box + font.width(name) + 10;
+            int px = (int) (at.x * width) - w / 2;
+            int py = (int) (at.y * height) - PLATE_HEIGHT;
+            if (px > width || px + w < 0 || py > height || py + PLATE_HEIGHT < 0) {
+                continue;
+            }
+            City selected = game.selectedCity();
+            int color = 0xFF000000 | GameSetup.playerColor(city.owner());
+            g.fill(px, py, px + w, py + PLATE_HEIGHT, Ui.INK);
+            g.fill(px, py, px + box, py + PLATE_HEIGHT, color);
+            g.drawString(font, population, px + (box - font.width(population) + 1) / 2, py + 4, 0xFFFFFFFF, true);
+            g.drawString(font, name, px + box + 5, py + 3, Ui.PARCHMENT, true);
+            int track = w - box - 2;
+            g.fill(px + box + 1, py + PLATE_HEIGHT - 3, px + box + 1 + track * city.food() / city.foodToGrow(),
+                    py + PLATE_HEIGHT - 1, GREEN);
+            Ui.frame(g, px - 1, py - 1, w + 2, PLATE_HEIGHT + 2,
+                    selected != null && selected.tile() == city.tile() ? Ui.GOLD : Ui.BRONZE_DARK);
+            plates.add(new Plate(city, px, py, w));
+        }
+    }
+
+    private void renderCity(GuiGraphics g, ClientGame game) {
+        City city = game.selectedCity();
+        if (city == null) {
+            return;
+        }
+        int x = width - MARGIN - PANEL_WIDTH;
+        int y = panelY(CITY_PANEL_HEIGHT);
+        int inner = PANEL_WIDTH - 16;
+        Ui.panel(g, x, y, PANEL_WIDTH, CITY_PANEL_HEIGHT);
+        g.fill(x + 8, y + 8, x + 16, y + 16, 0xFF000000 | GameSetup.playerColor(city.owner()));
+        g.drawString(font, game.cityName(city), x + 20, y + 8, Ui.GOLD, true);
+        if (city.owner() != game.viewer()) {
+            g.drawString(font, Component.translatable("civicraft.board.rival", city.owner() + 1), x + 8, y + 22, Ui.PARCHMENT, true);
+        } else {
+            g.drawString(font, Component.translatable("civicraft.city.population", city.population()), x + 8, y + 22, Ui.PARCHMENT, true);
+        }
+        g.drawString(font, Component.translatable("civicraft.city.territory", city.territory().size()), x + 8, y + 33, Ui.PARCHMENT, true);
+
+        var map = game.board().map();
+        var faction = game.faction(city.owner());
+        int turns = city.turnsToGrow(map, faction);
+        g.renderItem(FOOD, x + 6, y + 45);
+        g.drawString(font, Component.translatable("civicraft.city.food", city.surplus(map, faction)), x + 25, y + 49, GREEN, true);
+        g.fill(x + 8, y + 63, x + 8 + inner, y + 68, Ui.INK_LIGHT);
+        g.fill(x + 8, y + 63, x + 8 + inner * city.food() / city.foodToGrow(), y + 68, GREEN);
+        g.drawString(font, turns < 0 ? Component.translatable("civicraft.city.stagnant")
+                : turns == 1 ? Component.translatable("civicraft.city.grows_next")
+                : Component.translatable("civicraft.city.grows_in", turns), x + 8, y + 72, turns < 0 ? Ui.MUTED : Ui.PARCHMENT, true);
+    }
+
+    private void renderNotice(GuiGraphics g, ClientGame game) {
+        ClientGame.Notice notice = game.notice();
+        if (notice == null || Util.getMillis() - notice.time() > NOTICE_MILLIS) {
+            return;
+        }
+        int w = font.width(notice.text()) + 24;
+        Ui.panel(g, (width - w) / 2, 46, w, 20);
+        g.drawString(font, notice.text(), (width - w) / 2 + 12, 52, Ui.GOLD, true);
+    }
+
+    // --- Unidades ---
+
+    /** Y de un panel de la altura dada apoyado sobre el boton de pasar turno. */
+    private int panelY(int panelHeight) {
+        return height - MARGIN - 22 - 4 - panelHeight;
     }
 
     private void renderUnit(GuiGraphics g, ClientGame game) {
         Unit unit = game.selected();
+        found.visible = game.canTryFounding();
         if (unit == null) {
             return;
         }
-        int w = 150;
+        int w = PANEL_WIDTH;
         int x = width - MARGIN - w;
-        int y = unitPanelY();
+        int y = panelY(46);
         Ui.panel(g, x, y, w, 46);
         g.fill(x + 5, y + 5, x + 37, y + 41, Ui.INK_LIGHT);
         Ui.frame(g, x + 5, y + 5, 32, 36, 0xFF000000 | GameSetup.playerColor(unit.owner()));
@@ -177,6 +303,12 @@ public class BoardScreen extends Screen {
         Ui.paragraph(g, unit.owner() == game.viewer()
                 ? Component.translatable("civicraft.board.moves", unit.movesLeft(), unit.type().movement)
                 : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
+        if (found.visible) {
+            FoundingProblem problem = game.foundingProblem();
+            found.active = problem == null;
+            found.setMessage(Component.translatable(problem == null ? "civicraft.board.found_city"
+                    : "civicraft.founding." + problem.id()));
+        }
     }
 
     // --- Entrada ---
@@ -185,7 +317,21 @@ public class BoardScreen extends Screen {
         ClientGame game = ClientGame.current();
         return overMinimap(mouseX, mouseY)
                 || mouseX >= width - MARGIN - 110 && mouseY >= height - MARGIN - 22
-                || game != null && game.selected() != null && mouseX >= width - MARGIN - 150 && mouseY >= unitPanelY();
+                || plateAt(mouseX, mouseY) != null
+                || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
+    }
+
+    /** Borde superior de lo que haya sobre el boton de pasar turno. */
+    private int panelTop(ClientGame game) {
+        if (game.selectedCity() != null) {
+            return panelY(CITY_PANEL_HEIGHT);
+        }
+        return game.selected() == null ? height : game.canTryFounding() ? panelY(46) - 24 : panelY(46);
+    }
+
+    @Nullable
+    private City plateAt(double mouseX, double mouseY) {
+        return plates.stream().filter(p -> p.contains(mouseX, mouseY)).map(Plate::city).findFirst().orElse(null);
     }
 
     private boolean overMinimap(double mouseX, double mouseY) {
@@ -252,8 +398,13 @@ public class BoardScreen extends Screen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         ClientGame game = ClientGame.current();
-        if (game != null && button == 0 && !draggingMinimap && !panned && !overHud(mouseX, mouseY) && game.hovered() >= 0) {
-            game.select(game.state().unitAt(game.hovered()));
+        if (game != null && button == 0 && !draggingMinimap && !panned) {
+            City plate = plateAt(mouseX, mouseY);
+            if (plate != null) {
+                game.selectCity(plate);
+            } else if (!overHud(mouseX, mouseY) && game.hovered() >= 0) {
+                game.selectAt(game.hovered());
+            }
         }
         draggingMinimap = false;
         return super.mouseReleased(mouseX, mouseY, button);
@@ -289,9 +440,12 @@ public class BoardScreen extends Screen {
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> endTurn();
             case GLFW.GLFW_KEY_TAB -> game.selectNext();
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
+            case GLFW.GLFW_KEY_B -> game.foundCity();
             case GLFW.GLFW_KEY_C -> {
                 if (game.selected() != null) {
                     game.camera().lookAt(game.selected().tile());
+                } else if (game.selectedCity() != null) {
+                    game.camera().lookAt(game.selectedCity().tile());
                 }
             }
             default -> {

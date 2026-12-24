@@ -9,9 +9,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo. */
-public record GameState(int turn, List<Unit> units) {
+public record GameState(int turn, List<Unit> units, List<City> cities) {
+    /** Distancia minima entre dos ciudades. */
+    public static final int CITY_SPACING = 4;
+    /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
+    public static final int CITY_REACH = 3;
+
     public GameState {
         units = List.copyOf(units);
+        cities = List.copyOf(cities);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -29,7 +35,7 @@ public record GameState(int turn, List<Unit> units) {
                 }
             }
         }
-        return new GameState(1, units);
+        return new GameState(1, units, List.of());
     }
 
     public Unit unit(int id) {
@@ -50,6 +56,30 @@ public record GameState(int turn, List<Unit> units) {
         return null;
     }
 
+    public City cityAt(int tile) {
+        for (City city : cities) {
+            if (city.tile() == tile) {
+                return city;
+            }
+        }
+        return null;
+    }
+
+    /** Casilla tal y como esta ahora: donde hay una ciudad ya no queda vegetacion. */
+    public Tile tile(int index, BoardMap map) {
+        return cityAt(index) == null ? map.tile(index) : map.tile(index).cleared();
+    }
+
+    /** Ciudad a la que pertenece una casilla, o {@code null} si es tierra de nadie. */
+    public City territoryOf(int tile) {
+        for (City city : cities) {
+            if (city.territory().contains(tile)) {
+                return city;
+            }
+        }
+        return null;
+    }
+
     /** Llegada a una casilla: puntos que quedarian y casilla desde la que se entra. */
     public record Step(int movesLeft, int from) {
     }
@@ -60,6 +90,7 @@ public record GameState(int turn, List<Unit> units) {
      */
     public Map<Integer, Step> reachable(Unit unit, BoardMap map, Faction faction) {
         Set<Integer> occupied = units.stream().map(Unit::tile).collect(Collectors.toSet());
+        cities.stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(occupied::add);
         Map<Integer, Step> best = new HashMap<>();
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> b[1] - a[1]);
         best.put(unit.tile(), new Step(unit.movesLeft(), unit.tile()));
@@ -77,7 +108,7 @@ public record GameState(int turn, List<Unit> units) {
                 if (nb < 0 || !map.tile(nb).isPassable() || occupied.contains(nb)) {
                     continue;
                 }
-                int cost = faction.movementCost(map.tile(nb));
+                int cost = faction.movementCost(tile(nb, map));
                 if (cost > left && !fresh) {
                     continue;
                 }
@@ -116,10 +147,99 @@ public record GameState(int turn, List<Unit> units) {
             return this;
         }
         int left = step.movesLeft();
-        return new GameState(turn, units.stream().map(u -> u.id() == unitId ? u.movedTo(destination, left) : u).toList());
+        return new GameState(turn, units.stream().map(u -> u.id() == unitId ? u.movedTo(destination, left) : u).toList(),
+                cities);
     }
 
-    public GameState endTurn() {
-        return new GameState(turn + 1, units.stream().map(Unit::refreshed).toList());
+    // --- Ciudades ---
+
+    /** Que impide a este colono fundar en su casilla, o {@code null} si puede. */
+    public FoundingProblem foundingProblem(Unit settler, BoardMap map) {
+        if (cities.stream().anyMatch(c -> map.grid().distance(c.tile(), settler.tile()) < CITY_SPACING)) {
+            return FoundingProblem.TOO_CLOSE;
+        }
+        City landlord = territoryOf(settler.tile());
+        if (landlord != null && landlord.owner() != settler.owner()) {
+            return FoundingProblem.FOREIGN_LAND;
+        }
+        return settler.movesLeft() <= 0 ? FoundingProblem.NO_MOVES : null;
+    }
+
+    /** Convierte al colono en una ciudad, o devuelve este mismo estado si no es legal. */
+    public GameState foundCity(int unitId, int player, GameSetup setup, BoardMap map) {
+        Unit settler = unit(unitId);
+        if (settler == null || settler.owner() != player || settler.type() != UnitType.SETTLER
+                || foundingProblem(settler, map) != null) {
+            return this;
+        }
+        List<Integer> territory = new ArrayList<>();
+        territory.add(settler.tile());
+        for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+            int nb = map.grid().neighbor(settler.tile(), d);
+            if (canClaim(nb, map)) {
+                territory.add(nb);
+            }
+        }
+        Faction faction = setup.players().get(player);
+        int name = (int) cities.stream().filter(c -> setup.players().get(c.owner()) == faction).count();
+        List<City> grown = new ArrayList<>();
+        // Si se funda en tierra de otra ciudad propia, esa casilla cambia de manos.
+        for (City city : cities) {
+            grown.add(new City(city.owner(), city.name(), city.tile(), city.population(), city.food(),
+                    city.territory().stream().filter(t -> t != settler.tile()).toList()));
+        }
+        grown.add(new City(player, name, settler.tile(), 1, 0, territory));
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown);
+    }
+
+    private boolean canClaim(int tile, BoardMap map) {
+        return tile >= 0 && map.tile(tile).terrain() != Terrain.POLAR_ICE && territoryOf(tile) == null;
+    }
+
+    public GameState endTurn(GameSetup setup, BoardMap map) {
+        GameState next = new GameState(turn + 1, units.stream().map(Unit::refreshed).toList(), cities);
+        for (int i = 0; i < cities.size(); i++) {
+            // De una en una: dos ciudades no pueden anexionar la misma casilla en el mismo turno.
+            List<City> updated = new ArrayList<>(next.cities);
+            updated.set(i, next.fed(next.cities.get(i), setup, map));
+            next = new GameState(next.turn, next.units, updated);
+        }
+        return next;
+    }
+
+    /** La ciudad tras comer un turno. Al crecer suma un habitante y una casilla. */
+    private City fed(City city, GameSetup setup, BoardMap map) {
+        Faction faction = setup.players().get(city.owner());
+        int food = city.food() + city.surplus(map, faction);
+        if (food < city.foodToGrow()) {
+            return new City(city.owner(), city.name(), city.tile(), city.population(), food, city.territory());
+        }
+        List<Integer> territory = new ArrayList<>(city.territory());
+        int claim = nextClaim(city, faction, map);
+        if (claim >= 0) {
+            territory.add(claim);
+        }
+        return new City(city.owner(), city.name(), city.tile(), city.population() + 1, food - city.foodToGrow(), territory);
+    }
+
+    /** Mejor casilla libre pegada al territorio: antes las cercanas y, entre ellas, las que mas comida dan. */
+    private int nextClaim(City city, Faction faction, BoardMap map) {
+        int best = -1;
+        int bestScore = Integer.MIN_VALUE;
+        for (int owned : city.territory()) {
+            for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+                int nb = map.grid().neighbor(owned, d);
+                if (!canClaim(nb, map)) {
+                    continue;
+                }
+                int distance = map.grid().distance(city.tile(), nb);
+                int score = faction.food(map.tile(nb)) - 100 * distance;
+                if (distance <= CITY_REACH && (score > bestScore || score == bestScore && nb < best)) {
+                    best = nb;
+                    bestScore = score;
+                }
+            }
+        }
+        return best;
     }
 }
