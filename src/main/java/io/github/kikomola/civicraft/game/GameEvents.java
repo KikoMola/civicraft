@@ -2,6 +2,7 @@ package io.github.kikomola.civicraft.game;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import io.github.kikomola.civicraft.CiviCraft;
@@ -75,8 +76,8 @@ public final class GameEvents {
     public static void handleMove(Payloads.MoveUnit message, IPayloadContext context) {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
-        if (game != null && game.move(game.playerOf(player.getUUID()), message.unit(), message.tile())) {
-            syncAll(game, player.getServer());
+        if (game != null) {
+            update(game, player.getServer(), () -> game.move(game.playerOf(player.getUUID()), message.unit(), message.tile()));
         }
     }
 
@@ -84,17 +85,20 @@ public final class GameEvents {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
         if (game != null) {
-            GameState before = game.state();
-            Strike strike = game.attack(game.playerOf(player.getUUID()), message.unit(), message.target());
-            if (strike != null) {
-                syncAll(game, player.getServer(), Optional.of(strike));
+            GameState before = game.view();
+            AtomicReference<Strike> strike = new AtomicReference<>();
+            if (game.attack(game.playerOf(player.getUUID()), message.unit(), message.target(), strike::set)) {
+                syncAll(game, player.getServer(), Optional.ofNullable(strike.get()));
                 // Los bloques no deben delatar el resultado antes de que se vea el golpe.
-                Unit attacker = before.unit(strike.attacker());
-                int steps = game.board().grid().distance(attacker.tile(), strike.from());
-                rebuildCities(game, player.getServer(), before,
-                        steps * Strike.MILLIS_PER_TILE + Strike.windup(attacker.type()));
+                rebuildCities(game, player.getServer(), before, strike.get() == null ? 0 : delay(game, before, strike.get()));
             }
         }
+    }
+
+    private static long delay(BoardGame game, GameState before, Strike strike) {
+        Unit attacker = before.unit(strike.attacker());
+        int steps = game.board().grid().distance(attacker.tile(), strike.from());
+        return steps * Strike.MILLIS_PER_TILE + Strike.windup(attacker.type());
     }
 
     public static void handleOrder(Payloads.OrderUnit message, IPayloadContext context) {
@@ -109,7 +113,7 @@ public final class GameEvents {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
         if (game != null) {
-            updateCities(game, player.getServer(), () -> game.foundCity(game.playerOf(player.getUUID()), message.unit()));
+            update(game, player.getServer(), () -> game.foundCity(game.playerOf(player.getUUID()), message.unit()));
         }
     }
 
@@ -117,7 +121,7 @@ public final class GameEvents {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
         if (game != null) {
-            updateCities(game, player.getServer(), () -> game.enqueue(game.playerOf(player.getUUID()),
+            update(game, player.getServer(), () -> game.enqueue(game.playerOf(player.getUUID()),
                     message.city(), message.project(), message.site()));
         }
     }
@@ -126,7 +130,7 @@ public final class GameEvents {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
         if (game != null) {
-            updateCities(game, player.getServer(), () -> game.editQueue(game.playerOf(player.getUUID()),
+            update(game, player.getServer(), () -> game.editQueue(game.playerOf(player.getUUID()),
                     message.city(), message.index(), message.promote()));
         }
     }
@@ -135,13 +139,13 @@ public final class GameEvents {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
         if (game != null) {
-            updateCities(game, player.getServer(), () -> game.endTurn(game.playerOf(player.getUUID()), message.turn()));
+            update(game, player.getServer(), () -> game.endTurn(game.playerOf(player.getUUID()), message.turn()));
         }
     }
 
-    /** Aplica una accion y, si era legal, avisa a los jugadores y reconstruye las ciudades que han cambiado. */
-    private static void updateCities(BoardGame game, MinecraftServer server, BooleanSupplier action) {
-        GameState before = game.state();
+    /** Aplica una accion y, si era legal, avisa a los jugadores y pone al dia los bloques. */
+    static void update(BoardGame game, MinecraftServer server, BooleanSupplier action) {
+        GameState before = game.view();
         if (!action.getAsBoolean()) {
             return;
         }
@@ -149,8 +153,15 @@ public final class GameEvents {
         rebuildCities(game, server, before, 0);
     }
 
+    /** El mundo muestra las ciudades como las recuerda la persona, asi que se compara lo que sabia y lo que sabe. */
     private static void rebuildCities(BoardGame game, MinecraftServer server, GameState before, long delay) {
-        for (City city : game.state().cities()) {
+        GameState now = game.view();
+        for (City old : before.cities()) {
+            if (now.cityAt(old.tile()) == null) {
+                CityWorks.refreshLater(server.overworld(), game.board(), List.of(old), delay); // se ha cambiado de jugador
+            }
+        }
+        for (City city : now.cities()) {
             City old = before.cityAt(city.tile());
             if (old == null || !old.looksLike(city)) {
                 CityWorks.refreshLater(server.overworld(), game.board(), old == null ? List.of(city) : List.of(old, city), delay);
@@ -158,7 +169,7 @@ public final class GameEvents {
         }
     }
 
-    static void syncAll(BoardGame game, MinecraftServer server) {
+    private static void syncAll(BoardGame game, MinecraftServer server) {
         syncAll(game, server, Optional.empty());
     }
 
@@ -168,7 +179,12 @@ public final class GameEvents {
     }
 
     private static void sync(BoardGame game, ServerPlayer player, Optional<Strike> strike) {
-        PacketDistributor.sendToPlayer(player,
-                new Payloads.Sync(game.board().setup(), game.state(), game.playerOf(player.getUUID()), strike));
+        GameState view = game.view();
+        int alive = 0;
+        for (int i = 0; i < game.board().setup().players().size(); i++) {
+            alive |= game.state().isAlive(i) ? 1 << i : 0;
+        }
+        PacketDistributor.sendToPlayer(player, new Payloads.Sync(game.board().setup(), view, view.fog(), alive,
+                game.playerOf(player.getUUID()), strike));
     }
 }

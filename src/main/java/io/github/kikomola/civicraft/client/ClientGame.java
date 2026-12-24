@@ -1,9 +1,11 @@
 package io.github.kikomola.civicraft.client;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntToLongFunction;
 
 import javax.annotation.Nullable;
 
@@ -14,6 +16,7 @@ import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Sight;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
@@ -66,6 +69,9 @@ public final class ClientGame {
     private final Board board;
     private final BoardCamera camera;
     private final SurfaceCache surface;
+    private final FogLayer fog;
+    /** El mapa entero, para el suelo de las zonas que aun no han cargado; la niebla lo cubre despues. */
+    private final MapTexture flatMap;
     private final MapTexture minimap;
     private final Map<Integer, Walk> walks = new HashMap<>();
     /** Cuando aparecio cada warden que aun esta saliendo de la tierra. */
@@ -80,6 +86,8 @@ public final class ClientGame {
     private int strikesUnit = -1;
     private GameState state;
     private int viewer;
+    /** Jugadores que siguen en pie, un bit por cada uno. */
+    private int alive;
     private int selected = -1;
     /** Casilla de la ciudad seleccionada, o -1. Nunca hay unidad y ciudad seleccionadas a la vez. */
     private int selectedCity = -1;
@@ -99,13 +107,17 @@ public final class ClientGame {
     /** Turno cuyo final ya se ha pedido al servidor. */
     private int endedTurn = -1;
 
-    private ClientGame(Board board, GameState state, int viewer) {
+    private ClientGame(Board board, GameState state, int alive, int viewer) {
         this.board = board;
         this.state = state;
+        this.alive = alive;
         this.viewer = viewer;
         this.surface = new SurfaceCache(board);
-        this.camera = new BoardCamera(board, surface);
+        this.fog = new FogLayer(board.grid(), state.fog());
+        this.camera = new BoardCamera(board, surface, fog);
+        this.flatMap = new MapTexture(board.map());
         this.minimap = new MapTexture(board.map());
+        minimap.veil(state.fog());
         focusOnOwn();
     }
 
@@ -138,22 +150,27 @@ public final class ClientGame {
     static void receive(Payloads.Sync message) {
         if (current == null || !current.board.setup().equals(message.setup())) {
             clear();
-            current = new ClientGame(Board.of(message.setup()), message.state(), message.viewer());
+            current = new ClientGame(Board.of(message.setup()), message.state(), message.alive(), message.viewer());
         } else {
-            current.update(message.state(), message.viewer(), message.strike().orElse(null));
+            current.update(message.state(), message.alive(), message.viewer(), message.strike().orElse(null));
         }
     }
 
     static void clear() {
         if (current != null) {
             current.minimap.close();
+            current.flatMap.close();
+            current.fog.close();
             current = null;
         }
     }
 
-    private void update(GameState next, int newViewer, @Nullable Strike strike) {
+    private void update(GameState next, int nextAlive, int newViewer, @Nullable Strike strike) {
+        minimap.veil(next.fog());
         if (newViewer != viewer) {
             state = next;
+            alive = nextAlive;
+            fog.reset(next.fog());
             viewer = newViewer;
             endedTurn = -1;
             select(null);
@@ -161,17 +178,33 @@ public final class ClientGame {
             return;
         }
         if (strike != null) {
-            stage(strike, next);
+            stage(strike);
         }
+        long now = Util.getMillis();
+        Walk scouting = null;
+        Unit scout = null;
         for (Unit unit : next.units()) {
             Unit before = state.unit(unit.id());
             if (before != null && before.tile() != unit.tile() && (strike == null || strike.attacker() != unit.id())) {
                 var reachable = state.reachable(before, board.map(), faction(unit.owner()));
                 if (reachable.containsKey(unit.tile())) {
-                    walks.put(unit.id(), new Walk(GameState.path(reachable, before.tile(), unit.tile()), Util.getMillis()));
+                    Walk walk = new Walk(GameState.path(reachable, before.tile(), unit.tile()), now);
+                    walks.put(unit.id(), walk);
+                    if (unit.owner() == viewer) {
+                        scouting = walk;
+                        scout = unit;
+                    }
                 }
             }
         }
+        fog.moveTo(next.fog(), battle != null ? tile -> battle.impact()
+                : scouting != null ? unveiling(scouting, scout, next) : tile -> now);
+        for (int player = 0; player < board.setup().players().size(); player++) {
+            if ((alive & ~nextAlive & 1 << player) != 0) {
+                notify(Component.translatable("civicraft.notice.eliminated", player + 1), battle != null ? battle.impact() : now);
+            }
+        }
+        alive = nextAlive;
         GameState previous = state;
         Unit active = selected();
         state = next;
@@ -183,6 +216,9 @@ public final class ClientGame {
         for (City city : next.cities()) {
             City before = previous.cityAt(city.tile());
             if (city.owner() != viewer) {
+                if (before == null) {
+                    notify(Component.translatable("civicraft.notice.sighted", cityName(city), city.owner() + 1));
+                }
                 continue;
             }
             if (before != null && before.owner() != viewer) {
@@ -211,7 +247,9 @@ public final class ClientGame {
             }
         }
         for (Unit unit : next.units()) {
-            if (previous.unit(unit.id()) == null && unit.type() == UnitType.WARDEN) {
+            // Una unidad que no estaba puede ser nueva o haber salido de la niebla.
+            boolean created = unit.id() >= previous.nextUnit();
+            if (created && unit.type() == UnitType.WARDEN) {
                 births.put(unit.id(), Util.getMillis());
                 BattleEffects.emerge(this, unit.tile());
                 if (unit.owner() == viewer) {
@@ -221,10 +259,23 @@ public final class ClientGame {
                     advance = false;
                 }
             }
-            if (unit.owner() == viewer && previous.unit(unit.id()) == null) {
+            if (created && unit.owner() == viewer) {
                 notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
             }
         }
+    }
+
+    /** Cuando debe cambiar cada casilla para que la niebla se abra al paso de quien camina. */
+    private IntToLongFunction unveiling(Walk walk, Unit scout, GameState next) {
+        List<BitSet> seen = walk.path().stream().map(tile -> Sight.from(tile, scout.type(), next, board.map())).toList();
+        return tile -> {
+            // Lo que se deja de ver se apaga al llegar.
+            int step = next.fog().isVisible(tile) || !state.fog().isExplored(tile) ? 0 : seen.size() - 1;
+            while (step < seen.size() - 1 && !seen.get(step).get(tile)) {
+                step++;
+            }
+            return walk.start() + (long) (Math.max(0, step - 0.5) * Battle.MILLIS_PER_TILE);
+        };
     }
 
     private void notify(Component text) {
@@ -238,7 +289,7 @@ public final class ClientGame {
     // --- Combate ---
 
     /** Prepara la representacion de un ataque. {@link #state} es todavia el anterior. */
-    private void stage(Strike strike, GameState next) {
+    private void stage(Strike strike) {
         Unit attacker = state.unit(strike.attacker());
         Unit defender = state.unitAt(strike.target());
         City city = state.cityAt(strike.target());
@@ -258,15 +309,11 @@ public final class ClientGame {
                 && (attacker.owner() == viewer || city.owner() == viewer)) {
             notify(Component.translatable("civicraft.notice.breached", cityName(city)), when);
         }
-        for (int player = 0; player < board.setup().players().size(); player++) {
-            if (state.isAlive(player) && !next.isAlive(player)) {
-                notify(Component.translatable("civicraft.notice.eliminated", player + 1), when);
-            }
-        }
     }
 
-    /** Se llama en cada fotograma: efectos del impacto y final de la escena. */
-    void animate() {
+    /** Se llama en cada fotograma: niebla, efectos del impacto y final de la escena. */
+    void animate(double seconds) {
+        fog.update(seconds);
         if (battle == null) {
             return;
         }
@@ -541,6 +588,19 @@ public final class ClientGame {
 
     SurfaceCache surface() {
         return surface;
+    }
+
+    FogLayer fog() {
+        return fog;
+    }
+
+    /** Si ya se ve el terreno de una casilla en pantalla. */
+    public boolean isUncovered(int tile) {
+        return fog.isUncovered(tile);
+    }
+
+    MapTexture flatMap() {
+        return flatMap;
     }
 
     public MapTexture minimap() {

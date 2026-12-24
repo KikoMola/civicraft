@@ -8,8 +8,13 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo. */
-public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit) {
+/**
+ * Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo.
+ *
+ * @param fog lo que alcanza a ver quien mira este estado. El estado real no tiene niebla; las reglas solo se
+ *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
+ */
+public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -22,8 +27,17 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
     }
 
+    public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit) {
+        this(turn, units, cities, nextUnit, Fog.CLEAR);
+    }
+
     public GameState(int turn, List<Unit> units, List<City> cities) {
         this(turn, units, cities, 0);
+    }
+
+    /** Este estado visto a traves de una niebla. */
+    public GameState under(Fog fog) {
+        return new GameState(turn, units, cities, nextUnit, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
@@ -96,13 +110,20 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return null;
     }
 
+    /** Si una unidad de ese jugador no puede entrar en la casilla por quien la ocupa. */
+    boolean isTaken(int tile, int player) {
+        City city = cityAt(tile);
+        return unitAt(tile) != null || city != null && city.owner() != player;
+    }
+
     /** Llegada a una casilla: puntos que quedarian y casilla desde la que se entra. */
     public record Step(int movesLeft, int from) {
     }
 
     /**
      * Casillas a las que puede llegar la unidad este turno y como. Una unidad
-     * que no se ha movido siempre puede avanzar una casilla, por mucho que cueste.
+     * que no se ha movido siempre puede avanzar una casilla, por mucho que cueste. Solo se
+     * puede ir por terreno explorado.
      */
     public Map<Integer, Step> reachable(Unit unit, BoardMap map, Faction faction) {
         Set<Integer> occupied = units.stream().map(Unit::tile).collect(Collectors.toSet());
@@ -121,7 +142,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             boolean fresh = tile == unit.tile() && left == unit.type().movement;
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = map.grid().neighbor(tile, d);
-                if (nb < 0 || !unit.type().canEnter(map.tile(nb)) || occupied.contains(nb)) {
+                if (nb < 0 || !fog.isExplored(nb) || !unit.type().canEnter(map.tile(nb)) || occupied.contains(nb)) {
                     continue;
                 }
                 int cost = unit.type().flies ? 1 : faction.movementCost(tile(nb, map));
@@ -162,8 +183,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (step == null) {
             return this;
         }
-        int left = step.movesLeft();
-        return withUnits(units.stream().map(u -> u.id() == unitId ? u.movedTo(destination, left) : u).toList());
+        return placing(unitId, destination, step.movesLeft());
+    }
+
+    /** Este estado con una unidad en otra casilla. */
+    GameState placing(int unitId, int tile, int movesLeft) {
+        return withUnits(units.stream().map(u -> u.id() == unitId ? u.movedTo(tile, movesLeft) : u).toList());
     }
 
     /** Da una orden a la unidad, o devuelve este mismo estado si es ajena. */
@@ -250,13 +275,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /**
      * Que pasaria si la unidad atacase una casilla, o {@code null} si no puede. Si el objetivo no esta a su
-     * alcance pero puede acercarse y aun le queda movimiento, se acerca.
+     * alcance pero puede acercarse y aun le queda movimiento, se acerca. Hay que ver el objetivo.
      */
     public Strike strike(Unit unit, int target, GameSetup setup, BoardMap map) {
         City city = cityAt(target);
         Unit victim = unitAt(target);
         int rival = city != null ? city.owner() : victim != null ? victim.owner() : unit.owner();
-        if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0) {
+        if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0 || !fog.isVisible(target)) {
             return null;
         }
         boolean civilian = city == null && victim.type().isCivilian() && !unit.type().flies;

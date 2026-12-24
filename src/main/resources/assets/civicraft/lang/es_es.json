@@ -168,5 +168,7 @@
   "civicraft.strike.batters": "Muralla: %1$s de %2$s",
   "civicraft.strike.breaches": "Derribas la muralla",
   "civicraft.notice.breached": "Ha caído la muralla de %s",
-  "civicraft.project.walls": "Murallas"
+  "civicraft.project.walls": "Murallas",
+  "civicraft.board.unexplored": "Sin explorar",
+  "civicraft.notice.sighted": "Descubres %s (jugador %s)"
 }

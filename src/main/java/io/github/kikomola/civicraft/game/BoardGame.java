@@ -1,15 +1,18 @@
 package io.github.kikomola.civicraft.game;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Knowledge;
+import io.github.kikomola.civicraft.core.Match;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
-import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -24,16 +27,14 @@ public final class BoardGame extends SavedData {
     /** Espectador: ve el tablero pero no controla a nadie. */
     public static final int OBSERVER = -1;
 
-    private final Board board;
-    private GameState state;
+    private Match match;
     @Nullable
     private UUID human;
     /** Jugador al que maneja la persona. */
     private int seat;
 
-    private BoardGame(Board board, GameState state, @Nullable UUID human) {
-        this.board = board;
-        this.state = state;
+    private BoardGame(Match match, @Nullable UUID human) {
+        this.match = match;
         this.human = human;
     }
 
@@ -46,20 +47,24 @@ public final class BoardGame extends SavedData {
         }
         Board board = generator.board();
         return level.getDataStorage().computeIfAbsent(new Factory<>(
-                () -> new BoardGame(board, GameState.start(board.setup(), board.map()), null),
+                () -> new BoardGame(Match.start(board), null),
                 (tag, registries) -> load(board, tag)), FILE);
     }
 
     private static BoardGame load(Board board, CompoundTag tag) {
         GameState state = GameCodecs.STATE.parse(NbtOps.INSTANCE, tag.get("state")).getOrThrow();
-        BoardGame game = new BoardGame(board, state, tag.hasUUID("human") ? tag.getUUID("human") : null);
+        // Las partidas anteriores a la niebla no guardan nada: se empieza sabiendo lo que se ve ahora.
+        List<Knowledge> knowledge = tag.contains("knowledge")
+                ? GameCodecs.KNOWLEDGE.listOf().parse(NbtOps.INSTANCE, tag.get("knowledge")).getOrThrow() : List.of();
+        BoardGame game = new BoardGame(Match.resume(board, state, knowledge), tag.hasUUID("human") ? tag.getUUID("human") : null);
         game.seat = tag.getInt("seat");
         return game;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        tag.put("state", GameCodecs.STATE.encodeStart(NbtOps.INSTANCE, state).getOrThrow());
+        tag.put("state", GameCodecs.STATE.encodeStart(NbtOps.INSTANCE, match.state()).getOrThrow());
+        tag.put("knowledge", GameCodecs.KNOWLEDGE.listOf().encodeStart(NbtOps.INSTANCE, match.knowledge()).getOrThrow());
         if (human != null) {
             tag.putUUID("human", human);
         }
@@ -68,11 +73,17 @@ public final class BoardGame extends SavedData {
     }
 
     public Board board() {
-        return board;
+        return match.board();
     }
 
+    /** El estado real, con lo que nadie ve incluido. */
     public GameState state() {
-        return state;
+        return match.state();
+    }
+
+    /** Lo que sabe la persona. Es lo que se le envia, y tambien lo que ven los observadores. */
+    public GameState view() {
+        return match.view(seat);
     }
 
     /** El primero que entra juega; el resto observa hasta que haya multijugador. */
@@ -90,7 +101,7 @@ public final class BoardGame extends SavedData {
 
     /** Pone a la persona a manejar a otro jugador. */
     boolean sit(int player) {
-        if (player < 0 || player >= board.setup().players().size()) {
+        if (player < 0 || player >= board().setup().players().size()) {
             return false;
         }
         seat = player;
@@ -100,49 +111,56 @@ public final class BoardGame extends SavedData {
 
     /** @return si el movimiento era legal */
     public boolean move(int player, int unitId, int destination) {
-        return replace(state.move(unitId, destination, player, board.setup(), board.map()));
+        return player != OBSERVER && replace(match.move(unitId, destination, player));
     }
 
-    /** @return si el colono ha podido fundar */
+    /** @return si ha cambiado algo: la ciudad se ha fundado o se ha descubierto por que no se puede */
     public boolean foundCity(int player, int unitId) {
-        return replace(state.foundCity(unitId, player, board.setup(), board.map()));
+        return player != OBSERVER && replace(match.foundCity(unitId, player));
     }
 
-    /** @return el ataque realizado, o {@code null} si no era legal */
-    @Nullable
-    public Strike attack(int player, int unitId, int target) {
-        Unit unit = state.unit(unitId);
-        Strike strike = unit == null || unit.owner() != player ? null
-                : state.strike(unit, target, board.setup(), board.map());
-        if (strike != null) {
-            replace(state.apply(strike));
+    /**
+     * @param onStrike recibe el ataque antes de realizarlo, si lo hay: puede quedarse en un movimiento
+     * @return si la orden era legal
+     */
+    public boolean attack(int player, int unitId, int target, Consumer<Strike> onStrike) {
+        if (player == OBSERVER) {
+            return false;
         }
-        return strike;
+        Strike strike = match.strike(unitId, target, player);
+        if (strike != null) {
+            onStrike.accept(strike);
+        }
+        return replace(match.attack(unitId, target, player));
     }
 
     public boolean order(int player, int unitId, Order order) {
-        return replace(state.order(unitId, order, player));
+        return replace(state().order(unitId, order, player));
     }
 
     public boolean enqueue(int player, int city, Project project, int site) {
-        return replace(state.enqueue(city, project, site, player, board.map()));
+        return replace(state().enqueue(city, project, site, player, board().map()));
     }
 
     /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
     public boolean editQueue(int player, int city, int index, boolean promote) {
-        return replace(promote ? state.promoteJob(city, index, player) : state.cancelJob(city, index, player));
+        return replace(promote ? state().promoteJob(city, index, player) : state().cancelJob(city, index, player));
     }
 
     /** @param turn turno que el jugador da por terminado: si ya ha pasado, el mensaje llega tarde y se ignora */
     public boolean endTurn(int player, int turn) {
-        return player != OBSERVER && turn == state.turn() && replace(state.endTurn(board.setup(), board.map()));
+        return player != OBSERVER && turn == state().turn() && replace(state().endTurn(board().setup(), board().map()));
     }
 
     private boolean replace(GameState next) {
-        if (next == state) {
+        return replace(match.with(next));
+    }
+
+    private boolean replace(Match next) {
+        if (next == match) {
             return false;
         }
-        state = next;
+        match = next;
         setDirty();
         return true;
     }

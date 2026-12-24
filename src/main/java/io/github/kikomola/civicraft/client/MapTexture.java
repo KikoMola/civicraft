@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.BoardMap;
+import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Tile;
 import net.minecraft.client.Minecraft;
@@ -17,15 +18,23 @@ import net.minecraft.resources.ResourceLocation;
 public final class MapTexture implements AutoCloseable {
     /** Bloques por pixel. */
     private static final int STEP = 2;
+    /** Color de lo inexplorado, el del papel de los mapas del juego. */
+    private static final int PAPER = 0xC0A882;
     private static final AtomicInteger NEXT_ID = new AtomicInteger();
 
     private final ResourceLocation location = CiviCraft.id("map/" + NEXT_ID.getAndIncrement());
     private final int width;
     private final int height;
+    /** Casilla de cada pixel y su color sin niebla. */
+    private final int[] tiles;
+    private final int[] colors;
+    private final DynamicTexture texture;
 
     public MapTexture(BoardMap map) {
         width = map.grid().widthInBlocks() / STEP;
         height = map.grid().depthInBlocks() / STEP;
+        tiles = new int[width * height];
+        colors = new int[width * height];
         NativeImage image = new NativeImage(width, height, false);
         for (int py = 0; py < height; py++) {
             for (int px = 0; px < width; px++) {
@@ -39,21 +48,46 @@ public final class MapTexture implements AutoCloseable {
                             || map.tile(south.col(), south.row()).terrain().water != tile.terrain().water;
                     shade = shore ? 0.55 : 0.9;
                 }
-                image.setPixelRGBA(px, py, abgr(tile.mapColor(), shade));
+                tiles[py * width + px] = map.grid().index(cell.col(), Math.clamp(cell.row(), 0, map.grid().rows() - 1));
+                colors[py * width + px] = scaled(tile.mapColor(), shade);
+                image.setPixelRGBA(px, py, abgr(colors[py * width + px]));
             }
         }
-        Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(image));
+        texture = new DynamicTexture(image);
+        Minecraft.getInstance().getTextureManager().register(location, texture);
+    }
+
+    /** Tapa lo que un jugador no conoce y apaga lo que no ve. */
+    void veil(Fog fog) {
+        NativeImage image = texture.getPixels();
+        for (int i = 0; i < tiles.length; i++) {
+            image.setPixelRGBA(i % width, i / width, abgr(switch (FogLayer.level(fog, tiles[i])) {
+                case 0 -> PAPER;
+                case 1 -> faded(colors[i]);
+                default -> colors[i];
+            }));
+        }
+        texture.upload();
     }
 
     private static HexGrid.Cell cellAt(int px, int py) {
         return HexGrid.cellAt(px * STEP + 1, py * STEP + 1);
     }
 
-    private static int abgr(int rgb, double shade) {
+    private static int scaled(int rgb, double shade) {
         int r = (int) ((rgb >> 16 & 0xFF) * shade);
         int g = (int) ((rgb >> 8 & 0xFF) * shade);
         int b = (int) ((rgb & 0xFF) * shade);
-        return 0xFF000000 | b << 16 | g << 8 | r;
+        return r << 16 | g << 8 | b;
+    }
+
+    private static int faded(int rgb) {
+        int grey = ((rgb >> 16 & 0xFF) * 3 + (rgb >> 8 & 0xFF) * 6 + (rgb & 0xFF)) / 10;
+        return scaled(rgb, 0.3) + scaled(grey << 16 | grey << 8 | grey, 0.3);
+    }
+
+    private static int abgr(int rgb) {
+        return 0xFF000000 | (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16 & 0xFF;
     }
 
     ResourceLocation location() {

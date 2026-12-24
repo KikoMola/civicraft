@@ -168,5 +168,7 @@
   "civicraft.strike.batters": "Wall: %1$s of %2$s",
   "civicraft.strike.breaches": "You bring the wall down",
   "civicraft.notice.breached": "The wall of %s has fallen",
-  "civicraft.project.walls": "Walls"
+  "civicraft.project.walls": "Walls",
+  "civicraft.board.unexplored": "Unexplored",
+  "civicraft.notice.sighted": "You discover %s (player %s)"
 }

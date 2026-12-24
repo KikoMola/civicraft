@@ -1,5 +1,7 @@
 package io.github.kikomola.civicraft.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.client.screen.BoardScreen;
 import io.github.kikomola.civicraft.client.screen.SetupScreen;
@@ -38,6 +40,7 @@ public final class ClientEvents {
     public static void register(IEventBus modEventBus) {
         CiviCraft.SyncReceiver.current = ClientGame::receive;
         modEventBus.addListener((EntityRenderersEvent.AddLayers event) -> UnitModels.bake(event.getEntityModels()));
+        modEventBus.addListener(FogLayer::register);
         modEventBus.addListener((RegisterDimensionSpecialEffectsEvent event) ->
                 event.register(CiviCraft.id("board"), new BoardEffects()));
     }
@@ -108,7 +111,7 @@ public final class ClientEvents {
             game.camera().update(seconds);
         }
         mc.options.setCameraType(CameraType.FIRST_PERSON);
-        game.animate();
+        game.animate(seconds);
         Vec3 eye = game.camera().position();
         player.setDeltaMovement(Vec3.ZERO);
         player.moveTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 180, game.camera().pitch());
@@ -140,8 +143,14 @@ public final class ClientEvents {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             BoardRenderer.ground(game, eye);
             BoardRenderer.units(game, eye);
-        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            // Con la escena completa, agua y particulas incluidas en cualquier calidad de graficos.
+            game.fog().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
+            RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
+            RenderSystem.applyModelViewMatrix();
             BoardRenderer.overlays(game, eye);
+            RenderSystem.getModelViewStack().popMatrix();
+            RenderSystem.applyModelViewMatrix();
         }
     }
 }

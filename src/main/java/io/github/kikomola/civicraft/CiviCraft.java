@@ -30,7 +30,7 @@ public class CiviCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("6");
+        var registrar = event.registrar("7");
         registrar.playToClient(Payloads.Sync.TYPE, Payloads.Sync.CODEC,
                 (message, context) -> SyncReceiver.current.accept(message));
         registrar.playToServer(Payloads.MoveUnit.TYPE, Payloads.MoveUnit.CODEC, GameEvents::handleMove);
