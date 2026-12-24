@@ -79,7 +79,7 @@ final class Ui {
         return y;
     }
 
-    /** El propio mapa de la partida, enorme y oscurecido, girando despacio como fondo. */
+    /** Un mapa como los de la partida, enorme y oscurecido, girando despacio como fondo. */
     static void worldBackdrop(GuiGraphics g, MapTexture map, int width, int height) {
         int w = Math.max(width, map.widthFor(height));
         int h = map.heightFor(w);

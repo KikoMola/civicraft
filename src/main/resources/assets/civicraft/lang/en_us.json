@@ -10,6 +10,8 @@
   "civicraft.setup.seed": "Seed",
   "civicraft.setup.reroll": "Reroll",
   "civicraft.setup.next": "Choose faction  ▶",
+  "civicraft.setup.example": "Example · %s",
+  "civicraft.setup.example_note": "Your game's map will be different: you will have to explore it.",
   "civicraft.setup.world_note": "East meets west. The poles cannot be crossed.",
   "civicraft.shape.continents": "Continents",
   "civicraft.shape.continents.desc": "Large landmasses split by ocean.",

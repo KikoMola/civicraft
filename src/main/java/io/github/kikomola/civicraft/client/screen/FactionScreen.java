@@ -59,7 +59,7 @@ public class FactionScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Ui.worldBackdrop(g, parent.preview(), width, height);
+        Ui.worldBackdrop(g, parent.example(), width, height);
         Ui.header(g, width, title, 2);
         Ui.panel(g, MARGIN, rivalsTop, width - MARGIN * 2, height - 32 - rivalsTop);
         Ui.heading(g, Component.translatable("civicraft.faction.rivals"), MARGIN + 8, rivalsTop + 5, width - MARGIN * 2 - 16);

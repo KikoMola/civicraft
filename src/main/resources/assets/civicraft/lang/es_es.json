@@ -10,6 +10,8 @@
   "civicraft.setup.seed": "Semilla",
   "civicraft.setup.reroll": "Otra",
   "civicraft.setup.next": "Elegir facción  ▶",
+  "civicraft.setup.example": "Ejemplo · %s",
+  "civicraft.setup.example_note": "El mapa de tu partida será otro: tendrás que explorarlo.",
   "civicraft.setup.world_note": "Este y oeste se tocan. Los polos no se cruzan.",
   "civicraft.shape.continents": "Continentes",
   "civicraft.shape.continents.desc": "Grandes masas de tierra separadas por océano.",
