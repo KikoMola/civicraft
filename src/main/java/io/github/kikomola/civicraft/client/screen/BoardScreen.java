@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.client.screen;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
 
@@ -25,6 +26,7 @@ import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Task;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.TerrainShape;
@@ -38,8 +40,9 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec2;
@@ -58,6 +61,9 @@ public class BoardScreen extends Screen {
     private static final int PENDING_Y = RESEARCH_Y + RESEARCH_HEIGHT + 4;
     private static final int PENDING_ROW = 14;
     private static final int PENDING_MAX = 5;
+    /** Donde empiezan los colores en el boton de los jugadores, y lo que ocupa cada uno si caben. */
+    private static final int PIPS = 22;
+    private static final int PIP = 12;
     private static final int GREEN = 0xFF9BD05A;
     /** Barra de la muralla. */
     private static final int STONE = 0xFFC9CDD6;
@@ -103,7 +109,6 @@ public class BoardScreen extends Screen {
         mapY = height - MARGIN - 4 - mapHeight;
         endTurn = addRenderableWidget(new UiButton(width - MARGIN - 110, height - MARGIN - 22, 110, 22,
                 Component.translatable("civicraft.board.end_turn"), UiButton.Style.PRIMARY, this::endTurn));
-        endTurn.active = game.viewer() >= 0;
         auto = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, height - MARGIN - 22, 37, 22,
                 Component.translatable("civicraft.board.auto"), UiButton.Style.NORMAL, this::toggleAuto));
         auto.setTooltip(Tooltip.create(Component.translatable("civicraft.board.auto.hint")));
@@ -184,14 +189,16 @@ public class BoardScreen extends Screen {
         renderHealth(g, game);
         renderPlates(g, game);
         g.pose().popPose();
-        renderTurn(g, game);
         boolean governing = CityPanel.own(game) != null;
+        renderChat(g, governing);
+        renderTurn(g, game);
         if (!governing) {
             renderResearch(g, game, mouseX, mouseY);
             renderVictory(g, game, mouseX, mouseY);
+            renderPlayers(g, game, mouseX, mouseY);
             renderPending(g, game);
         }
-        endTurn.setMessage(Component.translatable(game.endingAlone() ? "civicraft.board.ending" : "civicraft.board.end_turn"));
+        renderEndTurn(game);
         auto.setSelected(ClientSettings.autoTurn());
         renderTileInfo(g, game);
         renderForecast(g, game);
@@ -204,6 +211,29 @@ public class BoardScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
     }
 
+    /** El boton dice a cuantos se espera; el que falta sale al pasar el raton. */
+    private void renderEndTurn(ClientGame game) {
+        List<Integer> awaited = game.awaited();
+        endTurn.active = game.viewer() >= 0 && game.race().isAlive(game.viewer());
+        endTurn.setMessage(game.isReady()
+                ? Component.translatable("civicraft.board.waiting", game.playing() - awaited.size(), game.playing())
+                : Component.translatable(game.endingAlone() ? "civicraft.board.ending" : "civicraft.board.end_turn"));
+        endTurn.setTooltip(!game.isReady() ? null : Tooltip.create(Component.translatable("civicraft.board.waiting.hint",
+                ComponentUtils.formatList(awaited.stream().map(game::playerName).toList(), Component.literal(", ")))));
+    }
+
+    /** Lo ultimo del chat, encima del minimapa. Quien juega solo no tiene con quien hablar. */
+    private void renderChat(GuiGraphics g, boolean governing) {
+        if (minecraft.isSingleplayer()) {
+            return;
+        }
+        g.pose().pushPose();
+        // La vanilla lo apoya 40 por encima del borde inferior.
+        g.pose().translate(governing ? CityPanel.WIDTH + 8 : MARGIN - 4, mapY - 8 - (height - 40), -52); // y su texto, 50 por delante: detras de los paneles
+        minecraft.gui.getChat().render(g, minecraft.gui.getGuiTicks(), mapX, 0, false);
+        g.pose().popPose();
+    }
+
     private double aspect() {
         return (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
     }
@@ -214,7 +244,8 @@ public class BoardScreen extends Screen {
         Component turn = Component.translatable("civicraft.board.turn", game.state().turn());
         Component who = game.viewer() < 0 ? Component.translatable("civicraft.board.observer")
                 : Component.translatable("civicraft.faction." + game.faction(game.viewer()).id());
-        int w = font.width(turn) + font.width(who) + 34;
+        int swatch = game.viewer() < 0 ? 0 : 12;
+        int w = font.width(turn) + font.width(who) + 22 + swatch;
         if (game.viewer() >= 0 && MARGIN + w + 4 + STOCKS_WIDTH > width - MARGIN - TILE_WIDTH) {
             // No cabria al lado de los datos de la casilla.
             who = Component.translatable("civicraft.faction." + game.faction(game.viewer()).id() + ".short");
@@ -224,7 +255,7 @@ public class BoardScreen extends Screen {
         if (game.viewer() >= 0) {
             g.fill(MARGIN + 7, MARGIN + 6, MARGIN + 15, MARGIN + 14, 0xFF000000 | GameSetup.playerColor(game.viewer()));
         }
-        g.drawString(font, who, MARGIN + 19, MARGIN + 6, Ui.PARCHMENT, true);
+        g.drawString(font, who, MARGIN + 7 + swatch, MARGIN + 6, Ui.PARCHMENT, true);
         g.drawString(font, turn, MARGIN + w - 7 - font.width(turn), MARGIN + 6, Ui.GOLD, true);
         if (game.viewer() >= 0) {
             renderStocks(g, game, MARGIN + w + 4);
@@ -320,6 +351,58 @@ public class BoardScreen extends Screen {
 
     private static boolean overVictory(@Nullable ClientGame game, double mouseX, double mouseY) {
         return game != null && CityPanel.own(game) == null && mouseX >= victoryX(game) && mouseX < victoryX(game) + RESEARCH_HEIGHT + 2
+                && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
+    }
+
+    /** Boton de los jugadores y, si hay mas de uno, el color de cada uno: con marca, ha terminado; apagado, no esta. */
+    private void renderPlayers(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        boolean lit = overPlayers(game, mouseX, mouseY);
+        int x = playersX(game);
+        g.fill(x, RESEARCH_Y, x + playersWidth(game), RESEARCH_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
+        Ui.frame(g, x, RESEARCH_Y, playersWidth(game), RESEARCH_HEIGHT, lit ? Ui.GOLD : Ui.BRONZE);
+        Ui.people(g, x + 5, RESEARCH_Y + 4, lit ? 0xFFFFFFFF : Ui.GOLD);
+        x += PIPS;
+        int step = pip(game);
+        int size = step - 2;
+        for (int player : pips(game)) {
+            Table.Seat seat = game.table().seats().get(player);
+            boolean away = !seat.present() || !game.race().isAlive(player);
+            int color = GameSetup.playerColor(player);
+            g.fill(x, RESEARCH_Y + 9 - size / 2, x + size, RESEARCH_Y + 9 + size / 2, away ? 0xFF000000 | (color & 0xFCFCFC) >> 2 : 0xFF000000 | color);
+            Ui.frame(g, x, RESEARCH_Y + 9 - size / 2, size, size, player == game.viewer() ? 0xFFFFFFFF : 0xFF10131A);
+            if (seat.ready()) {
+                g.drawString(font, "✔", x + size / 2 - 3, RESEARCH_Y + 5, 0xFFFFFFFF, true);
+            }
+            x += step;
+        }
+        if (lit) {
+            g.renderTooltip(font, Component.translatable("civicraft.players.open_screen"), mouseX, mouseY);
+        }
+    }
+
+    /** Lo que ocupa cada color: con la mesa llena se aprietan para no llegar a los datos de la casilla. */
+    private static int pip(ClientGame game) {
+        return pips(game).size() > 6 ? PIP - 2 : PIP;
+    }
+
+    /** Jugadores que lleva alguien, si son varios. */
+    private static List<Integer> pips(ClientGame game) {
+        List<Integer> taken = IntStream.range(0, game.table().seats().size())
+                .filter(player -> !game.table().seats().get(player).isFree()).boxed().toList();
+        return taken.size() < 2 ? List.of() : taken;
+    }
+
+    private static int playersX(ClientGame game) {
+        return victoryX(game) + RESEARCH_HEIGHT + 6;
+    }
+
+    private static int playersWidth(ClientGame game) {
+        List<Integer> pips = pips(game);
+        return PIPS + (pips.isEmpty() ? 0 : 2 + pips.size() * pip(game));
+    }
+
+    private static boolean overPlayers(@Nullable ClientGame game, double mouseX, double mouseY) {
+        return game != null && CityPanel.own(game) == null && mouseX >= playersX(game) && mouseX < playersX(game) + playersWidth(game)
                 && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
     }
 
@@ -478,6 +561,10 @@ public class BoardScreen extends Screen {
         for (Unit unit : game.state().units()) {
             minimapMark(g, game, unit.tile(), pan, 2, 0xFF10131A);
             minimapMark(g, game, unit.tile(), pan, 1, 0xFF000000 | GameSetup.playerColor(unit.owner()));
+        }
+        if (game.alarm() >= 0) {
+            minimapMark(g, game, game.alarm(), pan, 5, 0xFFFFFFFF);
+            minimapMark(g, game, game.alarm(), pan, 4, 0xFFFF3B2F);
         }
         Vec3 nw = game.camera().groundAt(0, 0, aspect());
         Vec3 se = game.camera().groundAt(1, 1, aspect());
@@ -675,7 +762,7 @@ public class BoardScreen extends Screen {
                     default -> "civicraft.board.moves";
                 },
                         unit.movesLeft(), unit.type().movement)
-                : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
+                : game.playerName(unit.owner()), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
         Component detail = unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
                 : unit.type() == UnitType.CLERIC ? Component.translatable("civicraft.unit.sermons", unit.charges())
                 : unit.type().isTransport() ? unit.cargo() == null ? Component.translatable("civicraft.unit.empty")
@@ -711,6 +798,7 @@ public class BoardScreen extends Screen {
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null
                 || overResearch(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
+                || overPlayers(game, mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
                 || game != null && pendingAt(game, mouseX, mouseY) != null
                 || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
@@ -776,6 +864,8 @@ public class BoardScreen extends Screen {
             game.openResearch();
         } else if (button == 0 && overVictory(game, mouseX, mouseY)) {
             game.openVictory();
+        } else if (button == 0 && overPlayers(game, mouseX, mouseY)) {
+            game.openPlayers();
         } else if (button == 0 && cityPanel.click(game, mouseX, mouseY)) {
             panned = true; // al soltar el boton no hay que elegir la casilla de detras
         } else if (button == 1 && game.placing() != null) {
@@ -875,6 +965,7 @@ public class BoardScreen extends Screen {
             case GLFW.GLFW_KEY_TAB -> game.selectNext();
             case GLFW.GLFW_KEY_I -> game.openResearch();
             case GLFW.GLFW_KEY_V -> game.openVictory();
+            case GLFW.GLFW_KEY_P -> game.openPlayers();
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
             case GLFW.GLFW_KEY_B -> act(game);
             case GLFW.GLFW_KEY_R -> game.toggleResources();

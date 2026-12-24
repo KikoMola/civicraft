@@ -4,13 +4,14 @@ import java.util.List;
 import java.util.Optional;
 
 import io.github.kikomola.civicraft.CiviCraft;
+import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
-import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.game.GameCodecs;
@@ -27,24 +28,28 @@ public final class Payloads {
      * Servidor a cliente: lo que el jugador sabe de la partida. El mapa no viaja, el cliente lo regenera desde
      * la semilla.
      *
-     * @param known  estado sin lo que el jugador no ve
+     * @param state  estado sin lo que el jugador no ve
      * @param race   como va cada jugador: no se puede deducir de lo que se ve
+     * @param table  quien juega y quien ha terminado el turno
+     * @param viewer jugador que maneja quien lo recibe, o {@link Table#OBSERVER}
      * @param events como se ha llegado a este estado
      */
-    public record Sync(GameSetup setup, GameState known, Fog fog, Race race, int viewer, Events events) implements CustomPacketPayload {
+    public record Sync(GameSetup setup, GameState state, Race race, Table table, int viewer, Events events)
+            implements CustomPacketPayload {
         public static final Type<Sync> TYPE = new Type<>(CiviCraft.id("sync"));
+        /** El estado no incluye la niebla, que no se guarda con el: aqui si va. */
+        private static final StreamCodec<ByteBuf, GameState> STATE = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.STATE), state -> state,
+                ByteBufCodecs.fromCodec(GameCodecs.FOG), GameState::fog,
+                GameState::under);
         public static final StreamCodec<ByteBuf, Sync> CODEC = StreamCodec.composite(
                 ByteBufCodecs.fromCodec(GameCodecs.SETUP), Sync::setup,
-                ByteBufCodecs.fromCodec(GameCodecs.STATE), Sync::known,
-                ByteBufCodecs.fromCodec(GameCodecs.FOG), Sync::fog,
+                STATE, Sync::state,
                 ByteBufCodecs.fromCodec(GameCodecs.RACE), Sync::race,
+                ByteBufCodecs.fromCodec(GameCodecs.TABLE), Sync::table,
                 ByteBufCodecs.VAR_INT, Sync::viewer,
                 Events.CODEC, Sync::events,
                 Sync::new);
-
-        public GameState state() {
-            return known.under(fog);
-        }
 
         @Override
         public Type<Sync> type() {
@@ -55,13 +60,13 @@ public final class Payloads {
     /**
      * Lo que el cliente debe representar.
      *
-     * @param strike ataque, si lo ha habido
-     * @param trails recorridos de las unidades del jugador que se han movido solas
+     * @param assault ataque, si lo ha habido
+     * @param trails  recorridos de las unidades del jugador que se han movido solas y de las ajenas que ve moverse
      */
-    public record Events(Optional<Strike> strike, List<Trail> trails) {
+    public record Events(Optional<Assault> assault, List<Trail> trails) {
         public static final Events NONE = new Events(Optional.empty(), List.of());
         static final StreamCodec<ByteBuf, Events> CODEC = StreamCodec.composite(
-                ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.STRIKE)), Events::strike,
+                ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.ASSAULT)), Events::assault,
                 ByteBufCodecs.fromCodec(GameCodecs.TRAIL.listOf()), Events::trails,
                 Events::new);
     }
@@ -172,14 +177,39 @@ public final class Payloads {
         }
     }
 
-    /** Cliente a servidor: dar por terminado un turno. */
-    public record EndTurn(int turn) implements CustomPacketPayload {
+    /** Cliente a servidor: dar por terminado un turno, o volver a el mientras se espera a los demas. */
+    public record EndTurn(int turn, boolean ready) implements CustomPacketPayload {
         public static final Type<EndTurn> TYPE = new Type<>(CiviCraft.id("end_turn"));
-        public static final StreamCodec<ByteBuf, EndTurn> CODEC =
-                StreamCodec.composite(ByteBufCodecs.VAR_INT, EndTurn::turn, EndTurn::new);
+        public static final StreamCodec<ByteBuf, EndTurn> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, EndTurn::turn, ByteBufCodecs.BOOL, EndTurn::ready, EndTurn::new);
 
         @Override
         public Type<EndTurn> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: cambiarse a un sitio libre. */
+    public record TakeSeat(int player) implements CustomPacketPayload {
+        public static final Type<TakeSeat> TYPE = new Type<>(CiviCraft.id("take_seat"));
+        public static final StreamCodec<ByteBuf, TakeSeat> CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, TakeSeat::player, TakeSeat::new);
+
+        @Override
+        public Type<TakeSeat> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: la camara ha saltado a otra parte del tablero. */
+    public record Look(double x, double y, double z) implements CustomPacketPayload {
+        public static final Type<Look> TYPE = new Type<>(CiviCraft.id("look"));
+        public static final StreamCodec<ByteBuf, Look> CODEC =
+                StreamCodec.composite(ByteBufCodecs.DOUBLE, Look::x,
+                        ByteBufCodecs.DOUBLE, Look::y, ByteBufCodecs.DOUBLE, Look::z, Look::new);
+
+        @Override
+        public Type<Look> type() {
             return TYPE;
         }
     }

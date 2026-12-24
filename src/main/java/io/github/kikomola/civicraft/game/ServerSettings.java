@@ -1,0 +1,64 @@
+package io.github.kikomola.civicraft.game;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+
+import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.MapShape;
+import io.github.kikomola.civicraft.core.MapSize;
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/**
+ * Como es la partida que crea un servidor dedicado, en {@code config/civicraft-new-game.toml}: ahi no hay pantallas en
+ * las que elegirlo. Solo cuenta al crear el mundo, que despues lleva guardado lo suyo.
+ */
+public final class ServerSettings {
+    private static final String RANDOM = "random";
+    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder().comment(
+            "La partida que se crea cuando el servidor arranca sin mundo y con level-type=civicraft\\:board en server.properties",
+            "The game created when the server starts without a world and with level-type=civicraft\\:board in server.properties")
+            .push("game");
+    private static final ModConfigSpec.EnumValue<MapShape> SHAPE = BUILDER.defineEnum("shape", MapShape.CONTINENTS);
+    private static final ModConfigSpec.EnumValue<MapSize> SIZE = BUILDER.defineEnum("size", MapSize.SMALL);
+    private static final ModConfigSpec.IntValue PLAYERS = BUILDER
+            .comment("TINY: 2-3, SMALL: 2-5, STANDARD: 2-7, LARGE, HUGE: 2-8")
+            .defineInRange("players", 2, MapSize.MIN_PLAYERS, MapSize.HUGE.maxPlayers);
+    private static final ModConfigSpec.ConfigValue<List<? extends String>> FACTIONS = BUILDER
+            .comment("En el orden de los jugadores. A quien falte le toca una al azar",
+                    "In player order. Missing ones are random", "sirocco, blizzard, " + RANDOM)
+            .defineList("factions", List.of("sirocco", "blizzard"), () -> RANDOM, value -> value instanceof String);
+    private static final ModConfigSpec.LongValue SEED = BUILDER
+            .comment("0: al azar / random")
+            .defineInRange("seed", 0L, Long.MIN_VALUE, Long.MAX_VALUE);
+    public static final ModConfigSpec SPEC = BUILDER.pop().build();
+
+    private ServerSettings() {
+    }
+
+    /** La partida que pide la configuracion o, donde no la hay, una cualquiera. */
+    public static GameSetup newGame() {
+        boolean loaded = SPEC.isLoaded();
+        MapSize size = loaded ? SIZE.get() : MapSize.TINY;
+        int players = Math.min(loaded ? PLAYERS.get() : MapSize.MIN_PLAYERS, size.maxPlayers);
+        List<? extends String> names = loaded ? FACTIONS.get() : List.of();
+        long seed = loaded ? SEED.get() : 1;
+        Random random = new Random();
+        List<Faction> factions = new ArrayList<>();
+        for (int i = 0; i < players; i++) {
+            factions.add(faction(i < names.size() ? names.get(i) : RANDOM, random));
+        }
+        return new GameSetup(size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions);
+    }
+
+    private static Faction faction(String name, Random random) {
+        for (Faction faction : Faction.values()) {
+            if (faction.name().toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {
+                return faction;
+            }
+        }
+        return Faction.values()[random.nextInt(Faction.values().length)];
+    }
+}

@@ -169,10 +169,12 @@ public class VictoryScreen extends Screen {
         }
     }
 
-    /** @param w ancho de la fila: si es poco, los rivales van solo con su numero */
+    /** @param w ancho de la fila: si es poco, los rivales que no lleva nadie van solo con su numero */
     private void playerName(GuiGraphics g, ClientGame game, int player, int x, int y, int w, boolean alive) {
         g.fill(x, y, x + 8, y + 8, 0xFF000000 | GameSetup.playerColor(player));
+        boolean named = !game.table().seats().get(player).isFree();
         Component name = player == game.viewer() ? Component.translatable("civicraft.victory.you")
+                : named ? Ui.fit(game.playerName(player), w / 2 - 14)
                 : w < 170 ? Component.translatable("civicraft.victory.rival", player + 1)
                 : Component.translatable("civicraft.faction.rival", player + 1,
                         Component.translatable("civicraft.faction." + game.faction(player).id() + ".short"));

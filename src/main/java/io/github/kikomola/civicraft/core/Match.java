@@ -41,7 +41,8 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         List<Race.Standing> standings = new ArrayList<>();
         for (int other = 0; other < knowledge.size(); other++) {
             City capital = state.capital(other);
-            boolean known = capital != null && knowledge.get(player).memoryOf(capital.tile()) != null;
+            boolean known = capital != null
+                    && (player == Table.OBSERVER || knowledge.get(player).memoryOf(capital.tile()) != null);
             standings.add(new Race.Standing(state.isAlive(other), known ? capital.tile() : -1, Victory.steps(other, state),
                     state.religionOf(other)));
         }
@@ -53,9 +54,14 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return next == state ? this : new Match(board, next, knowledge, outcome).observed();
     }
 
-    /** El estado tal y como lo conoce un jugador. */
+    /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo. */
     public GameState view(int player) {
-        return knowledge.get(player).view(player, state);
+        return player == Table.OBSERVER ? state : knowledge.get(player).view(player, state);
+    }
+
+    /** Si alguien ve ahora mismo una casilla. */
+    public boolean sees(int player, int tile) {
+        return player == Table.OBSERVER || knowledge.get(player).visible().get(tile);
     }
 
     /**
@@ -90,7 +96,32 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return match;
     }
 
-    /** Una partida tras moverse solas algunas unidades, y por donde han ido. */
+    /** Como {@link #move}, contando ademas por donde ha ido la unidad. Bajar de una barca no deja recorrido. */
+    public Roaming march(int unitId, int destination, int player) {
+        Match next = move(unitId, destination, player);
+        Unit unit = state.unit(unitId);
+        if (next == this) {
+            return new Roaming(this, List.of());
+        }
+        Unit ferry = next.state.carrier(unitId);
+        int end = ferry != null ? ferry.tile() : next.state.unit(unitId).tile();
+        if (end == unit.tile()) {
+            return new Roaming(next, List.of());
+        }
+        List<Integer> path = wayTo(unit, destination, player);
+        return new Roaming(next, List.of(new Trail(unitId, path.subList(0, path.indexOf(end) + 1))));
+    }
+
+    /** Por donde llevaria un jugador a su unidad hasta una casilla a su alcance, incluida la de salida. */
+    private List<Integer> wayTo(Unit unit, int destination, int player) {
+        if (unit.tile() == destination) {
+            return List.of(destination);
+        }
+        return GameState.path(view(player).reachable(unit, board.map(), board.setup().players().get(player)),
+                unit.tile(), destination);
+    }
+
+    /** Una partida tras moverse algunas unidades, y por donde han ido. */
     public record Roaming(Match match, List<Trail> trails) {
     }
 
@@ -161,6 +192,23 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return ambushed(strike, player) ? move(unitId, strike.from(), player) : with(state.apply(strike));
     }
 
+    /**
+     * Un ataque de esta partida como se le cuenta a un jugador, o {@code null} si no se entera. Quien lo recibe
+     * se entera siempre; los demas, solo si ven la casilla atacada.
+     */
+    public Assault assault(Strike strike, int viewer) {
+        Unit attacker = state.unit(strike.attacker());
+        City city = state.cityAt(strike.target());
+        Unit defender = state.unitAt(strike.target());
+        boolean own = attacker.owner() == viewer;
+        boolean victim = city != null ? city.owner() == viewer : defender != null && defender.owner() == viewer;
+        if (!own && !victim && !sees(viewer, strike.target())) {
+            return null;
+        }
+        Assault whole = new Assault(strike, attacker, wayTo(attacker, strike.from(), attacker.owner()));
+        return own ? whole : whole.seenBy(tile -> sees(viewer, tile));
+    }
+
     private Strike plannedStrike(int unitId, int target, int player) {
         GameState view = view(player);
         Unit unit = view.unit(unitId);
@@ -168,13 +216,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
     }
 
     private boolean ambushed(Strike strike, int player) {
-        GameState view = view(player);
-        Unit unit = view.unit(strike.attacker());
-        if (unit.tile() == strike.from()) {
-            return false;
-        }
-        var reachable = view.reachable(unit, board.map(), board.setup().players().get(player));
-        List<Integer> path = GameState.path(reachable, unit.tile(), strike.from());
+        List<Integer> path = wayTo(state.unit(strike.attacker()), strike.from(), player);
         return path.subList(1, path.size()).stream().anyMatch(tile -> state.isTaken(tile, player));
     }
 

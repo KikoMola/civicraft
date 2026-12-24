@@ -2,27 +2,26 @@ package io.github.kikomola.civicraft.game;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Board;
-import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
-import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Match;
+import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.TerrainShape;
-import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.network.Payloads;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
-import io.github.kikomola.civicraft.world.CityWorks;
+import io.github.kikomola.civicraft.world.BoardWorld;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.PrimaryLevelData;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -34,6 +33,11 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 /** Conecta la partida con el ciclo de vida del servidor y con los mensajes de los jugadores. */
 @EventBusSubscriber(modid = CiviCraft.MOD_ID)
 public final class GameEvents {
+    /** Una accion de alguien en la partida. @return si ha cambiado algo */
+    private interface Action {
+        boolean run(BoardGame game, int player);
+    }
+
     private GameEvents() {
     }
 
@@ -52,151 +56,161 @@ public final class GameEvents {
         }
     }
 
-    /** Evita que vanilla avise de "ajustes experimentales" cada vez que se carga la partida. */
     @SubscribeEvent
     static void onServerStarted(ServerStartedEvent event) {
-        if (BoardGame.get(event.getServer()) != null
-                && event.getServer().getWorldData() instanceof PrimaryLevelData data) {
+        MinecraftServer server = event.getServer();
+        BoardGame game = BoardGame.get(server);
+        if (game == null) {
+            if (server.isDedicatedServer()) {
+                CiviCraft.LOGGER.warn("Este mundo no es un tablero de Meridiano. Para crear uno, pon level-type={} en "
+                        + "server.properties y arranca sin la carpeta del mundo", BoardWorld.PRESET.toString().replace(":", "\\:"));
+            }
+            return;
+        }
+        // Evita que vanilla avise de "ajustes experimentales" cada vez que se carga la partida.
+        if (server.getWorldData() instanceof PrimaryLevelData data) {
             data.withConfirmedWarning(true);
+        }
+        if (game.isFresh()) {
+            server.getGameRules().assignFrom(BoardWorld.gameRules(), server);
         }
     }
 
     @SubscribeEvent
     static void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            BoardGame game = BoardGame.get(player.server);
-            if (game != null) {
-                player.setGameMode(GameType.SPECTATOR);
-                game.join(player.getUUID());
-                sync(game, player, Payloads.Events.NONE);
+        if (event.getEntity() instanceof ServerPlayer player && BoardGame.get(player.server) instanceof BoardGame game) {
+            player.setGameMode(GameType.SPECTATOR);
+            Match match = game.match();
+            Table table = game.table();
+            boolean seated = game.join(player.getUUID(), player.getGameProfile().getName(),
+                    player.server.isSingleplayerOwner(player.getGameProfile()));
+            publish(game, player.server, match, table, player);
+            sync(game, player, Payloads.Events.NONE);
+            if (player.server.isPublished()) {
+                announce(game, player, seated);
             }
         }
     }
 
-    public static void handleMove(Payloads.MoveUnit message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            update(game, player.getServer(), () -> game.move(game.playerOf(player.getUUID()), message.unit(), message.tile()));
+    @SubscribeEvent
+    static void onLeave(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && BoardGame.get(player.server) instanceof BoardGame game) {
+            Match match = game.match();
+            Table table = game.table();
+            game.leave(player.getUUID());
+            publish(game, player.server, match, table, player);
         }
+    }
+
+    /** Cuenta en el chat a quien lleva quien acaba de sentarse. */
+    static void announce(BoardGame game, ServerPlayer player, boolean seated) {
+        if (seated) {
+            var faction = game.board().setup().players().get(game.playerOf(player.getUUID()));
+            player.server.getPlayerList().broadcastSystemMessage(Component.translatable("civicraft.chat.seated", player.getDisplayName(),
+                    Component.translatable("civicraft.faction." + faction.id())), false);
+        } else {
+            player.sendSystemMessage(Component.translatable("civicraft.chat.full"));
+        }
+    }
+
+    // --- Mensajes ---
+
+    public static void handleMove(Payloads.MoveUnit message, IPayloadContext context) {
+        act(context, (game, player) -> game.move(player, message.unit(), message.tile()));
     }
 
     public static void handleAttack(Payloads.Attack message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            GameState before = game.view();
-            AtomicReference<Strike> strike = new AtomicReference<>();
-            if (game.attack(game.playerOf(player.getUUID()), message.unit(), message.target(), strike::set)) {
-                syncAll(game, player.getServer(), new Payloads.Events(Optional.ofNullable(strike.get()), List.of()));
-                // Los bloques no deben delatar el resultado antes de que se vea el golpe.
-                rebuildCities(game, player.getServer(), before, strike.get() == null ? 0 : delay(game, before, strike.get()));
-            }
-        }
-    }
-
-    private static long delay(BoardGame game, GameState before, Strike strike) {
-        Unit attacker = before.unit(strike.attacker());
-        int steps = game.board().grid().distance(attacker.tile(), strike.from());
-        return steps * Strike.MILLIS_PER_TILE + Strike.windup(attacker.type());
+        act(context, (game, player) -> game.attack(player, message.unit(), message.target()));
     }
 
     public static void handleOrder(Payloads.OrderUnit message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            update(game, player.getServer(), () -> game.order(game.playerOf(player.getUUID()), message.unit(), message.order()));
-        }
+        act(context, (game, player) -> game.order(player, message.unit(), message.order()));
     }
 
     public static void handleFoundCity(Payloads.FoundCity message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            update(game, player.getServer(), () -> game.foundCity(game.playerOf(player.getUUID()), message.unit()));
-        }
+        act(context, (game, player) -> game.foundCity(player, message.unit()));
     }
 
     public static void handleWork(Payloads.Work message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            update(game, player.getServer(), () -> game.work(game.playerOf(player.getUUID()), message.unit()));
-        }
+        act(context, (game, player) -> game.work(player, message.unit()));
     }
 
     public static void handleEnqueue(Payloads.Enqueue message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            update(game, player.getServer(), () -> game.enqueue(game.playerOf(player.getUUID()),
-                    message.city(), message.project(), message.site()));
-        }
+        act(context, (game, player) -> game.enqueue(player, message.city(), message.project(), message.site()));
     }
 
     public static void handleEditQueue(Payloads.EditQueue message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            update(game, player.getServer(), () -> game.editQueue(game.playerOf(player.getUUID()),
-                    message.city(), message.index(), message.promote()));
-        }
+        act(context, (game, player) -> game.editQueue(player, message.city(), message.index(), message.promote()));
     }
 
     public static void handleStudy(Payloads.Study message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
-        if (game != null) {
-            update(game, player.getServer(), () -> game.study(game.playerOf(player.getUUID()), message.technology(), message.append()));
-        }
+        act(context, (game, player) -> game.study(player, message.technology(), message.append()));
     }
 
     public static void handleEndTurn(Payloads.EndTurn message, IPayloadContext context) {
-        Player player = context.player();
-        BoardGame game = BoardGame.get(player.getServer());
+        act(context, (game, player) -> game.endTurn(player, message.turn(), message.ready()));
+    }
+
+    public static void handleTakeSeat(Payloads.TakeSeat message, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        act(context, (game, seat) -> {
+            boolean taken = game.take(player.getUUID(), player.getGameProfile().getName(), message.player());
+            if (taken && player.server.isPublished()) {
+                announce(game, player, true);
+            }
+            return taken;
+        });
+    }
+
+    /**
+     * La camara salta de una punta a otra del tablero, y a quien no juega en su propio ordenador el servidor lo
+     * devolveria a su sitio por ir demasiado deprisa. Con esto lo da por bueno: un espectador puede ir a donde quiera.
+     */
+    public static void handleLook(Payloads.Look message, IPayloadContext context) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        Vec3 to = new Vec3(message.x(), message.y(), message.z());
+        if (BoardGame.get(player.server) != null && player.isSpectator() && Double.isFinite(to.lengthSqr())) {
+            player.absMoveTo(to.x, to.y, to.z, player.getYRot(), player.getXRot());
+            player.serverLevel().getChunkSource().move(player);
+            player.connection.resetPosition();
+        }
+    }
+
+    private static void act(IPayloadContext context, Action action) {
+        ServerPlayer player = (ServerPlayer) context.player();
+        BoardGame game = BoardGame.get(player.server);
         if (game != null) {
-            update(game, player.getServer(), () -> game.endTurn(game.playerOf(player.getUUID()), message.turn()));
+            update(game, player.server, () -> action.run(game, game.playerOf(player.getUUID())));
         }
     }
 
-    /** Aplica una accion y, si era legal, avisa a los jugadores y pone al dia los bloques. */
-    static void update(BoardGame game, MinecraftServer server, BooleanSupplier action) {
-        GameState before = game.view();
-        if (!action.getAsBoolean()) {
-            return;
+    /** Aplica una accion y, si era legal, se la cuenta a quien le afecte. */
+    static boolean update(BoardGame game, MinecraftServer server, BooleanSupplier action) {
+        Match match = game.match();
+        Table table = game.table();
+        boolean done = action.getAsBoolean();
+        if (done) {
+            publish(game, server, match, table, null);
         }
-        syncAll(game, server);
-        rebuildCities(game, server, before, 0);
+        return done;
     }
 
-    /** El mundo muestra las ciudades como las recuerda la persona, asi que se compara lo que sabia y lo que sabe. */
-    private static void rebuildCities(BoardGame game, MinecraftServer server, GameState before, long delay) {
-        GameState now = game.view();
-        for (City old : before.cities()) {
-            if (now.cityAt(old.tile()) == null) {
-                CityWorks.refreshLater(server.overworld(), game.board(), List.of(old), delay); // se ha cambiado de jugador
+    /** Envia lo que sabe a cada uno, salvo a quien no note ningun cambio. */
+    private static void publish(BoardGame game, MinecraftServer server, Match match, Table table, ServerPlayer except) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            int seat = game.playerOf(player.getUUID());
+            var events = new Payloads.Events(Optional.ofNullable(game.assaultFor(seat)), game.trailsFor(seat));
+            boolean news = !table.equals(game.table()) || !events.equals(Payloads.Events.NONE)
+                    || !match.view(seat).equals(game.match().view(seat)) || !match.race(seat).equals(game.match().race(seat));
+            if (player != except && news) {
+                sync(game, player, events);
             }
         }
-        for (City city : now.cities()) {
-            City old = before.cityAt(city.tile());
-            if (old == null || !old.looksLike(city)) {
-                CityWorks.refreshLater(server.overworld(), game.board(), old == null ? List.of(city) : List.of(old, city), delay);
-            }
-        }
-    }
-
-    private static void syncAll(BoardGame game, MinecraftServer server) {
-        syncAll(game, server, new Payloads.Events(Optional.empty(), game.trails()));
-    }
-
-    /** @param events lo que ha llevado a este estado, para que los clientes lo representen */
-    private static void syncAll(BoardGame game, MinecraftServer server, Payloads.Events events) {
-        server.getPlayerList().getPlayers().forEach(player -> sync(game, player, events));
     }
 
     private static void sync(BoardGame game, ServerPlayer player, Payloads.Events events) {
-        GameState view = game.view();
-        PacketDistributor.sendToPlayer(player, new Payloads.Sync(game.board().setup(), view, view.fog(), game.race(),
-                game.playerOf(player.getUUID()), events));
+        int seat = game.playerOf(player.getUUID());
+        PacketDistributor.sendToPlayer(player, new Payloads.Sync(game.board().setup(), game.match().view(seat), game.match().race(seat),
+                game.table().anonymous(), seat, events));
     }
 }

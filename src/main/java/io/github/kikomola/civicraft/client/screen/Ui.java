@@ -70,6 +70,26 @@ final class Ui {
         }
     }
 
+    /** Dos cabezas y sus hombros, de 12 por 9. */
+    static void people(GuiGraphics g, int x, int y, int color) {
+        for (int pass = 0; pass < 2; pass++) {
+            int c = pass == 0 ? 0xFF10131A : color;
+            int at = 1 - pass;
+            g.fill(x + 1 + at, y + at, x + 5 + at, y + 4 + at, c);
+            g.fill(x + at, y + 5 + at, x + 6 + at, y + 9 + at, c);
+            g.fill(x + 8 + at, y + 1 + at, x + 11 + at, y + 4 + at, c);
+            g.fill(x + 7 + at, y + 5 + at, x + 12 + at, y + 9 + at, c);
+        }
+    }
+
+    /** El texto, recortado con puntos suspensivos si no cabe. */
+    static Component fit(Component text, int w) {
+        if (font().width(text) <= w) {
+            return text;
+        }
+        return Component.literal(font().plainSubstrByWidth(text.getString(), w - font().width("…")) + "…");
+    }
+
     /** El vacio estrellado de los portales del End, que se mueve despacio. */
     static void stars(GuiGraphics g, int x, int y, int w, int h, float light) {
         int drift = (int) (Util.getMillis() / 90 % 256);

@@ -10,10 +10,9 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
 producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra,
-tecnologías, barcos, religión y victorias militar, científica y religiosa.
+tecnologías, barcos, religión, victorias militar, científica y religiosa, y [multijugador](#multijugador).
 
-Pendiente: multijugador e IA (los rivales aparecen en el mapa, pero no juegan; ver [Probar
-contra alguien](#probar-contra-alguien)).
+Pendiente: la IA. Los jugadores que no lleva nadie aparecen en el mapa, pero no hacen nada.
 
 ## Turnos
 
@@ -21,6 +20,10 @@ Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto
 las ciudades tienen trabajo y hay algo en investigación. Una unidad deja de esperarlas al gastar sus movimientos, al
 esperar (hasta el turno siguiente), al dormir (hasta que se la despierta o se la mueve) o al explorar sola. Con una
 ciudad abierta, el paso automático se detiene.
+
+Con más gente, los turnos son simultáneos: todos juegan a la vez y el turno pasa cuando han terminado todos los que
+están conectados y siguen en la partida. El botón dice cuántos han acabado y, al pasar el ratón, a quién se espera.
+Mientras tanto se puede volver al turno (Intro o el mismo botón). Si dos quieren lo mismo, se lo lleva el primero.
 
 ## Niebla de guerra
 
@@ -36,7 +39,8 @@ ciudad abierta, el paso automático se detiene.
 - Solo se puede ordenar ir a casillas exploradas y atacar lo que se ve. Si una unidad topa con alguien oculto, se
   detiene delante. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
 
-El servidor solo envía a cada jugador lo que sabe. Los bloques también muestran las ciudades como las recuerda.
+El servidor solo envía a cada jugador lo que sabe. En el mundo solo está el terreno: las ciudades las construye cada
+cliente, como las recuerda su jugador.
 
 ## Ciudades
 
@@ -232,10 +236,30 @@ un solo pueblo. Las capitales rivales no aparecen hasta que se exploran.
 Al acabar se puede seguir jugando, pero el resultado ya no cambia. Quien se queda sin ciudades ni unidades ha perdido y
 puede seguir mirando. Las reglas están en `core/Victory.java`.
 
-## Probar contra alguien
+## Multijugador
 
-Mientras no haya IA, `/meridiano jugador 2` (T abre el chat; requiere trucos u operador) te sienta en el lugar de otro
-jugador. El turno es común: al pasarlo, pasa para todos.
+De 2 a 8 jugadores, según el tamaño del mapa. Todos necesitan el mod.
+
+- **En red local**: en la partida, pantalla **Jugadores** (P) y **Abrir en red local**. Los demás la encuentran en el
+  menú Multijugador de Minecraft; si no sale, con la dirección del ordenador y el puerto que indica la pantalla.
+- **En un servidor dedicado**: pon `level-type=civicraft\:board` en `server.properties` antes de que se cree el mundo.
+  La partida se configura en `config/civicraft-new-game.toml` (forma, tamaño, jugadores, facciones y semilla), que
+  aparece al arrancar por primera vez. Los cambios valen para el siguiente mundo: para empezarlo, borra la carpeta del
+  anterior con el servidor parado.
+
+Quien entra ocupa el primer jugador libre, y lo conserva aunque se vaya: al volver sigue donde estaba. A quien no está
+no se le espera, y sus ciudades siguen con lo que tenían encargado. Si no queda sitio, se entra de observador y se ve
+todo el mapa. Durante el primer turno se puede cambiar a cualquier jugador libre desde la pantalla Jugadores.
+
+Quien recibe un ataque ve quién se lo hace, aunque saliera de la niebla, y el sitio parpadea en su minimapa. Los demás
+solo lo ven si tienen a la vista a la víctima.
+
+| Comando (operadores, o con trucos) | Qué hace |
+| --- | --- |
+| `/meridiano jugador <n>` | Juegas con ese jugador. Si lo llevaba alguien, os cambiáis el sitio |
+| `/meridiano liberar <n>` | Deja libre su sitio, para que lo ocupe otra persona |
+
+El primero sirve también para jugar en solitario por varios bandos mientras no haya IA.
 
 ## Controles
 
@@ -253,7 +277,8 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Abrir el árbol de tecnologías | I |
 | Ver cómo va la victoria | V |
-| Pasar turno | Intro |
+| Ver los jugadores, cambiar de sitio o abrir en red local | P |
+| Pasar turno, o volver a él mientras se espera a los demás | Intro |
 | Mostrar u ocultar la rejilla / los recursos | G / R |
 | Abrir el chat | T |
 
@@ -262,9 +287,9 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Paquete | Contenido |
 | --- | --- |
 | `core` | Reglas y generación de mapas en Java puro, con tests. No depende de Minecraft |
-| `world` | Convierte el mapa y las ciudades en bloques. El mundo se repite cada vuelta en el eje X |
+| `world` | Convierte el mapa en bloques, y construye las ciudades donde se le pida. El mundo se repite cada vuelta en el eje X |
 | `game`, `network` | Partida en el servidor, guardado y mensajes |
-| `client` | Cámara, dibujo del tablero y pantallas |
+| `client` | Cámara, dibujo del tablero, ciudades que conoce el jugador y pantallas |
 
 Basado en la plantilla oficial [MDK-1.21.1-ModDevGradle](https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle).
 

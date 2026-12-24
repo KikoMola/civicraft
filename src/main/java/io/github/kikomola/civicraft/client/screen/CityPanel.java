@@ -101,7 +101,7 @@ final class CityPanel {
         g.drawString(font, defense, right + WIDTH - 8 - font.width(defense), y + 8, Ui.MUTED, true);
         Component land = Component.translatable("civicraft.city.territory", city.territory().size());
         g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
-                : Component.translatable("civicraft.board.rival", city.owner() + 1), right + 8, y + 21, Ui.PARCHMENT, true);
+                : game.playerName(city.owner()), right + 8, y + 21, Ui.PARCHMENT, true);
         g.drawString(font, land, right + WIDTH - 8 - font.width(land), y + 21, Ui.PARCHMENT, true);
         renderFaith(g, font, city, own ? y + 74 : y + 35, own, mouseX, mouseY);
         if (own) {

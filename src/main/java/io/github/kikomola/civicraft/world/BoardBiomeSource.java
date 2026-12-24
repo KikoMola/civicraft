@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.world;
 
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import com.mojang.serialization.MapCodec;
@@ -11,6 +12,7 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Tile;
 import io.github.kikomola.civicraft.game.GameCodecs;
+import io.github.kikomola.civicraft.game.ServerSettings;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.registries.Registries;
@@ -24,7 +26,9 @@ import net.minecraft.world.level.biome.Climate;
 /** Da a cada casilla el bioma de vanilla cuyo tono de hierba y agua mejor la distingue desde arriba. */
 public final class BoardBiomeSource extends BiomeSource {
     public static final MapCodec<BoardBiomeSource> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            GameCodecs.SETUP.fieldOf("setup").forGetter(source -> source.board.setup()),
+            // El tipo de mundo de data/civicraft/worldgen/world_preset no lo dice: es el que pida el servidor.
+            GameCodecs.SETUP.optionalFieldOf("setup").xmap(setup -> setup.orElseGet(ServerSettings::newGame), Optional::of)
+                    .forGetter(source -> source.board.setup()),
             RegistryOps.retrieveGetter(Registries.BIOME)
     ).apply(i, BoardBiomeSource::new));
 

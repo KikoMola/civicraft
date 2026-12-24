@@ -2,7 +2,7 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.List;
 
-/** Todo lo que define una partida nueva. El jugador humano es siempre el indice 0. */
+/** Todo lo que define una partida nueva. Quien la crea empieza en el sitio 0; ver {@link Table}. */
 public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players) {
     public GameSetup {
         players = List.copyOf(players);

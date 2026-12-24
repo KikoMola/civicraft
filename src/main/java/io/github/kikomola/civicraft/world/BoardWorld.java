@@ -9,6 +9,7 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Block;
@@ -39,6 +40,9 @@ public final class BoardWorld {
     /** Definida en data/civicraft/dimension_type/board.json: mediodia fijo y sin nubes. */
     public static final ResourceKey<DimensionType> DIMENSION_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, CiviCraft.id("board"));
+
+    /** Tipo de mundo para servidores dedicados. */
+    public static final ResourceLocation PRESET = CiviCraft.id("board");
 
     private BoardWorld() {
     }

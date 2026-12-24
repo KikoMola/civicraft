@@ -204,4 +204,81 @@ class FogTest {
         assertEquals(match, loaded);
         assertFalse(Match.resume(match.board(), match.state(), List.of(), null).view(0).fog().isExplored(at(1)));
     }
+
+    // --- Lo que se ve hacer a los demas ---
+
+    /** Un miliciano propio a la izquierda y otro del rival a la distancia dada. */
+    private static Match facing(Map<Integer, Tile> columns, UnitType rival, int distance) {
+        return match(map(columns), List.of(), unit(0, UnitType.MILITIA, 0, at(4)), unit(1, rival, 1, at(4 + distance)));
+    }
+
+    @Test
+    void marchesTellWhereTheUnitWent() {
+        Match.Roaming moved = facing(Map.of(), UnitType.CAMEL_SCOUT, 6).march(1, at(8), 1);
+        assertEquals(List.of(new Trail(1, List.of(at(10), at(9), at(8)))), moved.trails());
+        assertEquals(at(8), moved.match().state().unit(1).tile());
+    }
+
+    @Test
+    void marchesStopWhereSomethingHiddenIs() {
+        // El bosque de la columna 6 tapa al miliciano que hay detras.
+        Match match = match(map(Map.of(6, FOREST)), List.of(), unit(0, UnitType.CAMEL_SCOUT, 0, at(5)), unit(1, UnitType.MILITIA, 1, at(7)));
+        Match.Roaming moved = match.march(0, at(6), 0);
+        assertEquals(List.of(at(5), at(6)), moved.trails().getFirst().path());
+        assertTrue(match.march(0, at(5), 0).trails().isEmpty(), "no se ha movido");
+    }
+
+    @Test
+    void rivalsAreSeenComingOutOfTheFog() {
+        Trail trail = new Trail(1, List.of(9, 8, 7, 6));
+        assertEquals(List.of(8, 7, 6), trail.seenBy(tile -> tile < 8).path());
+        assertEquals(trail, trail.seenBy(tile -> true));
+        assertNull(trail.seenBy(tile -> tile > 6), "acaba donde no se ve");
+        assertNull(new Trail(1, List.of(6)).seenBy(tile -> true), "sin moverse no hay recorrido");
+    }
+
+    @Test
+    void theVictimLearnsWhoAttacked() {
+        // Hay un bosque en medio: el golem de nieve ve por encima desde la colina, y el miliciano no lo ve a el.
+        Match match = facing(Map.of(5, FOREST, 6, HILL), UnitType.SNOW_GOLEM, 2);
+        assertFalse(match.sees(0, at(6)));
+        Strike strike = match.strike(1, at(4), 1);
+        assertNotNull(strike);
+        Assault seen = match.assault(strike, 0);
+        assertEquals(UnitType.SNOW_GOLEM, seen.attacker().type());
+        assertEquals(List.of(at(6)), seen.approach());
+    }
+
+    @Test
+    void theApproachIsOnlySeenFromWhereItComesIntoView() {
+        // El ghast no ve tan lejos: le guia un companero que esta al otro lado.
+        Match match = match(map(Map.of()), List.of(), unit(0, UnitType.MILITIA, 0, at(4)), unit(1, UnitType.GHAST, 1, at(9)),
+                unit(2, UnitType.MILITIA, 1, at(2)));
+        Strike strike = match.strike(1, at(4), 1);
+        assertEquals(at(6), strike.from());
+        assertEquals(List.of(at(9), at(8), at(7), at(6)), match.assault(strike, 1).approach());
+        assertEquals(List.of(at(7), at(6)), match.assault(strike, 0).approach());
+    }
+
+    @Test
+    void thirdPartiesOnlyKnowOfFightsTheySee() {
+        GameSetup three = new GameSetup(MapSize.TINY, MapShape.PANGAEA, 0, List.of(Faction.SIROCCO, Faction.BLIZZARD, Faction.SIROCCO));
+        BoardMap map = map(Map.of());
+        for (int distance : new int[] {2, 9}) {
+            Match match = Match.resume(new Board(three, map, new TerrainShape(map)), new GameState(1, List.of(
+                    unit(0, UnitType.MILITIA, 0, at(4)), unit(1, UnitType.MILITIA, 1, at(5)),
+                    unit(2, UnitType.MILITIA, 2, at(5 + distance))), List.of()), List.of(), null);
+            Strike strike = match.strike(0, at(5), 0);
+            assertEquals(distance == 2, match.assault(strike, 2) != null);
+            assertNotNull(match.assault(strike, Table.OBSERVER));
+        }
+    }
+
+    @Test
+    void observersSeeEverything() {
+        Match match = facing(Map.of(), UnitType.MILITIA, 12);
+        assertEquals(1, match.view(0).units().size());
+        assertSame(match.state(), match.view(Table.OBSERVER));
+        assertEquals(2, match.race(Table.OBSERVER).standings().size());
+    }
 }
