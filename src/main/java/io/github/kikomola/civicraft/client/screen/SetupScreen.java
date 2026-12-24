@@ -15,17 +15,20 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-/** Paso 1: forma, tamano, jugadores y semilla, con vista previa del mapa que se va a jugar. */
+/** Paso 1: forma, tamano, jugadores y semilla, con un mapa de ejemplo: el que se va a jugar hay que explorarlo. */
 public class SetupScreen extends Screen {
     private static final ResourceLocation MAP_PAPER =
             ResourceLocation.withDefaultNamespace("textures/map/map_background.png");
+    /** Semilla de los mapas de ejemplo. */
+    private static final long EXAMPLE_SEED = 4;
     private static final int MARGIN = 10;
     private static final int TOP = 36;
 
     private final Screen parent;
     private final GameDraft draft = new GameDraft();
     private final Map<MapShape, MapTexture> thumbnails = new EnumMap<>(MapShape.class);
-    private MapTexture preview;
+    /** Ejemplo de la forma y el tamano elegidos. */
+    private MapTexture example;
     private UiButton fewerPlayers;
     private UiButton morePlayers;
     private UiButton smaller;
@@ -41,15 +44,15 @@ public class SetupScreen extends Screen {
         this.parent = parent;
     }
 
-    MapTexture preview() {
-        return preview;
+    MapTexture example() {
+        return example;
     }
 
     @Override
     protected void init() {
-        if (preview == null) {
+        if (example == null) {
             for (MapShape shape : MapShape.values()) {
-                thumbnails.put(shape, new MapTexture(MapGenerator.generate(MapSize.TINY, shape, 4)));
+                thumbnails.put(shape, new MapTexture(MapGenerator.generate(MapSize.TINY, shape, EXAMPLE_SEED)));
             }
             regenerate();
         }
@@ -79,12 +82,7 @@ public class SetupScreen extends Screen {
                 Component.translatable("civicraft.setup.seed"));
         seed.setMaxLength(32);
         seed.setValue(draft.seedText);
-        seed.setResponder(text -> {
-            if (!text.equals(draft.seedText)) {
-                draft.seedText = text;
-                regenerate();
-            }
-        });
+        seed.setResponder(text -> draft.seedText = text);
         addRenderableWidget(seed);
         addRenderableWidget(new UiButton(x + inner - diceWidth, rowSeed + 11, diceWidth, 16,
                 Component.translatable("civicraft.setup.reroll"), UiButton.Style.NORMAL,
@@ -121,15 +119,15 @@ public class SetupScreen extends Screen {
     }
 
     private void regenerate() {
-        if (preview != null) {
-            preview.close();
+        if (example != null) {
+            example.close();
         }
-        preview = new MapTexture(MapGenerator.generate(draft.size, draft.shape, draft.seed()));
+        example = new MapTexture(MapGenerator.generate(draft.size, draft.shape, EXAMPLE_SEED));
     }
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        Ui.worldBackdrop(g, preview, width, height);
+        Ui.worldBackdrop(g, example, width, height);
         Ui.header(g, width, title, 1);
         int panelHeight = height - TOP - 34;
         Ui.panel(g, MARGIN, TOP, leftWidth, panelHeight);
@@ -155,28 +153,32 @@ public class SetupScreen extends Screen {
         }
         Ui.heading(g, Component.translatable("civicraft.setup.seed"), x, rowSeed, inner);
 
-        renderPreview(g, MARGIN * 2 + leftWidth, TOP, width - leftWidth - MARGIN * 3, panelHeight);
+        renderExample(g, MARGIN * 2 + leftWidth, TOP, width - leftWidth - MARGIN * 3, panelHeight);
     }
 
-    private void renderPreview(GuiGraphics g, int x, int y, int w, int h) {
+    private void renderExample(GuiGraphics g, int x, int y, int w, int h) {
         Ui.panel(g, x, y, w, h);
-        Ui.heading(g, Component.translatable("civicraft.shape." + draft.shape.id()), x + 8, y + 8, w - 16);
-        int textLines = font.split(Component.translatable("civicraft.shape." + draft.shape.id() + ".desc"), w - 16).size();
-        int footer = textLines * 10 + 28;
+        Component description = Component.translatable("civicraft.shape." + draft.shape.id() + ".desc");
+        Component rules = Component.translatable("civicraft.setup.world_note");
+        Component note = Component.translatable("civicraft.setup.example_note");
+        Ui.heading(g, Component.translatable("civicraft.setup.example", Component.translatable("civicraft.shape." + draft.shape.id())),
+                x + 8, y + 8, w - 16);
+        int textLines = font.split(description, w - 16).size() + font.split(rules, w - 16).size() + font.split(note, w - 16).size();
+        int footer = textLines * 10 + 20;
         int border = 5;
         int maxWidth = w - 16 - border * 2;
         int maxHeight = h - 24 - footer - border * 2;
-        int mapWidth = Math.min(maxWidth, preview.widthFor(maxHeight));
-        int mapHeight = preview.heightFor(mapWidth);
+        int mapWidth = Math.min(maxWidth, example.widthFor(maxHeight));
+        int mapHeight = example.heightFor(mapWidth);
         int mx = x + (w - mapWidth) / 2;
         int my = y + 22 + (maxHeight + border * 2 - mapHeight) / 2;
         g.blit(MAP_PAPER, mx - border, my - border, mapWidth + border * 2, mapHeight + border * 2, 0, 0, 64, 64, 64, 64);
-        preview.draw(g, mx, my, mapWidth, mapHeight, Util.getMillis() % 90_000L / 90_000.0);
+        example.draw(g, mx, my, mapWidth, mapHeight, Util.getMillis() % 90_000L / 90_000.0);
         Ui.frame(g, mx - 1, my - 1, mapWidth + 2, mapHeight + 2, 0xFF4A3516);
 
-        int ty = Ui.paragraph(g, Component.translatable("civicraft.shape." + draft.shape.id() + ".desc"),
-                x + 8, y + h - footer, w - 16, Ui.PARCHMENT);
-        Ui.paragraph(g, Component.translatable("civicraft.setup.world_note"), x + 8, ty + 2, w - 16, Ui.TEAL);
+        int ty = Ui.paragraph(g, description, x + 8, y + h - footer, w - 16, Ui.PARCHMENT);
+        ty = Ui.paragraph(g, rules, x + 8, ty + 2, w - 16, Ui.TEAL);
+        Ui.paragraph(g, note, x + 8, ty + 2, w - 16, Ui.MUTED);
     }
 
     private void centered(GuiGraphics g, Component text, int cx, int y, int color) {
@@ -193,9 +195,9 @@ public class SetupScreen extends Screen {
     void release() {
         thumbnails.values().forEach(MapTexture::close);
         thumbnails.clear();
-        if (preview != null) {
-            preview.close();
-            preview = null;
+        if (example != null) {
+            example.close();
+            example = null;
         }
     }
 
