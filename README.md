@@ -41,11 +41,14 @@ jugador, así que lo que tapa la niebla también se lo tapa a ellos, y no recibe
 - **Hacen la guerra**: eligen la ciudad ajena que más vale para lo que cuesta llegar a ella y tomarla (antes una capital
   o una con un portal del End), se reúnen en su ciudad más próxima, salen cuando son bastantes y no la asaltan hasta que
   están delante las que hacen falta. Si les sobran tropas, van a por varias a la vez. Primero atacan las que disparan y
-  después las que se pegan a la ciudad. Saquean lo que pisan, y las heridas vuelven a casa. Si no hay ningún objetivo al
-  que ir a pie, cruzan el mar en barca.
+  después las que se pegan a la ciudad. Saquean lo que pisan, y las heridas vuelven a casa.
+- **Invaden por mar** cuando no hay ningún objetivo al que ir a pie y conocen la ruta. Arman hasta ocho barcas y tres
+  guardianes que las escoltan, y embarcan antes a las tropas más fuertes. La flota espera cerca de casa hasta que lleva
+  cinco tropas, zarpa junta, desembarca en las playas próximas a la ciudad y la asalta desde allí. Los barcos de guerra
+  disparan a lo que se ponga a tiro.
 - **Buscan la victoria** cada uno a su manera, que depende de la semilla y se reparte entre los jugadores: el
   conquistador forma el triple de tropas, el sabio va directo a El End y el predicador manda clérigos a las ciudades de
-  los demás. Desde el turno 160, quien no haya ganado así prueba también con la ciencia.
+  los demás, también en barca. Desde el turno 160, quien no haya ganado así prueba también con la ciencia.
 
 Los ataques de los rivales se ven uno detrás de otro. Mientras tanto, el botón de pasar turno dice **Juegan los
 rivales…**: con él, o con Intro, te saltas los que falten. Los que hagan entre ellos solo se representan si los tienes en
