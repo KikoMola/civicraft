@@ -2,6 +2,7 @@ package io.github.kikomola.civicraft.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
@@ -31,7 +32,8 @@ record Blueprint(int width, int depth, Direction front, List<Piece> pieces) {
     record Piece(BlockPos pos, BlockState state) {
     }
 
-    static Blueprint read(StructureTemplate template) {
+    /** @param paint cambia los bloques del edificio */
+    static Blueprint read(StructureTemplate template, UnaryOperator<BlockState> paint) {
         CompoundTag tag = template.save(new CompoundTag());
         HolderGetter<Block> lookup = BuiltInRegistries.BLOCK.asLookup();
         List<BlockState> palette = new ArrayList<>();
@@ -41,7 +43,7 @@ record Blueprint(int width, int depth, Direction front, List<Piece> pieces) {
             palette.add(NbtUtils.readBlockState(lookup, states.getCompound(i)));
         }
         Direction front = Direction.SOUTH;
-        int floor = 1;
+        int floor = 0; // las tiendas no marcan la entrada y se apoyan en el suelo
         List<Piece> raw = new ArrayList<>();
         for (Tag entry : tag.getList("blocks", Tag.TAG_COMPOUND)) {
             CompoundTag block = (CompoundTag) entry;
@@ -58,7 +60,7 @@ record Blueprint(int width, int depth, Direction front, List<Piece> pieces) {
                 state = parse(jigsaw.getString("final_state"));
             }
             if (!state.isAir() && !state.is(Blocks.STRUCTURE_VOID)) {
-                raw.add(new Piece(pos, state));
+                raw.add(new Piece(pos, paint.apply(state)));
             }
         }
         int entranceY = floor;

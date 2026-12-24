@@ -36,6 +36,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     static final int SIEGE_STRENGTH = 3;
     static final int MOST_SIEGE = 6;
     /** Fuerza que gana quien sigue un rastro de sangre por cada diez de vida que le falten a su presa, y hasta cuanta. */
+    private static final int FRENZY_STRENGTH = 6;
     private static final int HUNT_STRENGTH = 2;
     private static final int MOST_HUNT = 10;
     /** Movimiento que le queda tras atacar a quien no se detiene a luchar. */
@@ -579,6 +580,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private int momentum(Unit unit, int from, Unit prey, BoardMap map) {
         return switch (unit.type().trait) {
             case CHARGE -> Math.min(MOST_CHARGE, CHARGE_STRENGTH * map.grid().distance(unit.tile(), from));
+            case FRENZY -> FRENZY_STRENGTH;
             case HUNTER -> prey == null ? 0 : Math.min(MOST_HUNT, HUNT_STRENGTH * ((Unit.MAX_HEALTH - prey.health()) / 10));
             default -> 0;
         };
@@ -819,8 +821,15 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         GameState after = withCity(territoryOf(unit.tile())
                 .with(new Improvement(unit.tile(), task.kind(), task.action() == Task.Action.PILLAGE))).withUnits(next);
-        return task.action() == Task.Action.PILLAGE && unit.type().trait == UnitType.Trait.THIEF
-                ? after.enriched(player, unit.tile(), STOLEN, map) : after;
+        int loot = task.action() == Task.Action.PILLAGE ? Math.max(setup.players().get(player).spoils(),
+                unit.type().trait == UnitType.Trait.THIEF ? STOLEN : 0) : 0;
+        return loot > 0 ? after.enriched(player, unit.tile(), loot, map) : after;
+    }
+
+    /** Este estado con lo que se lleva una faccion por haber tomado una ciudad, si vive de eso. */
+    GameState sacked(int player, int tile, GameSetup setup, BoardMap map) {
+        int loot = setup.players().get(player).sack();
+        return loot > 0 ? enriched(player, tile, loot, map) : this;
     }
 
     /** Este estado con un botin para la ciudad de un jugador mas cercana a una casilla: adelanta lo que este produciendo. */

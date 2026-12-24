@@ -22,7 +22,8 @@ public record Fusion(Unit partner, Unit result, Technology missing) {
             Set.of(UnitType.SNOW_GOLEM, UnitType.POLAR_BEAR), UnitType.BEAR_GUNNER,
             Set.of(UnitType.MILITIA, UnitType.HORSE_RIDER), UnitType.CAVALRY,
             Set.of(UnitType.MILITIA, UnitType.PARROT), UnitType.FALCONER,
-            Set.of(UnitType.MILITIA, UnitType.WOLVES), UnitType.TRACKER);
+            Set.of(UnitType.MILITIA, UnitType.WOLVES), UnitType.TRACKER,
+            Set.of(UnitType.PATROL, UnitType.RAVAGER), UnitType.SIEGE_BEAST);
 
     /** Lo que saldria de juntarlas, o {@code null} si no pegan. */
     static Fusion of(Unit unit, Unit partner, Research known) {

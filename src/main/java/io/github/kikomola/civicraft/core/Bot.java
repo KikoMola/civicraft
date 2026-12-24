@@ -603,9 +603,9 @@ public final class Bot {
 
     // --- Saqueos ---
 
-    /** Quien sabe aprovecharlo saquea lo que tenga a su alcance y sin vigilar. @return si ha ido a algo */
+    /** Quien le saca provecho, por su oficio o por su faccion, saquea lo que tenga a su alcance y sin vigilar. @return si ha ido a algo */
     private boolean raid(Unit thief) {
-        if (thief.type().trait != UnitType.Trait.THIEF || !isAtWar()) {
+        if (thief.type().trait != UnitType.Trait.THIEF && faction.spoils() == 0 || !isAtWar()) {
             return false;
         }
         var reachable = view.reachable(thief, map, faction);
@@ -818,7 +818,10 @@ public final class Bot {
         fight(sieges, away);
         for (Unit unit : free) {
             Unit now = view.unit(unit.id());
-            Task loot = now == null ? null : view.task(now, map, faction);
+            if (now == null || raid(now)) {
+                continue;
+            }
+            Task loot = view.task(now, map, faction);
             if (loot != null && loot.action() == Task.Action.PILLAGE && loot.problem() == null) {
                 act(match.state().work(now.id(), player, match.board().setup(), map));
             }

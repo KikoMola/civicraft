@@ -16,13 +16,17 @@ public enum Faction {
     /** Aldeanos de las llanuras, un pueblo de caminantes: fundar una ciudad no les quita habitantes. */
     SAVANNA(0xD8623C, UnitType.PARROT, UnitType.LLAMA, UnitType.ARMADILLO),
     /** Aldeanos de los bosques, sean del clima que sean. Entre los arboles luchan mejor. */
-    TAIGA(0x3F9E6B, UnitType.FOX, UnitType.WOLVES, UnitType.PANDA);
+    TAIGA(0x3F9E6B, UnitType.FOX, UnitType.WOLVES, UnitType.PANDA),
+    /** Saqueadores de las colinas. Viven de lo ajeno: arrasar una mejora o tomar una ciudad adelanta su produccion. */
+    RAIDERS(0x8E9BA8, UnitType.PATROL, UnitType.VINDICATOR, UnitType.RAVAGER);
 
     private static final int HOMELAND_FOOD = 2;
     private static final int STOUT_STRENGTH = 5;
     /** Parte de la comida habitual que necesita para crecer quien crece antes. */
     private static final double FERTILITY = 0.75;
     private static final int WOODCRAFT = 5;
+    private static final int SPOILS = 8;
+    private static final int SACK = 30;
 
     public final int accentColor;
     /** Explora desde el primer turno. */
@@ -47,6 +51,7 @@ public enum Faction {
             case MEADOW -> tile.terrain() == Terrain.GRASSLAND;
             case SAVANNA -> tile.terrain() == Terrain.PLAINS;
             case TAIGA -> tile.feature() == Feature.FOREST;
+            case RAIDERS -> tile.relief() == Relief.HILLS;
         };
     }
 
@@ -90,6 +95,16 @@ public enum Faction {
     /** Fuerza que ganan sus unidades segun la casilla desde la que luchan, ataquen o se defiendan. */
     int strength(Tile tile) {
         return this == TAIGA && tile.feature() == Feature.FOREST ? WOODCRAFT : 0;
+    }
+
+    /** Produccion que adelantan sus tropas al saquear una mejora. */
+    int spoils() {
+        return this == RAIDERS ? SPOILS : 0;
+    }
+
+    /** Produccion que adelantan al tomar una ciudad. */
+    int sack() {
+        return this == RAIDERS ? SACK : 0;
     }
 
     public String id() {

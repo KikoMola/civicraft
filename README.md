@@ -29,6 +29,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 | Comuna de la Pradera | Pradera | Sus ciudades necesitan una cuarta parte menos de comida para crecer |
 | Clanes de la Sabana | Llanura | Sus colonos no le quitan ningún habitante a la ciudad (que sigue necesitando dos) |
 | Custodios de la Taiga | Bosque, en cualquier clima | Sus tropas luchan con 5 de fuerza más dentro de un bosque |
+| Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 8 de producción en su ciudad más cercana; tomar una ciudad, 30 |
 
 | Facción | Explorador | Tropa temprana | Tropa pesada |
 | --- | --- | --- | --- |
@@ -37,6 +38,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 | Pradera | Jinete: el más rápido | Abejas: vuelan y envenenan | Vacas: cargan |
 | Sabana | Guacamayo: vuela | Llama: ataca a 2 casillas | Armadillo: encaja los golpes |
 | Taiga | Zorro: ladrón | Lobos: cazan en grupo | Panda: lento y demoledor |
+| Saqueadores | Patrulla: ataca a 2 casillas | Vindicador: furia | Devastador: rompe murallas |
 
 - **Sigilo** (gatos): los rivales solo los ven desde la casilla de al lado, también junto a sus ciudades.
 - **Embestida** (cabra): si la tropa atacada aguanta el golpe y detrás hay sitio, retrocede una casilla.
@@ -49,6 +51,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 - **Coraza** (armadillo): cuando le atacan, recibe la mitad de daño.
 - **Ladrón** (zorro): al saquear una mejora, adelanta 8 de producción de lo que esté haciendo la ciudad propia más
   cercana.
+- **Furia** (vindicador): 6 de fuerza más cuando ataca él.
 
 Al pasar el ratón por la ficha de una unidad se lee lo que hace.
 
@@ -252,22 +255,26 @@ y con clic derecho se ataca. Se ataca una vez por turno, y eso gasta todo el mov
 | Jinete | 10 | Cuerpo a cuerpo | 5 |
 | Guacamayo | 8 | Cuerpo a cuerpo | 4 |
 | Zorro | 10 | Cuerpo a cuerpo | 4 |
+| Patrulla | 10 | 2 casillas | 3 |
 | Miliciano | 20 | Cuerpo a cuerpo | 2 |
 | Gatos callejeros | 18 | Cuerpo a cuerpo | 3 |
 | Cabra montesa | 19 | Cuerpo a cuerpo | 2 |
 | Abejas | 14 | Cuerpo a cuerpo | 3 |
 | Llama | 15 | 2 casillas | 2 |
 | Lobos | 17 | Cuerpo a cuerpo | 3 |
+| Vindicador | 18 | Cuerpo a cuerpo | 2 |
 | Lancero de dunas | 26 | Cuerpo a cuerpo | 4 |
 | Oso artillero | 28 | 2 casillas | 2 |
 | Caballería | 24 | Cuerpo a cuerpo | 4 |
 | Cetrero | 26 | Cuerpo a cuerpo | 3 |
 | Rastreador | 25 | Cuerpo a cuerpo | 3 |
+| Bestia de asedio | 26 | 2 casillas | 2 |
 | Sniffer | 34 | Cuerpo a cuerpo | 2 |
 | Oso polar | 32 | Cuerpo a cuerpo | 2 |
 | Vacas | 30 | Cuerpo a cuerpo | 3 |
 | Armadillo | 28 | Cuerpo a cuerpo | 2 |
 | Panda | 40 | Cuerpo a cuerpo | 1 |
+| Devastador | 30 | Cuerpo a cuerpo | 2 |
 | Gólem de hierro | 42 | Cuerpo a cuerpo | 2 |
 | Warden | 30 | Cuerpo a cuerpo | 2 |
 | Ghast domado | 25 | 2 casillas | 4 |
@@ -310,19 +317,20 @@ se une otra vez.
 | Pradera | Miliciano y jinete | Caballería | Después de atacar aún puede moverse 2 casillas |
 | Sabana | Miliciano y guacamayo | Cetrero | Ve a 5 casillas por encima de bosques y montañas |
 | Taiga | Miliciano y lobos | Rastreador | Gana 2 de fuerza por cada 10 de vida que le falten a su presa, hasta 10 |
+| Saqueadores | Patrulla y devastador | Bestia de asedio | Rompe murallas a 2 casillas |
 
 ### Asedio
 
 - Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
-- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, el panda 0,5, las demás tropas
-  pesadas y el oso artillero 0,4, el gólem de hierro y el guardián 0,3, las abejas, el guacamayo y el delfín 0,1 y el
-  resto 0,2.
+- El warden le hace 1,5 veces su daño, el devastador todo, el ghast, la bestia de asedio y el guardián anciano 0,8, el
+  panda 0,5, las demás tropas pesadas y el oso artillero 0,4, el gólem de hierro y el guardián 0,3, las abejas, el
+  guacamayo y el delfín 0,1 y el resto 0,2.
 - Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
 - El ghast vuela, como las abejas, el guacamayo y el allay: cruzan mares y montañas a 1 de movimiento por casilla. No
   toman ciudades ni capturan civiles.
 
 La 1.21.1 no tiene los ghasts domesticables de la 1.21.6, así que se dibuja el ghast clásico con un arnés del color del
-jugador y un aldeano encima.
+jugador y alguien de su pueblo encima.
 
 ## Barcos
 

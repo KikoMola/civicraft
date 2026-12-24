@@ -45,6 +45,7 @@ public final class UnitModels {
     private static final ItemStack PICKAXE = new ItemStack(Items.IRON_PICKAXE);
     private static final ItemStack BOOK = new ItemStack(Items.ENCHANTED_BOOK);
     private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
+    private static final ItemStack ARROW = new ItemStack(Items.ARROW);
 
     private static final ItemStack FIREBALL = new ItemStack(Items.FIRE_CHARGE);
     /** Lo que duran las animaciones originales del warden. La de salir de la tierra va el doble de rapida. */
@@ -99,6 +100,7 @@ public final class UnitModels {
         }
         BeastModels.bake(models);
         FlyerModels.bake(models);
+        IllagerModels.bake(models);
         LivestockModels.bake(models);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
@@ -176,6 +178,10 @@ public final class UnitModels {
             case CAVALRY -> MountModels.cavalry(pose, buffers, faction, stance);
             case FALCONER -> MountModels.falconer(pose, buffers, faction, stance);
             case TRACKER -> MountModels.tracker(pose, buffers, faction, stance);
+            case PATROL -> IllagerModels.patrol(pose, buffers, stance);
+            case VINDICATOR -> IllagerModels.vindicator(pose, buffers, stance);
+            case RAVAGER -> IllagerModels.ravager(pose, buffers, stance);
+            case SIEGE_BEAST -> IllagerModels.siegeBeast(pose, buffers, stance);
         }
         overlay = OverlayTexture.NO_OVERLAY;
     }
@@ -188,7 +194,7 @@ public final class UnitModels {
         }
         float gap = switch (type) {
             case GHAST, ELDER_GUARDIAN -> 1.4F;
-            case SNIFFER, POLAR_BEAR, PANDA, COWS, WARDEN, IRON_GOLEM, GUARDIAN -> 1;
+            case SNIFFER, POLAR_BEAR, PANDA, RAVAGER, COWS, WARDEN, IRON_GOLEM, GUARDIAN -> 1;
             default -> 0.75F;
         };
         for (int i = 0; i < 2; i++) {
@@ -227,6 +233,9 @@ public final class UnitModels {
             case DUNE_LANCER, BEAR_GUNNER -> 8.5F;
             case CAVALRY, TRACKER -> 10;
             case FALCONER -> 13;
+            case PATROL -> 9;
+            case RAVAGER -> 9.5F;
+            case SIEGE_BEAST -> 7.5F;
             default -> 14;
         };
     }
@@ -238,6 +247,10 @@ public final class UnitModels {
 
     static void villager(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession,
             float yaw, float time, float walk) {
+        if (Look.of(faction).people() == Look.People.ILLAGERS) {
+            IllagerModels.figure(pose, buffers, profession, yaw, time, walk);
+            return;
+        }
         villager.getAllParts().forEach(ModelPart::resetPose);
         ModelPart head = villager.getChild("head");
         head.yRot = Mth.sin(time * 0.7F) * 0.18F * (1 - walk);
@@ -403,7 +416,7 @@ public final class UnitModels {
         if (stance.cargo != null) {
             pose.translate(0, 0.17F * BOAT_SIZE, 0.4F * BOAT_SIZE);
             float size = switch (stance.cargo) {
-                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR, HORSE_RIDER, COWS, PANDA, DUNE_LANCER, BEAR_GUNNER, CAVALRY, TRACKER -> 0.55F;
+                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR, HORSE_RIDER, COWS, PANDA, DUNE_LANCER, BEAR_GUNNER, CAVALRY, TRACKER, RAVAGER, SIEGE_BEAST -> 0.55F;
                 default -> 0.72F;
             };
             pose.scale(size, size, size);
@@ -578,9 +591,14 @@ public final class UnitModels {
             pose.popPose();
             return;
         }
+        ItemStack shot = switch (type) {
+            case GHAST -> FIREBALL;
+            case PATROL, SIEGE_BEAST -> ARROW;
+            default -> SNOWBALL;
+        };
         pose.scale(8, 8, 8);
         Minecraft mc = Minecraft.getInstance();
-        mc.getItemRenderer().renderStatic(type == UnitType.GHAST ? FIREBALL : SNOWBALL, ItemDisplayContext.GROUND, LIGHT, OverlayTexture.NO_OVERLAY, pose,
+        mc.getItemRenderer().renderStatic(shot, ItemDisplayContext.GROUND, LIGHT, OverlayTexture.NO_OVERLAY, pose,
                 buffers, mc.level, 0);
     }
 
