@@ -15,9 +15,11 @@ import net.minecraft.Util;
  * es el posterior, asi que aqui se guarda como estaban los contendientes para dibujarlos hasta el impacto.
  */
 final class Battle {
-    static final long MILLIS_PER_TILE = 350;
+    static final long MILLIS_PER_TILE = Strike.MILLIS_PER_TILE;
     /** Lo que se ve tras el impacto: caidas, retroceso y entrada en la casilla ganada. */
     private static final long AFTERMATH = 900;
+    /** Lo que tarda un proyectil en llegar. */
+    private static final long FLIGHT = 450;
 
     final Strike strike;
     final Unit attacker;
@@ -28,6 +30,7 @@ final class Battle {
     final City city;
     private final List<Integer> approach;
     private final long start = Util.getMillis();
+    private boolean aimed;
     private boolean landed;
 
     /** @param approach casillas hasta la posicion de ataque, incluida la de salida */
@@ -39,9 +42,23 @@ final class Battle {
         this.approach = approach;
     }
 
-    /** Milisegundos desde que el atacante llega a su sitio hasta que alcanza al objetivo. */
-    private static long windup(UnitType type) {
-        return type.isRanged() ? 650 : 450;
+    /** Capturar a un civil no lleva golpe. */
+    boolean isPeaceful() {
+        return strike.captured() && city == null;
+    }
+
+    private long windup() {
+        return isPeaceful() ? 450 : Strike.windup(attacker.type());
+    }
+
+    /** Lo que dura el gesto de ataque entero. */
+    private long gesture() {
+        return attacker.type() == UnitType.WARDEN ? UnitModels.SONIC_BOOM_MILLIS : windup() + 250;
+    }
+
+    /** Si el atacante no se mueve de su sitio al golpear. */
+    private boolean isStatic() {
+        return attacker.type().isRanged() || attacker.type() == UnitType.WARDEN && !isPeaceful();
     }
 
     private long inPosition() {
@@ -49,11 +66,16 @@ final class Battle {
     }
 
     long impact() {
-        return inPosition() + windup(attacker.type());
+        return inPosition() + windup();
+    }
+
+    /** El warden necesita mas para terminar su animacion. */
+    private long rest() {
+        return attacker.type() == UnitType.WARDEN ? AFTERMATH + 300 : AFTERMATH;
     }
 
     private long end() {
-        return impact() + AFTERMATH;
+        return impact() + rest();
     }
 
     boolean isOver() {
@@ -62,6 +84,15 @@ final class Battle {
 
     boolean hasLanded() {
         return Util.getMillis() >= impact();
+    }
+
+    /** Verdadero una sola vez, cuando el atacante ya esta en su sitio y empieza el gesto. */
+    boolean justAimed() {
+        if (aimed || Util.getMillis() < inPosition()) {
+            return false;
+        }
+        aimed = true;
+        return true;
     }
 
     /** Verdadero una sola vez, en el primer fotograma tras el impacto. */
@@ -75,13 +106,13 @@ final class Battle {
 
     /** Tiempo desde el impacto hasta el final, de 0 a 1. */
     float aftermath() {
-        return Math.clamp((float) (Util.getMillis() - impact()) / AFTERMATH, 0, 1);
+        return Math.clamp((float) (Util.getMillis() - impact()) / rest(), 0, 1);
     }
 
     /** Si hay algo volando hacia el objetivo, por donde va, de 0 a 1; si no, -1. */
     double projectile() {
-        double t = (Util.getMillis() - inPosition() - 200) / (windup(attacker.type()) - 200.0);
-        return attacker.type().isRanged() && !strike.captured() && t > 0 && t < 1 ? t : -1;
+        double t = (Util.getMillis() - impact() + FLIGHT) / (double) FLIGHT;
+        return attacker.type().isRanged() && !isPeaceful() && t > 0 && t < 1 ? t : -1;
     }
 
     Actor attackerNow() {
@@ -92,11 +123,11 @@ final class Battle {
             return new Actor(attacker, approach.get(leg), approach.get(leg + 1), progress - leg, true, 0, false, 0);
         }
         float after = aftermath();
-        float swing = Math.clamp((float) (now - inPosition()) / (windup(attacker.type()) + 250), 0, 1);
-        boolean enters = strike.targetFalls() && !attacker.type().isRanged();
-        double lunge = 0;
-        if (!attacker.type().isRanged()) {
-            double reach = Math.clamp((double) (now - inPosition()) / windup(attacker.type()), 0, 1);
+        float swing = isPeaceful() ? 0 : Math.clamp((float) (now - inPosition()) / gesture(), 0, 1);
+        boolean enters = strike.advances();
+        double lunge = enters ? after : 0;
+        if (!isStatic()) {
+            double reach = Math.clamp((double) (now - inPosition()) / windup(), 0, 1);
             lunge = after == 0 ? 0.5 * reach * reach : enters ? 0.5 + 0.5 * after : 0.5 * (1 - after);
         }
         return new Actor(attacker, strike.from(), strike.target(), lunge, false, swing,

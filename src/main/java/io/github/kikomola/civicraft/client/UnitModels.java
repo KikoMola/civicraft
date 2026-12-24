@@ -5,7 +5,11 @@ import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.world.BoardWorld;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.animation.KeyframeAnimations;
+import net.minecraft.client.animation.definitions.WardenAnimation;
+import net.minecraft.client.model.WardenModel;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
@@ -14,11 +18,15 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3f;
 
 /**
  * Dibuja aldeanos y mobs con los modelos y texturas de Minecraft, sin crear entidades. Asi sirven
@@ -29,6 +37,13 @@ public final class UnitModels {
     private static final ItemStack SWORD = new ItemStack(Items.IRON_SWORD);
     private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
 
+    private static final ItemStack FIREBALL = new ItemStack(Items.FIRE_CHARGE);
+    /** Lo que duran las animaciones originales del warden. La de salir de la tierra va el doble de rapida. */
+    static final long SONIC_BOOM_MILLIS = 3000;
+    static final long EMERGE_MILLIS = 3340;
+    private static final float GHAST_SIZE = 1.8F;
+    private static final Vector3f KEYFRAME = new Vector3f();
+
     /** Capa que se superpone a lo que se esta dibujando: el rojo de los golpes. */
     private static int overlay = OverlayTexture.NO_OVERLAY;
 
@@ -36,6 +51,8 @@ public final class UnitModels {
     private static ModelPart camel;
     private static ModelPart snowGolem;
     private static ModelPart ironGolem;
+    private static ModelPart ghast;
+    private static WardenModel<Warden> warden;
 
     private UnitModels() {
     }
@@ -46,6 +63,8 @@ public final class UnitModels {
         camel = models.bakeLayer(ModelLayers.CAMEL);
         snowGolem = models.bakeLayer(ModelLayers.SNOW_GOLEM);
         ironGolem = models.bakeLayer(ModelLayers.IRON_GOLEM);
+        ghast = models.bakeLayer(ModelLayers.GHAST);
+        warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
 
@@ -56,10 +75,12 @@ public final class UnitModels {
      * @param walk   intensidad del paso, de 0 (quieta) a 1
      * @param strike avance del gesto de ataque, de 0 (ninguno) a 1
      * @param hurt   si acaba de recibir un golpe: se tine de rojo
+     * @param player jugador al que pertenece
+     * @param emerge milisegundos que lleva saliendo de la tierra, o -1
      */
-    public record Stance(float yaw, float time, float walk, float strike, boolean hurt) {
-        public static Stance idle(float yaw, float time) {
-            return new Stance(yaw, time, 0, 0, false);
+    public record Stance(float yaw, float time, float walk, float strike, boolean hurt, int player, long emerge) {
+        public static Stance idle(float yaw, float time, int player) {
+            return new Stance(yaw, time, 0, 0, false, player, -1);
         }
 
         /** El gesto como golpe: sube hasta 1 a mitad y vuelve a 0. */
@@ -80,6 +101,8 @@ public final class UnitModels {
             case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk, stance.swing());
             case MILITIA -> militia(pose, buffers, faction, yaw, time, walk, stance.swing());
             case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk, stance.swing());
+            case WARDEN -> warden(pose, buffers, stance);
+            case GHAST -> ghastRider(pose, buffers, faction, stance);
         }
         overlay = OverlayTexture.NO_OVERLAY;
     }
@@ -165,6 +188,73 @@ public final class UnitModels {
         pose.popPose();
     }
 
+    private static void warden(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        ModelPart root = warden.root();
+        root.getAllParts().forEach(ModelPart::resetPose);
+        float time = stance.time;
+        ModelPart body = root.getChild("bone").getChild("body");
+        ModelPart head = body.getChild("head");
+        if (stance.emerge >= 0) {
+            KeyframeAnimations.animate(warden, WardenAnimation.WARDEN_EMERGE, stance.emerge * 2, 1, KEYFRAME);
+        } else if (stance.strike > 0) {
+            KeyframeAnimations.animate(warden, WardenAnimation.WARDEN_SONIC_BOOM, (long) (stance.strike * SONIC_BOOM_MILLIS), 1, KEYFRAME);
+        } else {
+            head.xRot = 0.06F * Mth.cos(time * 2);
+            head.zRot = 0.06F * Mth.sin(time * 2);
+            body.zRot = 0.025F * Mth.sin(time * 2);
+            body.xRot = 0.025F * Mth.cos(time * 2);
+            swingLegs(root.getChild("bone").getChild("right_leg"), root.getChild("bone").getChild("left_leg"), time * 0.6F, stance.walk);
+            swingLegs(body.getChild("left_arm"), body.getChild("right_arm"), time * 0.6F, stance.walk);
+        }
+        float flick = 0.4F * Mth.sin(time * 3);
+        head.getChild("left_tendril").xRot = flick;
+        head.getChild("right_tendril").xRot = -flick;
+        beginModel(pose, stance.yaw, 0.85F);
+        layer(pose, buffers, root, "warden/warden");
+        layer(pose, buffers, root, "warden/warden_bioluminescent_layer");
+        // El corazon late: cada vez mas rapido mientras carga el estampido.
+        float beat = Math.max(0, Mth.sin(time * (stance.strike > 0 ? 20 : 5)));
+        ResourceLocation heart = ResourceLocation.withDefaultNamespace("textures/entity/warden/warden_heart.png");
+        root.render(pose, buffers.getBuffer(RenderType.entityTranslucentEmissive(heart)), LIGHT, overlay,
+                FastColor.ARGB32.color((int) (255 * beat), 0xFFFFFF));
+        pose.popPose();
+    }
+
+    /** Ghast con arnes del color del jugador y un aldeano encima. Flota con los tentaculos cerca del suelo. */
+    private static void ghastRider(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
+        ghast.getAllParts().forEach(ModelPart::resetPose);
+        for (int i = 0; i < 9; i++) {
+            ghast.getChild("tentacle" + i).xRot = 0.2F * Mth.sin(stance.time * 6 * (0.5F + stance.walk) + i) + 0.4F * stance.walk;
+        }
+        pose.pushPose();
+        pose.translate(0, 1.6F + 0.12F * Mth.sin(stance.time * 1.5F), 0);
+        beginModel(pose, stance.yaw, GHAST_SIZE);
+        boolean charging = stance.strike > 0.2F && stance.strike < 0.8F;
+        layer(pose, buffers, ghast, charging ? "ghast/ghast_shooting" : "ghast/ghast");
+        pose.popPose();
+
+        // El cuerpo es un cubo de un bloque con el centro a 0,4 del origen del modelo.
+        pose.translate(0, 0.4F * GHAST_SIZE, 0);
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw));
+        BlockState cloth = BoardWorld.wool(stance.player).defaultBlockState();
+        box(pose, buffers, cloth, 0, 0, 0, GHAST_SIZE * 1.04F, GHAST_SIZE * 1.04F, GHAST_SIZE * 0.22F);
+        box(pose, buffers, cloth, 0, GHAST_SIZE / 2, 0, GHAST_SIZE * 0.7F, 0.12F, GHAST_SIZE * 0.7F);
+        pose.translate(0, GHAST_SIZE / 2 - 0.2F, 0);
+        pose.scale(0.8F, 0.8F, 0.8F);
+        villager(pose, buffers, faction, null, 0, stance.time, 0);
+        pose.popPose();
+    }
+
+    /** Bloque estirado, centrado en un punto. */
+    private static void box(PoseStack pose, MultiBufferSource buffers, BlockState state, float x, float y, float z,
+            float width, float height, float depth) {
+        pose.pushPose();
+        pose.translate(x - width / 2, y - height / 2, z - depth / 2);
+        pose.scale(width, height, depth);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, buffers, LIGHT, overlay);
+        pose.popPose();
+    }
+
     private static void golem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk,
             float swing) {
         snowGolem.getAllParts().forEach(ModelPart::resetPose);
@@ -193,7 +283,7 @@ public final class UnitModels {
     static void projectile(PoseStack pose, MultiBufferSource buffers, UnitType type) {
         pose.scale(8, 8, 8);
         Minecraft mc = Minecraft.getInstance();
-        mc.getItemRenderer().renderStatic(SNOWBALL, ItemDisplayContext.GROUND, LIGHT, OverlayTexture.NO_OVERLAY, pose,
+        mc.getItemRenderer().renderStatic(type == UnitType.GHAST ? FIREBALL : SNOWBALL, ItemDisplayContext.GROUND, LIGHT, OverlayTexture.NO_OVERLAY, pose,
                 buffers, mc.level, 0);
     }
 

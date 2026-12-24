@@ -122,7 +122,7 @@
   "civicraft.project.scout.desc": "The unit unique to your faction. Fast but weak: for scouting.",
   "civicraft.project.camp.desc": "Military zone. Takes up a tile, which is no longer worked, and allows troops and barracks.",
   "civicraft.project.militia.desc": "Basic melee troop. Strength 20.",
-  "civicraft.project.barracks.desc": "Built inside the camp. Allows iron golems.",
+  "civicraft.project.barracks.desc": "Built inside the camp. Lets you forge iron golems, summon wardens and tame ghasts.",
   "civicraft.project.iron_golem.desc": "Heavy melee troop. Strength 35.",
   "civicraft.project.granary.desc": "+2 food per turn.",
   "civicraft.project.workshop.desc": "+2 production per turn.",
@@ -159,5 +159,14 @@
   "civicraft.notice.lost": "You lost: %s",
   "civicraft.notice.eliminated": "Player %s has been eliminated",
   "civicraft.command.no_player": "There is no player %s in this game",
-  "civicraft.unit.stats_ranged": "❤ %s   🏹 %s"
+  "civicraft.unit.stats_ranged": "❤ %s   🏹 %s",
+  "civicraft.unit.warden": "Warden",
+  "civicraft.unit.ghast": "Tamed ghast",
+  "civicraft.project.warden.desc": "Wall breaker: its sonic boom brings walls down. Strength 30.",
+  "civicraft.project.ghast.desc": "Flying bomber: crosses seas and mountains and attacks from 2 tiles away. Cannot take cities. Strength 25.",
+  "civicraft.project.walls.desc": "They surround the centre and protect it completely until they fall. Only siege weapons really hurt them.",
+  "civicraft.strike.batters": "Wall: %1$s of %2$s",
+  "civicraft.strike.breaches": "You bring the wall down",
+  "civicraft.notice.breached": "The wall of %s has fallen",
+  "civicraft.project.walls": "Walls"
 }

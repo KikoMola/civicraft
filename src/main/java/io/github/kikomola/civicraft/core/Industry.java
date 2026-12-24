@@ -91,4 +91,10 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         next.put(project, tile);
         return new Industry(queue, next, shelved);
     }
+
+    Industry demolish(Project project) {
+        Map<Project, Integer> next = new HashMap<>(built);
+        next.remove(project);
+        return new Industry(queue, next, shelved);
+    }
 }

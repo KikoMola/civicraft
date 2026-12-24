@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.world;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,12 @@ public final class CityWorks {
     private static final int CHUNKS_PER_TICK = 4;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
+    /** Obras que esperan a que se vea el golpe que las causa. */
+    private static final List<Delayed> DELAYED = new ArrayList<>();
+
+    private record Delayed(int dueTick, Runnable work) {
+    }
+
     /** Chunks por revisar. El valor dice si hay que hacerlo aunque ya no los toque ninguna ciudad. */
     private static final Map<Long, Boolean> PENDING = new ConcurrentHashMap<>();
     @Nullable
@@ -43,12 +50,17 @@ public final class CityWorks {
     private CityWorks() {
     }
 
+    /** Como {@link #refresh}, pero dentro de unos milisegundos. */
+    public static void refreshLater(ServerLevel level, Board board, List<City> versions, long millis) {
+        DELAYED.add(new Delayed(level.getServer().getTickCount() + (int) (millis / 50), () -> refresh(level, board, versions)));
+    }
+
     /**
      * Rehace las copias cargadas de los chunks que toca una ciudad.
      *
      * @param versions la ciudad antes y despues del cambio: hay que borrar lo que ya no esta
      */
-    public static void refresh(ServerLevel level, Board board, List<City> versions) {
+    private static void refresh(ServerLevel level, Board board, List<City> versions) {
         City city = versions.getLast();
         int lap = board.grid().cols();
         int row = board.grid().row(city.tile());
@@ -96,11 +108,19 @@ public final class CityWorks {
     @SubscribeEvent
     static void onServerStopped(ServerStoppedEvent event) {
         PENDING.clear();
+        DELAYED.clear();
         painter = null;
     }
 
     @SubscribeEvent
     static void onTick(ServerTickEvent.Post event) {
+        DELAYED.removeIf(delayed -> {
+            boolean due = event.getServer().getTickCount() >= delayed.dueTick;
+            if (due) {
+                delayed.work.run();
+            }
+            return due;
+        });
         if (PENDING.isEmpty()) {
             return;
         }

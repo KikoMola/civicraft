@@ -12,6 +12,10 @@ public enum Project {
     MILITIA(Kind.UNIT, 12, CAMP),
     BARRACKS(Kind.BUILDING, 24, CAMP),
     IRON_GOLEM(Kind.UNIT, 24, BARRACKS),
+    WARDEN(Kind.UNIT, 36, BARRACKS),
+    GHAST(Kind.UNIT, 40, BARRACKS),
+    /** Rodean la casilla de la ciudad. Si caen, hay que levantarlas de nuevo. */
+    WALLS(Kind.BUILDING, 30, null),
     GRANARY(Kind.BUILDING, 18, null),
     WORKSHOP(Kind.BUILDING, 24, null);
 
@@ -42,6 +46,8 @@ public enum Project {
             case SCOUT -> faction.uniqueUnit;
             case MILITIA -> UnitType.MILITIA;
             case IRON_GOLEM -> UnitType.IRON_GOLEM;
+            case WARDEN -> UnitType.WARDEN;
+            case GHAST -> UnitType.GHAST;
             default -> null;
         };
     }

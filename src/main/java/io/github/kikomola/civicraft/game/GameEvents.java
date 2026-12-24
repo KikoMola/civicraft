@@ -11,6 +11,7 @@ import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.TerrainShape;
+import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.network.Payloads;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import io.github.kikomola.civicraft.world.CityWorks;
@@ -87,7 +88,11 @@ public final class GameEvents {
             Strike strike = game.attack(game.playerOf(player.getUUID()), message.unit(), message.target());
             if (strike != null) {
                 syncAll(game, player.getServer(), Optional.of(strike));
-                rebuildCities(game, player.getServer(), before);
+                // Los bloques no deben delatar el resultado antes de que se vea el golpe.
+                Unit attacker = before.unit(strike.attacker());
+                int steps = game.board().grid().distance(attacker.tile(), strike.from());
+                rebuildCities(game, player.getServer(), before,
+                        steps * Strike.MILLIS_PER_TILE + Strike.windup(attacker.type()));
             }
         }
     }
@@ -141,14 +146,14 @@ public final class GameEvents {
             return;
         }
         syncAll(game, server);
-        rebuildCities(game, server, before);
+        rebuildCities(game, server, before, 0);
     }
 
-    private static void rebuildCities(BoardGame game, MinecraftServer server, GameState before) {
+    private static void rebuildCities(BoardGame game, MinecraftServer server, GameState before, long delay) {
         for (City city : game.state().cities()) {
             City old = before.cityAt(city.tile());
             if (old == null || !old.looksLike(city)) {
-                CityWorks.refresh(server.overworld(), game.board(), old == null ? List.of(city) : List.of(old, city));
+                CityWorks.refreshLater(server.overworld(), game.board(), old == null ? List.of(city) : List.of(old, city), delay);
             }
         }
     }

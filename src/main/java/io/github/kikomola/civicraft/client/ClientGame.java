@@ -68,6 +68,8 @@ public final class ClientGame {
     private final SurfaceCache surface;
     private final MapTexture minimap;
     private final Map<Integer, Walk> walks = new HashMap<>();
+    /** Cuando aparecio cada warden que aun esta saliendo de la tierra. */
+    private final Map<Integer, Long> births = new HashMap<>();
     /** Ataque en escena, o {@code null}. */
     @Nullable
     private Battle battle;
@@ -209,6 +211,16 @@ public final class ClientGame {
             }
         }
         for (Unit unit : next.units()) {
+            if (previous.unit(unit.id()) == null && unit.type() == UnitType.WARDEN) {
+                births.put(unit.id(), Util.getMillis());
+                BattleEffects.emerge(this, unit.tile());
+                if (unit.owner() == viewer) {
+                    // Que el jugador no se pierda como sale de la tierra.
+                    select(unit);
+                    camera.lookAt(unit.tile());
+                    advance = false;
+                }
+            }
             if (unit.owner() == viewer && previous.unit(unit.id()) == null) {
                 notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
             }
@@ -242,6 +254,10 @@ public final class ClientGame {
                 notify(Component.translatable(gain ? "civicraft.notice.captured" : "civicraft.notice.lost", prize), when);
             }
         }
+        if (city != null && city.walls() > 0 && strike.dealt() >= city.walls()
+                && (attacker.owner() == viewer || city.owner() == viewer)) {
+            notify(Component.translatable("civicraft.notice.breached", cityName(city)), when);
+        }
         for (int player = 0; player < board.setup().players().size(); player++) {
             if (state.isAlive(player) && !next.isAlive(player)) {
                 notify(Component.translatable("civicraft.notice.eliminated", player + 1), when);
@@ -253,6 +269,9 @@ public final class ClientGame {
     void animate() {
         if (battle == null) {
             return;
+        }
+        if (battle.justAimed()) {
+            BattleEffects.aim(battle);
         }
         if (battle.justLanded()) {
             BattleEffects.impact(this, battle);
@@ -295,6 +314,20 @@ public final class ClientGame {
             }
         }
         return actors;
+    }
+
+    /** Milisegundos que lleva una unidad saliendo de la tierra, o -1 si ya esta fuera. */
+    long emerging(Unit unit) {
+        Long birth = births.get(unit.id());
+        if (birth == null) {
+            return -1;
+        }
+        long elapsed = Util.getMillis() - birth;
+        if (elapsed >= UnitModels.EMERGE_MILLIS) {
+            births.remove(unit.id());
+            return -1;
+        }
+        return elapsed;
     }
 
     /** La unidad como hay que mostrarla: hasta que llega el golpe, la de antes. */

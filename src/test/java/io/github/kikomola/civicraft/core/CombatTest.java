@@ -45,7 +45,7 @@ class CombatTest {
 
     private static City city(int population, int health) {
         return new City(1, 0, NEXT, population, 0, List.of(NEXT, FAR), new Industry(
-                List.of(new Industry.Job(Project.SCOUT, -1, 3)), Map.of(Project.GRANARY, NEXT), Map.of()), 1, health);
+                List.of(new Industry.Job(Project.SCOUT, -1, 3)), Map.of(Project.GRANARY, NEXT), Map.of()), 1, health, 0);
     }
 
     private static Strike strike(GameState state, int target, BoardMap map) {

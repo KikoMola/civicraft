@@ -76,7 +76,8 @@ public final class GameCodecs {
             Codec.INT.listOf().fieldOf("territory").forGetter(City::territory),
             INDUSTRY.optionalFieldOf("industry", Industry.EMPTY).forGetter(City::industry),
             Codec.INT.optionalFieldOf("founder", -1).forGetter(City::founder),
-            Codec.INT.optionalFieldOf("health", City.MAX_HEALTH).forGetter(City::health)
+            Codec.INT.optionalFieldOf("health", City.MAX_HEALTH).forGetter(City::health),
+            Codec.INT.optionalFieldOf("walls", 0).forGetter(City::walls)
     ).apply(i, City::new));
 
     public static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
@@ -87,7 +88,8 @@ public final class GameCodecs {
             Codec.INT.fieldOf("taken").forGetter(Strike::taken),
             Codec.BOOL.fieldOf("target_falls").forGetter(Strike::targetFalls),
             Codec.BOOL.fieldOf("attacker_falls").forGetter(Strike::attackerFalls),
-            Codec.BOOL.fieldOf("captured").forGetter(Strike::captured)
+            Codec.BOOL.fieldOf("captured").forGetter(Strike::captured),
+            Codec.BOOL.fieldOf("advances").forGetter(Strike::advances)
     ).apply(i, Strike::new));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(

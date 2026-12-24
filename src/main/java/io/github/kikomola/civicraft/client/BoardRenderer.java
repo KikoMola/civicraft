@@ -16,6 +16,7 @@ import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Terrain;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Unit;
+import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -77,7 +78,8 @@ final class BoardRenderer {
             Unit unit = actor.unit();
             Vec3 at = position(game, actor);
             UnitModels.Stance stance = new UnitModels.Stance(heading(game, actor), now + unit.id() * 1.7F,
-                    actor.walking() ? 1 : 0, actor.strike(), actor.hurt());
+                    actor.walking() ? 1 : 0, actor.strike(), actor.hurt(),
+                    unit.owner(), game.emerging(unit));
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {
                 pose.pushPose();
                 pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
@@ -96,7 +98,7 @@ final class BoardRenderer {
         if (battle != null && battle.projectile() >= 0) {
             double t = battle.projectile();
             Vec3 at = position(game, new Battle.Actor(battle.attacker, battle.strike.from(), battle.strike.target(), t,
-                    false, 0, false, 0)).add(0, 5 + 6 * t * (1 - t), 0);
+                    false, 0, false, 0)).add(0, Mth.lerp(t, battle.attacker.type() == UnitType.GHAST ? 9 : 5, 4) + 6 * t * (1 - t), 0);
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {
                 pose.pushPose();
                 pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);

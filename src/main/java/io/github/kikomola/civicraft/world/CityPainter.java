@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import javax.annotation.Nullable;
+
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
@@ -43,9 +45,6 @@ final class CityPainter {
     private static final String SNOWY_BARRACKS = "village/snowy/houses/snowy_armorer_house_1";
     private static final List<String> SNOWY_TOWN = houses("snowy", 2, 3, 6, 7);
     private static final List<String> SNOWY_SUBURBS = houses("snowy", 1, 3, 5, 6, 7, 8);
-    /** En el orden de los colores de jugador. */
-    private static final Block[] FLAGS = {Blocks.RED_WOOL, Blocks.BLUE_WOOL, Blocks.LIME_WOOL, Blocks.YELLOW_WOOL,
-            Blocks.PURPLE_WOOL, Blocks.ORANGE_WOOL, Blocks.CYAN_WOOL, Blocks.PINK_WOOL};
 
     private final Board board;
     private final StructureTemplateManager templates;
@@ -172,9 +171,14 @@ final class CityPainter {
 
     void paint(Canvas canvas, Site site) {
         boolean desert = board.setup().players().get(site.city.founder()) == Faction.SIROCCO;
-        pave(canvas, site, desert);
+        WallPainter wall = site.city.walls() == 0 ? null
+                : new WallPainter(board, canvas, site, desert, Math.min(site.city.population() + 1, TOWN.length));
+        pave(canvas, site, desert, wall);
         if (site.city.industry().campSite() >= 0) {
             camp(canvas, site, desert);
+        }
+        if (wall != null) {
+            wall.paint(BoardWorld.wool(site.city.owner()));
         }
         for (Building building : site.buildings) {
             for (int x = building.x; x < building.x + building.blueprint.width(); x++) {
@@ -207,7 +211,7 @@ final class CityPainter {
             }
         }
         BlockState fence = (desert ? Blocks.JUNGLE_FENCE : Blocks.SPRUCE_FENCE).defaultBlockState();
-        flag(canvas, site.centerX + 4, site.centerZ - 5, fence, FLAGS[site.city.owner() % FLAGS.length].defaultBlockState());
+        flag(canvas, site.centerX + 4, site.centerZ - 5, fence, BoardWorld.wool(site.city.owner()).defaultBlockState());
         lamp(canvas, site.centerX - 5, site.centerZ + 4, fence);
         if (site.city.industry().has(Project.WORKSHOP)) {
             stack(canvas, site.centerX + 4, site.centerZ + 4, Blocks.SMITHING_TABLE, Blocks.ANVIL);
@@ -223,15 +227,15 @@ final class CityPainter {
         }
     }
 
-    /** Calles: toda la casilla de la ciudad y un reborde alrededor de las casas de los barrios. */
-    private void pave(Canvas canvas, Site site, boolean desert) {
+    /** Calles: toda la casilla de la ciudad un reborde alrededor de las casas de los barrios y todo lo amurallado. */
+    private void pave(Canvas canvas, Site site, boolean desert, @Nullable WallPainter wall) {
         int home = site.city.tile();
         for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
             for (int z = canvas.pos.getMinBlockZ(); z <= canvas.pos.getMaxBlockZ(); z++) {
                 TerrainShape.Column column = board.shape().column(x, z);
                 boolean land = !column.tile().terrain().water && board.grid().validRow(column.row());
                 boolean town = land && column.edge() > 0.7 && board.grid().index(column.col(), column.row()) == home;
-                if (town || land && column.tile().isPassable() && site.covers(x, z, 1)) {
+                if (town || land && column.tile().isPassable() && (site.covers(x, z, 1) || wall != null && wall.encloses(x, z))) {
                     canvas.write(x, column.topY(), z, street(desert, x, z));
                     BlockState plant = canvas.read(x, column.topY() + 1, z);
                     if (plant.canBeReplaced() || plant.is(Blocks.CACTUS) || plant.is(BlockTags.FLOWERS)) {
@@ -291,7 +295,7 @@ final class CityPainter {
             stack(canvas, cx + 3, cz - 3, Blocks.CRAFTING_TABLE);
             return;
         }
-        Block cloth = FLAGS[site.city.owner() % FLAGS.length];
+        Block cloth = BoardWorld.wool(site.city.owner());
         for (int side : new int[] {-1, 1}) {
             for (int z = cz + 1; z <= cz + 3; z++) {
                 int middle = side < 0 ? cx - 5 : cx + 4;

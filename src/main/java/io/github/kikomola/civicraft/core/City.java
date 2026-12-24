@@ -12,12 +12,18 @@ import java.util.Map;
  * @param territory casillas propias, incluida la del centro
  * @param founder   jugador que la fundo: de su faccion salen el nombre y las casas, la gobierne quien la gobierne
  * @param health    defensas que le quedan; sin ellas, una unidad enemiga puede entrar
+ * @param walls     lo que aguanta su muralla, que la protege por completo mientras siga en pie; 0 si no tiene
  */
 public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
-        int founder, int health) {
+        int founder, int health, int walls) {
     public static final int MAX_HEALTH = 200;
+    public static final int MAX_WALLS = 100;
     /** Defensas que se reparan cada turno. */
     private static final int REPAIR = 20;
+    private static final int WALL_REPAIR = 10;
+    private static final int WALL_STRENGTH = 8;
+    /** Aspectos de una muralla segun su estado: entera, danada y en ruinas. */
+    public static final int WALL_STAGES = 3;
     private static final int BASE_STRENGTH = 10;
     /** Comida que consume cada habitante por turno. */
     public static final int UPKEEP = 2;
@@ -33,15 +39,15 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     public City(int owner, int name, int tile, int population, int food, List<Integer> territory) {
-        this(owner, name, tile, population, food, territory, Industry.EMPTY, owner, MAX_HEALTH);
+        this(owner, name, tile, population, food, territory, Industry.EMPTY, owner, MAX_HEALTH, 0);
     }
 
     City with(Industry newIndustry) {
-        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health);
+        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health, walls);
     }
 
     City grown(int newPopulation, int newFood, List<Integer> newTerritory) {
-        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health);
+        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health, walls);
     }
 
     // --- Defensa ---
@@ -52,23 +58,41 @@ public record City(int owner, int name, int tile, int population, int food, List
      * @param garrison unidad que hay dentro, o {@code null}
      */
     public int strength(Unit garrison) {
-        return BASE_STRENGTH + population + (garrison == null ? 0 : garrison.type().strength / 2);
+        return BASE_STRENGTH + population + (walls > 0 ? WALL_STRENGTH : 0)
+                + (garrison == null ? 0 : garrison.type().strength / 2);
     }
 
     City hurt(int damage) {
-        return new City(owner, name, tile, population, food, territory, industry, founder, Math.max(0, health - damage));
+        return new City(owner, name, tile, population, food, territory, industry, founder,
+                Math.max(0, health - damage), walls);
     }
 
     City repaired() {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.min(MAX_HEALTH, health + REPAIR));
+                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR));
     }
 
     /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
     City capturedBy(int player) {
         int left = Math.max(1, population - 1);
         return new City(player, name, tile, left, Math.min(food, foodToGrow(left) - 1), territory,
-                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2);
+                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls);
+    }
+
+    City walled() {
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS);
+    }
+
+    /** Dano en la muralla. Al caer desaparece, y para volver a tenerla hay que construirla otra vez. */
+    City battered(int damage) {
+        int left = Math.max(0, walls - damage);
+        return new City(owner, name, tile, population, food, territory,
+                left == 0 ? industry.demolish(Project.WALLS) : industry, founder, health, left);
+    }
+
+    /** Aspecto de la muralla, de {@link #WALL_STAGES} (entera) a 1; 0 si no hay. */
+    public int wallStage() {
+        return Math.ceilDiv(walls * WALL_STAGES, MAX_WALLS);
     }
 
     /**
@@ -130,9 +154,9 @@ public record City(int owner, int name, int tile, int population, int food, List
                 .toList();
     }
 
-    /** Si se ve igual que otra: misma bandera, casas, zonas y edificios. */
+    /** Si se ve igual que otra: misma bandera, muralla, casas, zonas y edificios. */
     public boolean looksLike(City other) {
-        return owner == other.owner && population == other.population && territory.equals(other.territory)
+        return owner == other.owner && wallStage() == other.wallStage() && population == other.population && territory.equals(other.territory)
                 && industry.built().equals(other.industry.built()) && industry.campSite() == other.industry.campSite();
     }
 

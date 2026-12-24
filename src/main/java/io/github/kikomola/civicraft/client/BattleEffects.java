@@ -1,24 +1,50 @@
 package io.github.kikomola.civicraft.client;
 
+import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** Particulas y sonidos de los combates, todos de Minecraft. */
 final class BattleEffects {
+    private static final float PARTICLE_SCALE = 2.2F;
+
     private BattleEffects() {
+    }
+
+    /** El atacante empieza su gesto. */
+    static void aim(Battle battle) {
+        if (battle.isPeaceful()) {
+            return;
+        }
+        switch (battle.attacker.type()) {
+            case WARDEN -> play(SoundEvents.WARDEN_SONIC_CHARGE, 1);
+            case GHAST -> play(SoundEvents.GHAST_WARN, 1);
+            default -> {
+            }
+        }
+    }
+
+    /** Un warden sale de la tierra. */
+    static void emerge(ClientGame game, int tile) {
+        play(SoundEvents.WARDEN_EMERGE, 1);
+        burst(game, tile, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SCULK.defaultBlockState()), 80, 1.5);
     }
 
     static void impact(ClientGame game, Battle battle) {
         UnitType type = battle.attacker.type();
-        if (battle.strike.captured() && battle.city == null) {
+        if (battle.isPeaceful()) {
             burst(game, battle.strike.target(), ParticleTypes.HAPPY_VILLAGER, 20, 3);
             play(SoundEvents.VILLAGER_YES, 1);
             return;
@@ -26,9 +52,29 @@ final class BattleEffects {
         play(switch (type) {
             case IRON_GOLEM -> SoundEvents.IRON_GOLEM_ATTACK;
             case SNOW_GOLEM -> SoundEvents.SNOW_BREAK;
+            case WARDEN -> SoundEvents.WARDEN_SONIC_BOOM;
+            case GHAST -> SoundEvents.GENERIC_EXPLODE.value();
             default -> SoundEvents.PLAYER_ATTACK_SWEEP;
         }, 1);
-        burst(game, battle.strike.target(), type == UnitType.SNOW_GOLEM ? ParticleTypes.ITEM_SNOWBALL : ParticleTypes.CRIT, 40, 2);
+        int target = battle.strike.target();
+        switch (type) {
+            case SNOW_GOLEM -> burst(game, target, ParticleTypes.ITEM_SNOWBALL, 40, 2);
+            case GHAST -> {
+                burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
+                burst(game, target, ParticleTypes.FLAME, 40, 2);
+                burst(game, target, ParticleTypes.LARGE_SMOKE, 30, 2.5);
+            }
+            case WARDEN -> sonicBoom(game, battle.strike.from(), target);
+            default -> burst(game, target, ParticleTypes.CRIT, 40, 2);
+        }
+        if (battle.city != null && battle.city.walls() > 0) {
+            boolean falls = battle.strike.dealt() >= battle.city.walls();
+            BlockState stone = (game.faction(battle.city.founder()) == Faction.SIROCCO ? Blocks.RED_SANDSTONE : Blocks.STONE_BRICKS)
+                    .defaultBlockState();
+            // Cascotes a lo largo de toda la muralla y no solo en la plaza.
+            burst(game, target, new BlockParticleOption(ParticleTypes.BLOCK, stone), falls ? 500 : 60 + 3 * battle.strike.dealt(), 7);
+            play(falls ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.STONE_BREAK, 0.7F);
+        }
         if (battle.strike.captured()) {
             play(SoundEvents.RAID_HORN.value(), 1);
         }
@@ -44,6 +90,22 @@ final class BattleEffects {
         }
     }
 
+    /** El estampido del warden: ondas en linea desde su pecho hasta el objetivo. */
+    private static void sonicBoom(ClientGame game, int from, int target) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        Vec3 start = at(game, from).add(0, 7, 0);
+        Vec3 end = at(game, target);
+        end = new Vec3(game.board().grid().nearestCopyX(end.x, start.x), end.y + 4, end.z);
+        Vec3 path = end.subtract(start);
+        for (double done = 3; done <= path.length(); done += 1.5) {
+            Vec3 point = start.add(path.scale(done / path.length()));
+            spawn(ParticleTypes.SONIC_BOOM, point, Vec3.ZERO);
+        }
+    }
+
     /** Reparte particulas alrededor de una casilla, en la copia del tablero que se esta viendo. */
     static void burst(ClientGame game, int tile, ParticleOptions particle, int count, double spread) {
         ClientLevel level = Minecraft.getInstance().level;
@@ -53,10 +115,17 @@ final class BattleEffects {
         Vec3 at = at(game, tile);
         RandomSource random = level.random;
         for (int i = 0; i < count; i++) {
-            // Forzadas: la camara esta mas lejos de lo que vanilla considera visible.
-            level.addParticle(particle, true, at.x + random.nextGaussian() * spread, at.y + 3 + random.nextGaussian() * spread,
-                    at.z + random.nextGaussian() * spread, random.nextGaussian() * 0.2, 0.2 + random.nextDouble() * 0.3,
-                    random.nextGaussian() * 0.2);
+            Vec3 offset = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread);
+            spawn(particle, at.add(offset).add(0, 3, 0),
+                    new Vec3(random.nextGaussian() * 0.2, 0.2 + random.nextDouble() * 0.3, random.nextGaussian() * 0.2));
+        }
+    }
+
+    /** Se crean a mano porque el nivel descarta las lejanas, y mas grandes porque la camara esta muy arriba. */
+    private static void spawn(ParticleOptions options, Vec3 at, Vec3 speed) {
+        Particle particle = Minecraft.getInstance().particleEngine.createParticle(options, at.x, at.y, at.z, speed.x, speed.y, speed.z);
+        if (particle != null) {
+            particle.scale(PARTICLE_SCALE);
         }
     }
 

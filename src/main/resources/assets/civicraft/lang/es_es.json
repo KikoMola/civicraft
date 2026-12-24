@@ -122,7 +122,7 @@
   "civicraft.project.scout.desc": "La unidad propia de tu facción. Rápida, pero débil: para explorar.",
   "civicraft.project.camp.desc": "Zona militar. Ocupa una casilla, que deja de trabajarse, y permite formar tropas y levantar un cuartel.",
   "civicraft.project.militia.desc": "Tropa básica de cuerpo a cuerpo. Fuerza 20.",
-  "civicraft.project.barracks.desc": "Se levanta dentro del campamento. Permite forjar gólems de hierro.",
+  "civicraft.project.barracks.desc": "Se levanta dentro del campamento. Permite forjar gólems de hierro, invocar wardens y domar ghasts.",
   "civicraft.project.iron_golem.desc": "Tropa pesada de cuerpo a cuerpo. Fuerza 35.",
   "civicraft.project.granary.desc": "+2 de comida por turno.",
   "civicraft.project.workshop.desc": "+2 de producción por turno.",
@@ -159,5 +159,14 @@
   "civicraft.notice.lost": "Has perdido: %s",
   "civicraft.notice.eliminated": "El jugador %s ha sido eliminado",
   "civicraft.command.no_player": "No hay ningún jugador %s en esta partida",
-  "civicraft.unit.stats_ranged": "❤ %s   🏹 %s"
+  "civicraft.unit.stats_ranged": "❤ %s   🏹 %s",
+  "civicraft.unit.warden": "Warden",
+  "civicraft.unit.ghast": "Ghast domado",
+  "civicraft.project.warden.desc": "Rompemurallas: su estampido sónico las derriba. Fuerza 30.",
+  "civicraft.project.ghast.desc": "Bombardero volador: cruza mares y montañas y ataca a 2 casillas. No puede tomar ciudades. Fuerza 25.",
+  "civicraft.project.walls.desc": "Rodean el centro y lo protegen por completo hasta que caen. Solo las armas de asedio las dañan de verdad.",
+  "civicraft.strike.batters": "Muralla: %1$s de %2$s",
+  "civicraft.strike.breaches": "Derribas la muralla",
+  "civicraft.notice.breached": "Ha caído la muralla de %s",
+  "civicraft.project.walls": "Murallas"
 }
