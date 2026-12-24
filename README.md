@@ -9,11 +9,11 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
-producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra y
-tecnologías.
+producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra,
+tecnologías y barcos.
 
-Pendiente: barcos, condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no
-juegan; ver [Probar contra alguien](#probar-contra-alguien)).
+Pendiente: condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no juegan; ver [Probar
+contra alguien](#probar-contra-alguien)).
 
 ## Turnos
 
@@ -30,9 +30,9 @@ ciudad abierta, el paso automático se detiene.
   ciudades ven su territorio y lo que lo rodea.
 - Colinas, bosques, selvas y montañas tapan lo que tienen detrás. Desde una colina se ve por encima de colinas y bosques
   llanos; las montañas asoman por encima de todo lo demás, y el ghast mira por encima de cualquier cosa.
-- El jinete de camello y el gólem de nieve pueden **explorar solos** (E): cada turno van hacia donde más descubran por
-  punto de movimiento, guiándose solo por lo que su jugador conoce. Lo dejan al recibir un golpe, al moverlos a mano o
-  cuando no les queda nada a su alcance.
+- El jinete de camello, el gólem de nieve y la barca con cofre pueden **explorar solos** (E): cada turno van hacia donde
+  más descubran por punto de movimiento, guiándose solo por lo que su jugador conoce. Lo dejan al recibir un golpe, al
+  moverlos a mano o cuando no les queda nada a su alcance.
 - Solo se puede ordenar ir a casillas exploradas y atacar lo que se ve. Si una unidad topa con alguien oculto, se
   detiene delante. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
 
@@ -52,16 +52,17 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 
 | Tecnología | Coste | Antes | Efecto |
 | --- | --- | --- | --- |
-| Pesca | 10 | | +1 de comida en costa y lagos |
+| Pesca | 10 | | Barcas con cofre, plataformas y +1 de comida en costa y lagos |
 | Alfarería | 10 | | Granero |
 | Ganadería | 10 | | Pastos |
 | Minería | 10 | | Minas |
 | Adiestramiento | 12 | | Campamento y milicianos |
-| Cartografía | 30 | Pesca | Las unidades ven una casilla más lejos |
+| Cartografía | 36 | Pesca | Guardianes, cruzar el océano y ver una casilla más lejos |
 | Escritura | 24 | Alfarería | Biblioteca |
 | Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
 | Cantería | 30 | Minería | Murallas |
 | Fundición | 36 | Minería y adiestramiento | Cuartel y gólems de hierro |
+| Monumentos | 100 | Cartografía | Guardianes ancianos |
 | Alquimia | 80 | Escritura | Las unidades que descansan recuperan 10 de vida más |
 | Doma de ghasts | 90 | Regadío y fundición | Ghasts |
 | Redstone | 80 | Cantería | Taller, y las minas dan +1 de producción |
@@ -82,28 +83,31 @@ La lista está en `core/Technology.java`.
 Las granjas se saben hacer desde el principio; las minas y los pastos piden su tecnología. Un constructor mejora hasta 3
 casillas del territorio propio y se gasta con la última. Cada obra ocupa su turno. En cada casilla solo cabe una mejora:
 la de su recurso o, si no tiene, una mina en colinas y una granja en pradera, llanura o la tierra natal de la facción.
-Donde hay bosque, selva, pantano u oasis no se construye.
+Donde hay bosque, selva, pantano u oasis no se construye. Las plataformas se levantan desde una
+[barca](#barcos) con el constructor a bordo.
 
 | Mejora | Efecto | Dónde |
 | --- | --- | --- |
 | Granja | +1 de comida | Trigo, calabazas y tierra fértil |
 | Pasto | +1 de comida y +1 de producción | Cerdos |
 | Mina | +1 de producción | Hierro, sculk, lágrimas de ghast y colinas |
+| Plataforma | +1 de comida | Pescado y prismarina |
 
 | Recurso | La casilla da, además | Dónde aparece |
 | --- | --- | --- |
 | Trigo | +1 de comida | Pradera, llanura y desierto |
 | Calabazas | +1 de comida | Llanura, tundra y nieve |
 | Cerdos | +1 de producción | Pradera y llanura |
-| Pescado | +2 de comida | Costa y lagos. No tiene mejora |
+| Pescado | +2 de comida | Costa y lagos |
 | Hierro | +1 de producción | Colinas |
 | Sculk | +1 de producción | Al pie de las montañas |
 | Lágrimas de ghast | +1 de producción | Llanos de desierto, tundra y nieve |
+| Prismarina | +1 de producción | Costa |
 
-- Los tres últimos son estratégicos: sin explotar al menos uno no se forman gólems de hierro, wardens ni ghasts. Se
-  explotan con una mina o fundando encima. El jugador ve arriba cuántos tiene.
-- Las tropas de tierra pueden saquear una mejora enemiga al pisarla: gastan el turno y recuperan 25 de vida. En ruinas
-  no da nada ni cuenta como explotada, hasta que un constructor la repara (sin gastar obras).
+- Los cuatro últimos son estratégicos: sin explotar al menos uno no se forman gólems de hierro, wardens, ghasts ni
+  guardianes ancianos. Se explotan con su mejora o fundando encima. El jugador ve arriba cuántos tiene.
+- Las tropas de tierra y los barcos de guerra pueden saquear una mejora enemiga al pisarla: gastan el turno y recuperan
+  25 de vida. En ruinas no da nada ni cuenta como explotada, hasta que un constructor la repara (sin gastar obras).
 - Si una ciudad se queda sin el recurso de lo que está formando, lo aparta con lo avanzado y sigue con lo siguiente.
 - Cada jugador empieza con al menos dos recursos básicos a 2 casillas o menos. Los estratégicos hay que buscarlos.
 - Los recursos tienen su propio azar: el terreno de cada semilla es el mismo que antes de que existieran. Las partidas
@@ -127,6 +131,9 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 | Gólem de hierro | 24 | 8 | Cuartel y hierro | Tropa pesada |
 | Warden | 36 | 12 | Cuartel y sculk | Rompemurallas |
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
+| Barca con cofre | 14 | 5 | Agua navegable al lado | Lleva a una unidad de tierra |
+| Guardián | 28 | 10 | Mar al lado | Barco ligero |
+| Guardián anciano | 60 | 20 | Mar al lado y prismarina | Barco pesado |
 | Murallas | 30 | 10 | | Protegen la ciudad hasta que caen |
 | Granero | 18 | 6 | | +2 de comida |
 | Biblioteca | 20 | 7 | | +3 de ciencia |
@@ -147,11 +154,14 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 | Warden | 30 | Cuerpo a cuerpo |
 | Ghast domado | 25 | 2 casillas |
 | Gólem de hierro | 35 | Cuerpo a cuerpo |
+| Guardián | 22 | 2 casillas |
+| Guardián anciano | 35 | 3 casillas |
 
 - El daño depende de la diferencia de fuerza: `30 · e^(diferencia / 25)`. Colina y bosque dan +3 cada uno a quien
   defiende, y se pierde 1 de fuerza por cada 10 de vida perdida.
 - Quien ataca cuerpo a cuerpo recibe la respuesta; a distancia, no.
-- Los civiles no luchan: quien los alcanza cuerpo a cuerpo se los queda.
+- Los civiles y las barcas no luchan: se los queda quien pueda entrar en su casilla. Desde el mar a tierra, desde tierra
+  al mar o desde el aire solo se les puede disparar.
 - Una unidad que no se mueve ni ataca recupera 10 de vida por turno, 15 en territorio propio y 20 en una ciudad propia.
 - Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden mejor con habitantes y guarnición. Solo una tropa
   cuerpo a cuerpo puede tomarlas: cambian de dueño, pierden un habitante y la cola, y conservan edificios y casas.
@@ -159,14 +169,31 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 ### Asedio
 
 - Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
-- El warden le hace 1,5 veces su daño, el ghast 0,8 y las demás unidades 0,2.
+- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, el guardián 0,3 y las demás unidades 0,2.
 - Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
 - El ghast vuela: cruza mares y montañas a 1 de movimiento por casilla. No toma ciudades ni captura civiles.
 
 La 1.21.1 no tiene los ghasts domesticables de la 1.21.6, así que se dibuja el ghast clásico con un arnés del color del
 jugador y un aldeano encima.
 
-### Probar contra alguien
+## Barcos
+
+| Barco | Movimiento | Tecnología |
+| --- | --- | --- |
+| Barca con cofre | 4 | Pesca |
+| Guardián | 5 | Cartografía |
+| Guardián anciano | 3 | Monumentos |
+
+- Navegar cuesta 1 por casilla. Sin cartografía no se sale de la costa y los lagos, y el hielo marino no se cruza nunca.
+- Salen al agua junto a la ciudad que los hace. Pueden entrar en las ciudades propias. En un lago solo se hacen barcas.
+- **Embarcar**: se mueve una unidad de tierra a una barca vacía que tenga al alcance. Gasta su movimiento.
+- **Desembarcar**: desde el turno siguiente, con la barca seleccionada, clic derecho en una casilla verde de la orilla.
+- Con un constructor a bordo, B levanta una plataforma sobre el pescado o la prismarina que haya debajo.
+- Una barca capturada cambia de dueño con su pasajero; una hundida se lo lleva al fondo.
+- Los guardianes disparan un rayo que tarda en cargarse. No toman ciudades.
+- El del anciano deja a la ciudad con **fatiga minera**: produce la mitad durante 3 turnos.
+
+## Probar contra alguien
 
 Mientras no haya IA, `/meridiano jugador 2` (T abre el chat; requiere trucos u operador) te sienta en el lugar de otro
 jugador. El turno es común: al pasarlo, pasa para todos.
@@ -179,6 +206,7 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Zoom | Rueda |
 | Seleccionar / mover unidad | Clic izquierdo / clic derecho |
 | Atacar | Clic derecho en una casilla marcada en rojo |
+| Embarcar / desembarcar | Clic derecho en una barca propia vacía / en una casilla verde |
 | Fundar, construir, reparar o saquear | B, o el botón de la unidad |
 | Siguiente pendiente / centrar en la selección | Tab / C |
 | Esperar / dormir o despertar | Espacio / F |

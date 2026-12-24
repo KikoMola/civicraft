@@ -198,9 +198,18 @@ public final class ClientGame {
         long now = Util.getMillis();
         Map<Walk, Unit> scouts = new HashMap<>();
         for (Unit unit : next.units()) {
-            Unit before = state.unit(unit.id());
+            Unit passenger = unit.cargo();
+            if (passenger != null && state.unit(passenger.id()) != null) {
+                // Acaba de embarcar: sube por su pie hasta la barca.
+                List<Integer> path = pathOf(state.unit(passenger.id()), passenger, events.trails());
+                if (path != null) {
+                    walks.put(passenger.id(), new Walk(path, now));
+                }
+            }
+            Unit ferry = state.carrier(unit.id());
+            Unit before = ferry != null ? ferry : state.unit(unit.id());
             if (before != null && before.tile() != unit.tile() && (strike == null || strike.attacker() != unit.id())) {
-                List<Integer> path = pathOf(before, unit, events.trails());
+                List<Integer> path = ferry != null ? List.of(ferry.tile(), unit.tile()) : pathOf(before, unit, events.trails());
                 if (path != null) {
                     Walk walk = new Walk(path, now);
                     walks.put(unit.id(), walk);
@@ -226,6 +235,9 @@ public final class ClientGame {
         state = next;
         viewer = newViewer;
         touch();
+        if (selected() == null && next.carrier(selected) != null) {
+            selected = next.carrier(selected).id(); // ha embarcado: el turno sigue con la barca
+        }
         boolean done = active != null && active.owner() == viewer && active.needsOrders()
                 && (selected() == null || !selected().needsOrders());
         advance |= done || previous.turn() != next.turn();
@@ -393,6 +405,9 @@ public final class ClientGame {
                 && (attacker.owner() == viewer || city.owner() == viewer)) {
             notify(Component.translatable("civicraft.notice.breached", cityName(city)), when);
         }
+        if (city != null && attacker.type() == UnitType.ELDER_GUARDIAN) {
+            notify(Component.translatable("civicraft.notice.cursed", cityName(city), City.FATIGUE_TURNS), when);
+        }
     }
 
     /** Se llama en cada fotograma: niebla, efectos del impacto y final de la escena. */
@@ -433,7 +448,13 @@ public final class ClientGame {
         List<Battle.Actor> actors = new ArrayList<>();
         for (Unit unit : state.units()) {
             if (battle == null || unit.id() != battle.attacker.id() && (battle.defender == null || unit.id() != battle.defender.id())) {
-                actors.add(walking(unit));
+                Battle.Actor passenger = unit.cargo() == null ? null : walking(unit.cargo());
+                if (passenger != null && passenger.walking()) {
+                    actors.add(passenger); // aun no ha llegado a la barca
+                    actors.add(walking(unit.carrying(null)));
+                } else {
+                    actors.add(walking(unit));
+                }
             }
         }
         if (battle != null) {
@@ -868,11 +889,28 @@ public final class ClientGame {
         }
     }
 
-    /** Casillas en las que tiene trabajo el constructor seleccionado. */
+    /** Casillas en las que tiene trabajo el constructor seleccionado, o el que vaya en la barca seleccionada. */
     public List<Integer> worksites() {
         Unit unit = selected();
-        return unit == null || unit.owner() != viewer || unit.type() != UnitType.BUILDER ? List.of()
-                : state.worksites(viewer, board.map(), faction(viewer));
+        boolean aboard = unit != null && unit.cargo() != null;
+        if (unit == null || unit.owner() != viewer || (aboard ? unit.cargo() : unit).type() != UnitType.BUILDER) {
+            return List.of();
+        }
+        return state.worksites(viewer, board.map(), faction(viewer)).stream()
+                .filter(tile -> board.map().tile(tile).terrain().water == aboard).toList();
+    }
+
+    /** Casillas en las que la barca seleccionada puede dejar a su pasajero. */
+    public List<Integer> landings() {
+        Unit unit = selected();
+        return unit == null || unit.owner() != viewer ? List.of() : state.landings(unit, board.map());
+    }
+
+    /** Barca propia de una casilla a la que puede subir la unidad seleccionada, o {@code null}. */
+    @Nullable
+    public Unit ferryAt(int tile) {
+        Unit boat = state.unitAt(tile);
+        return boat != null && boat.owner() == viewer && reachable().containsKey(tile) ? boat : null;
     }
 
     /** Pasa a lo siguiente pendiente o, si no hay nada, a la siguiente unidad propia. */
@@ -895,11 +933,11 @@ public final class ClientGame {
         camera.lookAt(next.tile());
     }
 
-    /** Mueve la unidad seleccionada a una casilla o ataca lo que haya en ella. */
+    /** Mueve la unidad seleccionada a una casilla, desembarca en ella a su pasajero o ataca lo que haya. */
     public void orderTo(int tile) {
         if (strikes().containsKey(tile)) {
             PacketDistributor.sendToServer(new Payloads.Attack(selected, tile));
-        } else if (reachable().containsKey(tile)) {
+        } else if (reachable().containsKey(tile) || landings().contains(tile)) {
             PacketDistributor.sendToServer(new Payloads.MoveUnit(selected, tile));
         }
     }

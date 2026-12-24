@@ -147,6 +147,25 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return unitAt(tile) != null || city != null && city.owner() != player;
     }
 
+    /** Si por el terreno de una casilla puede pasar una unidad, este ocupada o no. Los barcos tambien entran en sus ciudades. */
+    boolean canEnter(Unit unit, int index, BoardMap map) {
+        Tile tile = map.tile(index);
+        return switch (unit.type().medium) {
+            case LAND -> tile.isPassable();
+            case AIR -> tile.terrain() != Terrain.POLAR_ICE;
+            case SEA -> {
+                City port = cityAt(index);
+                yield port != null && port.owner() == unit.owner()
+                        || tile.isNavigable() && (tile.terrain() != Terrain.OCEAN || research(unit.owner()).crossesOceans());
+            }
+        };
+    }
+
+    /** Lo que gasta una unidad en entrar en una casilla. Navegar y volar cuestan siempre 1. */
+    int movementCost(Unit unit, int index, BoardMap map, Faction faction) {
+        return unit.type().medium == UnitType.Medium.LAND ? faction.movementCost(tile(index, map)) : 1;
+    }
+
     /** Llegada a una casilla: puntos que quedarian y casilla desde la que se entra. */
     public record Step(int movesLeft, int from) {
     }
@@ -154,11 +173,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /**
      * Casillas a las que puede llegar la unidad este turno y como. Una unidad
      * que no se ha movido siempre puede avanzar una casilla, por mucho que cueste. Solo se
-     * puede ir por terreno explorado.
+     * puede ir por terreno explorado. Subir a una barca propia vacia gasta lo que quede de turno.
      */
     public Map<Integer, Step> reachable(Unit unit, BoardMap map, Faction faction) {
         Set<Integer> occupied = units.stream().map(Unit::tile).collect(Collectors.toSet());
         cities.stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(occupied::add);
+        Set<Integer> boats = units.stream().filter(boat -> canBoard(unit, boat)).map(Unit::tile).collect(Collectors.toSet());
         Map<Integer, Step> best = new HashMap<>();
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> b[1] - a[1]);
         best.put(unit.tile(), new Step(unit.movesLeft(), unit.tile()));
@@ -173,10 +193,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             boolean fresh = tile == unit.tile() && left == unit.type().movement;
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = map.grid().neighbor(tile, d);
-                if (nb < 0 || !fog.isExplored(nb) || !unit.type().canEnter(map.tile(nb)) || occupied.contains(nb)) {
+                if (boats.contains(nb)) {
+                    best.putIfAbsent(nb, new Step(0, tile));
+                }
+                if (nb < 0 || !fog.isExplored(nb) || !canEnter(unit, nb, map) || occupied.contains(nb)) {
                     continue;
                 }
-                int cost = unit.type().flies ? 1 : faction.movementCost(tile(nb, map));
+                int cost = movementCost(unit, nb, map, faction);
                 if (cost > left && !fresh) {
                     continue;
                 }
@@ -210,16 +233,65 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (unit == null || unit.owner() != player) {
             return this;
         }
+        if (landings(unit, map).contains(destination)) {
+            return landing(unitId, destination);
+        }
         Step step = reachable(unit, map, setup.players().get(player)).get(destination);
         if (step == null) {
             return this;
         }
-        return placing(unitId, destination, step.movesLeft());
+        return unitAt(destination) != null ? boarding(unitId, destination) : placing(unitId, destination, step.movesLeft());
     }
 
     /** Este estado con una unidad en otra casilla. */
     GameState placing(int unitId, int tile, int movesLeft) {
         return withUnits(units.stream().map(u -> u.id() == unitId ? u.movedTo(tile, movesLeft) : u).toList());
+    }
+
+    // --- Barcas ---
+
+    private static boolean canBoard(Unit unit, Unit boat) {
+        return boat.type().isTransport() && boat.owner() == unit.owner() && boat.cargo() == null
+                && unit.type().medium == UnitType.Medium.LAND;
+    }
+
+    /** Barca que lleva a bordo a una unidad, o {@code null}. */
+    public Unit carrier(int unitId) {
+        return units.stream().filter(boat -> boat.cargo() != null && boat.cargo().id() == unitId).findFirst().orElse(null);
+    }
+
+    /** Este estado con una unidad a bordo de la barca que hay en una casilla. */
+    GameState boarding(int unitId, int tile) {
+        Unit passenger = unit(unitId);
+        return withUnits(units.stream().filter(u -> u != passenger).map(u -> u.tile() == tile ? u.carrying(passenger) : u).toList());
+    }
+
+    /**
+     * Casillas vecinas en las que una barca puede dejar a su pasajero. Quien acaba de subir no baja hasta el turno
+     * siguiente, y en una ciudad con puerto entra la barca entera.
+     */
+    public List<Integer> landings(Unit boat, BoardMap map) {
+        Unit passenger = boat.cargo();
+        if (passenger == null || passenger.movesLeft() <= 0 || boat.movesLeft() <= 0) {
+            return List.of();
+        }
+        List<Integer> tiles = new ArrayList<>();
+        for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+            int nb = map.grid().neighbor(boat.tile(), d);
+            if (nb >= 0 && canEnter(passenger, nb, map) && !canEnter(boat, nb, map) && !isTaken(nb, boat.owner())) {
+                tiles.add(nb);
+            }
+        }
+        return tiles;
+    }
+
+    /** Este estado con el pasajero de una barca en tierra. Desembarcar gasta su turno y un punto de movimiento de la barca. */
+    GameState landing(int boatId, int tile) {
+        Unit boat = unit(boatId);
+        List<Unit> next = new ArrayList<>(units);
+        next.set(units.indexOf(boat), boat.movedTo(boat.tile(), boat.movesLeft() - 1).carrying(null));
+        next.add(boat.cargo().movedTo(tile, 0));
+        return withUnits(next);
     }
 
     /** Da una orden a la unidad, o devuelve este mismo estado si es ajena. */
@@ -283,6 +355,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             next = next.withCity(next.fed(city, setup, map).repaired());
             next = next.produce(next.cityAt(city.tile()), setup.players().get(city.owner()), map);
+            next = next.withCity(next.cityAt(city.tile()).recovering());
         }
         // Al final: lo que se aprende este turno se nota a partir del siguiente.
         List<Research> learned = new ArrayList<>();
@@ -386,7 +459,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0 || !fog.isVisible(target)) {
             return null;
         }
-        boolean civilian = city == null && victim.type().isCivilian() && !unit.type().flies;
+        // A un civil solo lo captura quien puede llegar hasta el: desde el mar o el aire, se le dispara.
+        boolean civilian = city == null && victim.type().isCivilian() && !unit.type().flies && canEnter(unit, target, map);
         boolean ranged = unit.type().isRanged() && !civilian;
         boolean walled = city != null && city.walls() > 0;
         if (ranged && city != null && !walled && city.health() == 0) {
@@ -411,7 +485,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         boolean captured = falls && city != null && !ranged;
         return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
-                falls && !ranged && unit.type().canEnter(map.tile(target)));
+                falls && !ranged && canEnter(unit, target, map));
     }
 
     /** Casilla desde la que atacar: la propia o, si no llega, la que deja mas movimiento de las que alcanza. */
@@ -459,26 +533,34 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (city == null) {
             return next;
         }
-        return next.withCity(strike.captured() ? city.capturedBy(attacker.owner())
-                : city.walls() > 0 ? city.battered(strike.dealt()) : city.hurt(strike.dealt()));
+        if (strike.captured()) {
+            return next.withCity(city.capturedBy(attacker.owner()));
+        }
+        City struck = city.walls() > 0 ? city.battered(strike.dealt()) : city.hurt(strike.dealt());
+        return next.withCity(attacker.type() == UnitType.ELDER_GUARDIAN ? struck.cursed() : struck);
     }
 
     // --- Mejoras y recursos ---
 
     /**
      * Lo que puede hacer una unidad con la casilla que pisa: los constructores, mejorarla o repararla; las tropas de
-     * tierra, saquear la mejora de un rival. {@code null} si no hay nada que plantearse.
+     * tierra y los barcos de guerra, saquear la mejora de un rival. En el mar los constructores trabajan desde su
+     * barca, y la orden se le da a ella. {@code null} si no hay nada que plantearse.
      */
     public Task task(Unit unit, BoardMap map, Faction faction) {
         City land = territoryOf(unit.tile());
         Improvement there = land == null ? null : land.improvementAt(unit.tile());
-        Task.Problem tired = unit.movesLeft() <= 0 ? Task.Problem.NO_MOVES : null;
-        if (unit.type() != UnitType.BUILDER) {
+        Unit builder = unit.type().isTransport() ? unit.cargo() : unit;
+        Improvement.Kind kind = Improvement.fitting(map.tile(unit.tile()), faction);
+        if (unit.type().isTransport() && (kind != Improvement.Kind.PLATFORM || builder == null || builder.type() != UnitType.BUILDER)) {
+            return null;
+        }
+        Task.Problem tired = unit.movesLeft() <= 0 || builder.movesLeft() <= 0 ? Task.Problem.NO_MOVES : null;
+        if (builder.type() != UnitType.BUILDER) {
             boolean loot = there != null && !there.pillaged() && land.owner() != unit.owner();
             return loot && !unit.type().isCivilian() && !unit.type().flies
                     ? new Task(Task.Action.PILLAGE, there.kind(), tired) : null;
         }
-        Improvement.Kind kind = Improvement.fitting(map.tile(unit.tile()), faction);
         if (land == null || land.owner() != unit.owner()) {
             return new Task(Task.Action.BUILD, kind, Task.Problem.NOT_OUR_LAND);
         }
@@ -494,7 +576,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return tile != land.tile() && tile != land.industry().campSite() && Improvement.fitting(map.tile(tile), faction) != null;
     }
 
-    /** Casillas de un jugador en las que un constructor tiene algo que hacer. */
+    /** Casillas de un jugador, de tierra y de agua, en las que un constructor tiene algo que hacer. */
     public List<Integer> worksites(int player, BoardMap map, Faction faction) {
         List<Integer> sites = new ArrayList<>();
         for (City city : cities) {
@@ -519,15 +601,20 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (task == null || task.problem() != null) {
             return this;
         }
-        // Reparar no gasta al constructor.
-        int charges = unit.charges() - (task.action() == Task.Action.BUILD ? 1 : 0);
-        Unit after = task.action() == Task.Action.PILLAGE ? unit.fed(PILLAGE_HEALING) : unit.worked(charges);
-        boolean spent = task.action() == Task.Action.BUILD && charges <= 0;
-        List<Unit> next = new ArrayList<>();
-        for (Unit u : units) {
-            if (u != unit) {
-                next.add(u);
-            } else if (!spent) {
+        List<Unit> next = new ArrayList<>(units);
+        next.remove(unit);
+        if (task.action() == Task.Action.PILLAGE) {
+            next.add(unit.fed(PILLAGE_HEALING));
+        } else {
+            boolean aboard = unit.type().isTransport();
+            Unit builder = aboard ? unit.cargo() : unit;
+            // Reparar no gasta al constructor.
+            int charges = builder.charges() - (task.action() == Task.Action.BUILD ? 1 : 0);
+            boolean spent = task.action() == Task.Action.BUILD && charges <= 0;
+            Unit after = spent ? null : builder.worked(charges);
+            if (aboard) {
+                next.add(unit.worked(unit.charges()).carrying(after));
+            } else if (after != null) {
                 next.add(after);
             }
         }
@@ -557,9 +644,23 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (!research(city.owner()).allows(project)) {
             return ProjectProblem.MISSING_TECHNOLOGY;
         }
+        if (project.isNaval() && !hasWater(city, project.isWarship(), map)) {
+            return ProjectProblem.NO_WATER;
+        }
         ProjectProblem problem = city.problem(project);
         boolean lacking = lacksResource(project, city.owner(), map);
         return (problem == null || problem == ProjectProblem.QUEUE_FULL) && lacking ? ProjectProblem.MISSING_RESOURCE : problem;
+    }
+
+    /** Si una ciudad tiene agua navegable al lado. @param salt que no sea un lago */
+    private static boolean hasWater(City city, boolean salt, BoardMap map) {
+        for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+            int nb = map.grid().neighbor(city.tile(), d);
+            if (nb >= 0 && map.tile(nb).isNavigable() && !(salt && map.tile(nb).terrain() == Terrain.LAKE)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Ciudades de un jugador sin nada que hacer. */
@@ -627,7 +728,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             City built = city.with(rest.build(project, place));
             return withCity(project == Project.WALLS ? built.walled() : built);
         }
-        int exit = freeTileNear(city.tile(), map);
+        UnitType type = project.unit(faction);
+        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), type.movement);
+        int exit = exitFor(recruit, map);
         boolean settler = project == Project.SETTLER;
         if (exit < 0 || settler && city.population() < 2) {
             return waiting; // terminado, pero espera sitio o un habitante que se marche
@@ -638,24 +741,25 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int left = city.population() - 1;
             after = after.grown(left, Math.min(city.food(), City.foodToGrow(left) - 1), city.territory());
         }
-        UnitType type = project.unit(faction);
         List<Unit> more = new ArrayList<>(units);
-        more.add(new Unit(nextUnit, type, city.owner(), exit, type.movement));
+        more.add(recruit.movedTo(exit, type.movement));
         return withCity(after).withUnits(more);
     }
 
-    /** Casilla libre en la ciudad o, si no, pegada a ella; -1 si esta rodeada. */
-    private int freeTileNear(int center, BoardMap map) {
-        if (unitAt(center) == null) {
+    /** Casilla libre en la que aparece una unidad nueva: la ciudad o una pegada a ella, y los barcos antes en el agua; -1 si no hay. */
+    private int exitFor(Unit recruit, BoardMap map) {
+        int center = recruit.tile();
+        boolean free = unitAt(center) == null;
+        if (free && !recruit.type().sails) {
             return center;
         }
         for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
             int nb = map.grid().neighbor(center, d);
-            if (nb >= 0 && map.tile(nb).isPassable() && unitAt(nb) == null && cityAt(nb) == null) {
+            if (nb >= 0 && canEnter(recruit, nb, map) && unitAt(nb) == null && cityAt(nb) == null) {
                 return nb;
             }
         }
-        return -1;
+        return free ? center : -1;
     }
 
     /** La ciudad tras comer un turno. Al crecer suma un habitante y una casilla. */

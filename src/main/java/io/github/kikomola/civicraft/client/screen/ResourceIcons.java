@@ -24,6 +24,7 @@ final class ResourceIcons {
             case IRON -> Items.RAW_IRON;
             case SCULK -> Items.ECHO_SHARD;
             case GHAST_TEARS -> Items.GHAST_TEAR;
+            case PRISMARINE -> Items.PRISMARINE_SHARD;
         }));
     }
 }

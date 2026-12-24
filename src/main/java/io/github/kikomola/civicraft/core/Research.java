@@ -144,6 +144,11 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         return has(Technology.CARTOGRAPHY) ? CARTOGRAPHY_SIGHT : 0;
     }
 
+    /** Si sus barcos pueden salir a mar abierto. */
+    boolean crossesOceans() {
+        return has(Technology.CARTOGRAPHY);
+    }
+
     /** Vida de mas que recuperan por turno las unidades que descansan. */
     int healing() {
         return has(Technology.BREWING) ? BREWING_HEALING : 0;

@@ -3,6 +3,8 @@ package io.github.kikomola.civicraft.client;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -48,11 +50,11 @@ public final class Diorama {
         end(g);
     }
 
-    /** Una unidad suelta. */
-    public static void unit(GuiGraphics g, UnitType type, Faction faction, int player, float x, float y, float scale,
-            float time) {
+    /** Una unidad suelta. @param cargo lo que lleva a bordo, o {@code null} */
+    public static void unit(GuiGraphics g, UnitType type, @Nullable UnitType cargo, Faction faction, int player, float x, float y,
+            float scale, float time) {
         PoseStack pose = begin(g, x, y, scale, 15, 0);
-        UnitModels.unit(pose, g.bufferSource(), type, faction, UnitModels.Stance.idle(35, time, player));
+        UnitModels.unit(pose, g.bufferSource(), type, faction, UnitModels.Stance.idle(35, time, player, cargo));
         end(g);
     }
 

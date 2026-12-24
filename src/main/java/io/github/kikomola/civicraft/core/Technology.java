@@ -11,21 +11,22 @@ import java.util.Map;
  * en que estan escritas es siempre valido para investigarlas.
  */
 public enum Technology {
-    /** Costas y lagos dan mas comida. */
-    FISHING(1, 10, List.of(), List.of()),
+    /** Ademas, costas y lagos dan mas comida. */
+    FISHING(1, 10, List.of(Project.BOAT), List.of(Improvement.Kind.PLATFORM)),
     POTTERY(1, 10, List.of(Project.GRANARY), List.of()),
     HUSBANDRY(1, 10, List.of(), List.of(Improvement.Kind.PASTURE)),
     MINING(1, 10, List.of(), List.of(Improvement.Kind.MINE)),
     DRILL(1, 12, List.of(Project.CAMP, Project.MILITIA), List.of()),
 
-    /** Las unidades ven mas lejos. */
-    CARTOGRAPHY(2, 30, List.of(), List.of(), FISHING),
+    /** Ademas, las unidades ven mas lejos y las barcas se atreven con el oceano. */
+    CARTOGRAPHY(2, 36, List.of(Project.GUARDIAN), List.of(), FISHING),
     WRITING(2, 24, List.of(Project.LIBRARY), List.of(), POTTERY),
     /** Las granjas dan mas comida. */
     IRRIGATION(2, 30, List.of(), List.of(), POTTERY, HUSBANDRY),
     MASONRY(2, 30, List.of(Project.WALLS), List.of(), MINING),
     SMELTING(2, 36, List.of(Project.BARRACKS, Project.IRON_GOLEM), List.of(), MINING, DRILL),
 
+    MONUMENTS(3, 100, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
     /** Las unidades se curan antes. */
     BREWING(3, 80, List.of(), List.of(), WRITING),
     TAMING(3, 90, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),

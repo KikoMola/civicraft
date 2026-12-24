@@ -154,7 +154,7 @@ public class FactionScreen extends Screen {
             y += 5;
             y = Ui.paragraph(g, text("ability"), 0, y, w, Ui.GOLD);
             y = Ui.paragraph(g, text("ability.desc"), 0, y, w, Ui.PARCHMENT) + 4;
-            Diorama.unit(g, faction.uniqueUnit, faction, 0, 14, y + 27, faction == Faction.SIROCCO ? 7.5F : 12, seconds());
+            Diorama.unit(g, faction.uniqueUnit, null, faction, 0, 14, y + 27, faction == Faction.SIROCCO ? 7.5F : 12, seconds());
             y = Ui.paragraph(g, unitName(), UNIT_WIDTH, y + 3, w - UNIT_WIDTH, Ui.GOLD);
             Ui.paragraph(g, unitMovement(), UNIT_WIDTH, y, w - UNIT_WIDTH, Ui.PARCHMENT);
         }

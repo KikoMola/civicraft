@@ -15,9 +15,10 @@ import java.util.Map;
  * @param health    defensas que le quedan; sin ellas, una unidad enemiga puede entrar
  * @param walls     lo que aguanta su muralla, que la protege por completo mientras siga en pie; 0 si no tiene
  * @param improvements obras de los constructores en su territorio
+ * @param fatigue   turnos de fatiga minera que le quedan: mientras dure, produce la mitad
  */
 public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
-        int founder, int health, int walls, List<Improvement> improvements) {
+        int founder, int health, int walls, List<Improvement> improvements, int fatigue) {
     public static final int MAX_HEALTH = 200;
     public static final int MAX_WALLS = 100;
     /** Defensas que se reparan cada turno. */
@@ -37,6 +38,8 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Ciencia que da cualquier ciudad por turno, a la que cada habitante suma 1. */
     private static final int BASE_SCIENCE = 2;
     private static final int LIBRARY_SCIENCE = 3;
+    /** Turnos que dura la fatiga minera que deja un guardian anciano. */
+    public static final int FATIGUE_TURNS = 3;
 
     public City {
         territory = List.copyOf(territory);
@@ -50,15 +53,15 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
             int founder, int health, int walls) {
-        this(owner, name, tile, population, food, territory, industry, founder, health, walls, List.of());
+        this(owner, name, tile, population, food, territory, industry, founder, health, walls, List.of(), 0);
     }
 
     City with(Industry newIndustry) {
-        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health, walls, improvements);
+        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health, walls, improvements, fatigue);
     }
 
     City grown(int newPopulation, int newFood, List<Integer> newTerritory) {
-        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health, walls, improvements);
+        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health, walls, improvements, fatigue);
     }
 
     // --- Defensa ---
@@ -75,30 +78,44 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     City hurt(int damage) {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.max(0, health - damage), walls, improvements);
+                Math.max(0, health - damage), walls, improvements, fatigue);
     }
 
     City repaired() {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR), improvements);
+                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR), improvements, fatigue);
     }
 
     /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
     City capturedBy(int player) {
         int left = Math.max(1, population - 1);
         return new City(player, name, tile, left, Math.min(food, foodToGrow(left) - 1), territory,
-                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls, improvements);
+                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls, improvements, 0);
     }
 
     City walled() {
-        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS, improvements);
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS, improvements, fatigue);
     }
 
     /** Dano en la muralla. Al caer desaparece, y para volver a tenerla hay que construirla otra vez. */
     City battered(int damage) {
         int left = Math.max(0, walls - damage);
         return new City(owner, name, tile, population, food, territory,
-                left == 0 ? industry.demolish(Project.WALLS) : industry, founder, health, left, improvements);
+                left == 0 ? industry.demolish(Project.WALLS) : industry, founder, health, left, improvements, fatigue);
+    }
+
+    /** Nota otra vez todo el peso de la fatiga minera. */
+    City cursed() {
+        return withFatigue(FATIGUE_TURNS);
+    }
+
+    /** Se le va pasando la fatiga. */
+    City recovering() {
+        return fatigue == 0 ? this : withFatigue(fatigue - 1);
+    }
+
+    private City withFatigue(int turns) {
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, improvements, turns);
     }
 
     /** Aspecto de la muralla, de {@link #WALL_STAGES} (entera) a 1; 0 si no hay. */
@@ -123,7 +140,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         List<Improvement> next = new ArrayList<>(improvements);
         next.removeIf(i -> i.tile() == improvement.tile());
         next.add(improvement);
-        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, next);
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, next, fatigue);
     }
 
     /** Comida que saca quien trabaje una casilla del territorio, con su mejora. */
@@ -170,6 +187,11 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Lo que avanza cada turno el primer trabajo de la cola. */
     public int production(BoardMap map, Faction faction, Research research) {
+        int points = fullProduction(map, faction, research);
+        return fatigue > 0 ? Math.ceilDiv(points, 2) : points;
+    }
+
+    private int fullProduction(BoardMap map, Faction faction, Research research) {
         int points = CENTER_PRODUCTION + map.tile(tile).cleared().production();
         for (int t : worked(map, faction, research)) {
             points += production(t, map, research);
@@ -184,7 +206,9 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Turnos que faltan para terminar algo a lo que le quedan {@code points}. Nunca menos de uno. */
     public int turnsFor(int points, BoardMap map, Faction faction, Research research) {
-        return Math.max(1, Math.ceilDiv(points, production(map, faction, research)));
+        int full = fullProduction(map, faction, research);
+        int tired = fatigue * Math.ceilDiv(full, 2);
+        return Math.max(1, points <= tired ? Math.ceilDiv(points, Math.ceilDiv(full, 2)) : fatigue + Math.ceilDiv(points - tired, full));
     }
 
     /** Que impide encargar este proyecto, sin contar recursos ni tecnologias, o {@code null} si nada. */

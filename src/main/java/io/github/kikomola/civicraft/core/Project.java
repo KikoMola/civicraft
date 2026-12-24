@@ -16,6 +16,10 @@ public enum Project {
     IRON_GOLEM(Kind.UNIT, 24, BARRACKS, Resource.IRON),
     WARDEN(Kind.UNIT, 36, BARRACKS, Resource.SCULK),
     GHAST(Kind.UNIT, 40, BARRACKS, Resource.GHAST_TEARS),
+    /** Los barcos no piden edificios, pero solo salen de ciudades con agua al lado. */
+    BOAT(Kind.UNIT, 14, null),
+    GUARDIAN(Kind.UNIT, 28, null),
+    ELDER_GUARDIAN(Kind.UNIT, 60, null, Resource.PRISMARINE),
     /** Rodean la casilla de la ciudad. Si caen, hay que levantarlas de nuevo. */
     WALLS(Kind.BUILDING, 30, null),
     GRANARY(Kind.BUILDING, 18, null),
@@ -59,8 +63,21 @@ public enum Project {
             case IRON_GOLEM -> UnitType.IRON_GOLEM;
             case WARDEN -> UnitType.WARDEN;
             case GHAST -> UnitType.GHAST;
+            case BOAT -> UnitType.BOAT;
+            case GUARDIAN -> UnitType.GUARDIAN;
+            case ELDER_GUARDIAN -> UnitType.ELDER_GUARDIAN;
             default -> null;
         };
+    }
+
+    /** Si es un barco. */
+    public boolean isNaval() {
+        return this == BOAT || isWarship();
+    }
+
+    /** Si es un barco de guerra: a esos no les vale un lago. */
+    public boolean isWarship() {
+        return this == GUARDIAN || this == ELDER_GUARDIAN;
     }
 
     public String id() {

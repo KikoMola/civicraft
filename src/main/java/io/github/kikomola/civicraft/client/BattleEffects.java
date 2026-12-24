@@ -31,6 +31,8 @@ final class BattleEffects {
         switch (battle.attacker.type()) {
             case WARDEN -> play(SoundEvents.WARDEN_SONIC_CHARGE, 1);
             case GHAST -> play(SoundEvents.GHAST_WARN, 1);
+            case GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 1.2F);
+            case ELDER_GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 0.8F);
             default -> {
             }
         }
@@ -54,6 +56,7 @@ final class BattleEffects {
             case SNOW_GOLEM -> SoundEvents.SNOW_BREAK;
             case WARDEN -> SoundEvents.WARDEN_SONIC_BOOM;
             case GHAST -> SoundEvents.GENERIC_EXPLODE.value();
+            case GUARDIAN, ELDER_GUARDIAN -> SoundEvents.TRIDENT_HIT;
             default -> SoundEvents.PLAYER_ATTACK_SWEEP;
         }, 1);
         int target = battle.strike.target();
@@ -65,6 +68,14 @@ final class BattleEffects {
                 burst(game, target, ParticleTypes.LARGE_SMOKE, 30, 2.5);
             }
             case WARDEN -> sonicBoom(game, battle.strike.from(), target);
+            case GUARDIAN, ELDER_GUARDIAN -> {
+                burst(game, target, ParticleTypes.ENCHANTED_HIT, type == UnitType.GUARDIAN ? 40 : 90, 2.5);
+                burst(game, target, ParticleTypes.BUBBLE_POP, 40, 2.5);
+                if (battle.city != null && type == UnitType.ELDER_GUARDIAN) {
+                    play(SoundEvents.ELDER_GUARDIAN_CURSE, 1);
+                    burst(game, target, ParticleTypes.DOLPHIN, 60, 6);
+                }
+            }
             default -> burst(game, target, ParticleTypes.CRIT, 40, 2);
         }
         if (battle.city != null && battle.city.walls() > 0) {
