@@ -82,13 +82,7 @@ final class BoardPainter {
 
     private void plantTrees(Canvas canvas, int col, int row, List<CityPainter.Site> sites) {
         Tile tile = board.map().tile(col, row);
-        int count = switch (featureAt(col, row, sites)) {
-            case FOREST -> 7;
-            case JUNGLE -> 9;
-            case OASIS -> 3;
-            case MARSH -> 2;
-            default -> 0;
-        };
+        int count = scenery.trees(featureAt(col, row, sites));
         if (count == 0) {
             return;
         }

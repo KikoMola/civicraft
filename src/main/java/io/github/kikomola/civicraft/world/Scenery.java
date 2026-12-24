@@ -34,6 +34,9 @@ abstract class Scenery {
     /** Pinta una columna entera, con lo que crezca en ella. @param feature vegetacion de la casilla, si no la han desbrozado */
     abstract void column(Canvas canvas, int x, int z, TerrainShape.Column column, Feature feature, RandomSource random);
 
+    /** Arboles que hay en una casilla. */
+    abstract int trees(Feature feature);
+
     /** Planta un arbol, o lo que haga las veces. @param size de 0 a 2 @param variant uno de cada cuatro es distinto */
     abstract void tree(Canvas canvas, Tile tile, int x, int y, int z, int size, boolean variant);
 

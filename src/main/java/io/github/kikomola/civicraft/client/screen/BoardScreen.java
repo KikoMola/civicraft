@@ -528,8 +528,11 @@ public class BoardScreen extends Screen {
         }
         boolean special = camp || tile.resource() != Resource.NONE || improvement != null;
         int player = Math.max(0, game.viewer());
+        City land = game.state().territoryOf(game.hovered());
+        boolean burns = tile.isPassable() && game.board().map().isScorching(game.hovered()) && (land == null || land.owner() != player);
         Component cost = tile.isPassable()
                 ? Component.translatable("civicraft.board.cost", game.faction(player).movementCost(tile))
+                        .append(burns ? Component.translatable("civicraft.board.burns").withColor(RED) : Component.empty())
                 : Component.translatable(tile.isNavigable() ? "civicraft.board.navigable" : "civicraft.board.impassable");
         Component food = Component.translatable("civicraft.board.food", game.state().food(game.hovered(), game.board().map(), game.faction(player)));
         Component production = Component.translatable("civicraft.board.production",

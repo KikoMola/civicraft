@@ -48,7 +48,7 @@ final class NetherModels {
         pose.scale(0.72F, 0.72F, 0.72F);
         UnitModels.villager(pose, buffers, faction, "fisherman", 0, stance.time(), 0);
         pose.popPose();
-        pose.translate(-0.15F, deck + 0.07F, -0.35F);
+        pose.translate(-0.15F, deck + 0.07F, -0.5F);
         cargo.run();
         pose.popPose();
     }
@@ -90,6 +90,17 @@ final class NetherModels {
             rod.y = height + Mth.cos(beat + i * 0.5F);
             rod.z = Mth.sin(angle) * radius;
         }
+    }
+
+    /** Un cubo de magma pequeno que salta fuera de la lava. @param t avance del salto, de 0 a 1 */
+    static void hopper(PoseStack pose, MultiBufferSource buffers, float yaw, float t) {
+        magmaCube.getAllParts().forEach(ModelPart::resetPose);
+        for (int cube = 0; cube < 8; cube++) {
+            magmaCube.getChild("cube" + cube).y = -(4 - cube) * Mth.sin(t * Mth.PI) * 0.9F;
+        }
+        UnitModels.beginModel(pose, yaw, 0.7F);
+        UnitModels.layer(pose, buffers, magmaCube, "slime/magmacube");
+        pose.popPose();
     }
 
     static void magmaCubes(PoseStack pose, MultiBufferSource buffers, Stance stance) {

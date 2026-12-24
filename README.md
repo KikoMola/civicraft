@@ -5,17 +5,17 @@ Mod para Minecraft 1.21.1 con NeoForge. Sin dependencias de otros mods.
 Añade **Meridiano**, un juego de estrategia 4X por turnos sobre un tablero hexagonal hecho de bloques y visto
 desde arriba. Se abre con el botón dorado de la pantalla de título.
 
-Descárgalo en [Releases](https://github.com/KikoMola/civicraft/releases/latest) y cópialo en la carpeta `mods`. Las reglas,
-explicadas para jugar, están en la [wiki](https://civicraft-wiki.vercel.app/).
+Descárgalo en [Releases](https://github.com/KikoMola/civicraft/releases/latest) y cópialo en la carpeta `mods`. Las
+reglas, explicadas para jugar, están en la [wiki](https://civicraft-wiki.vercel.app/).
 
 ## Estado
 
-Hecho: creación de partida (forma, tamaño, jugadores, semilla), [facciones](#facciones) con tropas y habilidades
-propias, mapa cilíndrico con polos, cámara de tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que
-crecen, recursos y constructores, producción con colas, zonas y tropas, combate, conquista de ciudades, murallas,
-unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar, científica y religiosa,
-[multijugador](#multijugador), [rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la victoria, y
-[bárbaros](#bárbaros) para quien los quiera.
+Hecho: creación de partida ([mundo](#mundos), forma, tamaño, jugadores, semilla), [facciones](#facciones) con tropas y
+habilidades propias, mapa cilíndrico con polos, cámara de tablero, minimapa, movimiento de unidades, turnos, guardado,
+ciudades que crecen, recursos y constructores, producción con colas, zonas y tropas, combate, conquista de ciudades,
+murallas, unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar, científica y
+religiosa, [multijugador](#multijugador), [rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la
+victoria, y [bárbaros](#bárbaros) para quien los quiera.
 
 ## Facciones
 
@@ -31,6 +31,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 | Clanes de la Sabana | Llanura | Sus colonos no le quitan ningún habitante a la ciudad (que sigue necesitando dos) |
 | Custodios de la Taiga | Bosque, en cualquier clima | Sus tropas luchan con 5 de fuerza más dentro de un bosque |
 | Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 8 de producción en su ciudad más cercana; tomar una ciudad, 30 |
+| Tesoro de Hocicorroto (piglins) | Selva, en cualquier clima | Reúne oro, con el que paga tropas al momento |
 
 | Facción | Explorador | Tropa temprana | Tropa pesada |
 | --- | --- | --- | --- |
@@ -40,6 +41,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 | Sabana | Guacamayo: vuela | Llama: ataca a 2 casillas | Armadillo: encaja los golpes |
 | Taiga | Zorro: ladrón | Lobos: cazan en grupo | Panda: lento y demoledor |
 | Saqueadores | Patrulla: ataca a 2 casillas | Vindicador: furia | Devastador: rompe murallas |
+| Piglins | Jinete de strider: anda sobre el agua y la lava | Hoglin: estampida | Piglin bruto: implacable |
 
 - **Sigilo** (gatos): los rivales solo los ven desde la casilla de al lado, también junto a sus ciudades.
 - **Embestida** (cabra): si la tropa atacada aguanta el golpe y detrás hay sitio, retrocede una casilla.
@@ -53,8 +55,39 @@ pesada. Cada tropa tiene como mucho una rareza.
 - **Ladrón** (zorro): al saquear una mejora, adelanta 8 de producción de lo que esté haciendo la ciudad propia más
   cercana.
 - **Furia** (vindicador): 6 de fuerza más cuando ataca él.
+- **Pies de strider** (jinete): cruza costas y lagos a pie, sin embarcar, y la orilla de la lava no le quema.
+- **Estampida** (hoglin): si mata a quien ataca, conserva 1 de movimiento y puede volver a atacar.
+- **Implacable** (piglin bruto): las heridas no le quitan fuerza.
+
+El **oro** de los piglins: cada ciudad y cada mina sin saquear dan 1 por turno. En el panel de la ciudad, el lingote
+junto a la tropa que se esté formando la paga por 1 de oro cada punto de producción que falte, y sale al pasar turno. No
+paga civiles, zonas ni edificios, y los rivales no ven cuánto hay.
 
 Al pasar el ratón por la ficha de una unidad se lee lo que hace.
+
+## Mundos
+
+Se elige al crear la partida, y no hay portales entre ellos: cada partida se juega entera en uno. Los terrenos, los
+recursos y las tropas comunes son los mismos y rinden igual, aunque cambien de aspecto y de nombre, y cualquier facción
+puede jugar en cualquiera.
+
+| Mundo | Mares | Clima | Regla propia |
+| --- | --- | --- | --- |
+| Superficie | Agua | En franjas, de los polos al ecuador | |
+| Nether | Lava | Repartido al azar, sin franjas | La orilla quema |
+
+En el **Nether**, una tropa de tierra que acabe el turno pegada a la lava pierde 10 de vida y no descansa. No remata a
+nadie: siempre deja 1. En territorio propio no quema, ni a quien vuela, navega o va en strider, ni a los bárbaros. La
+ficha de cada casilla avisa de las que queman, y las rutas las rodean si el rodeo cuesta 1 de movimiento o menos.
+
+| En la superficie | En el Nether |
+| --- | --- |
+| Pradera, llanura, desierto | Nilio carmesí, páramo de netherrack, valle de almas |
+| Tundra, nieve | Piedra negra, deltas de basalto |
+| Bosque, selva, pantano, oasis | Bosque distorsionado, bosque carmesí, magma, claro de luz |
+| Trigo, calabazas, cerdos, peces | Verrugas, hongos, hoglins, crema de magma |
+| Hierro, prismarina | Restos ancestrales, núcleos de magma |
+| Barca, delfín, guardianes | Strider de carga, cría de strider, guardianes de magma |
 
 ## Turnos
 
@@ -121,8 +154,8 @@ Vienen apagados: se encienden al elegir facción, con **Poblados bárbaros**, o 
   que campamentos, no salen más.
 - Los asaltantes van a por lo que tengan más cerca: unidades, ciudades y mejoras, que saquean. Atacan a todos por igual,
   no toman ciudades y no cuentan para ninguna victoria.
-- Para acabar con un campamento basta con **pisarlo** con una tropa de tierra o un explorador. Quien lo hace adelanta 20 de
-  producción en su ciudad más cercana que esté produciendo algo.
+- Para acabar con un campamento basta con **pisarlo** con una tropa de tierra o un explorador. Quien lo hace adelanta 20
+  de producción en su ciudad más cercana que esté produciendo algo.
 - Desde el turno 40 salen peores, y desde el 90 los zombis salen de dos en dos, como una [manada](#uniones).
 
 | Monstruo | Fuerza | Alcance | Movimiento | |
@@ -133,9 +166,13 @@ Vienen apagados: se encienden al elegir facción, con **Poblados bárbaros**, o 
 | Ahogados | 17 | Cuerpo a cuerpo | 2 | Cruzan costas y lagos a pie. Salen de los campamentos junto al agua |
 | Creepers | 32 | Cuerpo a cuerpo | 2 | Mueren al atacar y rompen murallas mejor que nadie. No atacan nada que tenga un gato al lado |
 | Jinete arácnido | 15 | 2 casillas | 3 | Trepa, como la araña |
+| Esqueletos del Wither | 27 | Cuerpo a cuerpo | 2 | Solo en el Nether, desde el turno 40. Envenenan |
 
-Los rivales también los sufren: sus civiles dan un rodeo para no acercarse, y mandan a arrasar los campamentos que tengan a
-9 casillas o menos de casa.
+En el [Nether](#mundos), los zombis son piglins zombificados, los esqueletos son blazes y los ahogados, cubos de magma.
+No hay arañas ni creepers: en su lugar salen esqueletos del Wither.
+
+Los rivales también los sufren: sus civiles dan un rodeo para no acercarse, y mandan a arrasar los campamentos que
+tengan a 9 casillas o menos de casa.
 
 ## Niebla de guerra
 
@@ -345,6 +382,7 @@ se une otra vez.
 | Sabana | Miliciano y guacamayo | Cetrero | Ve a 5 casillas por encima de bosques y montañas |
 | Taiga | Miliciano y lobos | Rastreador | Gana 2 de fuerza por cada 10 de vida que le falten a su presa, hasta 10 |
 | Saqueadores | Patrulla y devastador | Bestia de asedio | Rompe murallas a 2 casillas |
+| Piglins | Hoglin y piglin bruto | Bruto montado | Carga: 4 de fuerza más por casilla recorrida, hasta 8 |
 
 ### Asedio
 
@@ -417,9 +455,9 @@ De 2 a 8 jugadores, según el tamaño del mapa. Todos necesitan el mod.
 - **En red local**: en la partida, pantalla **Jugadores** (P) y **Abrir en red local**. Los demás la encuentran en el
   menú Multijugador de Minecraft; si no sale, con la dirección del ordenador y el puerto que indica la pantalla.
 - **En un servidor dedicado**: pon `level-type=civicraft\:board` en `server.properties` antes de que se cree el mundo.
-  La partida se configura en `config/civicraft-new-game.toml` (forma, tamaño, jugadores, facciones, nivel de los
-  rivales, bárbaros y semilla), que aparece al arrancar por primera vez. Los cambios valen para el siguiente mundo: para empezarlo, borra
-  la carpeta del anterior con el servidor parado.
+  La partida se configura en `config/civicraft-new-game.toml` (mundo, forma, tamaño, jugadores, facciones,
+  nivel de los rivales, bárbaros y semilla), que aparece al arrancar por primera vez. Los cambios valen para la siguiente
+  partida: para empezarla, borra la carpeta de la anterior con el servidor parado.
 
 Quien entra ocupa el primer jugador libre, y lo conserva aunque se vaya: al volver sigue donde estaba. A quien no está
 no se le espera, y sus ciudades siguen con lo que tenían encargado. Si no queda sitio, se entra de observador y se ve

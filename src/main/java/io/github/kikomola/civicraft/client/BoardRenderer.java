@@ -224,7 +224,12 @@ final class BoardRenderer {
             pose.pushPose();
             pose.translate(copy - eye.x, y - eye.y, z - eye.z);
             pose.scale(3, 3, 3);
-            UnitModels.fish(pose, buffers, (float) Math.toDegrees(Math.PI / 2 - angle), (float) (70 * (1 - 2 * t)), (float) now);
+            float yaw = (float) Math.toDegrees(Math.PI / 2 - angle);
+            if (Guise.isNether()) {
+                NetherModels.hopper(pose, buffers, yaw, (float) t);
+            } else {
+                UnitModels.fish(pose, buffers, yaw, (float) (70 * (1 - 2 * t)), (float) now);
+            }
             pose.popPose();
         });
     }

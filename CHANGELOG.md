@@ -9,6 +9,10 @@
   zorros ladrones, lobos y pandas.
 - **Los saqueadores**, el primer pueblo que no es de aldeanos: viven en las colinas y sacan producción de lo que saquean y
   de las ciudades que toman, con patrullas de ballesteros, vindicadores y devastadores que rompen murallas.
+- **El Nether**, un mundo entero de lava, almas y hongos gigantes para jugar en lugar de la superficie. La lava se cruza
+  en strider y quema a quien duerme en su orilla.
+- **Los piglins**: reúnen oro y con él pagan tropas al momento. Tienen jinetes de strider que andan sobre la lava,
+  hoglins que no paran de embestir y piglins brutos a los que las heridas no frenan.
 - **Uniones**: dos unidades vecinas pueden formar una montura, distinta en cada facción, o una manada, dos tropas en una
   más fuerte.
 - **Poblados bárbaros**, si se encienden al crear la partida: campamentos de zombis, esqueletos, arañas, ahogados y

@@ -149,6 +149,17 @@ final class OverworldScenery extends Scenery {
     // --- Arboles ---
 
     @Override
+    int trees(Feature feature) {
+        return switch (feature) {
+            case FOREST -> 7;
+            case JUNGLE -> 9;
+            case OASIS -> 3;
+            case MARSH -> 2;
+            default -> 0;
+        };
+    }
+
+    @Override
     void tree(Canvas canvas, Tile tile, int x, int y, int z, int size, boolean variant) {
         if (tile.terrain() == Terrain.TUNDRA) {
             spruce(canvas, x, y, z, 5 + size);

@@ -142,9 +142,9 @@ final class NetherScenery extends Scenery {
         return switch (tile.terrain()) {
             case GRASSLAND -> patch > 1.6 ? Blocks.NETHER_WART_BLOCK : Blocks.CRIMSON_NYLIUM;
             case DESERT -> patch > 0.5 ? Blocks.SOUL_SOIL : Blocks.SOUL_SAND;
-            case TUNDRA -> patch > 1.2 ? Blocks.GRAVEL : patch < -1.4 ? Blocks.GILDED_BLACKSTONE : Blocks.BLACKSTONE;
+            case TUNDRA -> patch > 1.2 ? Blocks.BASALT : Blocks.BLACKSTONE;
             case SNOW -> patch > 1.1 ? Blocks.BLACKSTONE : Blocks.BASALT;
-            default -> feature == Feature.JUNGLE ? Blocks.CRIMSON_NYLIUM : patch > 1.5 ? Blocks.NETHER_QUARTZ_ORE : patch < -1.6 ? Blocks.GRAVEL : Blocks.NETHERRACK;
+            default -> feature == Feature.JUNGLE ? Blocks.CRIMSON_NYLIUM : patch > 1.5 ? Blocks.NETHER_QUARTZ_ORE : patch < -1.6 ? Blocks.SOUL_SOIL : Blocks.NETHERRACK;
         };
     }
 
@@ -193,11 +193,22 @@ final class NetherScenery extends Scenery {
     // --- Hongos ---
 
     @Override
+    int trees(Feature feature) {
+        return switch (feature) {
+            case FOREST -> 5;
+            case JUNGLE -> 6;
+            case OASIS -> 3;
+            case MARSH -> 1;
+            default -> 0;
+        };
+    }
+
+    @Override
     void tree(Canvas canvas, Tile tile, int x, int y, int z, int size, boolean variant) {
         if (tile.feature() == Feature.OASIS || tile.feature() == Feature.MARSH) {
             fungus(canvas, x, y, z, 3 + size / 2, false, tile.feature() == Feature.OASIS);
         } else {
-            fungus(canvas, x, y, z, 5 + size, true, tile.feature() != Feature.JUNGLE);
+            fungus(canvas, x, y, z, 3 + size, !variant, tile.feature() != Feature.JUNGLE);
         }
     }
 
@@ -214,7 +225,7 @@ final class NetherScenery extends Scenery {
                     if (r > 0 && corner && dy != 0 || dy == -1 && !rim) {
                         continue; // hueco por debajo
                     }
-                    boolean light = dy == 0 && Math.floorMod(dx * 3 + dz * 5 + x, 9) == 0;
+                    boolean light = dy == 0 && Math.floorMod(dx * 3 + dz * 5 + x, 17) == 0;
                     canvas.fill(x + dx, y + height + dy, z + dz, light ? Blocks.SHROOMLIGHT : cap);
                 }
             }
