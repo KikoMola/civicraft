@@ -199,5 +199,10 @@
   "civicraft.notice.repaired": "%s repara: %s",
   "civicraft.notice.pillaged": "¡Te saquean! %s pierde: %s",
   "civicraft.notice.plundered": "Has saqueado: %s (+25 de vida)",
-  "civicraft.notice.halted": "%1$s detiene %2$s: falta %3$s"
+  "civicraft.notice.halted": "%1$s detiene %2$s: falta %3$s",
+  "civicraft.order.explore": "Explorar (E)",
+  "civicraft.order.explore.stop": "Dejar de explorar (E)",
+  "civicraft.order.explore.hint": "Cada turno va por su cuenta hacia lo que falta por descubrir",
+  "civicraft.order.exploring": "Explorando",
+  "civicraft.notice.explored": "%s: no queda nada por explorar a su alcance"
 }

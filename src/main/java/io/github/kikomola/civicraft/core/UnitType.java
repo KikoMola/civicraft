@@ -50,6 +50,11 @@ public enum UnitType {
         return this == BUILDER ? 3 : 0;
     }
 
+    /** Si sabe explorar sola. */
+    public boolean isScout() {
+        return this == CAMEL_SCOUT || this == SNOW_GOLEM;
+    }
+
     public boolean isRanged() {
         return range > 1;
     }

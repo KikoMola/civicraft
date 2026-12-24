@@ -11,6 +11,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.Explorer;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameState;
@@ -22,6 +23,7 @@ import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Sight;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Task;
+import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -161,7 +163,7 @@ public final class ClientGame {
             clear();
             current = new ClientGame(Board.of(message.setup()), message.state(), message.alive(), message.viewer());
         } else {
-            current.update(message.state(), message.alive(), message.viewer(), message.strike().orElse(null));
+            current.update(message.state(), message.alive(), message.viewer(), message.events());
         }
     }
 
@@ -174,7 +176,8 @@ public final class ClientGame {
         }
     }
 
-    private void update(GameState next, int nextAlive, int newViewer, @Nullable Strike strike) {
+    private void update(GameState next, int nextAlive, int newViewer, Payloads.Events events) {
+        Strike strike = events.strike().orElse(null);
         minimap.veil(next.fog());
         if (newViewer != viewer) {
             state = next;
@@ -190,24 +193,25 @@ public final class ClientGame {
             stage(strike);
         }
         long now = Util.getMillis();
-        Walk scouting = null;
-        Unit scout = null;
+        Map<Walk, Unit> scouts = new HashMap<>();
         for (Unit unit : next.units()) {
             Unit before = state.unit(unit.id());
             if (before != null && before.tile() != unit.tile() && (strike == null || strike.attacker() != unit.id())) {
-                var reachable = state.reachable(before, board.map(), faction(unit.owner()));
-                if (reachable.containsKey(unit.tile())) {
-                    Walk walk = new Walk(GameState.path(reachable, before.tile(), unit.tile()), now);
+                List<Integer> path = pathOf(before, unit, events.trails());
+                if (path != null) {
+                    Walk walk = new Walk(path, now);
                     walks.put(unit.id(), walk);
                     if (unit.owner() == viewer) {
-                        scouting = walk;
-                        scout = unit;
+                        scouts.put(walk, unit);
+                    }
+                    if (unit.id() == selected && unit.order() == Order.EXPLORE) {
+                        camera.lookAt(unit.tile());
                     }
                 }
             }
         }
         fog.moveTo(next.fog(), battle != null ? tile -> battle.impact()
-                : scouting != null ? unveiling(scouting, scout, next) : tile -> now);
+                : !scouts.isEmpty() ? unveiling(scouts, next) : tile -> now);
         for (int player = 0; player < board.setup().players().size(); player++) {
             if ((alive & ~nextAlive & 1 << player) != 0) {
                 notify(Component.translatable("civicraft.notice.eliminated", player + 1), battle != null ? battle.impact() : now);
@@ -229,6 +233,15 @@ public final class ClientGame {
                 if (next.territoryOf(active.tile()).owner() != viewer) {
                     notify(Component.translatable("civicraft.notice.plundered", improvementName(worked.kind())));
                 }
+            }
+        }
+        for (Unit unit : next.units()) {
+            Unit before = previous.unit(unit.id());
+            // Solo la detiene el jugador, un golpe o, al pasar turno o en plena marcha, no tener ya adonde ir.
+            boolean roamed = events.trails().stream().anyMatch(trail -> trail.unit() == unit.id())
+                    || before != null && before.order() == Order.EXPLORE && previous.turn() != next.turn();
+            if (unit.owner() == viewer && unit.order() == Order.NONE && roamed) {
+                notify(Component.translatable("civicraft.notice.explored", unitName(unit)));
             }
         }
         for (City city : next.cities()) {
@@ -305,16 +318,38 @@ public final class ClientGame {
         }
     }
 
-    /** Cuando debe cambiar cada casilla para que la niebla se abra al paso de quien camina. */
-    private IntToLongFunction unveiling(Walk walk, Unit scout, GameState next) {
-        List<BitSet> seen = walk.path().stream().map(tile -> Sight.from(tile, scout.type(), next, board.map())).toList();
-        return tile -> {
-            // Lo que se deja de ver se apaga al llegar.
-            int step = next.fog().isVisible(tile) || !state.fog().isExplored(tile) ? 0 : seen.size() - 1;
-            while (step < seen.size() - 1 && !seen.get(step).get(tile)) {
-                step++;
+    /** Por donde ha ido una unidad que ha cambiado de casilla, o {@code null} si no se sabe. */
+    @Nullable
+    private List<Integer> pathOf(Unit before, Unit now, List<Trail> trails) {
+        for (Trail trail : trails) {
+            if (trail.unit() == now.id()) {
+                return trail.path();
             }
-            return walk.start() + (long) (Math.max(0, step - 0.5) * Battle.MILLIS_PER_TILE);
+        }
+        var reachable = state.reachable(before, board.map(), faction(now.owner()));
+        return reachable.containsKey(now.tile()) ? GameState.path(reachable, before.tile(), now.tile()) : null;
+    }
+
+    /** Cuando debe cambiar cada casilla para que la niebla se abra al paso de quienes caminan. */
+    private IntToLongFunction unveiling(Map<Walk, Unit> scouts, GameState next) {
+        Map<Walk, List<BitSet>> seen = new HashMap<>();
+        scouts.forEach((walk, scout) -> seen.put(walk,
+                walk.path().stream().map(tile -> Sight.from(tile, scout.type(), next, board.map())).toList()));
+        return tile -> {
+            boolean lost = !next.fog().isVisible(tile) && state.fog().isExplored(tile);
+            long when = lost ? 0 : Long.MAX_VALUE;
+            for (var entry : seen.entrySet()) {
+                int last = entry.getValue().size() - 1;
+                int step = lost ? last : 0; // lo que se deja de ver se apaga al llegar
+                while (step <= last && !lost && !entry.getValue().get(step).get(tile)) {
+                    step++;
+                }
+                if (step <= last) {
+                    long moment = entry.getKey().start() + (long) (Math.max(0, step - 0.5) * Battle.MILLIS_PER_TILE);
+                    when = lost ? Math.max(when, moment) : Math.min(when, moment);
+                }
+            }
+            return when == Long.MAX_VALUE ? 0 : when; // no la descubre nadie que camine: de inmediato
         };
     }
 
@@ -542,6 +577,26 @@ public final class ClientGame {
         Unit unit = selected();
         if (unit != null && unit.owner() == viewer) {
             PacketDistributor.sendToServer(new Payloads.OrderUnit(unit.id(), order));
+        }
+    }
+
+    /** Si la unidad propia seleccionada sabe explorar sola. */
+    public boolean canExplore() {
+        Unit unit = selected();
+        return unit != null && unit.owner() == viewer && unit.type().isScout();
+    }
+
+    /** Pone a explorar sola a la unidad seleccionada o, si ya lo hacia, la detiene. */
+    public void toggleExploring() {
+        if (!canExplore()) {
+            return;
+        }
+        if (selected().order() == Order.EXPLORE) {
+            order(Order.NONE);
+        } else if (Explorer.route(state, selected(), board.map(), faction(viewer)) == null) {
+            notify(Component.translatable("civicraft.notice.explored", unitName(selected())));
+        } else {
+            order(Order.EXPLORE);
         }
     }
 

@@ -7,5 +7,7 @@ public enum Order {
     /** Ya ha terminado por este turno. */
     SKIP,
     /** Duerme hasta que el jugador la despierte. */
-    SLEEP
+    SLEEP,
+    /** Explora sola cada turno hasta que no le quede nada que descubrir. */
+    EXPLORE
 }

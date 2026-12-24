@@ -22,6 +22,7 @@ import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 
@@ -104,6 +105,11 @@ public final class GameCodecs {
             Codec.BOOL.fieldOf("captured").forGetter(Strike::captured),
             Codec.BOOL.fieldOf("advances").forGetter(Strike::advances)
     ).apply(i, Strike::new));
+
+    public static final Codec<Trail> TRAIL = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("unit").forGetter(Trail::unit),
+            Codec.INT.listOf().fieldOf("path").forGetter(Trail::path)
+    ).apply(i, Trail::new));
 
     private static final Codec<BitSet> TILES =
             Codec.LONG_STREAM.xmap(words -> BitSet.valueOf(words.toArray()), tiles -> LongStream.of(tiles.toLongArray()));

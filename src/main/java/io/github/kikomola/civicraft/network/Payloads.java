@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.network;
 
+import java.util.List;
 import java.util.Optional;
 
 import io.github.kikomola.civicraft.CiviCraft;
@@ -9,6 +10,7 @@ import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -25,9 +27,9 @@ public final class Payloads {
      *
      * @param known  estado sin lo que el jugador no ve
      * @param alive  jugadores que siguen en pie, un bit por cada uno: no se puede deducir de lo que se ve
-     * @param strike ataque que acaba de producir este estado, si lo ha habido
+     * @param events como se ha llegado a este estado
      */
-    public record Sync(GameSetup setup, GameState known, Fog fog, int alive, int viewer, Optional<Strike> strike) implements CustomPacketPayload {
+    public record Sync(GameSetup setup, GameState known, Fog fog, int alive, int viewer, Events events) implements CustomPacketPayload {
         public static final Type<Sync> TYPE = new Type<>(CiviCraft.id("sync"));
         public static final StreamCodec<ByteBuf, Sync> CODEC = StreamCodec.composite(
                 ByteBufCodecs.fromCodec(GameCodecs.SETUP), Sync::setup,
@@ -35,7 +37,7 @@ public final class Payloads {
                 ByteBufCodecs.fromCodec(GameCodecs.FOG), Sync::fog,
                 ByteBufCodecs.VAR_INT, Sync::alive,
                 ByteBufCodecs.VAR_INT, Sync::viewer,
-                ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.STRIKE)), Sync::strike,
+                Events.CODEC, Sync::events,
                 Sync::new);
 
         public GameState state() {
@@ -46,6 +48,20 @@ public final class Payloads {
         public Type<Sync> type() {
             return TYPE;
         }
+    }
+
+    /**
+     * Lo que el cliente debe representar.
+     *
+     * @param strike ataque, si lo ha habido
+     * @param trails recorridos de las unidades del jugador que se han movido solas
+     */
+    public record Events(Optional<Strike> strike, List<Trail> trails) {
+        public static final Events NONE = new Events(Optional.empty(), List.of());
+        static final StreamCodec<ByteBuf, Events> CODEC = StreamCodec.composite(
+                ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.STRIKE)), Events::strike,
+                ByteBufCodecs.fromCodec(GameCodecs.TRAIL.listOf()), Events::trails,
+                Events::new);
     }
 
     /** Cliente a servidor: mover una unidad. */
