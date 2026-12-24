@@ -5,6 +5,9 @@ Mod para Minecraft 1.21.1 con NeoForge. Sin dependencias de otros mods.
 Añade **Meridiano**, un juego de estrategia 4X por turnos sobre un tablero hexagonal hecho de bloques y visto
 desde arriba. Se abre con el botón dorado de la pantalla de título.
 
+Descárgalo en [Releases](https://github.com/KikoMola/civicraft/releases/latest) y cópialo en la carpeta `mods`. Las reglas,
+explicadas para jugar, están en la [wiki](https://civicraft-wiki.vercel.app/).
+
 ## Estado
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
@@ -346,5 +349,9 @@ Requiere JDK 21. En Windows, usa `gradlew.bat` en lugar de `./gradlew`.
 | `./gradlew runServer` | Arranca un servidor dedicado con el mod |
 | `./gradlew test` | Pasa los tests del núcleo |
 | `./gradlew build` | Genera el `.jar` en `build/libs/` |
+
+Para publicar una versión: se cambia `mod_version` en `gradle.properties`, se cuenta en `CHANGELOG.md` bajo un título con
+ese número y, ya en `main`, se sube la etiqueta `v` más el número. GitHub pasa las pruebas, genera el `.jar` y lo cuelga
+en Releases; si los números no coinciden, no publica nada.
 
 Documentación de NeoForge para 1.21.1: https://docs.neoforged.net/docs/1.21.1/gettingstarted/

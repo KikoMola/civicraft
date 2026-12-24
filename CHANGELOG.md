@@ -1,0 +1,24 @@
+# Registro de cambios
+
+## 0.1.0
+
+La primera versión de **Meridiano** para descargar: un juego de estrategia por turnos dentro de Minecraft, sobre un
+tablero de hexágonos hecho de bloques.
+
+- **Mapas** de cuatro formas y cinco tamaños, de 2 a 8 jugadores, que se rodean de este a oeste.
+- **Dos facciones** de aldeanos: la Liga del Siroco y la Hermandad de la Ventisca.
+- **Ciudades** que crecen, producen por turnos y levantan zonas y edificios.
+- **Recursos, tecnologías y religión**, con constructores y clérigos.
+- **Guerra** por tierra, mar y aire: gólems, wardens que rompen murallas, ghasts bombarderos y guardianes.
+- **Tres maneras de ganar:** militar, científica y religiosa.
+- **Rivales** que lleva la máquina, con tres niveles. No hacen trampas.
+- **Multijugador** en red local o en un servidor dedicado, con turnos simultáneos.
+
+### Instalación
+
+Hacen falta Minecraft 1.21.1 y [NeoForge](https://neoforged.net/) 21.1.268 o posterior de la 1.21.1. Copia el `.jar` en la
+carpeta `mods` y abre el juego: en el menú principal hay un botón nuevo, **Meridiano: nueva partida**. No necesita ningún
+otro mod.
+
+En la [wiki](https://civicraft-wiki.vercel.app/) están las reglas y una guía para
+[tu primera partida](https://civicraft-wiki.vercel.app/empezar/primera-partida/).
