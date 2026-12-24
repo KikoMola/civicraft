@@ -1,0 +1,146 @@
+package io.github.kikomola.civicraft.client;
+
+import io.github.kikomola.civicraft.CiviCraft;
+import io.github.kikomola.civicraft.client.screen.BoardScreen;
+import io.github.kikomola.civicraft.client.screen.SetupScreen;
+import io.github.kikomola.civicraft.client.screen.UiButton;
+import net.minecraft.Util;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+
+/** Engancha la partida al bucle del cliente. */
+@EventBusSubscriber(modid = CiviCraft.MOD_ID, value = Dist.CLIENT)
+public final class ClientEvents {
+    private static long lastFrame;
+
+    private ClientEvents() {
+    }
+
+    public static void register(IEventBus modEventBus) {
+        CiviCraft.SyncReceiver.current = ClientGame::receive;
+        modEventBus.addListener((EntityRenderersEvent.AddLayers event) -> UnitModels.bake(event.getEntityModels()));
+        modEventBus.addListener((RegisterDimensionSpecialEffectsEvent event) ->
+                event.register(CiviCraft.id("board"), new BoardEffects()));
+    }
+
+    /** Sin nubes ni cielo, que taparian el tablero visto desde arriba. */
+    private static final class BoardEffects extends DimensionSpecialEffects {
+        private static final Vec3 BACKDROP = new Vec3(0.06, 0.09, 0.16);
+
+        BoardEffects() {
+            super(Float.NaN, true, SkyType.NONE, false, false);
+        }
+
+        @Override
+        public Vec3 getBrightnessDependentFogColor(Vec3 color, float brightness) {
+            return BACKDROP;
+        }
+
+        @Override
+        public boolean isFoggyAt(int x, int y) {
+            return false;
+        }
+    }
+
+    @SubscribeEvent
+    static void onTitleScreen(ScreenEvent.Init.Post event) {
+        if (event.getScreen() instanceof TitleScreen title) {
+            // Hueco encima del primer boton: el resto de botones baja un poco para no pisar el logo.
+            int shift = 12;
+            int first = title.height;
+            for (var listener : event.getListenersList()) {
+                if (listener instanceof AbstractWidget widget && widget.getHeight() == 20) {
+                    first = Math.min(first, widget.getY());
+                    widget.setY(widget.getY() + shift);
+                }
+            }
+            event.addListener(new UiButton(title.width / 2 - 100, first + shift - 24, 200, 20,
+                    Component.translatable("civicraft.title.play"), UiButton.Style.PRIMARY,
+                    () -> Minecraft.getInstance().setScreen(new SetupScreen(title))));
+        }
+    }
+
+    @SubscribeEvent
+    static void onTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (ClientGame.current() != null && mc.player != null && mc.screen == null && mc.getOverlay() == null) {
+            mc.setScreen(new BoardScreen());
+        }
+    }
+
+    @SubscribeEvent
+    static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientGame.clear();
+    }
+
+    /** La posicion se fija en cada fotograma, no en cada tick, para que el desplazamiento sea fluido. */
+    @SubscribeEvent
+    static void onFrame(RenderFrameEvent.Pre event) {
+        long now = Util.getMillis();
+        double seconds = Math.min(0.1, (now - lastFrame) / 1000.0);
+        lastFrame = now;
+        ClientGame game = ClientGame.current();
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (game == null || player == null) {
+            return;
+        }
+        if (!mc.isPaused()) {
+            game.camera().update(seconds);
+        }
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        Vec3 eye = game.camera().position();
+        player.setDeltaMovement(Vec3.ZERO);
+        player.moveTo(eye.x, eye.y - player.getEyeHeight(), eye.z, 180, game.camera().pitch());
+        player.setOldPosAndRot();
+        player.yHeadRot = player.yHeadRotO = 180;
+    }
+
+    @SubscribeEvent
+    static void onFov(ViewportEvent.ComputeFov event) {
+        if (ClientGame.current() != null) {
+            event.setFOV(BoardCamera.FOV);
+        }
+    }
+
+    @SubscribeEvent
+    static void onHud(RenderGuiEvent.Pre event) {
+        if (ClientGame.current() != null) {
+            event.setCanceled(true); // sin mira, barra de objetos ni corazones
+        }
+    }
+
+    @SubscribeEvent
+    static void onRenderLevel(RenderLevelStageEvent event) {
+        ClientGame game = ClientGame.current();
+        if (game == null) {
+            return;
+        }
+        Vec3 eye = event.getCamera().getPosition();
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            BoardRenderer.ground(game, eye);
+            BoardRenderer.units(game, eye);
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            BoardRenderer.overlays(game, eye);
+        }
+    }
+}

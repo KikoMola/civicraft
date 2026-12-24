@@ -1,0 +1,149 @@
+package io.github.kikomola.civicraft.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+
+import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.UnitType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.EntityModelSet;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+
+/**
+ * Dibuja aldeanos y mobs con los modelos y texturas de Minecraft, sin crear entidades. Asi sirven
+ * igual en los menus (donde no hay mundo cargado) que repetidos en cada vuelta del tablero.
+ */
+public final class UnitModels {
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
+
+    private static ModelPart villager;
+    private static ModelPart camel;
+    private static ModelPart snowGolem;
+
+    private UnitModels() {
+    }
+
+    /** Se llama en cada recarga de recursos. */
+    static void bake(EntityModelSet models) {
+        villager = models.bakeLayer(ModelLayers.VILLAGER);
+        camel = models.bakeLayer(ModelLayers.CAMEL);
+        snowGolem = models.bakeLayer(ModelLayers.SNOW_GOLEM);
+        camel.getChild("body").getChild("head").getChild("reins").visible = false;
+    }
+
+    /**
+     * Dibuja una unidad con los pies en el origen, Y hacia arriba y mirando hacia +Z.
+     *
+     * @param time segundos, para la animacion de reposo
+     * @param walk intensidad del paso, de 0 (quieta) a 1
+     */
+    public static void unit(PoseStack pose, MultiBufferSource buffers, UnitType type, Faction faction, float yaw,
+            float time, float walk) {
+        switch (type) {
+            case SETTLER -> villager(pose, buffers, faction, null, yaw, time, walk);
+            case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
+            case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk);
+        }
+    }
+
+    /** El lider de la faccion: aldeano con oficio e insignia de maestro. */
+    public static void leader(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time) {
+        villager(pose, buffers, faction, switch (faction) {
+            case SIROCCO -> "cartographer";
+            case BLIZZARD -> "weaponsmith";
+        }, yaw, time, 0);
+    }
+
+    private static String villagerType(Faction faction) {
+        return switch (faction) {
+            case SIROCCO -> "desert";
+            case BLIZZARD -> "snow";
+        };
+    }
+
+    private static void villager(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession,
+            float yaw, float time, float walk) {
+        villager.getAllParts().forEach(ModelPart::resetPose);
+        ModelPart head = villager.getChild("head");
+        head.yRot = Mth.sin(time * 0.7F) * 0.18F * (1 - walk);
+        head.xRot = Mth.sin(time * 1.1F) * 0.04F;
+        swingLegs(villager.getChild("right_leg"), villager.getChild("left_leg"), time, walk);
+
+        beginModel(pose, yaw, 0.9375F);
+        layer(pose, buffers, villager, "villager/villager");
+        layer(pose, buffers, villager, "villager/type/" + villagerType(faction));
+        if (profession != null) {
+            layer(pose, buffers, villager, "villager/profession/" + profession);
+            layer(pose, buffers, villager, "villager/profession_level/diamond");
+        }
+        pose.popPose();
+    }
+
+    private static void camelRider(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time,
+            float walk) {
+        camel.getAllParts().forEach(ModelPart::resetPose);
+        ModelPart body = camel.getChild("body");
+        body.getChild("head").yRot = Mth.sin(time * 0.5F) * 0.12F;
+        body.getChild("tail").zRot = Mth.sin(time * 2) * 0.12F;
+        // Los camellos andan a paso de ambladura: las dos patas de un lado a la vez.
+        swingLegs(camel.getChild("right_front_leg"), camel.getChild("left_front_leg"), time, walk);
+        swingLegs(camel.getChild("right_hind_leg"), camel.getChild("left_hind_leg"), time, walk);
+        beginModel(pose, yaw, 1);
+        layer(pose, buffers, camel, "camel/camel");
+        pose.popPose();
+
+        pose.pushPose();
+        pose.translate(0, 1.55F + Math.abs(Mth.sin(time * 6)) * 0.06F * walk, 0);
+        villager(pose, buffers, faction, null, yaw, time, 0);
+        pose.popPose();
+    }
+
+    private static void golem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk) {
+        snowGolem.getAllParts().forEach(ModelPart::resetPose);
+        ModelPart head = snowGolem.getChild("head");
+        head.yRot = Mth.sin(time * 0.8F) * 0.25F * (1 - walk);
+        snowGolem.getChild("left_arm").zRot += Mth.sin(time * 3) * 0.08F;
+        snowGolem.getChild("right_arm").zRot -= Mth.sin(time * 3) * 0.08F;
+
+        pose.pushPose();
+        pose.translate(0, Math.abs(Mth.sin(time * 8)) * 0.15F * walk, 0);
+        beginModel(pose, yaw, 1);
+        layer(pose, buffers, snowGolem, "snow_golem");
+        head.translateAndRotate(pose);
+        pose.translate(0, -0.34375F, 0);
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        pose.scale(0.625F, -0.625F, -0.625F);
+        pose.translate(-0.5F, -0.5F, -0.5F);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.CARVED_PUMPKIN.defaultBlockState(), pose,
+                buffers, LIGHT, OverlayTexture.NO_OVERLAY);
+        pose.popPose();
+        pose.popPose();
+    }
+
+    private static void swingLegs(ModelPart right, ModelPart left, float time, float walk) {
+        float swing = Mth.sin(time * 9) * 0.6F * walk;
+        right.xRot = swing;
+        left.xRot = -swing;
+    }
+
+    /** Pasa de espacio de mundo a espacio de modelo de entidad (Y invertida, 16 unidades por bloque). */
+    private static void beginModel(PoseStack pose, float yaw, float scale) {
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(180 + yaw));
+        pose.scale(-scale, -scale, scale);
+        pose.translate(0, -1.501F, 0);
+    }
+
+    private static void layer(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture) {
+        ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
+        model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, OverlayTexture.NO_OVERLAY);
+    }
+}
