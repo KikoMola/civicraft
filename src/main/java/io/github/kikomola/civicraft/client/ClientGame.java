@@ -56,7 +56,7 @@ public final class ClientGame {
     /** Lo que la seleccion se queda donde se acaba de construir o saquear, para que se vea el resultado. */
     private static final long WORK_MILLIS = 1500;
     /** Mensajes que se dejan esperar a que acabe un ataque. Con mas, se va directamente al ultimo. */
-    private static final int MAX_WAITING = 6;
+    private static final int MAX_WAITING = 60;
     /** Lo que parpadea en el minimapa el sitio de un ataque recibido. */
     private static final long ALARM_MILLIS = 5000;
     /** Lo que se deja ver la jugada decisiva antes de anunciar el resultado. */
@@ -119,6 +119,8 @@ public final class ClientGame {
     private final CityWorks works;
     /** Lo que ha llegado del servidor mientras se representaba un ataque y aun no se ha mostrado. */
     private final Deque<Payloads.Sync> waiting = new ArrayDeque<>();
+    /** Si se esta poniendo al dia sin representar los ataques. */
+    private boolean skipping;
     /** Cuando ensenar el final de la partida, o -1 si no hay nada que ensenar. */
     private long finale = -1;
     private int selected = -1;
@@ -205,19 +207,35 @@ public final class ClientGame {
         }
     }
 
-    /** Un ataque no puede empezar mientras se ve otro, y lo que venga detras de el, tampoco. */
+    /** Un ataque no puede empezar mientras se ve otro, ni el turno siguiente, y lo que venga detras de ellos, tampoco. */
     private void accept(Payloads.Sync message) {
-        if (waiting.isEmpty() && (battle == null || message.events().assault().isEmpty())) {
-            update(message, message.events());
+        if (waiting.isEmpty() && (battle == null || message.events().assault().isEmpty() && message.state().turn() == state.turn())) {
+            update(message);
             return;
         }
         waiting.add(message);
         if (waiting.size() > MAX_WAITING) {
-            Payloads.Sync last = waiting.getLast();
-            waiting.clear();
-            battle = null;
-            update(last, Payloads.Events.NONE);
+            skip();
         }
+    }
+
+    /** Si se esta viendo lo que han hecho los rivales antes de empezar el turno. */
+    public boolean isWatchingRivals() {
+        return isReady() && !waiting.isEmpty();
+    }
+
+    /** Se salta los ataques que falten por ver. */
+    private void skip() {
+        if (battle != null) {
+            BattleEffects.end(this, battle);
+            battle = null;
+        }
+        skipping = true;
+        while (!waiting.isEmpty()) {
+            update(waiting.poll());
+        }
+        skipping = false;
+        walks.clear();
     }
 
     static void clear() {
@@ -229,7 +247,8 @@ public final class ClientGame {
         }
     }
 
-    private void update(Payloads.Sync message, Payloads.Events events) {
+    private void update(Payloads.Sync message) {
+        Payloads.Events events = message.events();
         GameState next = message.state();
         Race nextRace = message.race();
         int newViewer = message.viewer();
@@ -529,10 +548,18 @@ public final class ClientGame {
         if (city == null && defender == null) {
             return;
         }
+        boolean suffered = attacker.owner() != viewer && (city != null ? city.owner() : defender.owner()) == viewer;
+        boolean own = suffered || attacker.owner() == viewer;
         walks.remove(attacker.id());
-        battle = new Battle(strike, attacker, defender, city, assault.approach());
-        long when = battle.impact();
-        if (attacker.owner() != viewer && (city != null ? city.owner() : defender.owner()) == viewer) {
+        // Lo que hagan otros entre si solo se representa si se esta mirando.
+        if (!skipping && (own || camera.shows(strike.target()))) {
+            battle = new Battle(strike, attacker, defender, city, assault.approach());
+            if (suffered && isReady() && !camera.shows(strike.target())) {
+                camera.lookAt(strike.target());
+            }
+        }
+        long when = battle != null ? battle.impact() : Util.getMillis();
+        if (suffered) {
             alarmTile = strike.target();
             alarmTime = Util.getMillis();
             if (!strike.captured()) {
@@ -573,8 +600,7 @@ public final class ClientGame {
             battle = null;
             touch();
             while (battle == null && !waiting.isEmpty()) {
-                Payloads.Sync next = waiting.poll();
-                update(next, next.events());
+                update(waiting.poll());
             }
         }
     }
@@ -1178,7 +1204,9 @@ public final class ClientGame {
         if (viewer < 0) {
             return;
         }
-        if (isReady()) {
+        if (isWatchingRivals()) {
+            skip();
+        } else if (isReady()) {
             heldTurn = turn;
             PacketDistributor.sendToServer(new Payloads.EndTurn(turn, false));
         } else if (endedTurn != turn || heldTurn == turn) {

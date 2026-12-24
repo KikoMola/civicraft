@@ -145,4 +145,12 @@ class TableTest {
         assertNull(table.seats().getFirst().person());
         assertEquals(2, table.playing(ALL));
     }
+
+    @Test
+    void whenOnlyTheFallenRemainTheyKeepTheTurnsGoing() {
+        Table table = both();
+        assertEquals(List.of(0), table.awaited(player -> player == 0), "mientras juegue alguien, no se les espera");
+        assertFalse(table.isDone(player -> false));
+        assertTrue(table.ready(0, true).ready(1, true).isDone(player -> false));
+    }
 }

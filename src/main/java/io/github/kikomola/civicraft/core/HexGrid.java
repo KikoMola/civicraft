@@ -1,5 +1,10 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
 /**
  * Rejilla hexagonal (punta arriba, filas impares desplazadas) enrollada en un cilindro:
  * las columnas dan la vuelta, las filas no (norte y sur son los polos).
@@ -61,6 +66,25 @@ public record HexGrid(int cols, int rows) {
         int row = row(index);
         int nRow = neighborRow(row, dir);
         return validRow(nRow) ? index(neighborCol(col(index), row, dir), nRow) : -1;
+    }
+
+    /** Casillas a no mas de {@code radius} de otra, ella incluida, de la mas cercana a la mas lejana. */
+    public List<Integer> within(int center, int radius) {
+        Set<Integer> found = new LinkedHashSet<>(List.of(center));
+        List<Integer> ring = List.of(center);
+        for (int i = 0; i < radius; i++) {
+            List<Integer> next = new ArrayList<>();
+            for (int tile : ring) {
+                for (int d = 0; d < DIRECTIONS; d++) {
+                    int nb = neighbor(tile, d);
+                    if (nb >= 0 && found.add(nb)) {
+                        next.add(nb);
+                    }
+                }
+            }
+            ring = next;
+        }
+        return new ArrayList<>(found);
     }
 
     /** Distancia en casillas por el camino mas corto, cruzando el borde este-oeste si conviene. */

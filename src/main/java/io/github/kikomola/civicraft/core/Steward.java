@@ -1,0 +1,216 @@
+package io.github.kikomola.civicraft.core;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+
+/** Lo que investiga y lo que encarga a sus ciudades un jugador que lleva la maquina. Solo usa lo que el sabe. */
+final class Steward {
+    /** Hasta donde preocupa una tropa ajena, en casillas desde la ciudad. */
+    static final int ALARM = 5;
+    /** Turno hasta el que compensa formar mas exploradores. */
+    private static final int AGE_OF_DISCOVERY = 40;
+    private static final int SCOUTS = 2;
+    /** Barcas para explorar los mares y llevar colonos a otras costas. */
+    private static final int BOATS = 2;
+    /** A que distancia de otro pueblo conviene amurallarse. */
+    private static final int BORDER = 9;
+
+    private final GameState view;
+    private final int player;
+    private final Faction faction;
+    private final BoardMap map;
+    private final List<City> cities;
+
+    /** @param view el estado tal y como lo conoce el jugador */
+    Steward(GameState view, int player, Faction faction, BoardMap map) {
+        this.view = view;
+        this.player = player;
+        this.faction = faction;
+        this.map = map;
+        cities = view.cities().stream().filter(city -> city.owner() == player).toList();
+    }
+
+    // --- Investigacion ---
+
+    /** La tecnologia que mas aporta para lo que cuesta, o {@code null} si no queda ninguna que interese. */
+    Technology study() {
+        Research research = view.research(player);
+        Technology best = null;
+        double bestScore = 0;
+        for (Technology technology : Technology.values()) {
+            List<Technology> path = research.pathTo(technology);
+            double worth = path.stream().mapToDouble(this::worth).sum();
+            double score = worth / Math.max(1, path.stream().mapToInt(t -> t.cost - research.progress().getOrDefault(t, 0)).sum());
+            if (!path.isEmpty() && worth(technology) > 0 && score > bestScore) {
+                best = technology;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    private double worth(Technology technology) {
+        return switch (technology) {
+            case FISHING -> 1 + 0.7 * landscape(t -> t.isNavigable() && t.food() > 0);
+            case POTTERY -> 6;
+            case HUSBANDRY -> 1 + 3 * landscape(t -> t.resource().improvement == Improvement.Kind.PASTURE);
+            case MINING -> 2 + 1.5 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.MINE);
+            case DRILL -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 20 : 5;
+            case CARTOGRAPHY -> 9;
+            case WRITING -> 14;
+            case IRRIGATION -> 4 + 2 * view.cities().stream().filter(city -> city.owner() == player).flatMap(c -> c.improvements().stream())
+                    .filter(improvement -> improvement.kind() == Improvement.Kind.FARM).count();
+            case MASONRY -> cities.stream().anyMatch(this::isBorder) ? 16 : 7;
+            case SMELTING -> 12;
+            case MONUMENTS -> 12;
+            case BREWING -> 12;
+            case TAMING -> view.sources(player, Resource.GHAST_TEARS, map) > 0 ? 24 : 12;
+            case REDSTONE -> 28;
+            case RESONANCE -> view.sources(player, Resource.SCULK, map) > 0 ? 24 : 12;
+            case THE_END -> 0;
+        };
+    }
+
+    /** Casillas propias de cierto tipo. */
+    private long landscape(Predicate<Tile> kind) {
+        return cities.stream().flatMap(city -> city.territory().stream()).filter(tile -> kind.test(map.tile(tile))).count();
+    }
+
+    // --- Produccion ---
+
+    /** @param site casilla para una zona, o -1 */
+    record Commission(Project project, int site) {
+    }
+
+    /**
+     * Lo proximo que debe hacer una ciudad, o {@code null} si nada compensa.
+     *
+     * @param settlers con cuantos colonos se conforma
+     */
+    Commission commission(City city, int settlers) {
+        for (Project project : wishes(city, count(UnitType.SETTLER) < settlers)) {
+            if (view.problem(city, project, map) != null) {
+                continue;
+            }
+            if (project.kind != Project.Kind.ZONE) {
+                return new Commission(project, -1);
+            }
+            int site = zoneSite(city);
+            if (site >= 0) {
+                return new Commission(project, site);
+            }
+        }
+        return null;
+    }
+
+    /** Lo que querria una ciudad, por orden. Puede que aun no sepa o no pueda hacerlo. */
+    private List<Project> wishes(City city, boolean settle) {
+        List<Project> wishes = new ArrayList<>();
+        int threats = threats(city).size();
+        if (threats > 0 && guards(city) <= threats) {
+            wishes.addAll(List.of(Project.IRON_GOLEM, Project.MILITIA, Project.CAMP, Project.WALLS));
+        }
+        if (settle) {
+            wishes.add(Project.SETTLER);
+        }
+        if (count(UnitType.BUILDER) < Math.ceilDiv(cities.size(), 2) && worksites() > 2 * count(UnitType.BUILDER)) {
+            wishes.add(Project.BUILDER);
+        }
+        if (view.turn() < AGE_OF_DISCOVERY && count(faction.uniqueUnit) < SCOUTS) {
+            wishes.add(Project.SCOUT);
+        }
+        if (view.turn() > AGE_OF_DISCOVERY / 4 && count(UnitType.BOAT) < BOATS) {
+            wishes.add(Project.BOAT);
+        }
+        wishes.add(Project.GRANARY);
+        if (campsWanted() > camps() && isBusiest(city)) {
+            wishes.add(Project.CAMP);
+        }
+        wishes.add(Project.LIBRARY);
+        if (troops() < cities.size() + 1) {
+            addTroops(wishes);
+        }
+        wishes.addAll(List.of(Project.WORKSHOP, Project.BARRACKS, Project.TEMPLE));
+        if (isBorder(city)) {
+            wishes.add(Project.WALLS);
+        }
+        if (troops() < 2 * cities.size()) {
+            addTroops(wishes);
+        }
+        return wishes;
+    }
+
+    private static void addTroops(List<Project> wishes) {
+        wishes.add(Project.IRON_GOLEM);
+        wishes.add(Project.MILITIA);
+    }
+
+    /** Unidades de un tipo que tiene o ha encargado. */
+    long count(UnitType type) {
+        return ownUnits().filter(unit -> unit.type() == type).count()
+                + jobs().filter(project -> project.unit(faction) == type).count();
+    }
+
+    private Stream<Unit> ownUnits() {
+        return view.units().stream().filter(unit -> unit.owner() == player)
+                .flatMap(unit -> unit.cargo() == null ? Stream.of(unit) : Stream.of(unit, unit.cargo()));
+    }
+
+    private Stream<Project> jobs() {
+        return cities.stream().flatMap(city -> city.industry().queue().stream()).map(Industry.Job::project);
+    }
+
+    /** Tropas de verdad: los exploradores no cuentan. */
+    private long troops() {
+        return count(UnitType.MILITIA) + count(UnitType.IRON_GOLEM) + count(UnitType.WARDEN) + count(UnitType.GHAST);
+    }
+
+    private long camps() {
+        return cities.stream().filter(city -> city.industry().siteOf(Project.CAMP) >= 0).count();
+    }
+
+    private int campsWanted() {
+        return Math.ceilDiv(cities.size(), 3);
+    }
+
+    /** Si es la que mas produce de las que no tienen campamento. */
+    private boolean isBusiest(City city) {
+        return cities.stream().filter(other -> other.industry().siteOf(Project.CAMP) < 0)
+                .max(Comparator.comparingInt(other -> other.production(map, faction, view.research(player)))).orElse(null) == city;
+    }
+
+    private long worksites() {
+        return view.worksites(player, map, faction).stream().filter(tile -> map.tile(tile).isPassable()).count();
+    }
+
+    /** Casilla para una zona: la que menos da de las que valen, o -1. */
+    private int zoneSite(City city) {
+        Research research = view.research(player);
+        return city.zoneSites(map).stream().min(Comparator.<Integer>comparingInt(
+                tile -> 2 * city.food(tile, map, faction, research) + city.production(tile, map, research))
+                .thenComparingInt(tile -> tile)).orElse(-1);
+    }
+
+    // --- Peligros ---
+
+    /** Tropas ajenas a la vista cerca de una ciudad. Los exploradores van de paso. */
+    List<Unit> threats(City city) {
+        return view.units().stream().filter(unit -> unit.owner() != player && !unit.type().isCivilian() && !unit.type().isScout()
+                && map.grid().distance(unit.tile(), city.tile()) <= ALARM).toList();
+    }
+
+    private long guards(City city) {
+        return ownUnits().filter(unit -> !unit.type().isCivilian() && map.grid().distance(unit.tile(), city.tile()) <= 2).count()
+                + city.industry().queue().stream().filter(job -> job.project().unit(faction) != null
+                && !job.project().unit(faction).isCivilian()).count();
+    }
+
+    /** Si hay cerca una ciudad de otro pueblo. */
+    private boolean isBorder(City city) {
+        return view.cities().stream().anyMatch(other -> other.owner() != player
+                && map.grid().distance(other.tile(), city.tile()) <= BORDER);
+    }
+}

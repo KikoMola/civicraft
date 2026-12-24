@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.IntPredicate;
 import java.util.function.UnaryOperator;
+import java.util.stream.IntStream;
 
 /**
  * Las personas sentadas a la partida: un sitio por jugador, en el mismo orden. Los turnos son simultaneos y pasan
@@ -145,8 +146,10 @@ public record Table(List<Seat> seats) {
         return playing(playable) > 0 && awaited(playable).isEmpty();
     }
 
+    /** Si solo quedan eliminados, son ellos quienes hacen pasar los turnos para ver como acaba. */
     private boolean counts(int seat, IntPredicate playable) {
-        return seats.get(seat).present() && playable.test(seat);
+        boolean anyone = IntStream.range(0, seats.size()).anyMatch(i -> seats.get(i).present() && playable.test(i));
+        return seats.get(seat).present() && (!anyone || playable.test(seat));
     }
 
     private Table with(int index, Seat seat) {

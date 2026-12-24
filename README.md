@@ -10,9 +10,10 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
 producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra,
-tecnologías, barcos, religión, victorias militar, científica y religiosa, y [multijugador](#multijugador).
+tecnologías, barcos, religión, victorias militar, científica y religiosa, [multijugador](#multijugador) y
+[rivales que lleva la máquina](#rivales): exploran, fundan, producen, investigan y se defienden.
 
-Pendiente: la IA. Los jugadores que no lleva nadie aparecen en el mapa, pero no hacen nada.
+Pendiente: que los rivales vayan a la guerra y busquen la victoria.
 
 ## Turnos
 
@@ -24,6 +25,28 @@ ciudad abierta, el paso automático se detiene.
 Con más gente, los turnos son simultáneos: todos juegan a la vez y el turno pasa cuando han terminado todos los que
 están conectados y siguen en la partida. El botón dice cuántos han acabado y, al pasar el ratón, a quién se espera.
 Mientras tanto se puede volver al turno (Intro o el mismo botón). Si dos quieren lo mismo, se lo lleva el primero.
+
+## Rivales
+
+A los jugadores que no lleva nadie los lleva la máquina. Juegan cuando han terminado todas las personas, justo antes de
+que pase el turno, con las mismas reglas y las mismas órdenes. No hacen trampas: deciden solo con lo que sabe su
+jugador, así que lo que tapa la niebla también se lo tapa a ellos, y no reciben ninguna ventaja.
+
+- **Exploran** por tierra y, en cuanto saben navegar, por mar.
+- **Fundan** donde hay buena comida, producción y recursos estratégicos que les falten. Si no les queda sitio en su
+  costa, cruzan a otra en barca.
+- **Producen** según lo que necesiten: colonos mientras haya sitio, constructores, edificios, un campamento cada tres
+  ciudades y tropas para cubrirlas. Las ciudades que hacen frontera con otro pueblo levantan murallas.
+- **Investigan** antes lo que más aporta a sus tierras para lo que cuesta.
+- **Se defienden**: dejan una tropa en cada ciudad, retiran a los civiles del peligro y atacan a quien entre en sus
+  tierras si les compensa.
+
+Los ataques de los rivales se ven uno detrás de otro. Mientras tanto, el botón de pasar turno dice **Juegan los
+rivales…**: con él, o con Intro, te saltas los que falten. Los que hagan entre ellos solo se representan si los tienes en
+pantalla.
+
+A quien se desconecta no lo sustituye la máquina: su sitio sigue siendo suyo. Al liberarlo pasa a llevarlo ella, y quien
+entra después se queda con su imperio como esté.
 
 ## Niebla de guerra
 
@@ -257,9 +280,7 @@ solo lo ven si tienen a la vista a la víctima.
 | Comando (operadores, o con trucos) | Qué hace |
 | --- | --- |
 | `/meridiano jugador <n>` | Juegas con ese jugador. Si lo llevaba alguien, os cambiáis el sitio |
-| `/meridiano liberar <n>` | Deja libre su sitio, para que lo ocupe otra persona |
-
-El primero sirve también para jugar en solitario por varios bandos mientras no haya IA.
+| `/meridiano liberar <n>` | Deja libre su sitio: lo lleva la máquina hasta que lo ocupe otra persona |
 
 ## Controles
 
@@ -278,7 +299,7 @@ El primero sirve también para jugar en solitario por varios bandos mientras no 
 | Abrir el árbol de tecnologías | I |
 | Ver cómo va la victoria | V |
 | Ver los jugadores, cambiar de sitio o abrir en red local | P |
-| Pasar turno, o volver a él mientras se espera a los demás | Intro |
+| Pasar turno, volver a él mientras se espera a los demás, o saltarse los ataques de los rivales | Intro |
 | Mostrar u ocultar la rejilla / los recursos | G / R |
 | Abrir el chat | T |
 
@@ -286,7 +307,7 @@ El primero sirve también para jugar en solitario por varios bandos mientras no 
 
 | Paquete | Contenido |
 | --- | --- |
-| `core` | Reglas y generación de mapas en Java puro, con tests. No depende de Minecraft |
+| `core` | Reglas, generación de mapas y rivales en Java puro, con tests. No depende de Minecraft |
 | `world` | Convierte el mapa en bloques, y construye las ciudades donde se le pida. El mundo se repite cada vuelta en el eje X |
 | `game`, `network` | Partida en el servidor, guardado y mensajes |
 | `client` | Cámara, dibujo del tablero, ciudades que conoce el jugador y pantallas |

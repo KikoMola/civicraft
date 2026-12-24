@@ -214,7 +214,12 @@ public class BoardScreen extends Screen {
     /** El boton dice a cuantos se espera; el que falta sale al pasar el raton. */
     private void renderEndTurn(ClientGame game) {
         List<Integer> awaited = game.awaited();
-        endTurn.active = game.viewer() >= 0 && game.race().isAlive(game.viewer());
+        endTurn.active = game.isReady() || awaited.contains(game.viewer());
+        if (game.isWatchingRivals()) {
+            endTurn.setMessage(Component.translatable("civicraft.board.rivals"));
+            endTurn.setTooltip(Tooltip.create(Component.translatable("civicraft.board.rivals.hint")));
+            return;
+        }
         endTurn.setMessage(game.isReady()
                 ? Component.translatable("civicraft.board.waiting", game.playing() - awaited.size(), game.playing())
                 : Component.translatable(game.endingAlone() ? "civicraft.board.ending" : "civicraft.board.end_turn"));

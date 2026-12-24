@@ -343,6 +343,8 @@
   "civicraft.religion.7": "Bell Song",
   "civicraft.board.waiting": "Waiting (%s/%s)",
   "civicraft.board.waiting.hint": "Still playing: %s. Click to go back to your turn",
+  "civicraft.board.rivals": "Rivals playing…",
+  "civicraft.board.rivals.hint": "Click to skip the remaining attacks",
   "civicraft.notice.awaited": "Everyone else has finished",
   "civicraft.notice.attacked": "You are under attack: %1$s against %2$s",
   "civicraft.notice.slain": "You have lost: %2$s, killed by %1$s",
@@ -351,7 +353,7 @@
   "civicraft.players.rule": "The turn passes when everyone connected has finished.",
   "civicraft.players.choose": "Play as this one",
   "civicraft.players.choose.hint": "You can change peoples until the first turn passes",
-  "civicraft.players.free": "Free",
+  "civicraft.players.free": "Computer",
   "civicraft.players.away": "Disconnected",
   "civicraft.players.playing": "Playing",
   "civicraft.players.ready": "Finished",
@@ -363,5 +365,5 @@
   "civicraft.chat.seated": "%s plays as %s",
   "civicraft.chat.full": "Every people already has someone to lead it: you join as an observer",
   "civicraft.command.no_one": "Nobody is playing as player %s",
-  "civicraft.command.freed": "Player %s's seat is now free"
+  "civicraft.command.freed": "Player %s is now played by the computer"
 }

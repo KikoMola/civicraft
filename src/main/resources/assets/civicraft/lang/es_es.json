@@ -343,6 +343,8 @@
   "civicraft.religion.7": "Son de Campana",
   "civicraft.board.waiting": "Esperando (%s/%s)",
   "civicraft.board.waiting.hint": "Falta por terminar: %s. Pulsa para volver a tu turno",
+  "civicraft.board.rivals": "Juegan los rivales…",
+  "civicraft.board.rivals.hint": "Pulsa para saltarte los ataques que falten",
   "civicraft.notice.awaited": "Todos han terminado menos tú",
   "civicraft.notice.attacked": "Te atacan: %1$s contra %2$s",
   "civicraft.notice.slain": "Has perdido: %2$s, a manos de %1$s",
@@ -351,7 +353,7 @@
   "civicraft.players.rule": "El turno pasa cuando todos los conectados han terminado.",
   "civicraft.players.choose": "Jugar con este",
   "civicraft.players.choose.hint": "Se puede cambiar de pueblo hasta que pase el primer turno",
-  "civicraft.players.free": "Libre",
+  "civicraft.players.free": "La máquina",
   "civicraft.players.away": "Desconectado",
   "civicraft.players.playing": "Jugando",
   "civicraft.players.ready": "Ha terminado",
@@ -363,5 +365,5 @@
   "civicraft.chat.seated": "%s juega con %s",
   "civicraft.chat.full": "Todos los pueblos tienen ya quien los lleve: entras como observador",
   "civicraft.command.no_one": "Nadie lleva al jugador %s",
-  "civicraft.command.freed": "El sitio del jugador %s queda libre"
+  "civicraft.command.freed": "El jugador %s pasa a llevarlo la máquina"
 }

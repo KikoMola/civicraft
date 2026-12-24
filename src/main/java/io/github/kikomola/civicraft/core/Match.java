@@ -25,13 +25,16 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         while (all.size() < board.setup().players().size()) {
             all.add(Knowledge.NONE);
         }
-        return new Match(board, state, all, outcome).observed();
+        return new Match(board, state, all, outcome).observed(null);
     }
 
-    private Match observed() {
+    /** @param before el estado que ya habian mirado, o {@code null}: a quien siga viendo desde los mismos sitios no hace falta calcularselo */
+    private Match observed(GameState before) {
         List<Knowledge> next = new ArrayList<>();
         for (int player = 0; player < knowledge.size(); player++) {
-            next.add(knowledge.get(player).observing(player, state, board.map()));
+            Knowledge known = knowledge.get(player);
+            boolean same = before != null && Sight.isUnchanged(player, before, state);
+            next.add(known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map())));
         }
         return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size()));
     }
@@ -51,7 +54,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
 
     /** Esta partida en otro estado, una vez que todos lo han mirado. */
     public Match with(GameState next) {
-        return next == state ? this : new Match(board, next, knowledge, outcome).observed();
+        return next == state ? this : new Match(board, next, knowledge, outcome).observed(state);
     }
 
     /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo. */
