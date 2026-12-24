@@ -1,13 +1,20 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Juega el turno de un jugador que no lleva nadie. No hace trampas: decide con lo que sabe su jugador y da las mismas
@@ -33,6 +40,8 @@ public final class Bot {
     private static final int NUISANCE = 40;
     /** A que distancia de una ciudad ajena desembarca un clerigo. */
     private static final int PARISH = 3;
+    /** Movimiento que se gasta de mas con tal de no desembarcar entre tropas ajenas. */
+    private static final int HOSTILE_SHORE = 8;
     /** Ciudades ajenas a las que va a la vez. */
     private static final int MOST_FRONTS = 4;
     /** A partir de cuantos sitios libres da igual que haya mas. */
@@ -44,12 +53,13 @@ public final class Bot {
     private final HexGrid grid;
     private final Ambition ambition;
     private final Skill skill;
-    /** La guerra de este turno, o {@code null}. */
-    private General.Campaign campaign;
+    /** La campana de este turno al otro lado del mar, o {@code null}. */
+    private General.Campaign crossing;
     /** Tropas que se quedan defendiendo una ciudad. */
     private final Set<Integer> guards = new HashSet<>();
     /** Clerigos que solo pueden seguir por mar. */
     private final Set<Integer> stranded = new HashSet<>();
+    private final Map<Unit, Voyage> voyages = new HashMap<>();
     private final List<Deed> deeds = new ArrayList<>();
     private Match match;
     private GameState view;
@@ -94,9 +104,7 @@ public final class Bot {
         for (Unit cleric : own(unit -> unit.type() == UnitType.CLERIC)) {
             preach(cleric);
         }
-        for (Unit boat : emptyBoats()) {
-            fetch(boat);
-        }
+        fetch();
         for (Unit builder : own(unit -> unit.type() == UnitType.BUILDER)) {
             improve(builder);
         }
@@ -152,7 +160,7 @@ public final class Bot {
     }
 
     private Steward steward() {
-        return new Steward(view, player, faction, map, ambition, skill, campaign != null && campaign.isOverseas() || !stranded.isEmpty());
+        return new Steward(view, player, faction, map, ambition, skill, crossing != null ? General.LANDING_FORCE : 0, !stranded.isEmpty());
     }
 
     private Routes routes(Unit unit) {
@@ -321,8 +329,7 @@ public final class Bot {
 
     /** La playa libre mas cercana desde la que atacar la ciudad a la que se va, o {@code null}. */
     private Landfall beach(Routes routes) {
-        return campaign == null ? null : nearest(routes, land -> campaign.steps()[land] >= General.CAMP_NEAR
-                && campaign.steps()[land] <= General.CAMP_FAR + 1);
+        return crossing == null ? null : nearest(routes, land -> General.isBeach(crossing.steps(), land));
     }
 
     /** La costa mas cercana desde la que ir a predicar, o {@code null}. */
@@ -335,11 +342,14 @@ public final class Bot {
     /** El desembarco mas corto en una casilla libre de las que valen, o {@code null}. */
     private Landfall nearest(Routes routes, IntPredicate wanted) {
         Landfall best = null;
+        int least = Integer.MAX_VALUE;
         for (int land = 0; land < grid.tileCount(); land++) {
             if (map.tile(land).isPassable() && wanted.test(land) && !view.isTaken(land, player)) {
                 int water = quay(land, routes);
-                if (water >= 0 && (best == null || routes.cost(water) < routes.cost(best.from()))) {
+                int cost = water < 0 ? Integer.MAX_VALUE : routes.cost(water) + (isDangerous(land) ? HOSTILE_SHORE : 0);
+                if (cost < least) {
                     best = new Landfall(water, land);
+                    least = cost;
                 }
             }
         }
@@ -359,6 +369,15 @@ public final class Bot {
     /** Lleva a quien va a bordo a donde haga falta y lo deja en tierra. */
     private void ferry(Unit boat) {
         Routes routes = routes(boat);
+        if (crossing != null && crossing.stage() == General.Stage.MUSTER && !boat.cargo().type().isCivilian()) {
+            // Quien va llegando espera cerca de casa, donde no corra peligro ni tape los muelles.
+            if (distanceHome(boat.tile()) > General.HARBOUR || isDangerous(boat.tile()) || isMoored(boat.tile())) {
+                cities().stream().flatMap(city -> grid.within(city.tile(), General.HARBOUR).stream())
+                        .filter(tile -> routes.reaches(tile) && view.unitAt(tile) == null && !isDangerous(tile) && !isMoored(tile))
+                        .min(Comparator.<Integer>comparingInt(routes::cost)).ifPresent(tile -> advance(boat, routes.to(tile)));
+            }
+            return;
+        }
         Landfall landfall = destination(boat.cargo(), routes);
         if (landfall == null) {
             landfall = homeShore(routes);
@@ -375,6 +394,11 @@ public final class Bot {
         if (arrived != null && view.landings(arrived, map).contains(landfall.shore())) {
             act(match.march(boat.id(), landfall.shore(), player));
         }
+    }
+
+    /** Si desde ese agua se sube y se baja a tierra. */
+    private boolean isMoored(int water) {
+        return IntStream.range(0, HexGrid.DIRECTIONS).map(d -> grid.neighbor(water, d)).anyMatch(nb -> nb >= 0 && map.tile(nb).isPassable());
     }
 
     /** La costa propia mas cercana, para quien ya no tiene a donde ir. */
@@ -399,25 +423,52 @@ public final class Bot {
     private void embark(Unit passenger, Routes routes) {
         var reachable = view.reachable(passenger, map, faction);
         Set<Integer> quays = new HashSet<>();
+        boolean waits = false;
         for (Unit boat : emptyBoats()) {
-            Routes voyage = routes(boat);
-            if (destination(passenger, voyage) == null) {
-                continue;
+            Voyage voyage = voyage(boat);
+            if (isWorthwhile(passenger, voyage)) {
+                if (reachable.containsKey(boat.tile())) {
+                    act(match.march(passenger.id(), boat.tile(), player));
+                    return;
+                }
+                if (voyage.quays().contains(passenger.tile())) {
+                    waits = true;
+                }
+                voyage.quays().stream().filter(routes::reaches).forEach(quays::add);
             }
-            if (reachable.containsKey(boat.tile())) {
-                act(match.march(passenger.id(), boat.tile(), player));
-                return;
-            }
-            if (quay(passenger.tile(), voyage) >= 0) {
-                return;
-            }
-            IntStream.range(0, grid.tileCount()).filter(tile -> routes.reaches(tile) && quay(tile, voyage) >= 0).forEach(quays::add);
+        }
+        if (waits) {
+            return;
         }
         if (quays.isEmpty()) {
             stepAside(passenger);
         } else {
             goTo(passenger, quays);
         }
+    }
+
+    /**
+     * A donde llega una barca vacia. Se calcula una vez mientras la barca no cambie.
+     *
+     * @param quays casillas de tierra en las que puede recoger a alguien
+     * @param leads si tiene a donde llevar a cada clase de unidad; se va rellenando
+     */
+    private record Voyage(Routes routes, Set<Integer> quays, Map<UnitType, Boolean> leads) {
+    }
+
+    private Voyage voyage(Unit boat) {
+        return voyages.computeIfAbsent(boat, key -> {
+            Routes routes = routes(boat);
+            Set<Integer> quays = IntStream.range(0, grid.tileCount()).filter(tile -> map.tile(tile).isPassable() && quay(tile, routes) >= 0)
+                    .boxed().collect(Collectors.toCollection(LinkedHashSet::new));
+            return new Voyage(routes, quays, new EnumMap<>(UnitType.class));
+        });
+    }
+
+    /** Si la barca tiene a donde llevar a esa unidad. Para los colonos cambia segun se reparten los sitios. */
+    private boolean isWorthwhile(Unit passenger, Voyage voyage) {
+        return passenger.type() == UnitType.SETTLER ? destination(passenger, voyage.routes()) != null
+                : voyage.leads().computeIfAbsent(passenger.type(), type -> destination(passenger, voyage.routes()) != null);
     }
 
     /** El agua pegada a una casilla a la que antes llega una barca, o -1. */
@@ -432,24 +483,35 @@ public final class Bot {
         return best;
     }
 
-    /** Una barca vacia va a buscar a quien la espere: antes a los colonos. */
-    private void fetch(Unit boat) {
-        List<Unit> waiting = new ArrayList<>(own(unit -> unit.type() == UnitType.SETTLER && site(routes(unit), Homestead.MODEST) < 0));
-        waiting.addAll(own(this::isBound));
-        waiting.addAll(own(unit -> stranded.contains(unit.id())));
-        if (waiting.isEmpty()) {
-            return;
-        }
-        Routes voyage = routes(boat);
-        for (Unit passenger : waiting) {
-            int quay = quay(passenger.tile(), voyage);
-            if (quay >= 0 && destination(passenger, voyage) != null) {
-                goTo(boat, Set.of(quay));
-                if (view.unit(boat.id()).order() == Order.NONE) {
-                    act(match.state().order(boat.id(), Order.SKIP, player)); // que no se vaya a explorar
-                }
-                return;
+    /** Las barcas vacias van a buscar a quienes las esperen, cada una al suyo: antes a los colonos. */
+    private void fetch() {
+        List<Unit> free = new ArrayList<>();
+        for (Unit boat : emptyBoats()) {
+            if (!flee(boat)) {
+                free.add(boat);
             }
+        }
+        List<Unit> waiting = new ArrayList<>(own(unit -> unit.type() == UnitType.SETTLER && site(routes(unit), Homestead.MODEST) < 0));
+        List<Unit> preachers = own(unit -> stranded.contains(unit.id()));
+        if (ambition == Ambition.FAITH) {
+            waiting.addAll(preachers); // predicar es lo suyo: la tropa, en las barcas que sobren
+        }
+        own(this::isBound).stream().limit(General.LANDING_FORCE).forEach(waiting::add);
+        if (ambition != Ambition.FAITH) {
+            waiting.addAll(preachers);
+        }
+        for (Unit passenger : waiting) {
+            free.stream().filter(boat -> voyage(boat).quays().contains(passenger.tile()) && isWorthwhile(passenger, voyage(boat)))
+                    .min(Comparator.comparingInt(boat -> voyage(boat).routes().cost(quay(passenger.tile(), voyage(boat).routes()))))
+                    .ifPresent(boat -> {
+                        free.remove(boat);
+                        for (int distance = 1; distance <= General.HARBOUR && !goTo(boat, grid.within(passenger.tile(), distance)); distance++) {
+                            // El muelle esta ocupado: espera lo mas cerca que pueda.
+                        }
+                        if (view.unit(boat.id()).order() == Order.NONE) {
+                            act(match.state().order(boat.id(), Order.SKIP, player)); // que no se vaya a explorar
+                        }
+                    });
         }
     }
 
@@ -637,7 +699,6 @@ public final class Bot {
         garrison(free);
         free.sort(Comparator.comparing(unit -> unit.type().isRanged()));
         List<Front> fronts = fronts(free);
-        campaign = fronts.getFirst().campaign();
         Set<Integer> sieges = new HashSet<>();
         for (Front front : fronts) {
             City siege = front.siege();
@@ -660,29 +721,38 @@ public final class Bot {
         }
     }
 
-    /** Un frente por cada ciudad a la que se puede ir a la vez, empezando por la mejor; quienes sobran, en el primero. */
+    /** Un frente por cada ciudad a la que se puede ir a pie, empezando por la mejor, y si no hay ninguna, al otro lado del mar. */
     private List<Front> fronts(List<Unit> free) {
-        List<Unit> army = free.stream().filter(unit -> !isWounded(unit)).toList();
-        General general = new General(view, match.race(player), player, map);
-        General.Campaign first = !isAtWar() ? null : general.campaign(army, own(unit -> unit.cargo() != null).stream().map(Unit::cargo)
-                .filter(unit -> !unit.type().isCivilian()).toList());
-        List<Unit> rest = new ArrayList<>(free);
         List<Front> fronts = new ArrayList<>();
-        Set<Integer> targets = new HashSet<>();
-        General.Campaign next = first;
-        while (next != null && !next.isOverseas() && fronts.size() < MOST_FRONTS - 1) {
-            targets.add(next.target().tile());
-            List<Unit> host = general.host(rest.stream().filter(unit -> !isWounded(unit)).toList(), next);
-            General.Campaign other = general.march(rest.stream().filter(unit -> !isWounded(unit) && !host.contains(unit)).toList(), targets);
-            if (other == null) {
-                break;
+        List<Unit> rest = new ArrayList<>(free);
+        if (isAtWar()) {
+            General general = new General(view, match.race(player), player, map);
+            Set<Integer> targets = new HashSet<>();
+            while (fronts.size() < MOST_FRONTS) {
+                General.Campaign next = general.march(healthy(rest), targets);
+                if (next == null) {
+                    break;
+                }
+                targets.add(next.target().tile());
+                List<Unit> host = general.host(healthy(rest), next);
+                fronts.add(new Front(next, host));
+                rest.removeAll(host);
             }
-            fronts.add(new Front(next, host));
-            rest.removeAll(host);
-            next = other;
+            crossing = general.invasion(healthy(rest), own(unit -> unit.cargo() != null && !unit.cargo().type().isCivilian()), targets);
+            if (!fronts.isEmpty() && (crossing == null || crossing.stage() == General.Stage.MUSTER)) {
+                // Pudiendo ir a pie no se arma una flota: quienes sobran, con el primero.
+                crossing = null;
+                Front first = fronts.removeFirst();
+                fronts.addFirst(new Front(first.campaign(), Stream.concat(first.troops().stream(), rest.stream()).toList()));
+                return fronts;
+            }
         }
-        fronts.add(new Front(next, rest));
+        fronts.add(new Front(crossing, rest));
         return fronts;
+    }
+
+    private static List<Unit> healthy(List<Unit> troops) {
+        return troops.stream().filter(unit -> !isWounded(unit)).toList();
     }
 
     /** Lleva a su sitio a las tropas de un frente que aun pueden moverse. */
@@ -693,7 +763,7 @@ public final class Bot {
             if (now == null || now.movesLeft() <= 0 || isBound(now)) {
                 continue;
             }
-            if (plan == null || isWounded(now)) {
+            if (plan == null || isWounded(now) || plan.isOverseas() && !front.isAway()) {
                 rest(now);
             } else if (front.siege() != null) {
                 close(now, plan.target().tile());
@@ -722,7 +792,7 @@ public final class Bot {
 
     /** Si es una tropa que tiene que cruzar el mar para llegar a la guerra. */
     private boolean isBound(Unit unit) {
-        return campaign != null && !unit.type().isCivilian() && !unit.type().isScout() && !isWounded(unit) && campaign.needsBoat(unit)
+        return crossing != null && !unit.type().isCivilian() && !unit.type().isScout() && !isWounded(unit) && crossing.needsBoat(unit)
                 && !guards.contains(unit.id());
     }
 
@@ -766,7 +836,7 @@ public final class Bot {
     }
 
     /** Va hacia la mas cercana de unas casillas. @return si alguna estaba libre y se puede llegar, o ya estaba en una */
-    private boolean goTo(Unit unit, Set<Integer> goals) {
+    private boolean goTo(Unit unit, Collection<Integer> goals) {
         if (unit.movesLeft() <= 0 || goals.contains(unit.tile())) {
             return true;
         }

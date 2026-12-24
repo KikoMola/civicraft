@@ -15,6 +15,8 @@ final class Steward {
     private static final int SCOUTS = 2;
     /** Barcas para explorar los mares y llevar colonos a otras costas. */
     private static final int BOATS = 2;
+    /** Guardianes que acompanan a una flota. */
+    private static final int ESCORTS = 3;
     /** Por muchas ciudades que tenga, mas tropas solo se estorban. */
     private static final int MOST_TROOPS = 50;
     /** Turno a partir del cual quien no ha ganado a su manera prueba con la ciencia, para que la partida no se eternice. */
@@ -29,13 +31,20 @@ final class Steward {
     private final BoardMap map;
     private final Ambition ambition;
     private final Skill skill;
+    /** Barcas que hacen falta para la guerra. */
+    private final int fleet;
     private final int boats;
     private final List<City> cities;
 
-    /** @param view el estado tal y como lo conoce el jugador */
-    Steward(GameState view, int player, Faction faction, BoardMap map, Ambition ambition, Skill skill, boolean overseas) {
+    /**
+     * @param view     el estado tal y como lo conoce el jugador
+     * @param fleet    barcas que hacen falta para la guerra
+     * @param stranded si hay civiles que solo pueden seguir por mar
+     */
+    Steward(GameState view, int player, Faction faction, BoardMap map, Ambition ambition, Skill skill, int fleet, boolean stranded) {
         this.skill = skill;
-        boats = overseas ? 2 * BOATS : BOATS;
+        this.fleet = fleet;
+        boats = Math.max(fleet, stranded ? 2 * BOATS : BOATS);
         this.ambition = ambition;
         this.view = view;
         this.player = player;
@@ -70,13 +79,13 @@ final class Steward {
             case HUSBANDRY -> 1 + 3 * landscape(t -> t.resource().improvement == Improvement.Kind.PASTURE);
             case MINING -> 2 + 1.5 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.MINE);
             case DRILL -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 20 : 5;
-            case CARTOGRAPHY -> 9;
+            case CARTOGRAPHY -> fleet > 0 ? 20 : 9;
             case WRITING -> ambition == Ambition.FAITH ? 24 : 14;
             case IRRIGATION -> 4 + 2 * view.cities().stream().filter(city -> city.owner() == player).flatMap(c -> c.improvements().stream())
                     .filter(improvement -> improvement.kind() == Improvement.Kind.FARM).count();
             case MASONRY -> cities.stream().anyMatch(this::isBorder) ? 16 : 7;
             case SMELTING -> ambition == Ambition.CONQUEST ? 30 : 12;
-            case MONUMENTS -> view.sources(player, Resource.PRISMARINE, map) > 0 ? 20 : 12;
+            case MONUMENTS -> view.sources(player, Resource.PRISMARINE, map) > 0 ? fleet > 0 ? 40 : 20 : 12;
             case BREWING -> 12;
             case TAMING -> view.sources(player, Resource.GHAST_TEARS, map) > 0 ? 24 : 12;
             case REDSTONE -> 28;
@@ -189,7 +198,12 @@ final class Steward {
     private void addTroops(List<Project> wishes) {
         long siege = count(UnitType.WARDEN) + count(UnitType.GHAST) + count(UnitType.ELDER_GUARDIAN);
         if (2 * siege < troops()) {
-            wishes.addAll(List.of(Project.GHAST, Project.WARDEN, Project.ELDER_GUARDIAN));
+            // Contra quien esta al otro lado del mar, antes los que lo cruzan solos.
+            wishes.addAll(fleet > 0 ? List.of(Project.ELDER_GUARDIAN, Project.GHAST, Project.WARDEN)
+                    : List.of(Project.GHAST, Project.WARDEN, Project.ELDER_GUARDIAN));
+        }
+        if (fleet > 0 && count(UnitType.GUARDIAN) < ESCORTS) {
+            wishes.add(Project.GUARDIAN);
         }
         wishes.add(Project.IRON_GOLEM);
         wishes.add(Project.MILITIA);

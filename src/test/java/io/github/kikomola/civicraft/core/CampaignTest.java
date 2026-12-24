@@ -180,6 +180,47 @@ class CampaignTest {
         assertEquals(Victory.MILITARY, after.outcome().victory());
     }
 
+    /** Dos islas con mar entre ellas, a la vista: la de la maquina a la izquierda y una ciudad debil a la derecha. */
+    private static Match straits(Unit... units) {
+        Stream<Unit> scouts = IntStream.of(at(9, 5), at(11, 5), at(13, 5)).mapToObj(tile -> unit(100 + tile, UnitType.CAMEL_SCOUT, 0, tile));
+        return match(Ambition.CONQUEST, map(0, 1, 2, 3, 9, 10, 11, 20, 21, 22, 23), List.of(city(0, at(6, 5), 3, 0), city(1, at(15, 5), 1, 0)),
+                List.of(), Stream.concat(Stream.of(units), scouts).toArray(Unit[]::new));
+    }
+
+    private static General.Campaign invasion(Match match, int aboard) {
+        BoardMap map = map(0, 1, 2, 3, 9, 10, 11, 20, 21, 22, 23);
+        List<Unit> golems = IntStream.range(0, 5).mapToObj(i -> unit(1 + i, UnitType.IRON_GOLEM, 0, at(7, 3 + i))).toList();
+        List<Unit> boats = golems.subList(0, aboard).stream().map(golem -> unit(20 + golem.id(), UnitType.BOAT, 0, at(9, 5)).carrying(golem)).toList();
+        return new General(match.view(0), match.race(0), 0, map).invasion(golems.subList(aboard, golems.size()), boats, Set.of());
+    }
+
+    @Test
+    void theFleetWaitsUntilItIsFull() {
+        Match match = straits();
+        assertEquals(at(15, 5), invasion(match, 0).target().tile());
+        assertEquals(General.Stage.MUSTER, invasion(match, 0).stage());
+        assertEquals(General.Stage.MUSTER, invasion(match, 2).stage());
+        assertEquals(General.Stage.MARCH, invasion(match, 5).stage());
+    }
+
+    @Test
+    void nobodyInvadesThroughUnknownWaters() {
+        Match blind = match(Ambition.CONQUEST, map(0, 1, 2, 3, 9, 10, 11, 20, 21, 22, 23),
+                List.of(city(0, at(6, 5), 3, 0), city(1, at(15, 5), 1, 0)), List.of(), unit(90, UnitType.CAMEL_SCOUT, 0, at(15, 7)));
+        assertNull(invasion(blind, 5));
+    }
+
+    @Test
+    void everyBoatFetchesSomeoneElse() {
+        Match match = match(Ambition.CONQUEST, map(0, 1, 2, 3, 9, 10, 11, 20, 21, 22, 23), List.of(city(0, at(6, 5), 3, 0), city(1, at(15, 5), 1, 0)),
+                List.of(Research.knowing(List.of(Technology.FISHING))),
+                Stream.concat(IntStream.of(at(11, 5), at(13, 5)).mapToObj(tile -> unit(100 + tile, UnitType.CAMEL_SCOUT, 0, tile)), Stream.of(
+                        unit(1, UnitType.IRON_GOLEM, 0, at(8, 3)), unit(2, UnitType.IRON_GOLEM, 0, at(8, 7)), unit(3, UnitType.IRON_GOLEM, 0, at(7, 5)),
+                        unit(6, UnitType.BOAT, 0, at(10, 5)), unit(7, UnitType.BOAT, 0, at(10, 6)))).toArray(Unit[]::new));
+        Match after = play(match, 2);
+        assertTrue(Stream.of(6, 7).allMatch(id -> after.state().unit(id).cargo() != null), "las dos barcas llevan tropas");
+    }
+
     @Test
     void preachersConvertTheirNeighbours() {
         List<City> cities = List.of(city(0, at(5, 5), 3, 0), city(1, at(11, 5), 5, 0));
