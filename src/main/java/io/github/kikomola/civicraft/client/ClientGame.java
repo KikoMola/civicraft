@@ -503,7 +503,7 @@ public final class ClientGame {
             return null;
         }
         var reachable = state.reachable(before, board.map(), faction(now.owner()));
-        return reachable.containsKey(now.tile()) ? GameState.path(reachable, before.tile(), now.tile()) : null;
+        return reachable.containsKey(now.tile()) ? GameState.path(reachable, now.tile()) : null;
     }
 
     /** Cuando debe cambiar cada casilla para que la niebla se abra al paso de quienes caminan. */

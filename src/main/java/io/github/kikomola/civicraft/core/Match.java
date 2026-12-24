@@ -68,8 +68,9 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
     }
 
     /**
-     * Mueve la unidad casilla a casilla. Si topa con algo que su dueno no veia, se queda delante. Si el destino es una
-     * barca propia, sube a ella; si la unidad es una barca y el destino es tierra, desembarca a su pasajero.
+     * Mueve la unidad casilla a casilla. Si topa con algo que su dueno no veia, se queda en la ultima
+     * casilla libre. Si el destino es una barca propia, sube a ella; si la unidad es una barca y el destino es tierra,
+     * desembarca a su pasajero.
      */
     public Match move(int unitId, int destination, int player) {
         GameState view = view(player);
@@ -86,15 +87,22 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         }
         boolean boarding = view.unitAt(destination) != null;
         Match match = this;
-        List<Integer> path = GameState.path(reachable, unit.tile(), destination);
-        for (int tile : path.subList(1, path.size())) {
+        List<GameState.Step> walk = reachable.get(destination).walk();
+        GameState.Step rest = walk.getFirst(); // ultima casilla en la que podria quedarse
+        for (GameState.Step step : walk.subList(1, walk.size())) {
+            int tile = step.tile();
             if (boarding && tile == destination) {
                 return match.with(match.state.boarding(unitId, tile));
             }
-            if (state.isTaken(tile, player)) {
-                break;
+            Unit other = state.unitAt(tile);
+            boolean passing = other != null && other.owner() == player;
+            if (!passing && state.isTaken(tile, player)) {
+                return match.with(rest.previous() == null ? state : match.state.placing(unitId, rest.tile(), rest.movesLeft()));
             }
-            match = match.with(match.state.placing(unitId, tile, reachable.get(tile).movesLeft()));
+            match = match.with(match.state.placing(unitId, tile, step.movesLeft()));
+            if (!passing) {
+                rest = step;
+            }
         }
         return match;
     }
@@ -120,8 +128,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         if (unit.tile() == destination) {
             return List.of(destination);
         }
-        return GameState.path(view(player).reachable(unit, board.map(), board.setup().players().get(player)),
-                unit.tile(), destination);
+        return GameState.path(view(player).reachable(unit, board.map(), board.setup().players().get(player)), destination);
     }
 
     /** Una partida tras moverse algunas unidades, y por donde han ido. */

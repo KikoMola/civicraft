@@ -11,9 +11,7 @@ Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones,
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
 producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra,
 tecnologías, barcos, religión, victorias militar, científica y religiosa, [multijugador](#multijugador) y
-[rivales que lleva la máquina](#rivales): exploran, fundan, producen, investigan y se defienden.
-
-Pendiente: que los rivales vayan a la guerra y busquen la victoria.
+[rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la victoria.
 
 ## Turnos
 
@@ -40,6 +38,13 @@ jugador, así que lo que tapa la niebla también se lo tapa a ellos, y no recibe
 - **Investigan** antes lo que más aporta a sus tierras para lo que cuesta.
 - **Se defienden**: dejan una tropa en cada ciudad, retiran a los civiles del peligro y atacan a quien entre en sus
   tierras si les compensa.
+- **Hacen la guerra**: eligen la ciudad ajena que más vale para lo que cuesta llegar a ella y tomarla (antes una capital
+  o una con un portal del End), se reúnen en su ciudad más próxima, salen cuando son bastantes y no la asaltan hasta que
+  están delante las que hacen falta. Primero atacan las que disparan y después las que se pegan a la ciudad. Saquean lo
+  que pisan, y las heridas vuelven a casa. Si no hay ningún objetivo al que ir a pie, cruzan el mar en barca.
+- **Buscan la victoria** cada uno a su manera, que depende de la semilla y se reparte entre los jugadores: el
+  conquistador forma el doble de tropas, el sabio va directo a El End y el predicador llena de clérigos las ciudades de
+  los demás. Desde el turno 120, quien no haya ganado así prueba también con la ciencia.
 
 Los ataques de los rivales se ven uno detrás de otro. Mientras tanto, el botón de pasar turno dice **Juegan los
 rivales…**: con él, o con Intro, te saltas los que falten. Los que hagan entre ellos solo se representan si los tienes en
@@ -60,7 +65,7 @@ entra después se queda con su imperio como esté.
   más descubran por punto de movimiento, guiándose solo por lo que su jugador conoce. Lo dejan al recibir un golpe, al
   moverlos a mano o cuando no les queda nada a su alcance.
 - Solo se puede ordenar ir a casillas exploradas y atacar lo que se ve. Si una unidad topa con alguien oculto, se
-  detiene delante. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
+  detiene en la última casilla libre. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
 
 El servidor solo envía a cada jugador lo que sabe. En el mundo solo está el terreno: las ciudades las construye cada
 cliente, como las recuerda su jugador.
@@ -94,7 +99,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Doma de ghasts | 90 | Regadío y fundición | Ghasts |
 | Redstone | 80 | Cantería | Taller, y las minas dan +1 de producción |
 | Resonancia | 90 | Cantería y fundición | Wardens |
-| El End | 160 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
+| El End | 1000 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
 
 - Al elegir una lejana se planean también las que hacen falta. Con Mayús + clic se añade al final del plan.
 - Lo dedicado a una tecnología se guarda al cambiar de plan, y lo que sobra al terminarla pasa a la siguiente. Sin plan,
@@ -168,9 +173,9 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 | Taller | 24 | 8 | | +2 de producción |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
-| Portal del End | 60 | 20 | Una casilla propia | Segundo paso de la victoria científica |
-| Ojos de ender | 60 | 20 | Portal del End | Abren el portal |
-| Expedición al End | 100 | 34 | Ojos de ender | Gana la partida |
+| Portal del End | 150 | 50 | Una casilla propia | Segundo paso de la victoria científica |
+| Ojos de ender | 250 | 84 | Portal del End | Abren el portal |
+| Expedición al End | 400 | 134 | Ojos de ender | Gana la partida |
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
@@ -195,9 +200,11 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 - Quien ataca cuerpo a cuerpo recibe la respuesta; a distancia, no.
 - Los civiles y las barcas no luchan: se los queda quien pueda entrar en su casilla. Desde el mar a tierra, desde tierra
   al mar o desde el aire solo se les puede disparar.
+- Se pasa entre las unidades propias, pero no se puede acabar el movimiento en la casilla de otra.
 - Una unidad que no se mueve ni ataca recupera 10 de vida por turno, 15 en territorio propio y 20 en una ciudad propia.
-- Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden mejor con habitantes y guarnición. Solo una tropa
-  cuerpo a cuerpo puede tomarlas: cambian de dueño, pierden un habitante y la cola, y conservan edificios y casas.
+- Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden con 10 de fuerza, más la mitad de sus habitantes
+  y la mitad de la fuerza de su guarnición. Solo una tropa cuerpo a cuerpo puede tomarlas: cambian de dueño, pierden un
+  habitante y la cola, y conservan edificios y casas.
 
 ### Asedio
 

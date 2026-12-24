@@ -175,7 +175,7 @@ class BoardTest {
         assertEquals(java.util.Set.of(grid.index(7, 2), grid.index(1, 2), grid.index(2, 2)), sirocco.keySet());
         assertEquals(1, sirocco.get(grid.index(1, 2)).movesLeft());
         assertEquals(List.of(grid.index(0, 2), grid.index(1, 2), grid.index(2, 2)),
-                GameState.path(sirocco, unit.tile(), grid.index(2, 2)));
+                GameState.path(sirocco, grid.index(2, 2)));
         var blizzard = state.reachable(unit, map, Faction.BLIZZARD);
         assertEquals(java.util.Set.of(grid.index(7, 2), grid.index(1, 2)), blizzard.keySet());
         assertEquals(0, blizzard.get(grid.index(1, 2)).movesLeft());

@@ -15,6 +15,11 @@ final class Steward {
     private static final int SCOUTS = 2;
     /** Barcas para explorar los mares y llevar colonos a otras costas. */
     private static final int BOATS = 2;
+    /** Por muchas ciudades que tenga, mas tropas solo se estorban. */
+    private static final int MOST_TROOPS = 40;
+    /** Turno a partir del cual quien no ha ganado a su manera prueba con la ciencia, para que la partida no se eternice. */
+    private static final int LAST_RESORT = 120;
+    private static final List<Project> RACE = List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION);
     /** A que distancia de otro pueblo conviene amurallarse. */
     private static final int BORDER = 9;
 
@@ -22,10 +27,14 @@ final class Steward {
     private final int player;
     private final Faction faction;
     private final BoardMap map;
+    private final Ambition ambition;
+    private final int boats;
     private final List<City> cities;
 
     /** @param view el estado tal y como lo conoce el jugador */
-    Steward(GameState view, int player, Faction faction, BoardMap map) {
+    Steward(GameState view, int player, Faction faction, BoardMap map, Ambition ambition, boolean overseas) {
+        boats = overseas ? 2 * BOATS : BOATS;
+        this.ambition = ambition;
         this.view = view;
         this.player = player;
         this.faction = faction;
@@ -60,17 +69,17 @@ final class Steward {
             case MINING -> 2 + 1.5 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.MINE);
             case DRILL -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 20 : 5;
             case CARTOGRAPHY -> 9;
-            case WRITING -> 14;
+            case WRITING -> ambition == Ambition.FAITH ? 24 : 14;
             case IRRIGATION -> 4 + 2 * view.cities().stream().filter(city -> city.owner() == player).flatMap(c -> c.improvements().stream())
                     .filter(improvement -> improvement.kind() == Improvement.Kind.FARM).count();
             case MASONRY -> cities.stream().anyMatch(this::isBorder) ? 16 : 7;
-            case SMELTING -> 12;
-            case MONUMENTS -> 12;
+            case SMELTING -> ambition == Ambition.CONQUEST ? 30 : 12;
+            case MONUMENTS -> view.sources(player, Resource.PRISMARINE, map) > 0 ? 20 : 12;
             case BREWING -> 12;
             case TAMING -> view.sources(player, Resource.GHAST_TEARS, map) > 0 ? 24 : 12;
             case REDSTONE -> 28;
             case RESONANCE -> view.sources(player, Resource.SCULK, map) > 0 ? 24 : 12;
-            case THE_END -> 0;
+            case THE_END -> ambition == Ambition.SCIENCE ? 60 : view.turn() >= LAST_RESORT ? 1 : 0;
         };
     }
 
@@ -122,28 +131,64 @@ final class Steward {
         if (view.turn() < AGE_OF_DISCOVERY && count(faction.uniqueUnit) < SCOUTS) {
             wishes.add(Project.SCOUT);
         }
-        if (view.turn() > AGE_OF_DISCOVERY / 4 && count(UnitType.BOAT) < BOATS) {
+        if (view.turn() > AGE_OF_DISCOVERY / 4 && count(UnitType.BOAT) < boats) {
             wishes.add(Project.BOAT);
         }
         wishes.add(Project.GRANARY);
         if (campsWanted() > camps() && isBusiest(city)) {
             wishes.add(Project.CAMP);
         }
+        if (ambition == Ambition.FAITH || isLost(city)) {
+            wishes.add(Project.TEMPLE);
+        }
         wishes.add(Project.LIBRARY);
         if (troops() < cities.size() + 1) {
             addTroops(wishes);
         }
         wishes.addAll(List.of(Project.WORKSHOP, Project.BARRACKS, Project.TEMPLE));
+        if (count(UnitType.CLERIC) < clericsWanted()) {
+            wishes.add(Project.CLERIC);
+        }
         if (isBorder(city)) {
             wishes.add(Project.WALLS);
         }
-        if (troops() < 2 * cities.size()) {
+        // El portal, en la ciudad que antes lo termine; las demas, a protegerla.
+        boolean chosen = city == spaceport();
+        if (ambition == Ambition.SCIENCE && chosen) {
+            wishes.addAll(RACE);
+        }
+        if (troops() < Math.min(MOST_TROOPS, ambition.troopsPerCity * cities.size())) {
             addTroops(wishes);
+        }
+        if (chosen) {
+            wishes.addAll(RACE);
         }
         return wishes;
     }
 
-    private static void addTroops(List<Project> wishes) {
+    /** La ciudad en la que construir el camino al End: la que ya lo haya empezado o la que mas produzca. */
+    private City spaceport() {
+        return cities.stream().max(Comparator.<City>comparingInt(city -> city.industry().siteOf(Project.END_PORTAL) >= 0 ? 1 : 0)
+                .thenComparingInt(city -> city.production(map, faction, view.research(player)))
+                .thenComparingInt(city -> -city.tile())).orElse(null);
+    }
+
+    /** Si sigue la fe de otro. */
+    private boolean isLost(City city) {
+        return city.religion() >= 0 && city.religion() != player;
+    }
+
+    private long clericsWanted() {
+        long lost = cities.stream().filter(this::isLost).count();
+        return ambition == Ambition.FAITH ? 2 + cities.size() / 2 : Math.min(2, lost);
+    }
+
+    /** Las que rompen murallas, si las sabe formar y no tiene ya de sobra; si no, las de siempre. */
+    private void addTroops(List<Project> wishes) {
+        long siege = count(UnitType.WARDEN) + count(UnitType.GHAST) + count(UnitType.ELDER_GUARDIAN);
+        if (2 * siege < troops()) {
+            wishes.addAll(List.of(Project.GHAST, Project.WARDEN, Project.ELDER_GUARDIAN));
+        }
         wishes.add(Project.IRON_GOLEM);
         wishes.add(Project.MILITIA);
     }
@@ -165,7 +210,8 @@ final class Steward {
 
     /** Tropas de verdad: los exploradores no cuentan. */
     private long troops() {
-        return count(UnitType.MILITIA) + count(UnitType.IRON_GOLEM) + count(UnitType.WARDEN) + count(UnitType.GHAST);
+        return count(UnitType.MILITIA) + count(UnitType.IRON_GOLEM) + count(UnitType.WARDEN) + count(UnitType.GHAST)
+                + count(UnitType.GUARDIAN) + count(UnitType.ELDER_GUARDIAN);
     }
 
     private long camps() {
@@ -209,7 +255,7 @@ final class Steward {
     }
 
     /** Si hay cerca una ciudad de otro pueblo. */
-    private boolean isBorder(City city) {
+    boolean isBorder(City city) {
         return view.cities().stream().anyMatch(other -> other.owner() != player
                 && map.grid().distance(other.tile(), city.tile()) <= BORDER);
     }
