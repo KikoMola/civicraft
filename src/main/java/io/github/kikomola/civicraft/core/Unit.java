@@ -3,7 +3,7 @@ package io.github.kikomola.civicraft.core;
 /**
  * Unidad sobre el tablero. {@code movesLeft} se rellena al empezar cada turno.
  *
- * @param charges obras que le quedan a un constructor
+ * @param charges obras o sermones que le quedan a un constructor o a un clerigo
  * @param cargo   unidad que lleva a bordo, o {@code null}. Mientras navega no esta en el tablero
  */
 public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health, int charges, Unit cargo) {
@@ -36,7 +36,7 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
         return new Unit(id, type, player, tile, 0, Order.NONE, health, charges, cargo == null ? null : cargo.capturedBy(player));
     }
 
-    /** Ha dedicado el turno a una obra. */
+    /** Ha dedicado el turno a una obra o a predicar. */
     Unit worked(int newCharges) {
         return new Unit(id, type, owner, tile, 0, Order.NONE, health, newCharges, cargo);
     }

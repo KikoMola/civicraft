@@ -10,9 +10,9 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
 producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra,
-tecnologías, barcos y victorias militar y científica.
+tecnologías, barcos, religión y victorias militar, científica y religiosa.
 
-Pendiente: religión y su victoria, multijugador e IA (los rivales aparecen en el mapa, pero no juegan; ver [Probar
+Pendiente: multijugador e IA (los rivales aparecen en el mapa, pero no juegan; ver [Probar
 contra alguien](#probar-contra-alguien)).
 
 ## Turnos
@@ -58,7 +58,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Minería | 10 | | Minas |
 | Adiestramiento | 12 | | Campamento y milicianos |
 | Cartografía | 36 | Pesca | Guardianes, cruzar el océano y ver una casilla más lejos |
-| Escritura | 24 | Alfarería | Biblioteca |
+| Escritura | 24 | Alfarería | Biblioteca, templo y clérigos |
 | Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
 | Cantería | 30 | Minería | Murallas |
 | Fundición | 36 | Minería y adiestramiento | Cuartel y gólems de hierro |
@@ -139,6 +139,8 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 | Granero | 18 | 6 | | +2 de comida |
 | Biblioteca | 20 | 7 | | +3 de ciencia |
 | Taller | 24 | 8 | | +2 de producción |
+| Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
+| Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
 | Portal del End | 60 | 20 | Una casilla propia | Segundo paso de la victoria científica |
 | Ojos de ender | 60 | 20 | Portal del End | Abren el portal |
 | Expedición al End | 100 | 34 | Ojos de ender | Gana la partida |
@@ -197,6 +199,20 @@ jugador y un aldeano encima.
 - Los guardianes disparan un rayo que tarda en cargarse. No toman ciudades.
 - El del anciano deja a la ciudad con **fatiga minera**: produce la mitad durante 3 turnos.
 
+## Religión
+
+Cada jugador tiene su fe, con su nombre y su símbolo. Los habitantes de una ciudad pueden seguir una o ninguna, y la
+ciudad sigue la de más de la mitad: su símbolo sale junto al nombre. Quien nace sigue la fe de su ciudad.
+
+- **Templo:** al terminarlo, toda la ciudad pasa a seguir la fe de su dueño.
+- **Clérigo:** tiene tres sermones, uno por turno. Desde una ciudad o la casilla de al lado convierte a 2 habitantes,
+  antes a los que no creen en nada; en una ciudad con templo que sigue otra fe, a 1. Es un civil: lo captura cualquier
+  tropa, y desde entonces predica la fe de su nuevo dueño.
+- **Contagio:** cada 5 turnos, un habitante de cada ciudad se pasa a la fe que más influye en ella. Influyen las
+  ciudades a 8 casillas o menos, ella incluida: 1 cada una, o 3 si tiene templo. Con un empate no cambia nadie.
+
+Conquistar una ciudad no cambia la fe de nadie. Las reglas están en `core/Faith.java`.
+
 ## Victoria
 
 Gana quien antes cumpla una de estas condiciones. La corona junto a las tecnologías (V) abre cómo va cada jugador.
@@ -206,9 +222,12 @@ Gana quien antes cumpla una de estas condiciones. La corona junto a las tecnolog
   vencido cuando no le queda nada.
 - **Científica:** descubrir El End, levantar un portal, llenarlo de ojos de ender y enviar la expedición. Los tres
   proyectos van en la misma ciudad y el portal ocupa una casilla de su territorio.
+- **Religiosa:** que más de la mitad de las ciudades de cada pueblo, el propio incluido, siga tu fe. Los pueblos
+  eliminados no cuentan, pero a uno que aún no tiene ciudades no se le puede convertir.
 
 De la carrera al End se entera todo el mundo: hay un aviso cada vez que un rival da un paso. Quien toma la ciudad se
-queda con el portal, pero no puede seguir hasta descubrir El End. Las capitales rivales no aparecen hasta que se exploran.
+queda con el portal, pero no puede seguir hasta descubrir El End. También se avisa cuando a la fe de un rival le falta
+un solo pueblo. Las capitales rivales no aparecen hasta que se exploran.
 
 Al acabar se puede seguir jugando, pero el resultado ya no cambia. Quien se queda sin ciudades ni unidades ha perdido y
 puede seguir mirando. Las reglas están en `core/Victory.java`.
@@ -227,7 +246,7 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Seleccionar / mover unidad | Clic izquierdo / clic derecho |
 | Atacar | Clic derecho en una casilla marcada en rojo |
 | Embarcar / desembarcar | Clic derecho en una barca propia vacía / en una casilla verde |
-| Fundar, construir, reparar o saquear | B, o el botón de la unidad |
+| Fundar, construir, reparar, saquear o predicar | B, o el botón de la unidad |
 | Siguiente pendiente / centrar en la selección | Tab / C |
 | Esperar / dormir o despertar | Espacio / F |
 | Explorar en automático, o dejar de hacerlo | E |

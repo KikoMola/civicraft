@@ -25,6 +25,10 @@ public enum Project {
     GRANARY(Kind.BUILDING, 18, null),
     LIBRARY(Kind.BUILDING, 20, null),
     WORKSHOP(Kind.BUILDING, 24, null),
+    /** Convierte a su ciudad a la fe de quien lo levanta y extiende mas lejos la que siga. */
+    TEMPLE(Kind.BUILDING, 22, null),
+    /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
+    CLERIC(Kind.UNIT, 16, TEMPLE),
     /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
     END_PORTAL(Kind.ZONE, 60, null),
     ENDER_EYES(Kind.BUILDING, 60, END_PORTAL),
@@ -63,6 +67,7 @@ public enum Project {
         return switch (this) {
             case SETTLER -> UnitType.SETTLER;
             case BUILDER -> UnitType.BUILDER;
+            case CLERIC -> UnitType.CLERIC;
             case SCOUT -> faction.uniqueUnit;
             case MILITIA -> UnitType.MILITIA;
             case IRON_GOLEM -> UnitType.IRON_GOLEM;

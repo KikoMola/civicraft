@@ -7,7 +7,9 @@ public enum Victory {
     /** Dominar las capitales de todos, la propia incluida. */
     MILITARY,
     /** Que la expedicion llegue al End. */
-    SCIENTIFIC;
+    SCIENTIFIC,
+    /** Que todos los pueblos sigan la misma fe. */
+    RELIGIOUS;
 
     /** Lo que hay que construir para la victoria cientifica, por orden. */
     private static final Project[] RACE = {Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
@@ -30,6 +32,11 @@ public enum Victory {
                 return new Outcome(player, MILITARY, state.turn());
             }
         }
+        for (int player = 0; player < players; player++) {
+            if (unites(player, state, players)) {
+                return new Outcome(player, RELIGIOUS, state.turn());
+            }
+        }
         return null;
     }
 
@@ -41,6 +48,19 @@ public enum Victory {
         for (int other = 0; other < players; other++) {
             City capital = state.capital(other);
             if (capital == null ? other != player && state.isAlive(other) : capital.owner() != player) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Si la fe de un jugador es la de todos los pueblos que quedan. Quien no tiene ciudades no sigue ninguna. */
+    private static boolean unites(int player, GameState state, int players) {
+        if (players < 2 || !state.isAlive(player)) {
+            return false;
+        }
+        for (int other = 0; other < players; other++) {
+            if (state.isAlive(other) && state.religionOf(other) != player) {
                 return false;
             }
         }

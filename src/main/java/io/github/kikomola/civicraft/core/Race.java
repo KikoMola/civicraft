@@ -18,13 +18,19 @@ public record Race(List<Standing> standings, Victory.Outcome outcome) {
      *
      * @param alive   si le queda alguna unidad o ciudad
      * @param capital casilla de su capital, o -1 si quien mira no sabe donde esta
+     * @param religion fe de mas de la mitad de sus ciudades, o -1 si no hay ninguna. Tambien es publica
      * @param steps   pasos dados hacia la victoria cientifica, de los {@link Victory#STEPS} que tiene. Son publicos
      */
-    public record Standing(boolean alive, int capital, int steps) {
+    public record Standing(boolean alive, int capital, int steps, int religion) {
     }
 
     public boolean isAlive(int player) {
         return player >= 0 && player < standings.size() && standings.get(player).alive();
+    }
+
+    /** Cuantos de los pueblos que quedan siguen la fe de un jugador. */
+    public long peoplesOf(int religion) {
+        return standings.stream().filter(standing -> standing.alive() && standing.religion() == religion).count();
     }
 
     /** Si en esa casilla esta la capital de alguien. */

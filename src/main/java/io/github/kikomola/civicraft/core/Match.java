@@ -42,7 +42,8 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         for (int other = 0; other < knowledge.size(); other++) {
             City capital = state.capital(other);
             boolean known = capital != null && knowledge.get(player).memoryOf(capital.tile()) != null;
-            standings.add(new Race.Standing(state.isAlive(other), known ? capital.tile() : -1, Victory.steps(other, state)));
+            standings.add(new Race.Standing(state.isAlive(other), known ? capital.tile() : -1, Victory.steps(other, state),
+                    state.religionOf(other)));
         }
         return new Race(standings, outcome);
     }

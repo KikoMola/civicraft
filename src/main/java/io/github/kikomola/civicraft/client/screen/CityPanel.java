@@ -31,7 +31,7 @@ import net.minecraft.world.item.Items;
 final class CityPanel {
     static final int WIDTH = 150;
     private static final int HEIGHT = 178;
-    private static final int RIVAL_HEIGHT = 41;
+    private static final int RIVAL_HEIGHT = 55;
     private static final int LIST_Y = 30;
     private static final int LIST_HEADER = 20;
     private static final int LIST_ROW = 20;
@@ -103,10 +103,51 @@ final class CityPanel {
         g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
                 : Component.translatable("civicraft.board.rival", city.owner() + 1), right + 8, y + 21, Ui.PARCHMENT, true);
         g.drawString(font, land, right + WIDTH - 8 - font.width(land), y + 21, Ui.PARCHMENT, true);
+        renderFaith(g, font, city, own ? y + 74 : y + 35, own, mouseX, mouseY);
         if (own) {
             renderStats(g, font, game, city, y);
             renderQueue(g, font, game, city, y + QUEUE_Y, mouseX, mouseY);
             renderProjects(g, font, game, city, mouseX, mouseY);
+        }
+    }
+
+    /** La fe mas extendida y cuantos la siguen. En una ciudad propia va a la derecha de la ciencia; en las demas, en su linea. */
+    private void renderFaith(GuiGraphics g, Font font, City city, int y, boolean own, int mouseX, int mouseY) {
+        List<Integer> followers = city.faith().followers();
+        int first = -1;
+        for (int player = 0; player < followers.size(); player++) {
+            if (followers.get(player) > 0 && (first < 0 || followers.get(player) > followers.get(first))) {
+                first = player;
+            }
+        }
+        if (first < 0) {
+            if (!own) {
+                g.drawString(font, Component.translatable("civicraft.city.faithless"), right + 8, y, Ui.MUTED, true);
+            }
+            return;
+        }
+        String share = followers.get(first) + "/" + city.population();
+        int color = city.religion() == first ? Ui.GOLD : Ui.MUTED;
+        int end = right + WIDTH - 8;
+        g.drawString(font, share, end - font.width(share), y, color, true);
+        if (own) {
+            FaithIcons.small(g, first, end - font.width(share) - FaithIcons.SMALL - 3, y - 1);
+        } else {
+            FaithIcons.small(g, first, right + 8, y - 1);
+            g.drawString(font, ClientGame.religionName(first), right + 22, y, color, true);
+        }
+        if (mouseX >= (own ? end - 44 : right + 6) && mouseX < end + 4 && mouseY >= y - 3 && mouseY < y + 11) {
+            List<Component> lines = new ArrayList<>();
+            for (int player = 0; player < followers.size(); player++) {
+                if (followers.get(player) > 0) {
+                    lines.add(Component.translatable("civicraft.city.faith", ClientGame.religionName(player), followers.get(player)));
+                }
+            }
+            int rest = city.population() - followers.stream().mapToInt(Integer::intValue).sum();
+            if (rest > 0) {
+                lines.add(Component.translatable("civicraft.city.faith", Component.translatable("civicraft.city.faithless"), rest));
+            }
+            g.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
     }
 
@@ -260,6 +301,8 @@ final class CityPanel {
             case GRANARY -> Items.HAY_BLOCK;
             case LIBRARY -> Items.BOOKSHELF;
             case WORKSHOP -> Items.SMITHING_TABLE;
+            case TEMPLE -> Items.CANDLE;
+            case CLERIC -> Items.ENCHANTED_BOOK;
             case END_PORTAL -> Items.END_PORTAL_FRAME;
             case ENDER_EYES -> Items.ENDER_EYE;
             case EXPEDITION -> Items.DRAGON_HEAD;

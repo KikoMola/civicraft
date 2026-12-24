@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -362,6 +363,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             next = next.produce(next.cityAt(city.tile()), setup.players().get(city.owner()), map);
             next = next.withCity(next.cityAt(city.tile()).recovering());
         }
+        if (next.turn % Faith.SPREAD_TURNS == 0) {
+            next = next.spreadingFaith(map);
+        }
         // Al final: lo que se aprende este turno se nota a partir del siguiente.
         List<Research> learned = new ArrayList<>();
         for (int player = 0; player < setup.players().size(); player++) {
@@ -549,10 +553,16 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /**
      * Lo que puede hacer una unidad con la casilla que pisa: los constructores, mejorarla o repararla; las tropas de
-     * tierra y los barcos de guerra, saquear la mejora de un rival. En el mar los constructores trabajan desde su
+     * tierra y los barcos de guerra, saquear la mejora de un rival; los clerigos, predicar. En el mar los constructores trabajan desde su
      * barca, y la orden se le da a ella. {@code null} si no hay nada que plantearse.
      */
     public Task task(Unit unit, BoardMap map, Faction faction) {
+        if (unit.type() == UnitType.CLERIC) {
+            City audience = audience(unit, map);
+            return new Task(Task.Action.PREACH, null, audience == null ? Task.Problem.NO_CITY
+                    : audience.faith().of(unit.owner()) == audience.population() ? Task.Problem.CONVERTED
+                    : unit.movesLeft() <= 0 ? Task.Problem.NO_MOVES : null);
+        }
         City land = territoryOf(unit.tile());
         Improvement there = land == null ? null : land.improvementAt(unit.tile());
         Unit builder = unit.type().isTransport() ? unit.cargo() : unit;
@@ -575,6 +585,44 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         return new Task(Task.Action.BUILD, kind, !isImprovable(unit.tile(), land, map, faction) ? Task.Problem.UNSUITABLE
                 : !research(unit.owner()).allows(kind) ? Task.Problem.MISSING_TECHNOLOGY : tired);
+    }
+
+    /** La ciudad en la que predicaria un clerigo: de la suya y las que tiene pegadas, la que mas le queda por convertir. */
+    public City audience(Unit cleric, BoardMap map) {
+        return cities.stream().filter(city -> map.grid().distance(city.tile(), cleric.tile()) <= 1)
+                .max(Comparator.comparingInt(city -> city.population() - city.faith().of(cleric.owner()))).orElse(null);
+    }
+
+    /** El turno de un clerigo que predica. Con el ultimo sermon se retira. */
+    private GameState preaching(Unit cleric, BoardMap map) {
+        List<Unit> next = new ArrayList<>(units);
+        next.remove(cleric);
+        if (cleric.charges() > 1) {
+            next.add(cleric.worked(cleric.charges() - 1));
+        }
+        return withCity(audience(cleric, map).preached(cleric.owner())).withUnits(next);
+    }
+
+    /** La fe de mas de la mitad de las ciudades de un jugador, o -1 si no hay ninguna. */
+    int religionOf(int player) {
+        List<City> own = cities.stream().filter(city -> city.owner() == player).toList();
+        for (City city : own) {
+            int religion = city.religion();
+            if (religion >= 0 && 2 * own.stream().filter(c -> c.religion() == religion).count() > own.size()) {
+                return religion;
+            }
+        }
+        return -1;
+    }
+
+    /** Un habitante de cada ciudad se pasa a la fe que mas influye en ella. */
+    private GameState spreadingFaith(BoardMap map) {
+        List<City> after = new ArrayList<>();
+        for (City city : cities) {
+            int strongest = Faith.strongestAround(city, cities, map.grid());
+            after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
+        }
+        return new GameState(turn, units, after, nextUnit, research);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -605,6 +653,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         Task task = task(unit, map, setup.players().get(player));
         if (task == null || task.problem() != null) {
             return this;
+        }
+        if (task.action() == Task.Action.PREACH) {
+            return preaching(unit, map);
         }
         List<Unit> next = new ArrayList<>(units);
         next.remove(unit);
@@ -731,7 +782,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int place = project.kind == Project.Kind.ZONE ? job.tile()
                     : project.zone() == null ? city.tile() : city.industry().built().get(project.zone());
             City built = city.with(rest.build(project, place));
-            return withCity(project == Project.WALLS ? built.walled() : built);
+            return withCity(project == Project.WALLS ? built.walled()
+                    : project == Project.TEMPLE ? built.with(Faith.united(city.owner(), city.population())) : built);
         }
         UnitType type = project.unit(faction);
         Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), type.movement);
