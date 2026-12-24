@@ -103,5 +103,15 @@
   "civicraft.city.blizzard.8": "Broken Sled",
   "civicraft.city.blizzard.9": "Furriers Hold",
   "civicraft.city.blizzard.10": "Icehouse",
-  "civicraft.city.blizzard.11": "Silent Peak"
+  "civicraft.city.blizzard.11": "Silent Peak",
+  "civicraft.board.auto": "Auto",
+  "civicraft.board.auto.hint": "End the turn by itself once nothing is left to do",
+  "civicraft.board.ending": "Ending turn…",
+  "civicraft.order.skip": "Wait",
+  "civicraft.order.skip.hint": "Does nothing else this turn (Space)",
+  "civicraft.order.sleep": "Sleep",
+  "civicraft.order.sleep.hint": "Asks for no orders until you wake or move it (F)",
+  "civicraft.order.wake": "Wake",
+  "civicraft.order.asleep": "Asleep",
+  "civicraft.pending.unit": "%s: no orders"
 }

@@ -103,5 +103,15 @@
   "civicraft.city.blizzard.8": "Trineo Roto",
   "civicraft.city.blizzard.9": "Peletera",
   "civicraft.city.blizzard.10": "Nevera",
-  "civicraft.city.blizzard.11": "Cumbre Muda"
+  "civicraft.city.blizzard.11": "Cumbre Muda",
+  "civicraft.board.auto": "Auto",
+  "civicraft.board.auto.hint": "Pasar turno solo cuando no quede nada por hacer",
+  "civicraft.board.ending": "Pasando turno…",
+  "civicraft.order.skip": "Esperar",
+  "civicraft.order.skip.hint": "No hace nada más este turno (Espacio)",
+  "civicraft.order.sleep": "Dormir",
+  "civicraft.order.sleep.hint": "No pide órdenes hasta que la despiertes o la muevas (F)",
+  "civicraft.order.wake": "Despertar",
+  "civicraft.order.asleep": "Dormida",
+  "civicraft.pending.unit": "%s: sin órdenes"
 }

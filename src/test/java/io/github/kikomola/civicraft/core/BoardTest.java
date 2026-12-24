@@ -192,4 +192,24 @@ class BoardTest {
         assertNotNull(next.unitAt(grid.index(7, 2)));
         assertFalse(map.tile(3, 2).isPassable());
     }
+
+    @Test
+    void onlyUnitsWaitingForOrdersArePending() {
+        HexGrid grid = new HexGrid(8, 5);
+        Tile flat = new Tile(Terrain.PLAINS, Relief.FLAT, Feature.NONE);
+        BoardMap map = strip(grid, flat, flat, flat, flat);
+        GameSetup setup = new GameSetup(MapSize.TINY, MapShape.PANGAEA, 0, List.of(Faction.SIROCCO, Faction.BLIZZARD));
+        GameState state = new GameState(1, List.of(new Unit(0, UnitType.SETTLER, 0, grid.index(0, 2), 2),
+                new Unit(1, UnitType.SETTLER, 1, grid.index(2, 2), 2)), List.of());
+        assertEquals(List.of(state.unit(0)), state.idleUnits(0));
+        assertSame(state, state.order(0, Order.SLEEP, 1), "no se dan ordenes a unidades ajenas");
+
+        GameState skipped = state.order(0, Order.SKIP, 0);
+        assertTrue(skipped.idleUnits(0).isEmpty());
+        assertEquals(1, skipped.endTurn(setup, map).idleUnits(0).size(), "esperar dura un turno");
+        GameState asleep = state.order(0, Order.SLEEP, 0).endTurn(setup, map);
+        assertTrue(asleep.idleUnits(0).isEmpty(), "dormir dura hasta despertar");
+        assertEquals(1, asleep.move(0, grid.index(7, 2), 0, setup, map).idleUnits(0).size(), "moverla la despierta");
+        assertEquals(1, asleep.order(0, Order.NONE, 0).idleUnits(0).size());
+    }
 }

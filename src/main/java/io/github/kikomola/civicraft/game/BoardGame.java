@@ -6,6 +6,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -90,8 +91,13 @@ public final class BoardGame extends SavedData {
         return replace(state.foundCity(unitId, player, board.setup(), board.map()));
     }
 
-    public boolean endTurn(int player) {
-        return player == HUMAN && replace(state.endTurn(board.setup(), board.map()));
+    public boolean order(int player, int unitId, Order order) {
+        return replace(state.order(unitId, order, player));
+    }
+
+    /** @param turn turno que el jugador da por terminado: si ya ha pasado, el mensaje llega tarde y se ignora */
+    public boolean endTurn(int player, int turn) {
+        return player == HUMAN && turn == state.turn() && replace(state.endTurn(board.setup(), board.map()));
     }
 
     private boolean replace(GameState next) {

@@ -13,6 +13,7 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
+import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 
@@ -21,7 +22,7 @@ public final class GameCodecs {
     private GameCodecs() {
     }
 
-    private static <E extends Enum<E>> Codec<E> enumCodec(Class<E> type) {
+    public static <E extends Enum<E>> Codec<E> enumCodec(Class<E> type) {
         return Codec.STRING.comapFlatMap(name -> {
             try {
                 return DataResult.success(Enum.valueOf(type, name.toUpperCase(Locale.ROOT)));
@@ -43,7 +44,8 @@ public final class GameCodecs {
             enumCodec(UnitType.class).fieldOf("type").forGetter(Unit::type),
             Codec.INT.fieldOf("owner").forGetter(Unit::owner),
             Codec.INT.fieldOf("tile").forGetter(Unit::tile),
-            Codec.INT.fieldOf("moves_left").forGetter(Unit::movesLeft)
+            Codec.INT.fieldOf("moves_left").forGetter(Unit::movesLeft),
+            enumCodec(Order.class).optionalFieldOf("order", Order.NONE).forGetter(Unit::order)
     ).apply(i, Unit::new));
 
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
