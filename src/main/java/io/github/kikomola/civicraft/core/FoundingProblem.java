@@ -9,7 +9,9 @@ public enum FoundingProblem {
     /** Hay otra ciudad a menos de {@link GameState#CITY_SPACING} casillas. */
     TOO_CLOSE,
     /** La casilla es de otro jugador. */
-    FOREIGN_LAND;
+    FOREIGN_LAND,
+    /** Hay un portal: tiene que quedar libre para que lo crucen todos. */
+    GATEWAY;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

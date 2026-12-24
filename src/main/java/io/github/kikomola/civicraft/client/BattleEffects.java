@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.client;
 
 import io.github.kikomola.civicraft.core.Barbarians;
+import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.world.Style;
 import net.minecraft.client.Minecraft;
@@ -26,13 +27,13 @@ final class BattleEffects {
     }
 
     /** El atacante empieza su gesto. */
-    static void aim(Battle battle) {
+    static void aim(ClientGame game, Battle battle) {
         if (battle.isPeaceful()) {
             return;
         }
         switch (battle.attacker.type()) {
             case WARDEN -> play(SoundEvents.WARDEN_SONIC_CHARGE, 1);
-            case GHAST -> play(SoundEvents.GHAST_WARN, 1);
+            case GHAST -> play(isDragon(game, battle) ? SoundEvents.ENDER_DRAGON_GROWL : SoundEvents.GHAST_WARN, isDragon(game, battle) ? 1.5F : 1);
             case GOAT -> play(SoundEvents.GOAT_PREPARE_RAM, 1);
             case COWS -> play(SoundEvents.COW_AMBIENT, 0.7F);
             case WOLVES, TRACKER -> play(SoundEvents.WOLF_GROWL, 1);
@@ -40,14 +41,18 @@ final class BattleEffects {
             case DUNE_LANCER -> play(SoundEvents.CAMEL_DASH, 1);
             case FALCONER -> play(SoundEvents.PARROT_AMBIENT, 1);
             case PATROL, SIEGE_BEAST -> play(SoundEvents.CROSSBOW_LOADING_END.value(), 1);
-            case CREEPER -> play(SoundEvents.CREEPER_PRIMED, 1);
-            case ZOMBIE -> play(Guise.isNether() ? SoundEvents.ZOMBIFIED_PIGLIN_ANGRY : SoundEvents.ZOMBIE_AMBIENT, 1);
+            case CREEPER -> play(Guise.isEnd() ? SoundEvents.RESPAWN_ANCHOR_CHARGE : SoundEvents.CREEPER_PRIMED, 1);
+            case ZOMBIE -> play(Guise.isNether() ? SoundEvents.ZOMBIFIED_PIGLIN_ANGRY : Guise.isEnd() ? SoundEvents.SILVERFISH_AMBIENT : SoundEvents.ZOMBIE_AMBIENT, 1);
             case DROWNED -> play(Guise.isNether() ? SoundEvents.MAGMA_CUBE_JUMP : SoundEvents.DROWNED_AMBIENT, 1);
-            case SKELETON -> play(Guise.isNether() ? SoundEvents.BLAZE_AMBIENT : SoundEvents.SKELETON_AMBIENT, 1);
+            case SKELETON -> play(Guise.isNether() ? SoundEvents.BLAZE_AMBIENT : Guise.isEnd() ? SoundEvents.BREEZE_INHALE : SoundEvents.SKELETON_AMBIENT, 1);
             case SPIDER_JOCKEY -> play(SoundEvents.SKELETON_AMBIENT, 1);
             case WITHER_SKELETON -> play(SoundEvents.WITHER_SKELETON_AMBIENT, 1);
             case HOGLIN, BRUTE_RIDER -> play(SoundEvents.HOGLIN_ANGRY, 1);
             case PIGLIN_BRUTE -> play(SoundEvents.PIGLIN_BRUTE_ANGRY, 1);
+            case PHANTOM -> play(SoundEvents.PHANTOM_SWOOP, 1);
+            case ENDERMAN -> play(SoundEvents.ENDERMAN_SCREAM, 1);
+            case ENDERMITES -> play(SoundEvents.ENDERMITE_AMBIENT, 1);
+            case SHULKER, PORTER -> play(SoundEvents.SHULKER_OPEN, 1);
             case STRIDER -> play(SoundEvents.STRIDER_AMBIENT, 1);
             case SPIDER -> play(SoundEvents.SPIDER_AMBIENT, 1);
             case VINDICATOR -> play(SoundEvents.VINDICATOR_AMBIENT, 1);
@@ -100,6 +105,23 @@ final class BattleEffects {
         burst(game, tile, ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0xFF87A363), 3, 1.2);
     }
 
+    /** Chispas de una tropa que levita. */
+    static void lift(ClientGame game, int tile) {
+        burst(game, tile, ParticleTypes.END_ROD, 2, 0.6);
+    }
+
+    /** Alguien desaparece de una casilla y aparece en otra. */
+    static void vanish(ClientGame game, int from, int to) {
+        play(SoundEvents.ENDERMAN_TELEPORT, 1);
+        burst(game, from, ParticleTypes.REVERSE_PORTAL, 40, 1.6);
+        burst(game, to, ParticleTypes.PORTAL, 60, 1.8);
+    }
+
+    /** Los endermen bombardean con un dragon. */
+    private static boolean isDragon(ClientGame game, Battle battle) {
+        return battle.attacker.type() == UnitType.GHAST && game.faction(battle.attacker.owner()) == Faction.ENDERMEN;
+    }
+
     static void impact(ClientGame game, Battle battle) {
         UnitType type = battle.attacker.type();
         if (battle.isPeaceful() && battle.attacker.owner() == Barbarians.OWNER) {
@@ -120,7 +142,10 @@ final class BattleEffects {
             case SNIFFER -> SoundEvents.SNIFFER_DROP_SEED;
             case POLAR_BEAR -> SoundEvents.POLAR_BEAR_WARNING;
             case BEES -> SoundEvents.BEE_STING;
-            case SKELETON -> Guise.isNether() ? SoundEvents.BLAZE_SHOOT : SoundEvents.ARROW_HIT;
+            case SKELETON -> Guise.isNether() ? SoundEvents.BLAZE_SHOOT : Guise.isEnd() ? SoundEvents.BREEZE_SHOOT : SoundEvents.ARROW_HIT;
+            case PHANTOM -> SoundEvents.PHANTOM_BITE;
+            case ENDERMITES -> SoundEvents.ENDERMITE_HURT;
+            case SHULKER, PORTER -> SoundEvents.SHULKER_BULLET_HIT;
             case PATROL, SIEGE_BEAST, SPIDER_JOCKEY -> SoundEvents.ARROW_HIT;
             case HOGLIN, BRUTE_RIDER -> SoundEvents.HOGLIN_ATTACK;
             case VINDICATOR, PIGLIN_BRUTE -> SoundEvents.PLAYER_ATTACK_CRIT;
@@ -147,14 +172,22 @@ final class BattleEffects {
             }
             case GHAST -> {
                 burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
-                burst(game, target, ParticleTypes.FLAME, 40, 2);
+                burst(game, target, isDragon(game, battle) ? ParticleTypes.DRAGON_BREATH : ParticleTypes.FLAME, 40, 2);
                 burst(game, target, ParticleTypes.LARGE_SMOKE, 30, 2.5);
             }
             case BEES -> {
                 burst(game, target, ParticleTypes.CRIT, 25, 2);
                 burst(game, target, ParticleTypes.ITEM_SLIME, 45, 2.5);
             }
-            case SKELETON -> burst(game, target, Guise.isNether() ? ParticleTypes.FLAME : ParticleTypes.CRIT, 40, 2);
+            case SKELETON -> burst(game, target, Guise.isNether() ? ParticleTypes.FLAME : Guise.isEnd() ? ParticleTypes.GUST : ParticleTypes.CRIT, Guise.isEnd() ? 6 : 40, 2);
+            case SHULKER, PORTER -> {
+                burst(game, target, ParticleTypes.CRIT, 20, 2);
+                burst(game, target, ParticleTypes.END_ROD, 40, 2);
+            }
+            case ENDERMITES -> {
+                burst(game, target, ParticleTypes.CRIT, 25, 2);
+                burst(game, target, ParticleTypes.PORTAL, 40, 2);
+            }
             case WITHER_SKELETON -> {
                 burst(game, target, ParticleTypes.CRIT, 25, 2);
                 burst(game, target, ParticleTypes.SMOKE, 50, 2);

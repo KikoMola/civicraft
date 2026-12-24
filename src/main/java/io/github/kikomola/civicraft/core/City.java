@@ -266,7 +266,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Casillas del territorio en las que cabe una zona: las que no tienen ni recursos ni obras. */
     public List<Integer> zoneSites(BoardMap map) {
         return territory.stream()
-                .filter(t -> t != tile && map.tile(t).isPassable() && !industry.isZone(t)
+                .filter(t -> t != tile && map.tile(t).isPassable() && !map.isGateway(t) && !industry.isZone(t)
                         && map.tile(t).resource() == Resource.NONE && improvementAt(t) == null)
                 .toList();
     }

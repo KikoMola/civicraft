@@ -97,6 +97,23 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
                     Map.entry(Blocks.LIME_GLAZED_TERRACOTTA, Blocks.RED_GLAZED_TERRACOTTA), Map.entry(Blocks.COBBLESTONE, Blocks.GILDED_BLACKSTONE),
                     Map.entry(Blocks.WALL_TORCH, Blocks.SOUL_WALL_TORCH), Map.entry(Blocks.TORCH, Blocks.SOUL_TORCH)));
 
+    /** Las mismas casas de adobe, de piedra del End y purpura. */
+    private static final Style ENDERMEN = new Style(houses("desert", "small_house_", 1, 3, 4, 5, 6, 8), houses("desert", "small_house_", 1, 2, 3, 4, 6, 8),
+            "village/desert/houses/desert_temple_1", "village/desert/houses/desert_armorer_1",
+            Blocks.MAGENTA_GLAZED_TERRACOTTA, Blocks.PURPUR_BLOCK, Blocks.END_STONE_BRICKS, Blocks.NETHER_BRICK_FENCE, Blocks.OBSIDIAN,
+            Blocks.PURPUR_PILLAR, Blocks.NETHER_BRICK_FENCE, Blocks.PURPUR_BLOCK,
+            Blocks.END_STONE_BRICKS, Blocks.END_STONE, Blocks.SANDSTONE, Map.ofEntries(
+                    Map.entry(Blocks.SMOOTH_SANDSTONE, Blocks.END_STONE_BRICKS), Map.entry(Blocks.CUT_SANDSTONE, Blocks.PURPUR_BLOCK),
+                    Map.entry(Blocks.SMOOTH_SANDSTONE_STAIRS, Blocks.PURPUR_STAIRS),
+                    Map.entry(Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.PURPUR_SLAB), Map.entry(Blocks.SANDSTONE_SLAB, Blocks.PURPUR_SLAB),
+                    Map.entry(Blocks.SANDSTONE_WALL, Blocks.END_STONE_BRICK_WALL), Map.entry(Blocks.SANDSTONE, Blocks.END_STONE_BRICKS),
+                    Map.entry(Blocks.SANDSTONE_STAIRS, Blocks.END_STONE_BRICK_STAIRS), Map.entry(Blocks.CHISELED_SANDSTONE, Blocks.PURPUR_PILLAR),
+                    Map.entry(Blocks.TERRACOTTA, Blocks.MAGENTA_STAINED_GLASS), Map.entry(Blocks.JUNGLE_DOOR, Blocks.WARPED_DOOR),
+                    Map.entry(Blocks.JUNGLE_BUTTON, Blocks.WARPED_BUTTON), Map.entry(Blocks.POTTED_CACTUS, Blocks.POTTED_ALLIUM),
+                    Map.entry(Blocks.POTTED_DEAD_BUSH, Blocks.POTTED_ALLIUM), Map.entry(Blocks.CACTUS, Blocks.PURPUR_PILLAR),
+                    Map.entry(Blocks.LIME_GLAZED_TERRACOTTA, Blocks.PURPLE_GLAZED_TERRACOTTA), Map.entry(Blocks.COBBLESTONE, Blocks.OBSIDIAN),
+                    Map.entry(Blocks.WALL_TORCH, Blocks.SOUL_WALL_TORCH), Map.entry(Blocks.TORCH, Blocks.END_ROD)));
+
     public static Style of(Faction faction) {
         return switch (faction) {
             case SIROCCO -> SIROCCO;
@@ -105,6 +122,7 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
             case PIGLINS -> PIGLINS;
+            case ENDERMEN -> ENDERMEN;
             case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }

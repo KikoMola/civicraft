@@ -37,6 +37,8 @@ final class BoardRenderer {
     static final double UNDERGROUND_Y = 43;
     /** Trozos en que se parte cada lado para que las lineas se adapten al relieve. */
     private static final int EDGE_PARTS = 4;
+    /** Medio lado del estanque de un portal. */
+    private static final double POOL = 3.1;
 
     private BoardRenderer() {
     }
@@ -71,6 +73,38 @@ final class BoardRenderer {
         RenderSystem.setShaderFogStart(fogStart);
     }
 
+    // --- El End ---
+
+    /** Las estrellas que hay debajo de las islas del End y en los portales. */
+    static void stars(ClientGame game, Vec3 eye) {
+        if (game.board().map().world().hasSeas()) {
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.endPortal());
+        double reach = game.camera().distance() * 3;
+        square(out, 0, UNDERGROUND_Y - 0.5 - eye.y, 0, reach);
+        Board board = game.board();
+        for (int tile = 0; tile < board.grid().tileCount(); tile++) {
+            if (board.map().isGateway(tile) && game.fog().isUncovered(tile)) {
+                Vec3 at = tileCenter(board, tile);
+                forEachCopy(board, at.x, eye.x, reach, x -> square(out, x - eye.x, TerrainShape.LAND_Y + 1.3 - eye.y, at.z - eye.z, POOL));
+            }
+        }
+        buffers.endBatch(RenderType.endPortal());
+    }
+
+    /** Un cuadrado tumbado, con las esquinas recortadas en octogono si es pequeno. */
+    private static void square(VertexConsumer out, double x, double y, double z, double half) {
+        double cut = half == POOL ? half * 0.42 : half;
+        for (double[] slab : new double[][] {{-half, -cut, half, cut}, {-cut, -half, cut, half}}) {
+            out.addVertex((float) (x + slab[0]), (float) y, (float) (z + slab[1]));
+            out.addVertex((float) (x + slab[0]), (float) y, (float) (z + slab[3]));
+            out.addVertex((float) (x + slab[2]), (float) y, (float) (z + slab[3]));
+            out.addVertex((float) (x + slab[2]), (float) y, (float) (z + slab[1]));
+        }
+    }
+
     // --- Unidades ---
 
     static void units(ClientGame game, Vec3 eye) {
@@ -93,6 +127,11 @@ final class BoardRenderer {
                 pose.scale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
                 if (unit.type() == UnitType.DROWNED && game.board().shape().column((int) Math.floor(at.x), (int) Math.floor(at.z)).tile().terrain().water) {
                     pose.translate(0, -0.85, 0); // vadea con el agua al pecho
+                }
+                if (isLeap(game, actor)) {
+                    // Se esfuma en una casilla y aparece en la otra.
+                    float there = (float) Math.abs(1 - 2 * actor.t());
+                    pose.scale(there, 0.4F + 0.6F * there, there);
                 }
                 if (actor.fall() > 0 && unit.type().sails) {
                     // Se va a pique de popa.
@@ -250,9 +289,18 @@ final class BoardRenderer {
         Board board = game.board();
         Vec3 from = tileCenter(board, segment.from());
         Vec3 to = tileCenter(board, segment.to());
+        if (isLeap(game, segment)) {
+            Vec3 at = segment.t() < 0.5 ? from : to;
+            return new Vec3(at.x, game.surface().at(at.x, at.z), at.z);
+        }
         double x = Mth.lerp(segment.t(), from.x, board.grid().nearestCopyX(to.x, from.x));
         double z = Mth.lerp(segment.t(), from.z, to.z);
         return new Vec3(x, game.surface().at(x, z), z);
+    }
+
+    /** Si va de una casilla a otra que no es vecina suya: por un portal, con una perla o de un salto. */
+    private static boolean isLeap(ClientGame game, Battle.Actor segment) {
+        return segment.walking() && game.board().grid().distance(segment.from(), segment.to()) > 1;
     }
 
     private static float heading(ClientGame game, Battle.Actor segment) {

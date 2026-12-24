@@ -48,6 +48,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int RAMPAGE_MOVES = 1;
     /** Parte del dano que recibe al defenderse quien se hace una bola. */
     private static final double ARMOR = 0.5;
+    /** De cada cuantos puntos de dano se queda con uno quien chupa la sangre. */
+    public static final int LEECHED = 2;
     /** Produccion que saca de un saqueo quien sabe aprovecharlo. */
     private static final int STOLEN = 8;
     /** Vida que recupera por turno, haga lo que haga, quien tiene al lado a quien lo cure. */
@@ -219,7 +221,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Si a una unidad le da igual el terreno: las que navegan, las que vuelan y las que trepan. */
     private static boolean isSurefooted(Unit unit) {
-        return unit.type().medium != UnitType.Medium.LAND || unit.type().trait == UnitType.Trait.CLIMBER;
+        return unit.type().medium != UnitType.Medium.LAND || unit.type().trait == UnitType.Trait.CLIMBER || unit.type().trait == UnitType.Trait.TELEPORT;
     }
 
     /** Lo que gasta una unidad en entrar en una casilla. Navegar y volar cuestan siempre 1. */
@@ -275,7 +277,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         units.forEach(other -> (other.owner() == unit.owner() ? friends : occupied).add(other.tile()));
         cities.stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(occupied::add);
         Set<Integer> boats = units.stream().filter(boat -> canBoard(unit, boat)).map(Unit::tile).collect(Collectors.toSet());
-        IntUnaryOperator costs = movementCosts(unit, map, faction);
+        Ways ways = new Ways(this, unit, map, faction);
         Map<Integer, Step> aboard = new HashMap<>();
         Map<Integer, Step> best = new HashMap<>();
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> b[1] - a[1]);
@@ -290,17 +292,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 continue;
             }
             boolean fresh = tile == unit.tile() && left == unit.type().movement;
-            for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
-                int nb = map.grid().neighbor(tile, d);
+            ways.from(tile, (nb, cost) -> {
                 if (boats.contains(nb)) {
                     aboard.putIfAbsent(nb, new Step(nb, 0, here));
                 }
-                if (nb < 0 || !fog.isExplored(nb) || !canEnter(unit, nb, map) || occupied.contains(nb)) {
-                    continue;
-                }
-                int cost = costs.applyAsInt(nb);
-                if (cost > left && !fresh) {
-                    continue;
+                if (cost > left && !fresh || !fog.isExplored(nb) || occupied.contains(nb) || !canEnter(unit, nb, map)) {
+                    return;
                 }
                 int remaining = Math.max(0, left - cost);
                 Step known = best.get(nb);
@@ -308,7 +305,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                     best.put(nb, new Step(nb, remaining, here));
                     queue.add(new int[] {nb, remaining});
                 }
-            }
+            });
         }
         best.keySet().removeAll(friends); // la suya, tambien
         best.putAll(aboard);
@@ -411,6 +408,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         City landlord = territoryOf(settler.tile());
         if (landlord != null && landlord.owner() != settler.owner()) {
             return FoundingProblem.FOREIGN_LAND;
+        }
+        if (map.isGateway(settler.tile())) {
+            return FoundingProblem.GATEWAY;
         }
         return settler.movesLeft() <= 0 ? FoundingProblem.NO_MOVES : null;
     }
@@ -682,7 +682,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (Unit unit : units) {
             if (unit == attacker) {
                 if (!strike.attackerFalls()) {
-                    Unit spent = unit.hurt(strike.taken()).movedTo(strike.advances() ? strike.target() : strike.from(), 0);
+                    int drained = unit.type().trait == UnitType.Trait.LEECH && city == null ? strike.dealt() / LEECHED : 0;
+                    Unit spent = unit.hurt(strike.taken()).healed(drained).movedTo(strike.advances() ? strike.target() : strike.from(), 0);
                     after.add(unit.type().trait == UnitType.Trait.RAMPAGE && strike.targetFalls() && city == null
                             ? spent.movedTo(spent.tile(), RAMPAGE_MOVES)
                             : spent.striking(unit.type().trait == UnitType.Trait.SKIRMISH ? SKIRMISH_MOVES : 0));
@@ -704,7 +705,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 // Quien ataca puede no haber visto que detras habia alguien.
                 boolean pushed = strike.pushedTo() >= 0 && !isTaken(strike.pushedTo(), unit.owner());
                 Unit hurt = pushed ? unit.hurt(strike.dealt()).movedTo(strike.pushedTo(), unit.movesLeft()) : unit.hurt(strike.dealt());
-                after.add(attacker.type().trait == UnitType.Trait.VENOM ? hurt.poisoned() : hurt);
+                after.add(switch (attacker.type().trait) {
+                    case VENOM -> hurt.poisoned();
+                    case LEVITATION -> hurt.lifted();
+                    default -> hurt;
+                });
             }
         }
         GameState next = withUnits(after);

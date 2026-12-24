@@ -19,7 +19,7 @@ victoria, y [bárbaros](#bárbaros) para quien los quiera.
 
 ## Facciones
 
-Todas comparten el árbol de tecnologías y tienen una **tierra de origen**, donde moverse cuesta siempre 1 y cada casilla
+Todas comparten el árbol de tecnologías y casi todas tienen una **tierra de origen**, donde moverse cuesta siempre 1 y cada casilla
 da al menos 2 de comida. Las distinguen una habilidad y tres tropas propias: un explorador, una tropa temprana y una
 pesada. Cada tropa tiene como mucho una rareza.
 
@@ -32,6 +32,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 | Custodios de la Taiga | Bosque, en cualquier clima | Sus tropas luchan con 5 de fuerza más dentro de un bosque |
 | Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 8 de producción en su ciudad más cercana; tomar una ciudad, 30 |
 | Tesoro de Hocicorroto (piglins) | Selva, en cualquier clima | Reúne oro, con el que paga tropas al momento |
+| Cónclave del Vacío (endermen) | Ninguna: toda casilla les cuesta 1 | Sus unidades van de una ciudad suya a otra por 1 de movimiento |
 
 | Facción | Explorador | Tropa temprana | Tropa pesada |
 | --- | --- | --- | --- |
@@ -42,6 +43,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 | Taiga | Zorro: ladrón | Lobos: cazan en grupo | Panda: lento y demoledor |
 | Saqueadores | Patrulla: ataca a 2 casillas | Vindicador: furia | Devastador: rompe murallas |
 | Piglins | Jinete de strider: anda sobre el agua y la lava | Hoglin: estampida | Piglin bruto: implacable |
+| Endermen | Enderman: se teletransporta | Endermites: parásitos | Shulker: hace levitar |
 
 - **Sigilo** (gatos): los rivales solo los ven desde la casilla de al lado, también junto a sus ciudades.
 - **Embestida** (cabra): si la tropa atacada aguanta el golpe y detrás hay sitio, retrocede una casilla.
@@ -58,16 +60,23 @@ pesada. Cada tropa tiene como mucho una rareza.
 - **Pies de strider** (jinete): cruza costas y lagos a pie, sin embarcar, y la orilla de la lava no le quema.
 - **Estampida** (hoglin): si mata a quien ataca, conserva 1 de movimiento y puede volver a atacar.
 - **Implacable** (piglin bruto): las heridas no le quitan fuerza.
+- **Teletransporte** (enderman): salta por encima de mares, montañas y tropas. Cuesta 1 por casilla de distancia y tiene
+  que caer en tierra libre.
+- **Parásitos** (endermites): al atacar a una unidad recuperan la mitad del daño que le hacen.
+- **Levitación** (shulker): dispara a 2 casillas, y su víctima empieza el turno siguiente con 1 solo de movimiento.
 
 El **oro** de los piglins: cada ciudad y cada mina sin saquear dan 1 por turno. En el panel de la ciudad, el lingote
 junto a la tropa que se esté formando la paga por 1 de oro cada punto de producción que falte, y sale al pasar turno. No
 paga civiles, zonas ni edificios, y los rivales no ven cuánto hay.
 
+Las **perlas de ender** de los endermen: quien esté en una de sus ciudades puede pasar a cualquier otra de las suyas como
+si estuviera al lado. Su bombardero no es un ghast, sino una cría de dragón, que hace lo mismo.
+
 Al pasar el ratón por la ficha de una unidad se lee lo que hace.
 
 ## Mundos
 
-Se elige al crear la partida, y no hay portales entre ellos: cada partida se juega entera en uno. Los terrenos, los
+Se elige al crear la partida, y no se pasa de uno a otro: cada partida se juega entera en uno. Los terrenos, los
 recursos y las tropas comunes son los mismos y rinden igual, aunque cambien de aspecto y de nombre, y cualquier facción
 puede jugar en cualquiera.
 
@@ -75,19 +84,30 @@ puede jugar en cualquiera.
 | --- | --- | --- | --- |
 | Superficie | Agua | En franjas, de los polos al ecuador | |
 | Nether | Lava | Repartido al azar, sin franjas | La orilla quema |
+| El End | Vacío, sin barcos | Repartido al azar, sin franjas | Portales entre las islas |
 
 En el **Nether**, una tropa de tierra que acabe el turno pegada a la lava pierde 10 de vida y no descansa. No remata a
 nadie: siempre deja 1. En territorio propio no quema, ni a quien vuela, navega o va en strider, ni a los bárbaros. La
 ficha de cada casilla avisa de las que queman, y las rutas las rodean si el rodeo cuesta 1 de movimiento o menos.
 
-| En la superficie | En el Nether |
-| --- | --- |
-| Pradera, llanura, desierto | Nilio carmesí, páramo de netherrack, valle de almas |
-| Tundra, nieve | Piedra negra, deltas de basalto |
-| Bosque, selva, pantano, oasis | Bosque distorsionado, bosque carmesí, magma, claro de luz |
-| Trigo, calabazas, cerdos, peces | Verrugas, hongos, hoglins, crema de magma |
-| Hierro, prismarina | Restos ancestrales, núcleos de magma |
-| Barca, delfín, guardianes | Strider de carga, cría de strider, guardianes de magma |
+En **El End** el mar es vacío: solo lo cruza quien vuela o se teletransporta, y no hay barcos, peces ni prismarina. Cada
+isla de 8 casillas o más tiene un **portal**, y las grandes, dos o más (uno por cada 250 casillas). Todos están unidos
+entre sí:
+
+- Quien esté en un portal puede pasar a cualquier otro que conozca y esté libre por 1 de movimiento. Sirve para atacar:
+  quien vigila un portal vigila la entrada a su isla.
+- Desde un portal se ven todos los demás y las casillas que los rodean.
+- En su casilla no se funda ni se levanta ninguna zona.
+
+| En la superficie | En el Nether | En El End |
+| --- | --- | --- |
+| Pradera, llanura, desierto | Nilio carmesí, páramo de netherrack, valle de almas | Micelio, piedra del End, llano de calcita |
+| Tundra, nieve | Piedra negra, deltas de basalto | Tierra umbría, campo de amatista |
+| Bosque, selva | Bosque distorsionado, bosque carmesí | Bosque coral, bosque de cristal |
+| Pantano, oasis | Magma, claro de luz | Grietas de ender, jardín de luz |
+| Trigo, calabazas, ganado | Verrugas, hongos, hoglins | Fruta coral, flores corales, vacas seta |
+| Hierro, peces, prismarina | Restos ancestrales, crema de magma, núcleos de magma | Obsidiana llorosa |
+| Barca, delfín, guardianes | Strider de carga, cría de strider, guardianes de magma | |
 
 ## Turnos
 
@@ -167,9 +187,13 @@ Vienen apagados: se encienden al elegir facción, con **Poblados bárbaros**, o 
 | Creepers | 32 | Cuerpo a cuerpo | 2 | Mueren al atacar y rompen murallas mejor que nadie. No atacan nada que tenga un gato al lado |
 | Jinete arácnido | 15 | 2 casillas | 3 | Trepa, como la araña |
 | Esqueletos del Wither | 27 | Cuerpo a cuerpo | 2 | Solo en el Nether, desde el turno 40. Envenenan |
+| Phantoms | 15 | Cuerpo a cuerpo | 3 | Solo en El End. Vuelan |
 
 En el [Nether](#mundos), los zombis son piglins zombificados, los esqueletos son blazes y los ahogados, cubos de magma.
 No hay arañas ni creepers: en su lugar salen esqueletos del Wither.
+
+En [El End](#mundos), los zombis son lepismas, los esqueletos son breezes y los creepers, cristales del End. No hay arañas
+ni ahogados: en su lugar salen phantoms, que cruzan el vacío de isla en isla.
 
 Los rivales también los sufren: sus civiles dan un rodeo para no acercarse, y mandan a arrasar los campamentos que
 tengan a 9 casillas o menos de casa.
@@ -383,6 +407,7 @@ se une otra vez.
 | Taiga | Miliciano y lobos | Rastreador | Gana 2 de fuerza por cada 10 de vida que le falten a su presa, hasta 10 |
 | Saqueadores | Patrulla y devastador | Bestia de asedio | Rompe murallas a 2 casillas |
 | Piglins | Hoglin y piglin bruto | Bruto montado | Carga: 4 de fuerza más por casilla recorrida, hasta 8 |
+| Endermen | Enderman y shulker | Porteador | Se teletransporta y dispara a 2 casillas |
 
 ### Asedio
 
@@ -437,7 +462,8 @@ Gana quien antes cumpla una de estas condiciones. La corona junto a las tecnolog
   fundó cada uno, lleva una corona y lo sigue siendo aunque cambie de manos. Un rival que no fundó ninguna cuenta como
   vencido cuando no le queda nada.
 - **Científica:** descubrir El End, levantar un portal, llenarlo de ojos de ender y enviar la expedición. Los tres
-  proyectos van en la misma ciudad y el portal ocupa una casilla de su territorio.
+  proyectos van en la misma ciudad y el portal ocupa una casilla de su territorio. En una partida en El End es al revés:
+  el portal lleva a la Superficie.
 - **Religiosa:** que más de la mitad de las ciudades de cada pueblo, el propio incluido, siga tu fe. Los pueblos
   eliminados no cuentan, pero a uno que aún no tiene ciudades no se le puede convertir.
 

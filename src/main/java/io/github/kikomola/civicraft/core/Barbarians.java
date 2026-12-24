@@ -97,12 +97,16 @@ public final class Barbarians {
         boolean nether = map.world() == World.NETHER;
         boolean shore = IntStream.range(0, HexGrid.DIRECTIONS).map(d -> map.grid().neighbor(camp.tile(), d))
                 .anyMatch(nb -> nb >= 0 && map.tile(nb).terrain() == Terrain.COAST);
+        boolean end = map.world() == World.END;
         if (shore && roll < 35) {
-            return UnitType.DROWNED;
+            return end ? UnitType.PHANTOM : UnitType.DROWNED;
         }
         int second = roll(map, camp.tile(), turn, 7919) % 100;
         if (nether) {
             return turn >= DUSK && second < 40 ? UnitType.WITHER_SKELETON : second < 65 ? UnitType.SKELETON : UnitType.ZOMBIE;
+        }
+        if (end) {
+            return turn >= DUSK && second < 30 ? UnitType.CREEPER : second < 50 ? UnitType.PHANTOM : second < 75 ? UnitType.SKELETON : UnitType.ZOMBIE;
         }
         if (turn < DUSK) {
             return second < 45 ? UnitType.ZOMBIE : second < 70 ? UnitType.SKELETON : UnitType.SPIDER;

@@ -49,6 +49,7 @@ public final class UnitModels {
     private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
     private static final ItemStack ARROW = new ItemStack(Items.ARROW);
 
+    private static final ItemStack BULLET = new ItemStack(Items.POPPED_CHORUS_FRUIT);
     private static final ItemStack FIREBALL = new ItemStack(Items.FIRE_CHARGE);
     /** Lo que duran las animaciones originales del warden. La de salir de la tierra va el doble de rapida. */
     static final long SONIC_BOOM_MILLIS = 3000;
@@ -106,6 +107,7 @@ public final class UnitModels {
         LivestockModels.bake(models);
         MonsterModels.bake(models);
         NetherModels.bake(models);
+        EndModels.bake(models);
         PiglinModels.bake(models);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
@@ -163,7 +165,13 @@ public final class UnitModels {
             case POLAR_BEAR -> BeastModels.polarBear(pose, buffers, faction, stance);
             case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk, stance.swing());
             case WARDEN -> warden(pose, buffers, stance);
-            case GHAST -> ghastRider(pose, buffers, faction, stance);
+            case GHAST -> {
+                if (faction == Faction.ENDERMEN) {
+                    EndModels.dragonRider(pose, buffers, stance);
+                } else {
+                    ghastRider(pose, buffers, faction, stance);
+                }
+            }
             case BOAT -> {
                 if (Guise.isNether()) {
                     NetherModels.ferry(pose, buffers, faction, stance, () -> passenger(pose, buffers, faction, stance));
@@ -202,6 +210,8 @@ public final class UnitModels {
             case ZOMBIE -> {
                 if (Guise.isNether()) {
                     PiglinModels.zombified(pose, buffers, stance);
+                } else if (Guise.isEnd()) {
+                    EndModels.silverfish(pose, buffers, stance);
                 } else {
                     MonsterModels.zombies(pose, buffers, stance);
                 }
@@ -209,12 +219,25 @@ public final class UnitModels {
             case SKELETON -> {
                 if (Guise.isNether()) {
                     NetherModels.blazes(pose, buffers, stance);
+                } else if (Guise.isEnd()) {
+                    EndModels.breezes(pose, buffers, stance);
                 } else {
                     MonsterModels.skeletons(pose, buffers, stance);
                 }
             }
             case SPIDER -> MonsterModels.spider(pose, buffers, stance);
-            case CREEPER -> MonsterModels.creepers(pose, buffers, stance);
+            case CREEPER -> {
+                if (Guise.isEnd()) {
+                    EndModels.crystals(pose, buffers, stance);
+                } else {
+                    MonsterModels.creepers(pose, buffers, stance);
+                }
+            }
+            case PHANTOM -> EndModels.phantoms(pose, buffers, stance);
+            case ENDERMAN -> EndModels.scout(pose, buffers, stance);
+            case ENDERMITES -> EndModels.endermites(pose, buffers, stance);
+            case SHULKER -> EndModels.shulker(pose, buffers, stance);
+            case PORTER -> EndModels.porter(pose, buffers, stance);
             case DROWNED -> {
                 if (Guise.isNether()) {
                     NetherModels.magmaCubes(pose, buffers, stance);
@@ -240,7 +263,7 @@ public final class UnitModels {
         }
         float gap = switch (type) {
             case GHAST, ELDER_GUARDIAN -> 1.4F;
-            case SNIFFER, POLAR_BEAR, PANDA, RAVAGER, COWS, WARDEN, ZOMBIE, IRON_GOLEM, GUARDIAN, HOGLIN -> 1;
+            case SNIFFER, POLAR_BEAR, PANDA, RAVAGER, COWS, WARDEN, ZOMBIE, IRON_GOLEM, GUARDIAN, HOGLIN, ENDERMITES, SHULKER, PHANTOM -> 1;
             default -> 0.75F;
         };
         for (int i = 0; i < 2; i++) {
@@ -283,6 +306,10 @@ public final class UnitModels {
             case STRIDER, BRUTE_RIDER -> 9;
             case HOGLIN -> 11;
             case SPIDER -> 11;
+            case ENDERMAN, PORTER -> 11.5F;
+            case ENDERMITES -> 13;
+            case SHULKER -> 14;
+            case PHANTOM -> 8;
             case SPIDER_JOCKEY -> 9.5F;
             case RAVAGER -> 9.5F;
             case SIEGE_BEAST -> 7.5F;
@@ -303,6 +330,10 @@ public final class UnitModels {
         }
         if (Look.of(faction).people() == Look.People.PIGLINS) {
             PiglinModels.figure(pose, buffers, profession, yaw, time, walk);
+            return;
+        }
+        if (Look.of(faction).people() == Look.People.ENDERMEN) {
+            EndModels.figure(pose, buffers, profession, yaw, time, walk);
             return;
         }
         villager.getAllParts().forEach(ModelPart::resetPose);
@@ -354,6 +385,10 @@ public final class UnitModels {
         villager(pose, buffers, faction, profession, yaw, time, walk);
         if (Look.of(faction).people() == Look.People.PIGLINS) {
             PiglinModels.tool(pose, buffers, tool == SWORD ? GOLDEN_SWORD : tool == PICKAXE ? GOLDEN_PICKAXE : tool, yaw, swing);
+            return;
+        }
+        if (Look.of(faction).people() == Look.People.ENDERMEN) {
+            EndModels.tool(pose, buffers, tool, yaw, swing);
             return;
         }
         pose.pushPose();
@@ -658,6 +693,7 @@ public final class UnitModels {
         }
         ItemStack shot = switch (type) {
             case GHAST -> FIREBALL;
+            case SHULKER, PORTER -> BULLET;
             case PATROL, SIEGE_BEAST, SKELETON, SPIDER_JOCKEY -> ARROW;
             default -> SNOWBALL;
         };

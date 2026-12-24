@@ -5,6 +5,7 @@ import java.util.List;
 import org.lwjgl.glfw.GLFW;
 
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.Race;
@@ -60,7 +61,7 @@ public class VictoryScreen extends Screen {
             Ui.panel(g, x, TOP, w, h);
             g.renderItem(new ItemStack(icon(victory)), x + 8, TOP + 7);
             Ui.heading(g, name(victory), x + 29, TOP + 11, w - 38);
-            int y = Ui.paragraph(g, Component.translatable("civicraft.victory." + victory.id() + ".desc"), x + 9, TOP + 29, w - 18, Ui.PARCHMENT) + 6;
+            int y = Ui.paragraph(g, Guise.text("civicraft.victory." + victory.id() + ".desc"), x + 9, TOP + 29, w - 18, Ui.PARCHMENT) + 6;
             switch (victory) {
                 case MILITARY -> renderCapitals(g, game, x + 9, y, w - 18);
                 case SCIENTIFIC -> renderExpedition(g, game, x + 9, y, w - 18, TOP + h - 6);
@@ -115,7 +116,7 @@ public class VictoryScreen extends Screen {
             g.pose().scale(0.75F, 0.75F, 1);
             g.renderItem(new ItemStack(STEPS[step]), 0, 0);
             g.pose().popPose();
-            g.drawString(font, Component.translatable("civicraft.victory.step." + (step + 1)), x + 17, y,
+            g.drawString(font, Guise.text("civicraft.victory.step." + (step + 1)), x + 17, y,
                     done ? GREEN : step == own ? Ui.PARCHMENT : Ui.MUTED, true);
             if (done) {
                 g.drawString(font, "✔", x + w - 8, y, GREEN, true);

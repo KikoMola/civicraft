@@ -24,7 +24,8 @@ public record Fusion(Unit partner, Unit result, Technology missing) {
             Set.of(UnitType.MILITIA, UnitType.PARROT), UnitType.FALCONER,
             Set.of(UnitType.MILITIA, UnitType.WOLVES), UnitType.TRACKER,
             Set.of(UnitType.PATROL, UnitType.RAVAGER), UnitType.SIEGE_BEAST,
-            Set.of(UnitType.HOGLIN, UnitType.PIGLIN_BRUTE), UnitType.BRUTE_RIDER);
+            Set.of(UnitType.HOGLIN, UnitType.PIGLIN_BRUTE), UnitType.BRUTE_RIDER,
+            Set.of(UnitType.ENDERMAN, UnitType.SHULKER), UnitType.PORTER);
 
     /** Lo que saldria de juntarlas, o {@code null} si no pegan. */
     static Fusion of(Unit unit, Unit partner, Research known) {
@@ -38,7 +39,7 @@ public record Fusion(Unit partner, Unit result, Technology missing) {
         }
         Technology needed = herd ? HERDING : RIDING;
         return new Fusion(partner, new Unit(unit.id(), type, unit.owner(), partner.tile(), 0, Order.NONE,
-                (unit.health() + partner.health() + 1) / 2, 0, null, Math.max(unit.poison(), partner.poison()), herd, true),
+                (unit.health() + partner.health() + 1) / 2, 0, null, Math.max(unit.poison(), partner.poison()), herd, true, unit.adrift() || partner.adrift()),
                 known.has(needed) ? null : needed);
     }
 

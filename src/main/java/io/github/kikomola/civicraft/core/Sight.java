@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntUnaryOperator;
+import java.util.stream.IntStream;
 
 /** Reglas de vision. Colinas, bosques y montanas tapan lo que tienen detras, salvo a quien mira desde mas alto. */
 public final class Sight {
@@ -150,6 +151,13 @@ public final class Sight {
             }
             seen.or(next);
             ring = next;
+        }
+        if (map.isGateway(origin)) {
+            // Desde un portal se ve lo que hay al otro lado de todos los demas.
+            for (int gateway : map.gateways()) {
+                seen.set(gateway);
+                IntStream.range(0, HexGrid.DIRECTIONS).map(d -> map.grid().neighbor(gateway, d)).filter(nb -> nb >= 0).forEach(seen::set);
+            }
         }
         return seen;
     }

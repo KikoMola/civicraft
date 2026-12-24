@@ -31,7 +31,7 @@ public final class StartPositions {
             int best = -1;
             double bestScore = Double.NEGATIVE_INFINITY;
             for (int i = 0; i < grid.tileCount(); i++) {
-                if (region[i] < minRegion || chosen.contains(i)) {
+                if (region[i] < minRegion || map.isGateway(i) || chosen.contains(i)) {
                     continue;
                 }
                 double score = siteScore(map, i, faction);
@@ -63,7 +63,7 @@ public final class StartPositions {
                 continue;
             }
             Tile tile = map.tile(nb);
-            score += homeland(tile, faction) * 2;
+            score += faction.hasHomeland() ? homeland(tile, faction) * 2 : tile.food();
             score += tile.isPassable() ? 1.5 : 0;
             score += tile.terrain() == Terrain.COAST || tile.terrain() == Terrain.LAKE ? 0.5 : 0;
         }

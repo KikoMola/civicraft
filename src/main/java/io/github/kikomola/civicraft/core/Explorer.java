@@ -32,8 +32,9 @@ public final class Explorer {
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> a[1] != b[1] ? a[1] - b[1] : a[0] - b[0]);
         queue.add(new int[] {unit.tile(), 0});
         int reach = Sight.reach(unit, view);
-        int most = 3 * reach * (reach + 1); // todas las casillas que alcanza la vista
-        IntUnaryOperator costs = view.movementCosts(unit, map, faction);
+        // Todas las casillas que alcanza la vista, contando las que se ven a traves de los portales.
+        int most = 3 * reach * (reach + 1) + map.gateways().length * (HexGrid.DIRECTIONS + 1);
+        Ways ways = new Ways(view, unit, map, faction);
         IntUnaryOperator heights = Sight.heights(view, map);
         BitSet lookouts = lookouts(view, grid, reach);
         int best = -1;
@@ -48,24 +49,23 @@ public final class Explorer {
                 if ((double) most / cost[tile] <= bestScore) {
                     break; // mas lejos ya no puede haber nada mejor
                 }
-                double score = lookouts.get(tile) ? (double) Sight.unveiled(tile, unit, view, map, heights) / cost[tile] : 0;
+                double score = lookouts.get(tile) || map.isGateway(tile) ? (double) Sight.unveiled(tile, unit, view, map, heights) / cost[tile] : 0;
                 if (score > bestScore) {
                     bestScore = score;
                     best = tile;
                 }
             }
-            for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
-                int nb = grid.neighbor(tile, d);
-                if (nb < 0 || !view.fog().isExplored(nb) || !view.canEnter(unit, nb, map) || occupied.contains(nb)) {
-                    continue;
+            ways.from(tile, (nb, toll) -> {
+                if (!view.fog().isExplored(nb) || occupied.contains(nb) || !view.canEnter(unit, nb, map)) {
+                    return;
                 }
-                int total = cost[tile] + costs.applyAsInt(nb) + (view.isScorched(unit, nb, map) ? World.DETOUR : 0);
+                int total = cost[tile] + toll + (view.isScorched(unit, nb, map) ? World.DETOUR : 0);
                 if (total < cost[nb]) {
                     cost[nb] = total;
                     from[nb] = tile;
                     queue.add(new int[] {nb, total});
                 }
-            }
+            });
         }
         if (best < 0) {
             return null;

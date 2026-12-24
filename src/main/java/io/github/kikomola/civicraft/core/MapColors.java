@@ -9,6 +9,7 @@ public final class MapColors {
         return switch (world) {
             case OVERWORLD -> overworld(tile);
             case NETHER -> nether(tile);
+            case END -> end(tile);
         };
     }
 
@@ -34,7 +35,7 @@ public final class MapColors {
             case MARSH -> blend(ground, 0x4B6B4A, 0.6);
             case OASIS -> 0x3FB39B;
             case SEA_ICE -> 0xC3DDF0;
-            case NONE -> ground;
+            default -> ground;
         };
         return tile.relief() == Relief.HILLS ? blend(color, 0x4A3B22, 0.2) : color;
     }
@@ -61,9 +62,35 @@ public final class MapColors {
             case MARSH -> blend(ground, 0xD2691E, 0.5);
             case OASIS -> 0xF0D080;
             case SEA_ICE -> 0x6B4A40;
-            case NONE -> ground;
+            default -> ground;
         };
         return tile.relief() == Relief.HILLS ? blend(color, 0x140A0A, 0.25) : color;
+    }
+
+    private static int end(Tile tile) {
+        Terrain terrain = tile.terrain();
+        if (tile.relief() == Relief.MOUNTAIN) {
+            return terrain == Terrain.SNOW || terrain == Terrain.TUNDRA ? 0x3B2A57 : 0x1C1526;
+        }
+        int ground = switch (terrain) {
+            case OCEAN -> 0x0B0813;
+            case COAST, LAKE -> 0x171126;
+            case POLAR_ICE -> 0x05040A;
+            case GRASSLAND -> 0x8B7A8C;
+            case PLAINS -> 0xDDE0A6;
+            case DESERT -> 0xEDEBE4;
+            case TUNDRA -> 0x5A4A78;
+            case SNOW -> 0x9D78D8;
+        };
+        int color = switch (tile.feature()) {
+            case FOREST -> blend(ground, 0x9A5F9C, 0.7);
+            case JUNGLE -> blend(ground, 0xD04FC0, 0.7);
+            case MARSH -> blend(ground, 0x1E6F6A, 0.6);
+            case OASIS -> 0xFFF3C8;
+            case GATEWAY -> 0x35E0C0;
+            default -> ground;
+        };
+        return tile.relief() == Relief.HILLS ? blend(color, 0x1A1024, 0.25) : color;
     }
 
     private static int blend(int a, int b, double t) {

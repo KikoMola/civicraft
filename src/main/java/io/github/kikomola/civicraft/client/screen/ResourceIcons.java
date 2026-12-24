@@ -17,7 +17,11 @@ final class ResourceIcons {
     }
 
     static ItemStack of(Resource resource) {
-        return ICONS.computeIfAbsent(Guise.isNether() ? nether(resource) : item(resource), ItemStack::new);
+        return ICONS.computeIfAbsent(switch (Guise.world()) {
+            case OVERWORLD -> item(resource);
+            case NETHER -> nether(resource);
+            case END -> end(resource);
+        }, ItemStack::new);
     }
 
     private static Item nether(Resource resource) {
@@ -27,6 +31,16 @@ final class ResourceIcons {
             case FISH -> Items.MAGMA_CREAM;
             case IRON -> Items.NETHERITE_SCRAP;
             case PRISMARINE -> Items.MAGMA_BLOCK;
+            default -> item(resource);
+        };
+    }
+
+    private static Item end(Resource resource) {
+        return switch (resource) {
+            case WHEAT -> Items.CHORUS_FRUIT;
+            case PUMPKINS -> Items.CHORUS_FLOWER;
+            case COWS -> Items.RED_MUSHROOM;
+            case IRON -> Items.CRYING_OBSIDIAN;
             default -> item(resource);
         };
     }

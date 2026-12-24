@@ -28,6 +28,7 @@ abstract class Scenery {
         return switch (board.setup().world()) {
             case OVERWORLD -> new OverworldScenery(board);
             case NETHER -> new NetherScenery(board);
+            case END -> new EndScenery(board);
         };
     }
 
@@ -59,6 +60,7 @@ abstract class Scenery {
         return switch (world) {
             case OVERWORLD -> Map.of();
             case NETHER -> NetherScenery.DRESS;
+            case END -> EndScenery.DRESS;
         };
     }
 
@@ -68,6 +70,6 @@ abstract class Scenery {
         if (other == null) {
             return state;
         }
-        return other == Blocks.NETHER_WART ? NetherScenery.RIPE : other.withPropertiesOf(state);
+        return other == Blocks.NETHER_WART ? NetherScenery.RIPE : other == Blocks.CHORUS_PLANT ? EndScenery.STEM : other.withPropertiesOf(state);
     }
 }

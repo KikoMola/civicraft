@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.BitSet;
+import java.util.stream.IntStream;
 
 /** Mapa ya generado: inmutable y compartido por generacion de mundo, reglas, camara y minimapas. */
 public final class BoardMap {
@@ -10,6 +11,8 @@ public final class BoardMap {
     private final Tile[] tiles;
     private final long seed;
     private final World world;
+    /** Las casillas con portal. */
+    private final int[] gateways;
     /** Lo ultimo que se ha calculado de lo que se ve desde cada casilla. */
     private volatile Sight.Panorama panorama = new Sight.Panorama(new BitSet());
 
@@ -22,6 +25,7 @@ public final class BoardMap {
         this.grid = grid;
         this.tiles = tiles;
         this.seed = seed;
+        gateways = IntStream.range(0, tiles.length).filter(this::isGateway).toArray();
     }
 
     public HexGrid grid() {
@@ -48,6 +52,15 @@ public final class BoardMap {
 
     public Tile tile(int index) {
         return tiles[index];
+    }
+
+    public boolean isGateway(int index) {
+        return tiles[index].feature() == Feature.GATEWAY;
+    }
+
+    /** Todas las casillas con portal: de cada una se pasa a cualquier otra. No hay que tocar lo que devuelve. */
+    int[] gateways() {
+        return gateways;
     }
 
     /** Si es tierra pegada a un mar, una costa o un lago de lava. */

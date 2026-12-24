@@ -23,6 +23,8 @@ public enum Faction {
     RAIDERS(0x8E9BA8, UnitType.PATROL, UnitType.VINDICATOR, UnitType.RAVAGER),
     /** Piglins de los bosques carmesies y de las junglas. Sacan oro de sus ciudades y sus minas, y con el pagan a sus tropas. */
     PIGLINS(0xB5324A, UnitType.STRIDER, UnitType.HOGLIN, UnitType.PIGLIN_BRUTE),
+    /** Endermen. No son de ningun sitio: les da igual por donde andar, y con sus perlas van de una ciudad suya a otra. */
+    ENDERMEN(0x9A5FD0, UnitType.ENDERMAN, UnitType.ENDERMITES, UnitType.SHULKER),
     /** Los monstruos de los campamentos. No los lleva nadie; ver {@link Barbarians}. */
     BARBARIANS(0x6F7A68, UnitType.SPIDER, UnitType.ZOMBIE, UnitType.CREEPER);
 
@@ -63,8 +65,12 @@ public enum Faction {
             case TAIGA -> tile.feature() == Feature.FOREST;
             case RAIDERS -> tile.relief() == Relief.HILLS;
             case PIGLINS -> tile.feature() == Feature.JUNGLE;
-            case BARBARIANS -> false;
+            case ENDERMEN, BARBARIANS -> false;
         };
+    }
+
+    public boolean hasHomeland() {
+        return this != ENDERMEN && this != BARBARIANS;
     }
 
     /** Comida que saca la faccion de una casilla: sabe cultivar su terreno de origen aunque sea esteril. */
@@ -72,9 +78,9 @@ public enum Faction {
         return tile.isPassable() && isHomeland(tile) ? Math.max(HOMELAND_FOOD, tile.soil()) + tile.resource().food : tile.food();
     }
 
-    /** Todas las facciones: en su terreno de origen, entrar en una casilla cuesta siempre 1. */
+    /** Todas las facciones: en su terreno de origen, entrar en una casilla cuesta siempre 1. Los endermen, en cualquiera. */
     public int movementCost(Tile tile) {
-        return isHomeland(tile) ? 1 : tile.movementCost();
+        return this == ENDERMEN || isHomeland(tile) ? 1 : tile.movementCost();
     }
 
     // --- Habilidades ---
@@ -117,6 +123,11 @@ public enum Faction {
     /** Produccion que adelantan al tomar una ciudad. */
     int sack() {
         return this == RAIDERS ? SACK : 0;
+    }
+
+    /** Si sus unidades pasan de cualquiera de sus ciudades a cualquier otra como si estuvieran pegadas. */
+    boolean throwsPearls() {
+        return this == ENDERMEN;
     }
 
     /** Si puede acabar una tropa pagandola con oro. */

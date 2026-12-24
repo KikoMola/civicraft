@@ -22,6 +22,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CarvedPumpkinBlock;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.ChorusPlantBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,6 +39,7 @@ public final class Diorama {
     private static final List<Placed> TAIGA = taiga();
     private static final List<Placed> RAIDERS = raiders();
     private static final List<Placed> PIGLINS = piglins();
+    private static final List<Placed> ENDERMEN = endermen();
 
     private Diorama() {
     }
@@ -50,6 +52,7 @@ public final class Diorama {
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
             case PIGLINS -> PIGLINS;
+            case ENDERMEN -> ENDERMEN;
             case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }
@@ -94,7 +97,7 @@ public final class Diorama {
 
     /** Los guardianes cuelgan por debajo de su punto de apoyo. */
     private static float ground(UnitType type) {
-        return type.sails && !type.isTransport() ? 27 : 31;
+        return type == UnitType.ENDERMITES ? 24 : type.sails && !type.isTransport() ? 27 : 31;
     }
 
     private static PoseStack begin(GuiGraphics g, float x, float y, float scale, float pitch, float yaw) {
@@ -259,6 +262,25 @@ public final class Diorama {
     }
 
     /** Un rincon de un bastion, con su tesoro, bajo un hongo carmesi. */
+    private static List<Placed> endermen() {
+        Builder b = new Builder().floor(Blocks.END_STONE, Blocks.END_STONE);
+        for (int x = -3; x <= 0; x++) {
+            boolean post = x == -3 || x == 0;
+            b.put(x, 0, -3, post ? Blocks.PURPUR_PILLAR : Blocks.END_STONE_BRICKS).put(x, 1, -3, post ? Blocks.PURPUR_PILLAR : Blocks.MAGENTA_STAINED_GLASS)
+                    .put(x, 2, -3, post ? Blocks.PURPUR_PILLAR : Blocks.MAGENTA_STAINED_GLASS).put(x, 3, -3, stairs(Blocks.PURPUR_STAIRS, Direction.NORTH));
+        }
+        b.put(-3, 4, -3, Blocks.END_ROD).put(0, 4, -3, Blocks.END_ROD);
+        BlockState stem = Blocks.CHORUS_PLANT.defaultBlockState().setValue(ChorusPlantBlock.UP, true).setValue(ChorusPlantBlock.DOWN, true);
+        for (int y = 0; y <= 2; y++) {
+            b.put(2, y, -2, y == 1 ? stem.setValue(ChorusPlantBlock.EAST, true) : stem);
+        }
+        b.put(2, 3, -2, Blocks.CHORUS_FLOWER).put(3, 2, -2, Blocks.CHORUS_FLOWER)
+                .put(3, 1, -2, Blocks.CHORUS_PLANT.defaultBlockState().setValue(ChorusPlantBlock.WEST, true).setValue(ChorusPlantBlock.UP, true));
+        b.put(-3, 0, 0, Blocks.OBSIDIAN).put(-3, 1, 0, Blocks.DRAGON_HEAD).put(-3, 0, 1, Blocks.CRYING_OBSIDIAN).put(-2, 0, -2, Blocks.PURPLE_SHULKER_BOX);
+        b.put(3, -1, 2, Blocks.OBSIDIAN).put(2, -1, 2, Blocks.CRYING_OBSIDIAN).put(3, -1, 1, Blocks.MYCELIUM).put(1, -1, -2, Blocks.MYCELIUM).put(2, -1, -2, Blocks.MYCELIUM);
+        return b.blocks;
+    }
+
     private static List<Placed> piglins() {
         Builder b = new Builder().floor(Blocks.CRIMSON_NYLIUM, Blocks.NETHERRACK);
         for (int x = -3; x <= 0; x++) {

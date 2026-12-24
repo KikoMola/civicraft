@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.core.Resource;
 import net.minecraft.client.model.geom.EntityModelSet;
@@ -8,6 +9,7 @@ import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
 
 /** El ganado que pasta en el tablero. */
 final class LivestockModels {
@@ -38,7 +40,12 @@ final class LivestockModels {
                     grazer(pose, buffers, pig, "pig/pig", 1, 0, yaw, time, walk);
                 }
             }
-            case COWS -> grazer(pose, buffers, cow, "cow/cow", 0.9F, 5, yaw, time, walk);
+            case COWS -> {
+                grazer(pose, buffers, cow, Guise.isEnd() ? "cow/red_mooshroom" : "cow/cow", 0.9F, 5, yaw, time, walk);
+                if (Guise.isEnd()) {
+                    mushrooms(pose, buffers, yaw);
+                }
+            }
             case SHEEP -> {
                 grazer(pose, buffers, sheep, "sheep/sheep", 0.95F, 6, yaw, time, walk);
                 grazer(pose, buffers, wool, "sheep/sheep_fur", 0.95F, 6, yaw, time, walk);
@@ -64,6 +71,15 @@ final class LivestockModels {
         BeastModels.trot(model, time, walk);
         UnitModels.beginModel(pose, yaw, size);
         UnitModels.layer(pose, buffers, model, texture);
+        pose.popPose();
+    }
+
+    /** Las setas que lleva en el lomo una vaca del End. */
+    private static void mushrooms(PoseStack pose, MultiBufferSource buffers, float yaw) {
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        UnitModels.box(pose, buffers, Blocks.RED_MUSHROOM.defaultBlockState(), 0.12F, 1.62F, 0.1F, 0.8F, 0.8F, 0.8F);
+        UnitModels.box(pose, buffers, Blocks.RED_MUSHROOM.defaultBlockState(), -0.15F, 1.62F, -0.4F, 0.8F, 0.8F, 0.8F);
         pose.popPose();
     }
 
