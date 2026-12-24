@@ -8,10 +8,17 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 ## Estado
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
-tablero, minimapa, movimiento de unidades, turnos y guardado.
+tablero, minimapa, movimiento de unidades, turnos, guardado y ciudades que crecen.
 
-Pendiente: ciudades, recursos, combate, niebla de guerra, tecnologías, multijugador e IA (los rivales aparecen en el
+Pendiente: producción, recursos, combate, niebla de guerra, tecnologías, multijugador e IA (los rivales aparecen en el
 mapa, pero no juegan).
+
+## Ciudades
+
+- Las funda un colono, que se gasta al hacerlo, a 4 casillas o más de cualquier otra ciudad.
+- Empiezan con su casilla y las vecinas. Cada habitante trabaja la casilla que más comida da y consume 2 por turno.
+- Con la comida que sobra nacen habitantes. Cada uno añade una casilla de territorio (hasta 3 de distancia) y, hasta
+  llegar a diez, una casa de aldea del bioma de la facción.
 
 ## Controles
 
@@ -20,7 +27,8 @@ mapa, pero no juegan).
 | Mover la cámara | WASD, flechas, arrastrar o clic en el minimapa |
 | Zoom | Rueda |
 | Seleccionar / mover unidad | Clic izquierdo / clic derecho |
-| Siguiente unidad / centrar en ella | Tab / C |
+| Fundar ciudad | B, o el botón del colono |
+| Siguiente unidad / centrar en la selección | Tab / C |
 | Pasar turno | Intro |
 | Mostrar u ocultar la rejilla | G |
 
@@ -29,7 +37,7 @@ mapa, pero no juegan).
 | Paquete | Contenido |
 | --- | --- |
 | `core` | Reglas y generación de mapas en Java puro, con tests. No depende de Minecraft |
-| `world` | Convierte el mapa en bloques. El mundo se repite cada vuelta en el eje X |
+| `world` | Convierte el mapa y las ciudades en bloques. El mundo se repite cada vuelta en el eje X |
 | `game`, `network` | Partida en el servidor, guardado y mensajes |
 | `client` | Cámara, dibujo del tablero y pantallas |
 

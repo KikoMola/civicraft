@@ -1,10 +1,15 @@
 package io.github.kikomola.civicraft.client;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
 import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Terrain;
@@ -135,6 +140,13 @@ final class BoardRenderer {
         int lastCol = Mth.floor((game.camera().x() + reach) / HexGrid.TILE_WIDTH) + 1;
         int firstRow = Math.max(0, Mth.floor((game.camera().z() - reach) / HexGrid.ROW_SPACING));
         int lastRow = Math.min(grid.rows() - 1, Mth.floor((game.camera().z() + reach) / HexGrid.ROW_SPACING));
+        Map<Integer, City> owners = new HashMap<>();
+        for (City city : game.state().cities()) {
+            city.territory().forEach(tile -> owners.put(tile, city));
+        }
+        City inspected = game.selectedCity();
+        List<Integer> worked = inspected == null ? List.of()
+                : inspected.worked(game.board().map(), game.faction(inspected.owner()));
         var reachable = game.reachable();
         Unit selected = game.selected();
         for (int row = firstRow; row <= lastRow; row++) {
@@ -145,6 +157,13 @@ final class BoardRenderer {
                 }
                 if (game.showGrid()) {
                     ribbon.hexagon(col, row, 0.985, 1.015, 3, 0x50101820);
+                }
+                City owner = owners.get(tile);
+                if (owner != null) {
+                    borders(ribbon, grid, owners, col, row, owner.owner());
+                }
+                if (worked.contains(tile)) {
+                    ribbon.hexagon(col, row, 0.10, 0.22, 6, 0xE09BD05A);
                 }
                 if (reachable.containsKey(tile)) {
                     ribbon.hexagon(col, row, 0.86, 0.95, 6, 0xC05CE0C8);
@@ -169,6 +188,19 @@ final class BoardRenderer {
         buffers.endBatch(RenderType.debugQuads());
     }
 
+    /** Frontera: solo los lados que dan a una casilla que no es del mismo jugador. */
+    private static void borders(Ribbon ribbon, HexGrid grid, Map<Integer, City> owners, int col, int row, int player) {
+        int color = GameSetup.playerColor(player);
+        for (int side = 0; side < HexGrid.DIRECTIONS; side++) {
+            int nb = grid.neighbor(grid.index(col, row), side);
+            City other = nb < 0 ? null : owners.get(nb);
+            if (other == null || other.owner() != player) {
+                ribbon.side(HexGrid.centerX(col, row), HexGrid.centerZ(row), side, 0.90, 0.99, 0xFF000000 | color);
+                ribbon.side(HexGrid.centerX(col, row), HexGrid.centerZ(row), side, 0.74, 0.90, 0x50000000 | color);
+            }
+        }
+    }
+
     /** Banda con forma de hexagono pegada al terreno. */
     private record Ribbon(SurfaceCache surface, Vec3 eye, VertexConsumer out, Matrix4f matrix) {
         void hexagon(int col, int row, double inner, double outer, int sides, int argb) {
@@ -178,21 +210,25 @@ final class BoardRenderer {
         /** @param inner radio interior, siendo 1 el borde de la casilla */
         void hexagon(double cx, double cz, double inner, double outer, int sides, int argb) {
             for (int side = 0; side < sides; side++) {
-                double[] a = HexGrid.CORNERS[side];
-                double[] b = HexGrid.CORNERS[(side + 1) % 6];
-                for (int part = 0; part < EDGE_PARTS; part++) {
-                    double t0 = (double) part / EDGE_PARTS;
-                    double t1 = (double) (part + 1) / EDGE_PARTS;
-                    double x0 = Mth.lerp(t0, a[0], b[0]);
-                    double z0 = Mth.lerp(t0, a[1], b[1]);
-                    double x1 = Mth.lerp(t1, a[0], b[0]);
-                    double z1 = Mth.lerp(t1, a[1], b[1]);
-                    double y = 0.06 + Math.max(highest(cx, cz, x0, z0, x1, z1, inner), highest(cx, cz, x0, z0, x1, z1, outer));
-                    vertex(cx + x0 * inner, y, cz + z0 * inner, argb);
-                    vertex(cx + x0 * outer, y, cz + z0 * outer, argb);
-                    vertex(cx + x1 * outer, y, cz + z1 * outer, argb);
-                    vertex(cx + x1 * inner, y, cz + z1 * inner, argb);
-                }
+                side(cx, cz, side, inner, outer, argb);
+            }
+        }
+
+        void side(double cx, double cz, int side, double inner, double outer, int argb) {
+            double[] a = HexGrid.CORNERS[side];
+            double[] b = HexGrid.CORNERS[(side + 1) % 6];
+            for (int part = 0; part < EDGE_PARTS; part++) {
+                double t0 = (double) part / EDGE_PARTS;
+                double t1 = (double) (part + 1) / EDGE_PARTS;
+                double x0 = Mth.lerp(t0, a[0], b[0]);
+                double z0 = Mth.lerp(t0, a[1], b[1]);
+                double x1 = Mth.lerp(t1, a[0], b[0]);
+                double z1 = Mth.lerp(t1, a[1], b[1]);
+                double y = 0.06 + Math.max(highest(cx, cz, x0, z0, x1, z1, inner), highest(cx, cz, x0, z0, x1, z1, outer));
+                vertex(cx + x0 * inner, y, cz + z0 * inner, argb);
+                vertex(cx + x0 * outer, y, cz + z0 * outer, argb);
+                vertex(cx + x1 * outer, y, cz + z1 * outer, argb);
+                vertex(cx + x1 * inner, y, cz + z1 * inner, argb);
             }
         }
 

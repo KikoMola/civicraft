@@ -12,6 +12,7 @@ import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
@@ -51,6 +52,14 @@ public final class BoardChunkGenerator extends ChunkGenerator {
         return source.board();
     }
 
+    /** Como deberia estar un chunk con las ciudades indicadas. */
+    Canvas paint(ChunkPos pos, List<CityPainter.Site> sites, CityPainter cities) {
+        Canvas canvas = new Canvas.InMemory(pos);
+        painter.paint(canvas, sites);
+        sites.forEach(site -> cities.paint(canvas, site));
+        return canvas;
+    }
+
     @Override
     protected MapCodec<? extends ChunkGenerator> codec() {
         return CODEC;
@@ -60,7 +69,7 @@ public final class BoardChunkGenerator extends ChunkGenerator {
     public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random,
             StructureManager structures, ChunkAccess chunk) {
         return CompletableFuture.supplyAsync(() -> {
-            painter.paint(chunk);
+            painter.paint(new Canvas.OfChunk(chunk), List.of()); // de las ciudades se ocupa CityWorks
             return chunk;
         }, Util.backgroundExecutor());
     }

@@ -85,8 +85,13 @@ public final class BoardGame extends SavedData {
         return replace(state.move(unitId, destination, player, board.setup(), board.map()));
     }
 
+    /** @return si el colono ha podido fundar */
+    public boolean foundCity(int player, int unitId) {
+        return replace(state.foundCity(unitId, player, board.setup(), board.map()));
+    }
+
     public boolean endTurn(int player) {
-        return player == HUMAN && replace(state.endTurn());
+        return player == HUMAN && replace(state.endTurn(board.setup(), board.map()));
     }
 
     private boolean replace(GameState next) {

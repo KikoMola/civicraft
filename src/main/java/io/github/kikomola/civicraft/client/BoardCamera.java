@@ -7,6 +7,7 @@ import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -105,6 +106,16 @@ public final class BoardCamera {
         double right = (screenX * 2 - 1) * tan * aspect;
         double up = (1 - screenY * 2) * tan;
         return new Vec3(right, -Math.sin(pitch) + up * Math.cos(pitch), -Math.cos(pitch) - up * Math.sin(pitch));
+    }
+
+    /** Punto de la pantalla (0 a 1 en cada eje) en el que se ve un punto del mundo. */
+    public Vec2 project(Vec3 point, double aspect) {
+        double pitch = Math.toRadians(PITCH);
+        double tan = Math.tan(Math.toRadians(FOV) / 2);
+        Vec3 d = point.subtract(position());
+        double depth = -d.y * Math.sin(pitch) - d.z * Math.cos(pitch);
+        double up = d.y * Math.cos(pitch) - d.z * Math.sin(pitch);
+        return new Vec2((float) ((d.x / depth / (tan * aspect) + 1) / 2), (float) ((1 - up / depth / tan) / 2));
     }
 
     /** Punto del plano del suelo bajo un punto de la pantalla. */

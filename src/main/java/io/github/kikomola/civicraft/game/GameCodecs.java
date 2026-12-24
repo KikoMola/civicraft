@@ -1,11 +1,13 @@
 package io.github.kikomola.civicraft.game;
 
+import java.util.List;
 import java.util.Locale;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
@@ -44,8 +46,19 @@ public final class GameCodecs {
             Codec.INT.fieldOf("moves_left").forGetter(Unit::movesLeft)
     ).apply(i, Unit::new));
 
+    public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("owner").forGetter(City::owner),
+            Codec.INT.fieldOf("name").forGetter(City::name),
+            Codec.INT.fieldOf("tile").forGetter(City::tile),
+            Codec.INT.fieldOf("population").forGetter(City::population),
+            Codec.INT.fieldOf("food").forGetter(City::food),
+            Codec.INT.listOf().fieldOf("territory").forGetter(City::territory)
+    ).apply(i, City::new));
+
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),
-            UNIT.listOf().fieldOf("units").forGetter(GameState::units)
+            UNIT.listOf().fieldOf("units").forGetter(GameState::units),
+            // Opcional: las partidas guardadas antes de que hubiera ciudades no lo tienen.
+            CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities)
     ).apply(i, GameState::new));
 }

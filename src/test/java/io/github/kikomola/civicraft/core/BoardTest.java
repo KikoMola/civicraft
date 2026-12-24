@@ -169,7 +169,7 @@ class BoardTest {
         BoardMap map = strip(grid, flat, flat, dune, dune, peak);
         GameSetup setup = new GameSetup(MapSize.TINY, MapShape.PANGAEA, 0, List.of(Faction.SIROCCO, Faction.BLIZZARD));
         Unit unit = new Unit(0, UnitType.SETTLER, 0, grid.index(0, 2), 2);
-        GameState state = new GameState(1, List.of(unit));
+        GameState state = new GameState(1, List.of(unit), List.of());
 
         var sirocco = state.reachable(unit, map, Faction.SIROCCO);
         assertEquals(java.util.Set.of(grid.index(7, 2), grid.index(1, 2), grid.index(2, 2)), sirocco.keySet());
@@ -186,7 +186,7 @@ class BoardTest {
         assertEquals(1, moved.unit(0).movesLeft());
         assertSame(state, state.move(0, grid.index(7, 2), 1, setup, map));
         assertSame(state, state.move(0, grid.index(3, 2), 0, setup, map));
-        GameState next = moved.endTurn();
+        GameState next = moved.endTurn(setup, map);
         assertEquals(2, next.turn());
         assertEquals(2, next.unit(0).movesLeft());
         assertNotNull(next.unitAt(grid.index(7, 2)));

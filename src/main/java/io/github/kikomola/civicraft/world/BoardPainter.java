@@ -1,5 +1,7 @@
 package io.github.kikomola.civicraft.world;
 
+import java.util.List;
+
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.HexGrid;
@@ -7,15 +9,11 @@ import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.Terrain;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
-import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Elige los bloques de cada casilla. Todo depende solo del mapa y de la posicion dentro de la vuelta. */
 final class BoardPainter {
@@ -31,26 +29,34 @@ final class BoardPainter {
         this.lap = board.grid().widthInBlocks();
     }
 
-    void paint(ChunkAccess chunk) {
-        ChunkPos pos = chunk.getPos();
-        Canvas canvas = new Canvas(chunk);
+    /** @param sites ciudades cercanas: su casilla se desbroza y sus casas quitan los arboles que estorban */
+    void paint(Canvas canvas, List<CityPainter.Site> sites) {
+        ChunkPos pos = canvas.pos;
         for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
             for (int z = pos.getMinBlockZ(); z <= pos.getMaxBlockZ(); z++) {
-                paintColumn(canvas, x, z, board.shape().column(x, z));
+                TerrainShape.Column column = board.shape().column(x, z);
+                paintColumn(canvas, x, z, column, featureAt(column.col(), column.row(), sites));
             }
         }
         int firstRow = Math.floorDiv(pos.getMinBlockZ() - OVERHANG, HexGrid.ROW_SPACING) - 1;
         int lastRow = Math.floorDiv(pos.getMaxBlockZ() + OVERHANG, HexGrid.ROW_SPACING) + 1;
         for (int row = firstRow; row <= lastRow; row++) {
             for (int col = pos.x - 2; col <= pos.x + 1; col++) {
-                plantTrees(canvas, col, row);
+                plantTrees(canvas, col, row, sites);
             }
         }
     }
 
+    /** Vegetacion de una casilla. Donde hay una ciudad no queda ninguna. */
+    private Feature featureAt(int col, int row, List<CityPainter.Site> sites) {
+        boolean cleared = board.grid().validRow(row)
+                && sites.stream().anyMatch(s -> s.city().tile() == board.grid().index(col, row));
+        return cleared ? Feature.NONE : board.map().tile(col, row).feature();
+    }
+
     // --- Suelo ---
 
-    private void paintColumn(Canvas canvas, int x, int z, TerrainShape.Column column) {
+    private void paintColumn(Canvas canvas, int x, int z, TerrainShape.Column column, Feature feature) {
         Tile tile = column.tile();
         int top = column.topY();
         RandomSource random = randomAt(x, z);
@@ -88,9 +94,9 @@ final class BoardPainter {
                 : tile.terrain() == Terrain.TUNDRA || tile.terrain() == Terrain.SNOW ? Blocks.GRAVEL : Blocks.SAND;
         canvas.set(x, top, z, surface.defaultBlockState());
         double fromCenter = distanceToCenter(x, z, column);
-        if (tile.feature() == Feature.OASIS) {
+        if (feature == Feature.OASIS) {
             paintOasis(canvas, x, z, fromCenter + random.nextDouble() * 0.8);
-        } else if (tile.feature() == Feature.MARSH && column.edge() > 1.3 && Math.sin(x % lap * 0.9) + Math.cos(z * 0.8) > 0.35) {
+        } else if (feature == Feature.MARSH && column.edge() > 1.3 && Math.sin(x % lap * 0.9) + Math.cos(z * 0.8) > 0.35) {
             canvas.set(x, top - 1, z, Blocks.MUD.defaultBlockState());
             canvas.set(x, top, z, Blocks.WATER.defaultBlockState());
             if (random.nextInt(6) == 0) {
@@ -179,9 +185,9 @@ final class BoardPainter {
 
     // --- Arboles ---
 
-    private void plantTrees(Canvas canvas, int col, int row) {
+    private void plantTrees(Canvas canvas, int col, int row, List<CityPainter.Site> sites) {
         Tile tile = board.map().tile(col, row);
-        int count = switch (tile.feature()) {
+        int count = switch (featureAt(col, row, sites)) {
             case FOREST -> 7;
             case JUNGLE -> 9;
             case OASIS -> 3;
@@ -204,6 +210,9 @@ final class BoardPainter {
             int y = board.shape().column(x, z).topY() + 1;
             int size = random.nextInt(3);
             boolean variant = random.nextInt(4) == 0;
+            if (sites.stream().anyMatch(s -> s.covers(x, z, 2))) {
+                continue;
+            }
             if (tile.terrain() == Terrain.TUNDRA) {
                 spruce(canvas, x, y, z, 5 + size);
             } else if (tile.feature() == Feature.JUNGLE) {
@@ -275,36 +284,5 @@ final class BoardPainter {
                 board.map().seed() ^ Math.floorMod(x, lap) * 341873128712L + z * 132897987541L);
         random.nextInt();
         return random;
-    }
-
-    /** Escribe en un chunk ignorando lo que caiga fuera de el. */
-    private static final class Canvas {
-        private final ChunkAccess chunk;
-        private final Heightmap floor;
-        private final Heightmap surface;
-        private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-
-        Canvas(ChunkAccess chunk) {
-            this.chunk = chunk;
-            this.floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
-            this.surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
-        }
-
-        void set(int x, int y, int z, BlockState state) {
-            if (x >> 4 != chunk.getPos().x || z >> 4 != chunk.getPos().z) {
-                return;
-            }
-            chunk.setBlockState(cursor.set(x, y, z), state, false);
-            floor.update(x & 15, y, z & 15, state);
-            surface.update(x & 15, y, z & 15, state);
-        }
-
-        void leaf(int x, int y, int z, Block leaves) {
-            if (x >> 4 == chunk.getPos().x && z >> 4 == chunk.getPos().z
-                    && chunk.getBlockState(cursor.set(x, y, z)).isAir()) {
-                set(x, y, z, leaves.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true)
-                        .setValue(LeavesBlock.DISTANCE, 1));
-            }
-        }
     }
 }

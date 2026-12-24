@@ -7,16 +7,26 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Unit;
+import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.network.Payloads;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.sounds.SoundEvents;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Partida que esta viendo este cliente. */
 public final class ClientGame {
     private static final double SECONDS_PER_TILE = 0.35;
+    /** Nombres de ciudad por faccion en los archivos de idioma. */
+    private static final int CITY_NAMES = 12;
 
     @Nullable
     private static ClientGame current;
@@ -28,6 +38,10 @@ public final class ClientGame {
         }
     }
 
+    /** Aviso breve para el jugador. */
+    public record Notice(Component text, long time) {
+    }
+
     private final Board board;
     private final BoardCamera camera;
     private final SurfaceCache surface;
@@ -36,6 +50,10 @@ public final class ClientGame {
     private GameState state;
     private int viewer;
     private int selected = -1;
+    /** Casilla de la ciudad seleccionada, o -1. Nunca hay unidad y ciudad seleccionadas a la vez. */
+    private int selectedCity = -1;
+    @Nullable
+    private Notice notice;
     /** Casilla bajo el raton, o -1. */
     private int hovered = -1;
     private boolean showGrid = true;
@@ -47,11 +65,28 @@ public final class ClientGame {
         this.surface = new SurfaceCache(board);
         this.camera = new BoardCamera(board, surface);
         this.minimap = new MapTexture(board.map());
-        Unit first = state.units().getFirst();
-        camera.jumpTo(first.tile());
-        if (first.owner() == viewer) {
-            selected = first.id();
+        focusOnOwn();
+    }
+
+    /** Al entrar: una unidad propia, si no una ciudad propia y, para un observador, lo primero que haya. */
+    private void focusOnOwn() {
+        for (Unit unit : state.units()) {
+            if (unit.owner() == viewer) {
+                select(unit);
+                camera.jumpTo(unit.tile());
+                return;
+            }
         }
+        for (City city : state.cities()) {
+            if (city.owner() == viewer) {
+                selectCity(city);
+                camera.jumpTo(city.tile());
+                return;
+            }
+        }
+        camera.jumpTo(!state.units().isEmpty() ? state.units().getFirst().tile()
+                : !state.cities().isEmpty() ? state.cities().getFirst().tile()
+                : board.grid().index(0, board.grid().rows() / 2));
     }
 
     @Nullable
@@ -85,8 +120,36 @@ public final class ClientGame {
                 }
             }
         }
+        GameState previous = state;
         state = next;
         viewer = newViewer;
+        for (City city : next.cities()) {
+            City before = previous.cityAt(city.tile());
+            if (city.owner() != viewer) {
+                continue;
+            }
+            if (before == null) {
+                notice = new Notice(Component.translatable("civicraft.notice.founded", cityName(city)), Util.getMillis());
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BELL_BLOCK, 1));
+                selectCity(city);
+            } else if (before.population() < city.population()) {
+                notice = new Notice(Component.translatable("civicraft.notice.grown", cityName(city), city.population()),
+                        Util.getMillis());
+            }
+        }
+    }
+
+    @Nullable
+    public Notice notice() {
+        return notice;
+    }
+
+    /** Nombre de la ciudad. Si la faccion agota su lista, vuelve a empezar con un numero detras. */
+    public Component cityName(City city) {
+        int round = city.name() / CITY_NAMES;
+        MutableComponent name = Component.translatable(
+                "civicraft.city." + faction(city.owner()).id() + "." + city.name() % CITY_NAMES);
+        return round == 0 ? name : name.append(" " + (round + 1));
     }
 
     public Board board() {
@@ -147,6 +210,45 @@ public final class ClientGame {
 
     public void select(@Nullable Unit unit) {
         selected = unit == null ? -1 : unit.id();
+        selectedCity = -1;
+    }
+
+    @Nullable
+    public City selectedCity() {
+        return state.cityAt(selectedCity);
+    }
+
+    public void selectCity(City city) {
+        selected = -1;
+        selectedCity = city.tile();
+    }
+
+    /** Clic en una casilla: si hay unidad y ciudad, los clics sucesivos alternan entre ambas. */
+    public void selectAt(int tile) {
+        Unit unit = state.unitAt(tile);
+        City city = state.cityAt(tile);
+        if (city != null && (unit == null || unit.id() == selected)) {
+            selectCity(city);
+        } else {
+            select(unit);
+        }
+    }
+
+    /** Si la unidad seleccionada es un colono de este jugador. */
+    public boolean canTryFounding() {
+        Unit unit = selected();
+        return unit != null && unit.type() == UnitType.SETTLER && unit.owner() == viewer;
+    }
+
+    @Nullable
+    public FoundingProblem foundingProblem() {
+        return state.foundingProblem(selected(), board.map());
+    }
+
+    public void foundCity() {
+        if (canTryFounding() && foundingProblem() == null) {
+            PacketDistributor.sendToServer(new Payloads.FoundCity(selected));
+        }
     }
 
     /** Pasa a la siguiente unidad propia, mejor si aun puede moverse. */
