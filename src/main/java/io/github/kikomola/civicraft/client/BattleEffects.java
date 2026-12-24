@@ -38,6 +38,9 @@ final class BattleEffects {
             case CAVALRY -> play(SoundEvents.HORSE_GALLOP, 1);
             case DUNE_LANCER -> play(SoundEvents.CAMEL_DASH, 1);
             case FALCONER -> play(SoundEvents.PARROT_AMBIENT, 1);
+            case PATROL, SIEGE_BEAST -> play(SoundEvents.CROSSBOW_LOADING_END.value(), 1);
+            case VINDICATOR -> play(SoundEvents.VINDICATOR_AMBIENT, 1);
+            case RAVAGER -> play(SoundEvents.RAVAGER_ROAR, 1);
             case GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 1.2F);
             case ELDER_GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 0.8F);
             default -> {
@@ -94,7 +97,9 @@ final class BattleEffects {
             case SNIFFER -> SoundEvents.SNIFFER_DROP_SEED;
             case POLAR_BEAR -> SoundEvents.POLAR_BEAR_WARNING;
             case BEES -> SoundEvents.BEE_STING;
-            case COWS -> SoundEvents.RAVAGER_ATTACK;
+            case PATROL, SIEGE_BEAST -> SoundEvents.ARROW_HIT;
+            case VINDICATOR -> SoundEvents.PLAYER_ATTACK_CRIT;
+            case COWS, RAVAGER -> SoundEvents.RAVAGER_ATTACK;
             case LLAMA -> SoundEvents.LLAMA_SPIT;
             case ARMADILLO -> SoundEvents.ARMADILLO_ROLL;
             case FOX -> SoundEvents.FOX_BITE;
@@ -120,7 +125,7 @@ final class BattleEffects {
                 burst(game, target, ParticleTypes.ITEM_SLIME, 45, 2.5);
             }
             case LLAMA -> burst(game, target, ParticleTypes.SPIT, 30, 1.5);
-            case COWS, PANDA -> {
+            case COWS, PANDA, RAVAGER -> {
                 burst(game, target, ParticleTypes.CRIT, 50, 2);
                 burst(game, target, ParticleTypes.CLOUD, 25, 2);
             }

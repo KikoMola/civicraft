@@ -17,6 +17,8 @@ public enum UnitType {
     /** Vuela: ni los mares ni las montanas lo detienen. */
     PARROT(4, 8, 1, 3, 0.1, Medium.AIR, Trait.NONE),
     FOX(4, 10, 1, 3, Trait.THIEF),
+    /** Tres ballestas: tambien ataca a distancia. */
+    PATROL(3, 10, 2, 3),
     /** Explora los mares, en todas las facciones. */
     DOLPHIN(6, 8, 1, 3, 0.1, Medium.SEA, Trait.NONE),
 
@@ -29,6 +31,7 @@ public enum UnitType {
     /** Escupe desde lejos y no recibe respuesta. */
     LLAMA(2, 15, 2, 2),
     WOLVES(3, 17, 1, 2, Trait.PACK),
+    VINDICATOR(2, 18, 1, 2, Trait.FRENZY),
 
     // Tropas pesadas, una por faccion.
     SNIFFER(2, 34, 1, 2, 0.4, Medium.LAND, Trait.FORAGER),
@@ -37,6 +40,8 @@ public enum UnitType {
     ARMADILLO(2, 28, 1, 2, 0.4, Medium.LAND, Trait.ARMOR),
     /** No hay tropa pesada mas fuerte ni mas lenta. */
     PANDA(1, 40, 1, 2, 0.5, Medium.LAND, Trait.NONE),
+    /** Embiste las murallas con todo su peso. */
+    RAVAGER(2, 30, 1, 2, 1, Medium.LAND, Trait.NONE),
 
     IRON_GOLEM(2, 42, 1, 2, 0.3, Medium.LAND, Trait.NONE),
     /** Rompemurallas: su estampido sonico las derriba. */
@@ -54,6 +59,8 @@ public enum UnitType {
     /** Su guacamayo le cuenta lo que hay detras de las montanas. */
     FALCONER(3, 26, 1, 5),
     TRACKER(3, 25, 1, 2, Trait.HUNTER),
+    /** Asedia sin acercarse. */
+    SIEGE_BEAST(2, 26, 2, 2, 0.8, Medium.LAND, Trait.NONE),
 
     /** Barca con cofre: lleva a una unidad de tierra. Tan indefensa como un civil. */
     BOAT(4, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
@@ -91,7 +98,9 @@ public enum UnitType {
         /** Tras atacar aun puede moverse un poco. */
         SKIRMISH,
         /** Lucha mejor cuanto mas herida este su presa. */
-        HUNTER;
+        HUNTER,
+        /** Pega mas fuerte de lo que aguanta. */
+        FRENZY;
 
         /** Si se aprovecha mejor sin salir de casa. */
         boolean isDomestic() {
@@ -147,7 +156,7 @@ public enum UnitType {
     /** Si sabe explorar sola. */
     public boolean isScout() {
         return switch (this) {
-            case CAMEL_SCOUT, SNOW_GOLEM, HORSE_RIDER, PARROT, FOX, DOLPHIN, BOAT -> true;
+            case CAMEL_SCOUT, SNOW_GOLEM, HORSE_RIDER, PARROT, FOX, PATROL, DOLPHIN, BOAT -> true;
             default -> false;
         };
     }
@@ -174,7 +183,7 @@ public enum UnitType {
     /** Si es una montura: dos unidades que ya no se separan. */
     public boolean isMount() {
         return switch (this) {
-            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER -> true;
+            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER, SIEGE_BEAST -> true;
             default -> false;
         };
     }

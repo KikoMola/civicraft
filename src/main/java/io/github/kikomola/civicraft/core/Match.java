@@ -201,7 +201,12 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         if (strike == null) {
             return this;
         }
-        return ambushed(strike, player) ? move(unitId, strike.from(), player) : with(state.apply(strike));
+        if (ambushed(strike, player)) {
+            return move(unitId, strike.from(), player);
+        }
+        GameState after = state.apply(strike);
+        boolean conquest = strike.captured() && state.cityAt(target) != null;
+        return with(conquest ? after.sacked(player, target, board.setup(), board.map()) : after);
     }
 
     /**

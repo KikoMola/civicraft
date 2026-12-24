@@ -109,7 +109,7 @@ final class CityPainter {
         for (int i = 0; i < Math.min(houses, TOWN.length); i++) {
             // El templo ocupa el mejor sitio: al norte de la plaza, donde se le ve la fachada.
             boolean temple = TOWN[i] == Direction.NORTH && city.industry().has(Project.TEMPLE);
-            buildings.add(place(temple ? style.temple() : town.get(i % town.size()), cx, cz, TOWN[i]));
+            buildings.add(place(style, temple ? style.temple() : town.get(i % town.size()), cx, cz, TOWN[i]));
         }
         // Barrios: una casa por casilla vecina propia sin otro uso, al norte de su centro para que no tape a las unidades.
         for (int d = 0; d < HexGrid.DIRECTIONS && buildings.size() < houses; d++) {
@@ -118,14 +118,14 @@ final class CityPainter {
                     && board.map().tile(nb).resource() == Resource.NONE && city.improvementAt(nb) == null) {
                 int nc = grid.col(nb);
                 int nr = grid.row(nb);
-                buildings.add(place(suburbs.get(d % suburbs.size()), (int) grid.nearestCopyX(HexGrid.centerX(nc, nr), cx),
+                buildings.add(place(style, suburbs.get(d % suburbs.size()), (int) grid.nearestCopyX(HexGrid.centerX(nc, nr), cx),
                         (int) HexGrid.centerZ(nr), Direction.NORTH));
             }
         }
         int campX = zoneX(camp, cx);
         int campZ = zoneZ(camp);
         if (city.industry().has(Project.BARRACKS)) {
-            buildings.add(place(style.barracks(), campX, campZ, Direction.NORTH));
+            buildings.add(place(style, style.barracks(), campX, campZ, Direction.NORTH));
         }
         return new Site(city, cx, cz, campX, campZ, zoneX(portal, cx), zoneZ(portal), buildings);
     }
@@ -152,9 +152,9 @@ final class CityPainter {
     }
 
     /** Coloca una casa al lado {@code side} de un centro, con la puerta hacia el. */
-    private Building place(String id, int cx, int cz, Direction side) {
-        Blueprint blueprint = blueprints.computeIfAbsent(id,
-                key -> Blueprint.read(templates.apply(ResourceLocation.withDefaultNamespace(key))))
+    private Building place(Style style, String id, int cx, int cz, Direction side) {
+        Blueprint blueprint = blueprints.computeIfAbsent(style.hashCode() + id,
+                key -> Blueprint.read(templates.apply(ResourceLocation.withDefaultNamespace(id)), style::paint))
                 .facing(side.getOpposite());
         int w = blueprint.width();
         int d = blueprint.depth();

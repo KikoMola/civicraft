@@ -2,7 +2,9 @@ package io.github.kikomola.civicraft.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
@@ -249,5 +251,56 @@ class FactionTest {
             assertEquals(true, faction.vanguard.isTroop() && faction.heavy.isTroop());
             assertEquals(faction.heavy, Project.HEAVY.unit(faction));
         }
+    }
+
+    private static City working(int owner, int tile) {
+        return new City(owner, 0, tile, 1, 0, List.of(tile), new Industry(List.of(new Industry.Job(Project.WALLS, -1, 0)), Map.of(), Map.of()),
+                owner, City.MAX_HEALTH, 0, List.of(), 0, Faith.NONE);
+    }
+
+    private static int progress(GameState state) {
+        return state.cities().stream().filter(city -> city.tile() == at(2, 5)).findFirst().orElseThrow().industry().queue().getFirst().progress();
+    }
+
+    @Test
+    void raidersLiveOffTheirNeighbours() {
+        GameSetup setup = new GameSetup(MapSize.TINY, MapShape.PANGAEA, 0, List.of(Faction.RAIDERS, Faction.BLIZZARD));
+        City victim = city(1, at(8, 5), List.of(at(8, 5), NEXT), new Improvement(NEXT, Improvement.Kind.FARM, false));
+        GameState state = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, NEXT)), List.of(working(0, at(2, 5)), victim));
+        assertEquals(8, progress(state.work(0, 0, setup, MAP)), "saquee quien saquee");
+        assertEquals(0, progress(state.work(0, 0, SETUP, MAP)), "los demas, nada");
+        assertTrue(Faction.RAIDERS.isHomeland(new Tile(Terrain.DESERT, Relief.HILLS, Feature.NONE)));
+        assertFalse(Faction.RAIDERS.isHomeland(FLAT));
+    }
+
+    @Test
+    void takingACityPaysTheRaiders() {
+        for (Faction faction : List.of(Faction.RAIDERS, Faction.SIROCCO)) {
+            GameSetup setup = new GameSetup(MapSize.TINY, MapShape.PANGAEA, 0, List.of(faction, Faction.BLIZZARD));
+            City fallen = new City(1, 0, NEXT, 3, 0, List.of(NEXT), Industry.EMPTY, 1, 1, 0, List.of(), 0, Faith.NONE);
+            GameState state = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, HOME)), List.of(working(0, at(2, 5)), fallen));
+            Match after = Match.resume(new Board(setup, MAP, new TerrainShape(MAP)), state, List.of(), null).attack(0, NEXT, 0);
+            assertEquals(0, after.state().cityAt(NEXT).owner());
+            assertEquals(faction == Faction.RAIDERS ? 30 : 0, progress(after.state()));
+        }
+    }
+
+    @Test
+    void vindicatorHitsHarderThanItHolds() {
+        GameState attacking = new GameState(1, List.of(unit(0, UnitType.VINDICATOR, 0, HOME), unit(1, UnitType.MILITIA, 1, NEXT)), List.of());
+        assertEquals(Strike.damage(24, 20), strike(attacking, NEXT, MAP).dealt());
+        GameState holding = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, HOME), unit(1, UnitType.VINDICATOR, 1, NEXT)), List.of());
+        assertEquals(Strike.damage(20, 18), strike(holding, NEXT, MAP).dealt());
+    }
+
+    @Test
+    void ravagerRamsWallsWithAllItsWeight() {
+        City walled = new City(1, 0, NEXT, 3, 0, List.of(NEXT), Industry.EMPTY, 1, City.MAX_HEALTH, 100, List.of(), 0, Faith.NONE);
+        int[] dealt = new int[2];
+        for (int i = 0; i < 2; i++) {
+            GameState state = new GameState(1, List.of(unit(0, i == 0 ? UnitType.RAVAGER : UnitType.POLAR_BEAR, 0, HOME)), List.of(walled));
+            dealt[i] = strike(state, NEXT, MAP).dealt();
+        }
+        assertTrue(dealt[0] > 2 * dealt[1], dealt[0] + " y " + dealt[1]);
     }
 }

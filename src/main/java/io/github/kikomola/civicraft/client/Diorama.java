@@ -36,6 +36,7 @@ public final class Diorama {
     private static final List<Placed> MEADOW = meadow();
     private static final List<Placed> SAVANNA = savanna();
     private static final List<Placed> TAIGA = taiga();
+    private static final List<Placed> RAIDERS = raiders();
 
     private Diorama() {
     }
@@ -47,6 +48,7 @@ public final class Diorama {
             case MEADOW -> MEADOW;
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
+            case RAIDERS -> RAIDERS;
         };
     }
 
@@ -236,6 +238,21 @@ public final class Diorama {
         b.put(2, 0, 1, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, 3)).put(-1, 0, 2, Blocks.FERN)
                 .put(1, 0, -2, Blocks.FERN).put(3, 0, 2, Blocks.BROWN_MUSHROOM);
         b.put(1, -1, 0, Blocks.COARSE_DIRT).put(0, -1, 1, Blocks.COARSE_DIRT).put(2, -1, 2, Blocks.MOSS_BLOCK);
+        return b.blocks;
+    }
+
+    /** Un puesto en lo alto de una colina: la torre, una jaula y la hoguera. */
+    private static List<Placed> raiders() {
+        Builder b = new Builder().floor(Blocks.COARSE_DIRT, Blocks.STONE);
+        front(b, Blocks.DARK_OAK_LOG, Blocks.COBBLESTONE, Blocks.BIRCH_PLANKS, Blocks.DARK_OAK_STAIRS);
+        b.put(-2, 0, -2, Blocks.SMITHING_TABLE).put(-3, 0, 1, Blocks.TARGET).put(-3, 0, 0, Blocks.BARREL).put(-3, 1, 0, Blocks.LANTERN);
+        for (int y = 0; y <= 3; y++) {
+            b.put(2, y, -3, Blocks.DARK_OAK_FENCE);
+        }
+        b.put(1, 3, -3, Blocks.GRAY_WOOL).put(1, 2, -3, Blocks.LIGHT_GRAY_WOOL).put(1, 1, -3, Blocks.GRAY_WOOL);
+        b.put(3, 0, -2, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH)).put(3, 0, -3, Blocks.HAY_BLOCK);
+        b.put(2, 0, 1, Blocks.CAMPFIRE).put(3, -1, 2, Blocks.STONE).put(1, -1, 0, Blocks.GRAVEL).put(0, -1, 1, Blocks.COBBLESTONE)
+                .put(-1, -1, 2, Blocks.GRAVEL);
         return b.blocks;
     }
 

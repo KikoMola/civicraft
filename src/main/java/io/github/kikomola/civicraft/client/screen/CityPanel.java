@@ -343,6 +343,9 @@ final class CityPanel {
             case LLAMA -> Items.RED_CARPET;
             case ARMADILLO -> Items.ARMADILLO_SCUTE;
             case FOX -> Items.SWEET_BERRIES;
+            case PATROL -> Items.CROSSBOW;
+            case VINDICATOR -> Items.IRON_AXE;
+            case RAVAGER -> Items.OMINOUS_BOTTLE;
             case WOLVES -> Items.BONE;
             case PANDA -> Items.BAMBOO;
             default -> throw new IllegalArgumentException("No es propia de ninguna faccion: " + type);

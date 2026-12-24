@@ -7,6 +7,8 @@
 - **Tres facciones más**: la Pradera, que crece antes y tiene abejas venenosas y estampidas de vacas; la Sabana, que
   funda sin perder habitantes y tiene guacamayos, llamas y armadillos; y la Taiga, que lucha mejor entre los árboles, con
   zorros ladrones, lobos y pandas.
+- **Los saqueadores**, el primer pueblo que no es de aldeanos: viven en las colinas y sacan producción de lo que saquean y
+  de las ciudades que toman, con patrullas de ballesteros, vindicadores y devastadores que rompen murallas.
 - **Uniones**: dos unidades vecinas pueden formar una montura, distinta en cada facción, o una manada, dos tropas en una
   más fuerte.
 - **Cerco**: cada tropa propia pegada al objetivo da 3 de fuerza a quien ataca, hasta 6.

@@ -58,12 +58,12 @@ final class MountModels {
         });
     }
 
-    private interface Rider {
+    interface Rider {
         void draw(Stance stance);
     }
 
     /** Coloca a quien va encima, que sigue el paso de su montura. */
-    private static void mounted(PoseStack pose, Stance stance, float height, float z, float size, Rider rider) {
+    static void mounted(PoseStack pose, Stance stance, float height, float z, float size, Rider rider) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));
         pose.translate(0, height + Math.abs(Mth.sin(stance.time() * 6)) * 0.06F * stance.walk(), z);

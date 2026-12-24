@@ -3,10 +3,12 @@ package io.github.kikomola.civicraft.world;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import io.github.kikomola.civicraft.core.Faction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Con que construye una faccion: las casas de aldea de Minecraft que usa y los bloques de todo lo demas.
@@ -24,9 +26,15 @@ import net.minecraft.world.level.block.Blocks;
  * @param wall       muralla
  * @param wornWall   la misma, gastada
  * @param brokenWall la misma, danada
+ * @param paint      bloques que cambia en los edificios prestados de otros pueblos
  */
 public record Style(List<String> town, List<String> suburbs, String temple, String barracks, Block plaza, Block street, Block worn,
-        Block fence, Block foundation, Block stake, Block marker, Block planks, Block wall, Block wornWall, Block brokenWall) {
+        Block fence, Block foundation, Block stake, Block marker, Block planks, Block wall, Block wornWall, Block brokenWall, Map<Block, Block> paint) {
+
+    private Style(List<String> town, List<String> suburbs, String temple, String barracks, Block plaza, Block street, Block worn,
+            Block fence, Block foundation, Block stake, Block marker, Block planks, Block wall, Block wornWall, Block brokenWall) {
+        this(town, suburbs, temple, barracks, plaza, street, worn, fence, foundation, stake, marker, planks, wall, wornWall, brokenWall, Map.of());
+    }
 
     private static final Style SIROCCO = new Style(houses("desert", "small_house_", 1, 3, 4, 5, 8), houses("desert", "small_house_", 1, 3, 4, 5, 8),
             "village/desert/houses/desert_temple_1", "village/desert/houses/desert_armorer_1",
@@ -58,6 +66,20 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
             Blocks.STRIPPED_SPRUCE_LOG, Blocks.SPRUCE_FENCE, Blocks.SPRUCE_PLANKS,
             Blocks.MOSSY_COBBLESTONE, Blocks.COBBLESTONE, Blocks.MOSSY_STONE_BRICKS);
 
+    private static final Style RAIDERS = new Style(with(houses("plains", "small_house_", 1, 2, 5, 6, 7, 8), "pillager_outpost/feature_tent1"),
+            with(houses("plains", "small_house_", 1, 2, 3, 5), "pillager_outpost/feature_tent1", "pillager_outpost/feature_tent2", "pillager_outpost/feature_tent2"),
+            "village/plains/houses/plains_temple_3", "village/plains/houses/plains_weaponsmith_1",
+            Blocks.COBBLED_DEEPSLATE, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT, Blocks.DARK_OAK_FENCE, Blocks.COBBLESTONE,
+            Blocks.DARK_OAK_LOG, Blocks.DARK_OAK_FENCE, Blocks.DARK_OAK_PLANKS,
+            Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.COBBLED_DEEPSLATE, Map.ofEntries(
+                    Map.entry(Blocks.OAK_LOG, Blocks.DARK_OAK_LOG), Map.entry(Blocks.STRIPPED_OAK_LOG, Blocks.STRIPPED_DARK_OAK_LOG),
+                    Map.entry(Blocks.OAK_WOOD, Blocks.DARK_OAK_WOOD), Map.entry(Blocks.STRIPPED_OAK_WOOD, Blocks.STRIPPED_DARK_OAK_WOOD),
+                    Map.entry(Blocks.OAK_PLANKS, Blocks.BIRCH_PLANKS), Map.entry(Blocks.OAK_STAIRS, Blocks.DARK_OAK_STAIRS),
+                    Map.entry(Blocks.OAK_SLAB, Blocks.DARK_OAK_SLAB), Map.entry(Blocks.OAK_DOOR, Blocks.DARK_OAK_DOOR),
+                    Map.entry(Blocks.OAK_FENCE, Blocks.DARK_OAK_FENCE), Map.entry(Blocks.OAK_TRAPDOOR, Blocks.DARK_OAK_TRAPDOOR),
+                    Map.entry(Blocks.OAK_PRESSURE_PLATE, Blocks.DARK_OAK_PRESSURE_PLATE), Map.entry(Blocks.WHITE_TERRACOTTA, Blocks.LIGHT_GRAY_TERRACOTTA),
+                    Map.entry(Blocks.YELLOW_WOOL, Blocks.GRAY_WOOL), Map.entry(Blocks.WHITE_WOOL, Blocks.WHITE_WOOL)));
+
     public static Style of(Faction faction) {
         return switch (faction) {
             case SIROCCO -> SIROCCO;
@@ -65,7 +87,19 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
             case MEADOW -> MEADOW;
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
+            case RAIDERS -> RAIDERS;
         };
+    }
+
+    /** Un bloque de un edificio prestado, con los materiales propios. */
+    BlockState paint(BlockState state) {
+        Block own = paint.get(state.getBlock());
+        return own == null ? state : own.withPropertiesOf(state);
+    }
+
+    private static List<String> with(List<String> houses, String... others) {
+        houses.addAll(List.of(others));
+        return houses;
     }
 
     private static List<String> houses(String biome, String kind, int... numbers) {

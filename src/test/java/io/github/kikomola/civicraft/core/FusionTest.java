@@ -133,6 +133,7 @@ class FusionTest {
         assertMount(UnitType.CAVALRY, UnitType.MILITIA, UnitType.HORSE_RIDER);
         assertMount(UnitType.FALCONER, UnitType.MILITIA, UnitType.PARROT);
         assertMount(UnitType.TRACKER, UnitType.MILITIA, UnitType.WOLVES);
+        assertMount(UnitType.SIEGE_BEAST, UnitType.PATROL, UnitType.RAVAGER);
         assertFalse(UnitType.CAVALRY.isGregarious(), "las monturas no se juntan");
     }
 
