@@ -52,6 +52,11 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
         return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, POISON_TURNS, herd, struck);
     }
 
+    /** Dos como ella que luchan como una. */
+    Unit doubled() {
+        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, true, struck);
+    }
+
     /** Pasa a manos de otro jugador con lo que lleve a bordo. No puede usarla hasta su proximo turno. */
     Unit capturedBy(int player) {
         return new Unit(id, type, player, tile, 0, Order.NONE, health, charges, cargo == null ? null : cargo.capturedBy(player), poison, herd, struck);

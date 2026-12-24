@@ -1,6 +1,8 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 /**
  * Facciones jugables. Todas comparten el arbol de tecnologias y las ventajas en su terreno de origen; las distinguen una
@@ -18,7 +20,12 @@ public enum Faction {
     /** Aldeanos de los bosques, sean del clima que sean. Entre los arboles luchan mejor. */
     TAIGA(0x3F9E6B, UnitType.FOX, UnitType.WOLVES, UnitType.PANDA),
     /** Saqueadores de las colinas. Viven de lo ajeno: arrasar una mejora o tomar una ciudad adelanta su produccion. */
-    RAIDERS(0x8E9BA8, UnitType.PATROL, UnitType.VINDICATOR, UnitType.RAVAGER);
+    RAIDERS(0x8E9BA8, UnitType.PATROL, UnitType.VINDICATOR, UnitType.RAVAGER),
+    /** Los monstruos de los campamentos. No los lleva nadie; ver {@link Barbarians}. */
+    BARBARIANS(0x6F7A68, UnitType.SPIDER, UnitType.ZOMBIE, UnitType.CREEPER);
+
+    /** Las que se pueden elegir. */
+    public static final List<Faction> PLAYABLE = Stream.of(values()).filter(faction -> faction != BARBARIANS).toList();
 
     private static final int HOMELAND_FOOD = 2;
     private static final int STOUT_STRENGTH = 5;
@@ -52,6 +59,7 @@ public enum Faction {
             case SAVANNA -> tile.terrain() == Terrain.PLAINS;
             case TAIGA -> tile.feature() == Feature.FOREST;
             case RAIDERS -> tile.relief() == Relief.HILLS;
+            case BARBARIANS -> false;
         };
     }
 

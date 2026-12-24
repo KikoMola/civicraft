@@ -191,7 +191,7 @@ final class General {
     private List<Unit> within(List<Unit> army, City target, int[] steps, int distance) {
         return army.stream().filter(unit -> switch (unit.type().medium) {
             case LAND -> steps[unit.tile()] <= distance;
-            case AIR -> map.grid().distance(unit.tile(), target.tile()) <= distance;
+            case AIR, AMPHIBIOUS -> map.grid().distance(unit.tile(), target.tile()) <= distance;
             // Los barcos ayudan si ya estan alli: no se cuenta con ellos para decidir una campana.
             case SEA -> map.grid().distance(unit.tile(), target.tile()) <= Math.min(distance, CAMP_FAR);
         }).toList();

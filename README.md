@@ -14,7 +14,8 @@ Hecho: creación de partida (forma, tamaño, jugadores, semilla), [facciones](#f
 propias, mapa cilíndrico con polos, cámara de tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que
 crecen, recursos y constructores, producción con colas, zonas y tropas, combate, conquista de ciudades, murallas,
 unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar, científica y religiosa,
-[multijugador](#multijugador) y [rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la victoria.
+[multijugador](#multijugador), [rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la victoria, y
+[bárbaros](#bárbaros) para quien los quiera.
 
 ## Facciones
 
@@ -110,10 +111,36 @@ Si les atacan una ciudad o les quitan una, empiezan antes. Están en `core/Skill
 A quien se desconecta no lo sustituye la máquina: su sitio sigue siendo suyo. Al liberarlo pasa a llevarlo ella, y quien
 entra después se queda con su imperio como esté.
 
+## Bárbaros
+
+Vienen apagados: se encienden al elegir facción, con **Poblados bárbaros**, o con `barbarians` en el
+[servidor](#multijugador). Desde el turno 3 aparecen campamentos en tierra de nadie, uno por cada 120 casillas de tierra
+(12 como mucho), a 5 casillas o más de cualquier ciudad o unidad y a 7 de otro campamento.
+
+- Cada campamento tiene un guardia, que no se mueve de él, y saca a alguien cada 12 turnos. Mientras haya más asaltantes
+  que campamentos, no salen más.
+- Los asaltantes van a por lo que tengan más cerca: unidades, ciudades y mejoras, que saquean. Atacan a todos por igual,
+  no toman ciudades y no cuentan para ninguna victoria.
+- Para acabar con un campamento basta con **pisarlo** con una tropa de tierra o un explorador. Quien lo hace adelanta 20 de
+  producción en su ciudad más cercana que esté produciendo algo.
+- Desde el turno 40 salen peores, y desde el 90 los zombis salen de dos en dos, como una [manada](#uniones).
+
+| Monstruo | Fuerza | Alcance | Movimiento | |
+| --- | --- | --- | --- | --- |
+| Zombis | 16 | Cuerpo a cuerpo | 2 | Convierten en zombis a los civiles que atrapan |
+| Esqueletos | 12 | 2 casillas | 2 | |
+| Araña | 14 | Cuerpo a cuerpo | 3 | Trepa: cruza montañas, y cualquier terreno le cuesta 1 |
+| Ahogados | 17 | Cuerpo a cuerpo | 2 | Cruzan costas y lagos a pie. Salen de los campamentos junto al agua |
+| Creepers | 32 | Cuerpo a cuerpo | 2 | Mueren al atacar y rompen murallas mejor que nadie. No atacan nada que tenga un gato al lado |
+| Jinete arácnido | 15 | 2 casillas | 3 | Trepa, como la araña |
+
+Los rivales también los sufren: sus civiles dan un rodeo para no acercarse, y mandan a arrasar los campamentos que tengan a
+9 casillas o menos de casa.
+
 ## Niebla de guerra
 
-- Lo que nadie ha explorado es papel en blanco. Lo explorado que ya no se ve queda en penumbra: se recuerdan el terreno
-  y las ciudades como estaban, pero no las unidades.
+- Lo que nadie ha explorado es papel en blanco. Lo explorado que ya no se ve queda en penumbra: se recuerdan el terreno,
+  las ciudades como estaban y los campamentos, pero no las unidades.
 - Las unidades ven a 2 casillas; el jinete de camello, el gólem de nieve y el ghast, a 3. Con cartografía, una más. Las
   ciudades ven su territorio y lo que lo rodea.
 - Colinas, bosques, selvas y montañas tapan lo que tienen detrás. Desde una colina se ve por encima de colinas y bosques
@@ -390,8 +417,8 @@ De 2 a 8 jugadores, según el tamaño del mapa. Todos necesitan el mod.
 - **En red local**: en la partida, pantalla **Jugadores** (P) y **Abrir en red local**. Los demás la encuentran en el
   menú Multijugador de Minecraft; si no sale, con la dirección del ordenador y el puerto que indica la pantalla.
 - **En un servidor dedicado**: pon `level-type=civicraft\:board` en `server.properties` antes de que se cree el mundo.
-  La partida se configura en `config/civicraft-new-game.toml` (forma, tamaño, jugadores, facciones, nivel de los rivales
-  y semilla), que aparece al arrancar por primera vez. Los cambios valen para el siguiente mundo: para empezarlo, borra
+  La partida se configura en `config/civicraft-new-game.toml` (forma, tamaño, jugadores, facciones, nivel de los
+  rivales, bárbaros y semilla), que aparece al arrancar por primera vez. Los cambios valen para el siguiente mundo: para empezarlo, borra
   la carpeta del anterior con el servidor parado.
 
 Quien entra ocupa el primer jugador libre, y lo conserva aunque se vaya: al volver sigue donde estaba. A quien no está

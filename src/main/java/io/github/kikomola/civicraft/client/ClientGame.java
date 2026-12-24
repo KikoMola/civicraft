@@ -13,7 +13,9 @@ import java.util.function.IntToLongFunction;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.core.Assault;
+import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Explorer;
 import io.github.kikomola.civicraft.core.Faction;
@@ -171,7 +173,7 @@ public final class ClientGame {
         this.minimap = new MapTexture(board.map());
         minimap.veil(state.fog());
         this.works = new CityWorks(this);
-        works.rebuild(List.of(), state.cities(), Util.getMillis()); // por si algun chunk ha llegado antes
+        works.rebuild(new GameState(0, List.of(), List.of()), state, Util.getMillis()); // por si algun chunk ha llegado antes
         focusOnOwn();
         if (race.outcome() != null && race.outcome().turn() == state.turn()) {
             finale = Util.getMillis() + FINALE_MILLIS; // se dejo justo al acabar
@@ -265,7 +267,7 @@ public final class ClientGame {
         }
         minimap.veil(next.fog());
         if (newViewer != viewer) {
-            works.rebuild(state.cities(), next.cities(), Util.getMillis());
+            works.rebuild(state, next, Util.getMillis());
             battle = null;
             walks.clear();
             state = next;
@@ -315,7 +317,7 @@ public final class ClientGame {
         race = nextRace;
         GameState previous = state;
         Unit active = selected();
-        works.rebuild(previous.cities(), next.cities(), battle != null ? battle.impact() : now);
+        works.rebuild(previous, next, battle != null ? battle.impact() : now);
         state = next;
         viewer = newViewer;
         touch();
@@ -390,6 +392,7 @@ public final class ClientGame {
                 advance = true;
             }
         }
+        reportCamps(previous, next, battle != null ? battle.impact() : now);
         for (Unit unit : next.units()) {
             // Una unidad que no estaba puede ser nueva o haber salido de la niebla.
             boolean created = unit.id() >= previous.nextUnit();
@@ -415,6 +418,23 @@ public final class ClientGame {
             }
         }
         callIfAwaited();
+    }
+
+    /** Avisa de los campamentos que se descubren y de los que se arrasan. */
+    private void reportCamps(GameState previous, GameState next, long when) {
+        for (Camp camp : next.camps()) {
+            if (previous.campAt(camp.tile()) == null) {
+                notify(Component.translatable("civicraft.notice.camp"), when);
+            }
+        }
+        for (Camp camp : previous.camps()) {
+            Unit unit = next.unitAt(camp.tile());
+            if (next.campAt(camp.tile()) == null && unit != null && unit.owner() == viewer) {
+                boolean busy = next.cities().stream().anyMatch(city -> city.owner() == viewer && !city.industry().queue().isEmpty());
+                notify(Component.translatable(busy ? "civicraft.notice.razed" : "civicraft.notice.razed_idle", Barbarians.BOUNTY), when);
+                BattleEffects.razed(this, camp.tile());
+            }
+        }
     }
 
     /** Avisa, una vez por turno, de que ya solo falta quien mira por terminarlo. */
@@ -720,7 +740,7 @@ public final class ClientGame {
         if (battle.strike.dealt() > 0) {
             marks.add(new DamageMark(battle.strike.target(), battle.strike.dealt(), t));
         }
-        if (battle.strike.taken() > 0) {
+        if (battle.strike.taken() > 0 && battle.attacker.type() != UnitType.CREEPER) {
             marks.add(new DamageMark(battle.strike.from(), battle.strike.taken(), t));
         }
         return marks;
@@ -824,6 +844,9 @@ public final class ClientGame {
 
     /** Como llamar a un jugador: por el nombre de quien lo lleva o, si no hay nadie, por su numero. */
     public Component playerName(int player) {
+        if (player == Barbarians.OWNER) {
+            return Component.translatable("civicraft.board.barbarians");
+        }
         Table.Seat seat = table.seats().get(player);
         return seat.isFree() ? Component.translatable("civicraft.board.rival", player + 1) : Component.literal(seat.name());
     }
@@ -1090,7 +1113,7 @@ public final class ClientGame {
     }
 
     public Faction faction(int player) {
-        return board.setup().players().get(player);
+        return board.setup().faction(player);
     }
 
     @Nullable

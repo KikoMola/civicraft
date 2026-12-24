@@ -74,7 +74,7 @@ class BotTest {
 
     private static Match game(MapSize size, MapShape shape, long seed, int players, int turns) {
         Match match = Match.start(Board.of(new GameSetup(size, shape, seed,
-                IntStream.range(0, players).mapToObj(i -> Faction.values()[i % 2]).toList())));
+                IntStream.range(0, players).mapToObj(i -> Faction.PLAYABLE.get(i % 2)).toList())));
         for (int i = 0; i < turns; i++) {
             match = turn(match);
         }

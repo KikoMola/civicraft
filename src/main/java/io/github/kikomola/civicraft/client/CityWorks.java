@@ -8,8 +8,12 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
+import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.world.BoardBuilder;
 import net.minecraft.Util;
@@ -33,7 +37,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.lighting.LightEngine;
 
 /**
- * Construye en el mundo de este cliente las ciudades que conoce su jugador. El servidor manda el terreno virgen, asi que
+ * Construye en el mundo de este cliente las ciudades y los campamentos que conoce su jugador. El servidor manda el terreno virgen, asi que
  * nadie puede ver en los bloques mas de lo que sabe. El tablero se repite en X y sus copias se cargan y descargan a su
  * aire: cada chunk se viste al llegar y se rehace cuando cambia una ciudad cercana.
  */
@@ -48,8 +52,8 @@ final class CityWorks {
     /** Chunks por rehacer. */
     private final Set<ChunkPos> pending = new LinkedHashSet<>();
 
-    /** @param versions la ciudad antes y despues del cambio: hay que borrar lo que ya no esta */
-    private record Delayed(long due, List<City> versions) {
+    /** @param tile donde esta el centro de la obra @param touches los chunks que toca, contando lo que hay que borrar */
+    private record Delayed(long due, int tile, Predicate<ChunkPos> touches) {
     }
 
     CityWorks(ClientGame game) {
@@ -76,18 +80,21 @@ final class CityWorks {
     }
 
     /** Rehace lo que cambia entre lo que se sabia y lo que se sabe. @param when cuando debe verse */
-    void rebuild(List<City> before, List<City> now, long when) {
-        for (City old : before) {
-            if (now.stream().noneMatch(city -> city.tile() == old.tile())) {
-                delayed.add(new Delayed(when, List.of(old)));
+    void rebuild(GameState before, GameState now, long when) {
+        for (City old : before.cities()) {
+            if (now.cityAt(old.tile()) == null) {
+                delayed.add(new Delayed(when, old.tile(), pos -> builder.touches(old, pos)));
             }
         }
-        for (City city : now) {
-            City old = before.stream().filter(c -> c.tile() == city.tile()).findFirst().orElse(null);
+        for (City city : now.cities()) {
+            City old = before.cityAt(city.tile());
             if (old == null || !old.looksLike(city)) {
-                delayed.add(new Delayed(when, old == null ? List.of(city) : List.of(old, city)));
+                delayed.add(new Delayed(when, city.tile(), pos -> builder.touches(city, pos) || old != null && builder.touches(old, pos)));
             }
         }
+        Stream.concat(before.camps().stream().filter(camp -> now.campAt(camp.tile()) == null),
+                now.camps().stream().filter(camp -> before.campAt(camp.tile()) == null))
+                .forEach(camp -> delayed.add(new Delayed(when, camp.tile(), pos -> builder.touches(camp, pos))));
     }
 
     void tick() {
@@ -98,7 +105,7 @@ final class CityWorks {
         delayed.removeIf(work -> {
             boolean due = Util.getMillis() >= work.due;
             if (due) {
-                enqueue(level, work.versions);
+                enqueue(level, work);
             }
             return due;
         });
@@ -108,16 +115,16 @@ final class CityWorks {
             it.remove();
             LevelChunk chunk = level.getChunkSource().getChunk(pos.x, pos.z, false);
             if (chunk != null) {
-                builder.build(chunk, citiesAt(pos), (at, state) -> level.setBlock(at, state, FLAGS));
+                builder.build(chunk, citiesAt(pos), campsAt(pos), (at, state) -> level.setBlock(at, state, FLAGS));
                 budget--;
             }
         }
     }
 
-    /** Apunta las copias cargadas de los chunks que toca una ciudad. */
-    private void enqueue(ClientLevel level, List<City> versions) {
+    /** Apunta las copias cargadas de los chunks que toca una obra. */
+    private void enqueue(ClientLevel level, Delayed work) {
         HexGrid grid = game.board().grid();
-        int tile = versions.getLast().tile();
+        int tile = work.tile;
         double x = grid.nearestCopyX(HexGrid.centerX(grid.col(tile), grid.row(tile)), game.camera().x());
         double z = HexGrid.centerZ(grid.row(tile));
         for (int copy = -1; copy <= 1; copy++) {
@@ -125,7 +132,7 @@ final class CityWorks {
                 for (int cz = chunk(z - BoardBuilder.REACH); cz <= chunk(z + BoardBuilder.REACH); cz++) {
                     ChunkPos pos = new ChunkPos(cx + copy * grid.cols(), cz);
                     if (level.getChunkSource().getChunk(pos.x, pos.z, false) != null
-                            && versions.stream().anyMatch(city -> builder.touches(city, pos))) {
+                            && work.touches.test(pos)) {
                         pending.add(pos);
                     }
                 }
@@ -141,14 +148,19 @@ final class CityWorks {
         return game.shownCities().stream().filter(city -> builder.touches(city, pos)).toList();
     }
 
+    private List<Camp> campsAt(ChunkPos pos) {
+        return game.state().camps().stream().filter(camp -> builder.touches(camp, pos)).toList();
+    }
+
     /** Viste un chunk recien llegado antes de que se dibuje. */
     void dress(ClientLevel level, LevelChunk chunk) {
         List<City> cities = citiesAt(chunk.getPos());
-        if (cities.isEmpty()) {
+        List<Camp> camps = campsAt(chunk.getPos());
+        if (cities.isEmpty() && camps.isEmpty()) {
             return;
         }
         List<BlockPos> lit = new ArrayList<>();
-        builder.build(chunk, cities, (pos, state) -> {
+        builder.build(chunk, cities, camps, (pos, state) -> {
             BlockState old = chunk.getBlockState(pos);
             chunk.setBlockState(pos, state, false);
             if (LightEngine.hasDifferentLightProperties(level, pos, old, state)) {

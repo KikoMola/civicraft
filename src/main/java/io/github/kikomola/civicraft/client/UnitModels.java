@@ -93,7 +93,7 @@ public final class UnitModels {
         guardian = models.bakeLayer(ModelLayers.GUARDIAN);
         dolphin = models.bakeLayer(ModelLayers.DOLPHIN);
         spit = models.bakeLayer(ModelLayers.LLAMA_SPIT);
-        for (Faction faction : Faction.values()) {
+        for (Faction faction : Faction.PLAYABLE) {
             ModelPart boat = models.bakeLayer(ModelLayers.createChestBoatModelName(Look.of(faction).boat()));
             boat.getChild("water_patch").visible = false; // solo sirve para tapar el agua de dentro
             BOATS.put(faction, boat);
@@ -102,6 +102,7 @@ public final class UnitModels {
         FlyerModels.bake(models);
         IllagerModels.bake(models);
         LivestockModels.bake(models);
+        MonsterModels.bake(models);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
@@ -182,6 +183,12 @@ public final class UnitModels {
             case VINDICATOR -> IllagerModels.vindicator(pose, buffers, stance);
             case RAVAGER -> IllagerModels.ravager(pose, buffers, stance);
             case SIEGE_BEAST -> IllagerModels.siegeBeast(pose, buffers, stance);
+            case ZOMBIE -> MonsterModels.zombies(pose, buffers, stance);
+            case SKELETON -> MonsterModels.skeletons(pose, buffers, stance);
+            case SPIDER -> MonsterModels.spider(pose, buffers, stance);
+            case CREEPER -> MonsterModels.creepers(pose, buffers, stance);
+            case DROWNED -> MonsterModels.drowned(pose, buffers, stance);
+            case SPIDER_JOCKEY -> MonsterModels.jockey(pose, buffers, stance);
         }
         overlay = OverlayTexture.NO_OVERLAY;
     }
@@ -194,7 +201,7 @@ public final class UnitModels {
         }
         float gap = switch (type) {
             case GHAST, ELDER_GUARDIAN -> 1.4F;
-            case SNIFFER, POLAR_BEAR, PANDA, RAVAGER, COWS, WARDEN, IRON_GOLEM, GUARDIAN -> 1;
+            case SNIFFER, POLAR_BEAR, PANDA, RAVAGER, COWS, WARDEN, ZOMBIE, IRON_GOLEM, GUARDIAN -> 1;
             default -> 0.75F;
         };
         for (int i = 0; i < 2; i++) {
@@ -233,7 +240,9 @@ public final class UnitModels {
             case DUNE_LANCER, BEAR_GUNNER -> 8.5F;
             case CAVALRY, TRACKER -> 10;
             case FALCONER -> 13;
-            case PATROL -> 9;
+            case PATROL, ZOMBIE, SKELETON, DROWNED -> 9;
+            case SPIDER -> 11;
+            case SPIDER_JOCKEY -> 9.5F;
             case RAVAGER -> 9.5F;
             case SIEGE_BEAST -> 7.5F;
             default -> 14;
@@ -593,7 +602,7 @@ public final class UnitModels {
         }
         ItemStack shot = switch (type) {
             case GHAST -> FIREBALL;
-            case PATROL, SIEGE_BEAST -> ARROW;
+            case PATROL, SIEGE_BEAST, SKELETON, SPIDER_JOCKEY -> ARROW;
             default -> SNOWBALL;
         };
         pose.scale(8, 8, 8);

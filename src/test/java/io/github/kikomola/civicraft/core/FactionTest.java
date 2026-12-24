@@ -244,9 +244,9 @@ class FactionTest {
 
     @Test
     void everyFactionHasItsOwnTroops() {
-        List<UnitType> all = Arrays.stream(Faction.values()).flatMap(f -> List.of(f.scout, f.vanguard, f.heavy).stream()).toList();
+        List<UnitType> all = Faction.PLAYABLE.stream().flatMap(f -> List.of(f.scout, f.vanguard, f.heavy).stream()).toList();
         assertEquals(all.size(), all.stream().distinct().count());
-        for (Faction faction : Faction.values()) {
+        for (Faction faction : Faction.PLAYABLE) {
             assertEquals(true, faction.scout.isScout());
             assertEquals(true, faction.vanguard.isTroop() && faction.heavy.isTroop());
             assertEquals(faction.heavy, Project.HEAVY.unit(faction));

@@ -7,6 +7,7 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.CiviCraft;
+import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Bot;
 import io.github.kikomola.civicraft.core.Deed;
@@ -199,6 +200,11 @@ public final class BoardGame extends SavedData {
             if (table.seats().get(player).isFree() && state().isAlive(player)) {
                 playAlone(player);
             }
+        }
+        try {
+            Barbarians.play(match).forEach(this::replace);
+        } catch (RuntimeException e) {
+            CiviCraft.LOGGER.error("Los barbaros no han podido jugar el turno {}", state().turn(), e);
         }
         seat(table.newTurn());
         replace(new Deed(match, match.endTurn(), Table.OBSERVER));

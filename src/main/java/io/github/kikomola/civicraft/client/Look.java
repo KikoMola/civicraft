@@ -43,7 +43,7 @@ public record Look(People people, String villager, String leader, Boat.Type boat
             case MEADOW -> MEADOW;
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
-            case RAIDERS -> RAIDERS;
+            case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }
 

@@ -83,7 +83,7 @@ final class CityPainter {
                 || city.improvements().stream().anyMatch(i -> near(grid, i.tile(), pos, ZONE_RADIUS));
     }
 
-    private static boolean near(HexGrid grid, int tile, ChunkPos pos, int radius) {
+    static boolean near(HexGrid grid, int tile, ChunkPos pos, int radius) {
         double midX = pos.getMinBlockX() + 8;
         double x = grid.nearestCopyX(HexGrid.centerX(grid.col(tile), grid.row(tile)), midX);
         return Math.abs(x - midX) <= radius + 8
@@ -132,7 +132,7 @@ final class CityPainter {
 
     /** El de quien fundo la ciudad, la gobierne quien la gobierne. */
     private Style style(City city) {
-        return Style.of(board.setup().players().get(city.founder()));
+        return Style.of(board.setup().faction(city.founder()));
     }
 
     /** Centro de la casilla de una zona, en la copia mas cercana a {@code nearX}. */

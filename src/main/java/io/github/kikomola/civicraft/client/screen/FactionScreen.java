@@ -38,6 +38,7 @@ public class FactionScreen extends Screen {
     private final SetupScreen parent;
     private final GameDraft draft;
     private final List<UiButton> skills = new ArrayList<>();
+    private UiButton barbarians;
     private int rivalsTop;
 
     FactionScreen(SetupScreen parent, GameDraft draft) {
@@ -52,9 +53,9 @@ public class FactionScreen extends Screen {
         int perRow = Math.min(4, Math.max(1, rivals));
         int rows = (rivals + perRow - 1) / perRow;
         rivalsTop = height - 34 - (22 + rows * 17);
-        int count = Faction.values().length;
+        int count = Faction.PLAYABLE.size();
         int row = Math.min(TAB_HEIGHT, (rivalsTop - TOP - 6 + 2) / count);
-        for (Faction faction : Faction.values()) {
+        for (Faction faction : Faction.PLAYABLE) {
             addRenderableWidget(new FactionTab(MARGIN, TOP + faction.ordinal() * row, TAB_WIDTH, row - 2, faction));
         }
         int inner = width - MARGIN * 2 - 16;
@@ -73,6 +74,10 @@ public class FactionScreen extends Screen {
         choose(draft.rivals);
         addRenderableWidget(new UiButton(MARGIN, height - 26, 80, 18, Component.translatable("gui.back"),
                 UiButton.Style.NORMAL, this::onClose));
+        barbarians = addRenderableWidget(new UiButton(MARGIN + 86, height - 26, Math.min(150, width - MARGIN * 2 - 80 - 130 - 12), 18,
+                Component.empty(), UiButton.Style.NORMAL, () -> allow(!draft.barbarians)));
+        barbarians.setTooltip(Tooltip.create(Component.translatable("civicraft.barbarians.desc")));
+        allow(draft.barbarians);
         addRenderableWidget(new UiButton(width - MARGIN - 130, height - 26, 130, 18,
                 Component.translatable("civicraft.faction.start"), UiButton.Style.PRIMARY, this::startGame));
     }
@@ -84,6 +89,12 @@ public class FactionScreen extends Screen {
     private void choose(Skill skill) {
         draft.rivals = skill;
         skills.forEach(choice -> choice.setSelected(skills.indexOf(choice) == skill.ordinal()));
+    }
+
+    private void allow(boolean camps) {
+        draft.barbarians = camps;
+        barbarians.setSelected(camps);
+        barbarians.setMessage(Component.translatable(camps ? "civicraft.barbarians.on" : "civicraft.barbarians.off"));
     }
 
     @Override

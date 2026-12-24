@@ -5,14 +5,15 @@ import java.util.BitSet;
 import java.util.List;
 
 /**
- * Lo que un jugador sabe de la partida: que ve, que ha explorado y como eran las ciudades la ultima vez que
- * las vio. Inmutable, como {@link GameState}.
+ * Lo que un jugador sabe de la partida: que ve, que ha explorado y como eran las ciudades y donde estaban
+ * los campamentos la ultima vez que los vio. Inmutable, como {@link GameState}.
  */
-public record Knowledge(BitSet explored, BitSet visible, List<City> cities) {
-    public static final Knowledge NONE = new Knowledge(new BitSet(), new BitSet(), List.of());
+public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List<Camp> camps) {
+    public static final Knowledge NONE = new Knowledge(new BitSet(), new BitSet(), List.of(), List.of());
 
     public Knowledge {
         cities = List.copyOf(cities);
+        camps = List.copyOf(camps);
     }
 
     /** Lo que sabe tras mirar el tablero tal y como esta. @param seen lo que ve ahora */
@@ -30,14 +31,16 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities) {
                 known.add(memory);
             }
         }
-        return new Knowledge(all, seen, known);
+        List<Camp> dens = new ArrayList<>(camps.stream().filter(camp -> !seen.get(camp.tile())).toList());
+        state.camps().stream().filter(camp -> seen.get(camp.tile())).forEach(dens::add);
+        return new Knowledge(all, seen, known, dens);
     }
 
     /** Lo que sabe tras enterarse de que existe una ciudad que no veia. */
     Knowledge learning(City city) {
         List<City> known = new ArrayList<>(cities);
         known.add(city);
-        return new Knowledge(explored, visible, known);
+        return new Knowledge(explored, visible, known, camps);
     }
 
     City memoryOf(int tile) {
@@ -72,6 +75,6 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities) {
             own.add(i == player ? state.research(player) : Research.NONE);
         }
         return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile()) && !isHidden(u, player, state, grid)).toList(),
-                cities, state.nextUnit(), own, new Fog(explored, visible));
+                cities, state.nextUnit(), own, camps, new Fog(explored, visible));
     }
 }

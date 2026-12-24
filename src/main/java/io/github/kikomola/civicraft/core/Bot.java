@@ -82,7 +82,7 @@ public final class Bot {
         this.skill = skill;
         this.match = match;
         this.player = player;
-        faction = match.board().setup().players().get(player);
+        faction = match.board().setup().faction(player);
         map = match.board().map();
         grid = map.grid();
         ambition = Ambition.of(match.board().setup(), player);
@@ -727,9 +727,10 @@ public final class Bot {
                 int reach = unit.type().movement + unit.type().range;
                 for (Unit rival : view.units()) {
                     if (rival.owner() != player && view.cityAt(rival.tile()) == null
-                            && grid.distance(unit.tile(), rival.tile()) <= reach && (afield && !unit.type().isScout() || isIntruder(unit, rival))) {
+                            && grid.distance(unit.tile(), rival.tile()) <= reach && (afield && !unit.type().isScout() || isIntruder(unit, rival)
+                            || rival.owner() == Barbarians.OWNER && !unit.type().isScout())) {
                         Strike strike = match.strike(unit.id(), rival.tile(), player);
-                        double score = strike == null ? 0 : merit(strike, unit, rival, afield ? BOLD : CAREFUL);
+                        double score = strike == null ? 0 : merit(strike, unit, rival, afield || rival.owner() == Barbarians.OWNER ? BOLD : CAREFUL);
                         if (score > bestScore) {
                             best = strike;
                             bestScore = score;
@@ -871,7 +872,9 @@ public final class Bot {
                 continue;
             }
             if (plan == null || isWounded(now) || plan.isOverseas() && !front.isAway()) {
-                rest(now);
+                if (isWounded(now) || !purge(now)) {
+                    rest(now);
+                }
             } else if (front.siege() != null && now.struck()) {
                 goTo(now, ring(plan.target().tile(), General.CAMP_NEAR, General.CAMP_FAR)); // ya ha golpeado: que ocupe otra su sitio
             } else if (front.siege() != null) {
@@ -883,6 +886,19 @@ public final class Bot {
                         : ring(plan.base().tile(), 0, General.MUSTER));
             }
         }
+    }
+
+    /** Va a por un campamento de los barbaros que tenga cerca de casa. @return si hay alguno al que pueda llegar */
+    private boolean purge(Unit unit) {
+        if (!unit.type().medium.equals(UnitType.Medium.LAND)) {
+            return false;
+        }
+        Camp camp = view.camps().stream().filter(den -> distanceHome(den.tile()) <= Steward.OUTSKIRTS && grid.distance(den.tile(), unit.tile()) <= Steward.OUTSKIRTS)
+                .min(Comparator.<Camp>comparingInt(den -> grid.distance(den.tile(), unit.tile())).thenComparingInt(Camp::tile)).orElse(null);
+        if (camp == null) {
+            return false;
+        }
+        return goTo(unit, view.unitAt(camp.tile()) == null ? Set.of(camp.tile()) : ring(camp.tile(), 1, unit.type().range));
     }
 
     /** Si ya va a por ciudades ajenas: le ha llegado la hora, o han empezado los demas. */

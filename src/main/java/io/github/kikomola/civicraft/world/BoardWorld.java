@@ -7,6 +7,7 @@ import com.mojang.serialization.MapCodec;
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.GameSetup;
 import net.minecraft.core.RegistryAccess;
+import io.github.kikomola.civicraft.core.Barbarians;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -76,6 +77,6 @@ public final class BoardWorld {
 
     /** Lana del color de un jugador. */
     public static Block wool(int player) {
-        return WOOL[player % WOOL.length];
+        return player == Barbarians.OWNER ? Blocks.BLACK_WOOL : WOOL[player % WOOL.length];
     }
 }

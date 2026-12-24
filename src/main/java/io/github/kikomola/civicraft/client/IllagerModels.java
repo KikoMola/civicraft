@@ -144,7 +144,7 @@ final class IllagerModels {
     }
 
     /** Un arma en las manos. */
-    private static void held(PoseStack pose, MultiBufferSource buffers, Stance stance, ItemStack item, float x, float y, float z,
+    static void held(PoseStack pose, MultiBufferSource buffers, Stance stance, ItemStack item, float x, float y, float z,
             float pitch, float roll) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));

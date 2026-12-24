@@ -48,7 +48,7 @@ public final class Diorama {
             case MEADOW -> MEADOW;
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
-            case RAIDERS -> RAIDERS;
+            case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }
 

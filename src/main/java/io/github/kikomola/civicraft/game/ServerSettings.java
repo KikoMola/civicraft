@@ -34,6 +34,9 @@ public final class ServerSettings {
     private static final ModConfigSpec.EnumValue<Skill> RIVALS = BUILDER
             .comment("Como juega la maquina a quienes no lleve nadie", "How the computer plays whoever nobody plays")
             .defineEnum("rivals", Skill.NORMAL);
+    private static final ModConfigSpec.BooleanValue BARBARIANS = BUILDER
+            .comment("Campamentos de monstruos en tierra de nadie", "Monster camps in the wilderness")
+            .define("barbarians", false);
     private static final ModConfigSpec.LongValue SEED = BUILDER
             .comment("0: al azar / random")
             .defineInRange("seed", 0L, Long.MIN_VALUE, Long.MAX_VALUE);
@@ -55,15 +58,15 @@ public final class ServerSettings {
             factions.add(faction(i < names.size() ? names.get(i) : RANDOM, random));
         }
         return new GameSetup(size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions,
-                loaded ? RIVALS.get() : Skill.NORMAL);
+                loaded ? RIVALS.get() : Skill.NORMAL, loaded && BARBARIANS.get());
     }
 
     private static Faction faction(String name, Random random) {
-        for (Faction faction : Faction.values()) {
+        for (Faction faction : Faction.PLAYABLE) {
             if (faction.name().toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {
                 return faction;
             }
         }
-        return Faction.values()[random.nextInt(Faction.values().length)];
+        return Faction.PLAYABLE.get(random.nextInt(Faction.PLAYABLE.size()));
     }
 }
