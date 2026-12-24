@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.network;
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -52,10 +53,25 @@ public final class Payloads {
         }
     }
 
-    /** Cliente a servidor: pasar turno. */
-    public record EndTurn() implements CustomPacketPayload {
+    /** Cliente a servidor: que una unidad descanse, duerma o despierte. */
+    public record OrderUnit(int unit, Order order) implements CustomPacketPayload {
+        public static final Type<OrderUnit> TYPE = new Type<>(CiviCraft.id("order_unit"));
+        public static final StreamCodec<ByteBuf, OrderUnit> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, OrderUnit::unit,
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Order.class)), OrderUnit::order,
+                OrderUnit::new);
+
+        @Override
+        public Type<OrderUnit> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: dar por terminado un turno. */
+    public record EndTurn(int turn) implements CustomPacketPayload {
         public static final Type<EndTurn> TYPE = new Type<>(CiviCraft.id("end_turn"));
-        public static final StreamCodec<ByteBuf, EndTurn> CODEC = StreamCodec.unit(new EndTurn());
+        public static final StreamCodec<ByteBuf, EndTurn> CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, EndTurn::turn, EndTurn::new);
 
         @Override
         public Type<EndTurn> type() {

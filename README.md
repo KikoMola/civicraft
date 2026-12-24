@@ -13,6 +13,12 @@ tablero, minimapa, movimiento de unidades, turnos, guardado y ciudades que crece
 Pendiente: producción, recursos, combate, niebla de guerra, tecnologías, multijugador e IA (los rivales aparecen en el
 mapa, pero no juegan).
 
+## Turnos
+
+Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes. Una
+unidad deja de esperarlas al gastar sus movimientos, al esperar (hasta el turno siguiente) o al dormir (hasta que se la
+despierta o se la mueve). Con una ciudad abierta, el paso automático se detiene.
+
 ## Ciudades
 
 - Las funda un colono, que se gasta al hacerlo, a 4 casillas o más de cualquier otra ciudad.
@@ -28,7 +34,8 @@ mapa, pero no juegan).
 | Zoom | Rueda |
 | Seleccionar / mover unidad | Clic izquierdo / clic derecho |
 | Fundar ciudad | B, o el botón del colono |
-| Siguiente unidad / centrar en la selección | Tab / C |
+| Siguiente pendiente / centrar en la selección | Tab / C |
+| Esperar / dormir o despertar | Espacio / F |
 | Pasar turno | Intro |
 | Mostrar u ocultar la rejilla | G |
 

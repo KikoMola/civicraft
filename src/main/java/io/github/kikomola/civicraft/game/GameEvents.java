@@ -76,6 +76,14 @@ public final class GameEvents {
         }
     }
 
+    public static void handleOrder(Payloads.OrderUnit message, IPayloadContext context) {
+        Player player = context.player();
+        BoardGame game = BoardGame.get(player.getServer());
+        if (game != null && game.order(game.playerOf(player.getUUID()), message.unit(), message.order())) {
+            syncAll(game, player.getServer());
+        }
+    }
+
     public static void handleFoundCity(Payloads.FoundCity message, IPayloadContext context) {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
@@ -88,7 +96,7 @@ public final class GameEvents {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
         if (game != null) {
-            updateCities(game, player.getServer(), () -> game.endTurn(game.playerOf(player.getUUID())));
+            updateCities(game, player.getServer(), () -> game.endTurn(game.playerOf(player.getUUID()), message.turn()));
         }
     }
 

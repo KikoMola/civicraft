@@ -11,12 +11,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import io.github.kikomola.civicraft.client.BoardCamera;
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.ClientSettings;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
@@ -24,6 +26,7 @@ import io.github.kikomola.civicraft.core.Unit;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -37,6 +40,9 @@ public class BoardScreen extends Screen {
     private static final int MARGIN = 6;
     private static final int PANEL_WIDTH = 150;
     private static final int PLATE_HEIGHT = 15;
+    private static final int PENDING_Y = MARGIN + 24;
+    private static final int PENDING_ROW = 14;
+    private static final int PENDING_MAX = 5;
     private static final int CITY_PANEL_HEIGHT = 88;
     private static final int GREEN = 0xFF9BD05A;
     private static final int RED = 0xFFE08A7A;
@@ -52,6 +58,9 @@ public class BoardScreen extends Screen {
     private int mapHeight;
     private UiButton endTurn;
     private UiButton found;
+    private UiButton skip;
+    private UiButton sleep;
+    private UiButton auto;
     /** Carteles de ciudad dibujados en este fotograma, para saber en cual se hace clic. */
     private final List<Plate> plates = new ArrayList<>();
 
@@ -78,9 +87,40 @@ public class BoardScreen extends Screen {
         endTurn = addRenderableWidget(new UiButton(width - MARGIN - 110, height - MARGIN - 22, 110, 22,
                 Component.translatable("civicraft.board.end_turn"), UiButton.Style.PRIMARY, this::endTurn));
         endTurn.active = game.viewer() >= 0;
-        found = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 24, PANEL_WIDTH, 20,
+        auto = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, height - MARGIN - 22, 37, 22,
+                Component.translatable("civicraft.board.auto"), UiButton.Style.NORMAL, this::toggleAuto));
+        auto.setTooltip(Tooltip.create(Component.translatable("civicraft.board.auto.hint")));
+        auto.active = game.viewer() >= 0;
+        int half = (PANEL_WIDTH - 4) / 2;
+        skip = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 22, half, 18,
+                Component.translatable("civicraft.order.skip"), UiButton.Style.NORMAL, () -> game.order(Order.SKIP)));
+        skip.setTooltip(Tooltip.create(Component.translatable("civicraft.order.skip.hint")));
+        sleep = addRenderableWidget(new UiButton(width - MARGIN - half, panelY(46) - 22, half, 18,
+                Component.empty(), UiButton.Style.NORMAL, this::toggleSleep));
+        sleep.setTooltip(Tooltip.create(Component.translatable("civicraft.order.sleep.hint")));
+        skip.visible = sleep.visible = false;
+        found = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 46, PANEL_WIDTH, 20,
                 Component.translatable("civicraft.board.found_city"), UiButton.Style.NORMAL, game::foundCity));
         found.visible = false;
+    }
+
+    @Override
+    public void tick() {
+        ClientGame game = ClientGame.current();
+        if (game != null) {
+            game.tick();
+        }
+    }
+
+    private void toggleAuto() {
+        ClientSettings.setAutoTurn(!ClientSettings.autoTurn());
+    }
+
+    private void toggleSleep() {
+        ClientGame game = ClientGame.current();
+        if (game != null && game.selected() != null) {
+            game.order(game.selected().order() == Order.SLEEP ? Order.NONE : Order.SLEEP);
+        }
     }
 
     @Override
@@ -106,6 +146,9 @@ public class BoardScreen extends Screen {
 
         renderPlates(g, game);
         renderTurn(g, game);
+        renderPending(g, game);
+        endTurn.setMessage(Component.translatable(game.endingAlone() ? "civicraft.board.ending" : "civicraft.board.end_turn"));
+        auto.setSelected(ClientSettings.autoTurn());
         renderTileInfo(g, game);
         renderMinimap(g, game);
         renderUnit(g, game);
@@ -131,6 +174,32 @@ public class BoardScreen extends Screen {
         }
         g.drawString(font, who, MARGIN + 19, MARGIN + 6, Ui.PARCHMENT, true);
         g.drawString(font, turn, MARGIN + w - 7 - font.width(turn), MARGIN + 6, Ui.GOLD, true);
+    }
+
+    /** Lista de lo que falta por hacer este turno. Cada linea lleva a su unidad. */
+    private void renderPending(GuiGraphics g, ClientGame game) {
+        int y = PENDING_Y;
+        for (Unit unit : visiblePending(game)) {
+            Component text = Component.translatable("civicraft.pending.unit",
+                    Component.translatable("civicraft.unit." + unit.type().id()));
+            boolean active = game.selected() != null && game.selected().id() == unit.id();
+            g.fill(MARGIN, y, MARGIN + font.width(text) + 14, y + PENDING_ROW - 1, Ui.INK);
+            g.fill(MARGIN, y, MARGIN + 3, y + PENDING_ROW - 1, active ? Ui.GOLD : Ui.BRONZE_DARK);
+            g.drawString(font, text, MARGIN + 8, y + 3, active ? Ui.GOLD : Ui.PARCHMENT, true);
+            y += PENDING_ROW;
+        }
+    }
+
+    private static List<Unit> visiblePending(ClientGame game) {
+        List<Unit> pending = game.pending();
+        return pending.subList(0, Math.min(PENDING_MAX, pending.size()));
+    }
+
+    @Nullable
+    private Unit pendingAt(ClientGame game, double mouseX, double mouseY) {
+        List<Unit> pending = visiblePending(game);
+        int row = (int) Math.floor((mouseY - PENDING_Y) / PENDING_ROW);
+        return mouseX >= MARGIN && mouseX < MARGIN + 110 && row >= 0 && row < pending.size() ? pending.get(row) : null;
     }
 
     private void renderTileInfo(GuiGraphics g, ClientGame game) {
@@ -283,6 +352,7 @@ public class BoardScreen extends Screen {
     private void renderUnit(GuiGraphics g, ClientGame game) {
         Unit unit = game.selected();
         found.visible = game.canTryFounding();
+        skip.visible = sleep.visible = unit != null && unit.owner() == game.viewer();
         if (unit == null) {
             return;
         }
@@ -301,8 +371,11 @@ public class BoardScreen extends Screen {
         g.disableScissor();
         int ty = Ui.paragraph(g, Component.translatable("civicraft.unit." + unit.type().id()), x + 42, y + 8, w - 48, Ui.GOLD);
         Ui.paragraph(g, unit.owner() == game.viewer()
-                ? Component.translatable("civicraft.board.moves", unit.movesLeft(), unit.type().movement)
+                ? Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.asleep" : "civicraft.board.moves",
+                        unit.movesLeft(), unit.type().movement)
                 : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
+        skip.active = unit.needsOrders();
+        sleep.setMessage(Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.wake" : "civicraft.order.sleep"));
         if (found.visible) {
             FoundingProblem problem = game.foundingProblem();
             found.active = problem == null;
@@ -316,8 +389,9 @@ public class BoardScreen extends Screen {
     private boolean overHud(double mouseX, double mouseY) {
         ClientGame game = ClientGame.current();
         return overMinimap(mouseX, mouseY)
-                || mouseX >= width - MARGIN - 110 && mouseY >= height - MARGIN - 22
+                || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null
+                || game != null && pendingAt(game, mouseX, mouseY) != null
                 || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
     }
 
@@ -326,7 +400,8 @@ public class BoardScreen extends Screen {
         if (game.selectedCity() != null) {
             return panelY(CITY_PANEL_HEIGHT);
         }
-        return game.selected() == null ? height : game.canTryFounding() ? panelY(46) - 24 : panelY(46);
+        Unit unit = game.selected();
+        return unit == null ? height : panelY(46) - (game.canTryFounding() ? 46 : unit.owner() == game.viewer() ? 22 : 0);
     }
 
     @Nullable
@@ -345,6 +420,7 @@ public class BoardScreen extends Screen {
         double dx = axis(minecraft.options.keyLeft, GLFW.GLFW_KEY_LEFT, minecraft.options.keyRight, GLFW.GLFW_KEY_RIGHT);
         double dz = axis(minecraft.options.keyUp, GLFW.GLFW_KEY_UP, minecraft.options.keyDown, GLFW.GLFW_KEY_DOWN);
         if (dx != 0 || dz != 0) {
+            game.touch();
             game.camera().pan(dx * amount, dz * amount);
         }
     }
@@ -364,6 +440,9 @@ public class BoardScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         ClientGame game = ClientGame.current();
+        if (game != null) {
+            game.touch();
+        }
         if (super.mouseClicked(mouseX, mouseY, button) || game == null) {
             setFocused(null); // que Intro y Espacio no repulsen el boton
             return true;
@@ -384,6 +463,7 @@ public class BoardScreen extends Screen {
         if (game == null || button != 0 && button != 2) {
             return false;
         }
+        game.touch();
         if (draggingMinimap) {
             return true;
         }
@@ -400,7 +480,11 @@ public class BoardScreen extends Screen {
         ClientGame game = ClientGame.current();
         if (game != null && button == 0 && !draggingMinimap && !panned) {
             City plate = plateAt(mouseX, mouseY);
-            if (plate != null) {
+            Unit pending = pendingAt(game, mouseX, mouseY);
+            if (pending != null) {
+                game.select(pending);
+                game.camera().lookAt(pending.tile());
+            } else if (plate != null) {
                 game.selectCity(plate);
             } else if (!overHud(mouseX, mouseY) && game.hovered() >= 0) {
                 game.selectAt(game.hovered());
@@ -421,6 +505,7 @@ public class BoardScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         ClientGame game = ClientGame.current();
         if (game != null) {
+            game.touch();
             game.camera().zoom(scrollY);
         }
         return true;
@@ -432,7 +517,10 @@ public class BoardScreen extends Screen {
         if (game == null) {
             return false;
         }
+        game.touch();
         switch (key) {
+            case GLFW.GLFW_KEY_SPACE -> game.order(Order.SKIP);
+            case GLFW.GLFW_KEY_F -> toggleSleep();
             case GLFW.GLFW_KEY_ESCAPE -> {
                 minecraft.setScreen(null); // pauseGame no hace nada si ya hay una pantalla abierta
                 minecraft.pauseGame(false);

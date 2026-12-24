@@ -14,11 +14,17 @@ public class UiButton extends AbstractButton {
 
     private final Style style;
     private final Runnable action;
+    /** Para botones que se quedan pulsados: opcion elegida o activada. */
+    private boolean selected;
 
     public UiButton(int x, int y, int width, int height, Component label, Style style, Runnable action) {
         super(x, y, width, height, label);
         this.style = style;
         this.action = action;
+    }
+
+    public void setSelected(boolean selected) {
+        this.selected = selected;
     }
 
     @Override
@@ -36,9 +42,9 @@ public class UiButton extends AbstractButton {
             Ui.frame(g, x, y, width, height, lit ? 0xFFFFFFFF : 0xFF4A3516);
         } else {
             g.fill(x, y, x + width, y + height, lit ? 0xFF33466A : Ui.INK_LIGHT);
-            Ui.frame(g, x, y, width, height, !active ? Ui.BRONZE_DARK : lit ? Ui.GOLD : Ui.BRONZE);
+            Ui.frame(g, x, y, width, height, !active ? Ui.BRONZE_DARK : lit || selected ? Ui.GOLD : Ui.BRONZE);
         }
-        int color = !active ? 0xFF6E6A60 : style == Style.PRIMARY ? 0xFF20160A : Ui.PARCHMENT;
+        int color = !active ? 0xFF6E6A60 : style == Style.PRIMARY ? 0xFF20160A : selected ? Ui.GOLD : Ui.PARCHMENT;
         var font = Minecraft.getInstance().font;
         g.drawString(font, getMessage(), x + (width - font.width(getMessage())) / 2 + (width % 2 == 0 ? 0 : 1),
                 y + (height - 8) / 2, color, style != Style.PRIMARY);

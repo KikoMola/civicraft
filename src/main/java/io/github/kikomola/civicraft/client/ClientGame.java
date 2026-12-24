@@ -11,6 +11,7 @@ import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -25,6 +26,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Partida que esta viendo este cliente. */
 public final class ClientGame {
     private static final double SECONDS_PER_TILE = 0.35;
+    /** Pausa antes de pasar turno solo: deja ver que ha ocurrido y arrepentirse. */
+    private static final long AUTO_TURN_MILLIS = 1200;
     /** Nombres de ciudad por faccion en los archivos de idioma. */
     private static final int CITY_NAMES = 12;
 
@@ -35,6 +38,10 @@ public final class ClientGame {
     private record Walk(List<Integer> path, long start) {
         double progress() {
             return (Util.getMillis() - start) / 1000.0 / SECONDS_PER_TILE;
+        }
+
+        boolean finished() {
+            return progress() >= path.size() - 1;
         }
     }
 
@@ -57,6 +64,12 @@ public final class ClientGame {
     /** Casilla bajo el raton, o -1. */
     private int hovered = -1;
     private boolean showGrid = true;
+    /** Ultima vez que paso algo o que el jugador toco algo. */
+    private long lastActivity = Util.getMillis();
+    /** La seleccion debe saltar a lo siguiente pendiente en cuanto acaben las animaciones. */
+    private boolean advance;
+    /** Turno cuyo final ya se ha pedido al servidor. */
+    private int endedTurn = -1;
 
     private ClientGame(Board board, GameState state, int viewer) {
         this.board = board;
@@ -121,8 +134,13 @@ public final class ClientGame {
             }
         }
         GameState previous = state;
+        Unit active = selected();
         state = next;
         viewer = newViewer;
+        touch();
+        boolean done = active != null && active.owner() == viewer && active.needsOrders()
+                && (selected() == null || !selected().needsOrders());
+        advance |= done || previous.turn() != next.turn();
         for (City city : next.cities()) {
             City before = previous.cityAt(city.tile());
             if (city.owner() != viewer) {
@@ -132,10 +150,52 @@ public final class ClientGame {
                 notice = new Notice(Component.translatable("civicraft.notice.founded", cityName(city)), Util.getMillis());
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BELL_BLOCK, 1));
                 selectCity(city);
+                advance = false;
             } else if (before.population() < city.population()) {
                 notice = new Notice(Component.translatable("civicraft.notice.grown", cityName(city), city.population()),
                         Util.getMillis());
             }
+        }
+    }
+
+    // --- Ritmo del turno ---
+
+    /** El jugador ha tocado algo: el paso automatico vuelve a esperar. */
+    public void touch() {
+        lastActivity = Util.getMillis();
+    }
+
+    /** Lo que aun reclama la atencion del jugador este turno. */
+    public List<Unit> pending() {
+        return viewer < 0 ? List.of() : state.idleUnits(viewer);
+    }
+
+    /** Si el turno va a pasar solo en un momento. */
+    public boolean endingAlone() {
+        return ClientSettings.autoTurn() && viewer >= 0 && pending().isEmpty() && selectedCity() == null;
+    }
+
+    /** Lleva la seleccion a lo siguiente pendiente y, si no queda nada, pasa turno. */
+    public void tick() {
+        if (walks.values().stream().anyMatch(walk -> !walk.finished())) {
+            touch();
+            return;
+        }
+        if (advance) {
+            advance = false;
+            if (!pending().isEmpty()) {
+                selectNext();
+            }
+        }
+        if (endingAlone() && Util.getMillis() - lastActivity > AUTO_TURN_MILLIS) {
+            endTurn();
+        }
+    }
+
+    public void order(Order order) {
+        Unit unit = selected();
+        if (unit != null && unit.owner() == viewer) {
+            PacketDistributor.sendToServer(new Payloads.OrderUnit(unit.id(), order));
         }
     }
 
@@ -251,13 +311,13 @@ public final class ClientGame {
         }
     }
 
-    /** Pasa a la siguiente unidad propia, mejor si aun puede moverse. */
+    /** Pasa a la siguiente unidad que espera ordenes o, si no hay, a la siguiente propia. */
     public void selectNext() {
         List<Unit> own = state.units().stream().filter(u -> u.owner() == viewer).toList();
         if (own.isEmpty()) {
             return;
         }
-        List<Unit> ready = own.stream().filter(u -> u.movesLeft() > 0).toList();
+        List<Unit> ready = pending();
         List<Unit> candidates = ready.isEmpty() ? own : ready;
         Unit next = candidates.stream().filter(u -> u.id() > selected).findFirst().orElse(candidates.getFirst());
         select(next);
@@ -271,8 +331,9 @@ public final class ClientGame {
     }
 
     public void endTurn() {
-        if (viewer >= 0) {
-            PacketDistributor.sendToServer(new Payloads.EndTurn());
+        if (viewer >= 0 && endedTurn != state.turn()) {
+            endedTurn = state.turn();
+            PacketDistributor.sendToServer(new Payloads.EndTurn(endedTurn));
         }
     }
 

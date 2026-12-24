@@ -151,6 +151,20 @@ public record GameState(int turn, List<Unit> units, List<City> cities) {
                 cities);
     }
 
+    /** Da una orden a la unidad, o devuelve este mismo estado si es ajena. */
+    public GameState order(int unitId, Order order, int player) {
+        Unit unit = unit(unitId);
+        if (unit == null || unit.owner() != player || unit.order() == order) {
+            return this;
+        }
+        return new GameState(turn, units.stream().map(u -> u.id() == unitId ? u.with(order) : u).toList(), cities);
+    }
+
+    /** Unidades de un jugador que esperan ordenes. */
+    public List<Unit> idleUnits(int player) {
+        return units.stream().filter(u -> u.owner() == player && u.needsOrders()).toList();
+    }
+
     // --- Ciudades ---
 
     /** Que impide a este colono fundar en su casilla, o {@code null} si puede. */
