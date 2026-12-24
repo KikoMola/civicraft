@@ -98,7 +98,7 @@ final class BoardRenderer {
                     float size = Math.min(1, 2 - actor.fall() * 2);
                     pose.scale(size, size, size);
                 }
-                UnitModels.unit(pose, buffers, unit.type(), game.faction(unit.owner()), stance);
+                UnitModels.troop(pose, buffers, unit.type(), unit.herd(), game.faction(unit.owner()), stance);
                 pose.popPose();
             });
         }
@@ -287,6 +287,7 @@ final class BoardRenderer {
         var reachable = game.reachable();
         List<Integer> landings = game.landings();
         var strikes = game.strikes().keySet();
+        List<Integer> partners = game.fusions().stream().filter(fusion -> fusion.missing() == null).map(fusion -> fusion.partner().tile()).toList();
         Unit selected = game.selected();
         for (int row = firstRow; row <= lastRow; row++) {
             for (int col = firstCol; col <= lastCol; col++) {
@@ -323,6 +324,9 @@ final class BoardRenderer {
                 }
                 if (landings.contains(tile)) {
                     ribbon.hexagon(col, row, 0.80, 0.95, 6, tile == game.hovered() ? 0xF09BD05A : 0xA09BD05A);
+                }
+                if (partners.contains(tile)) {
+                    ribbon.hexagon(col, row, 0.80, 0.95, 6, tile == game.hovered() ? 0xFFF2CF7A : 0xA0F2CF7A);
                 }
                 if (strikes.contains(tile)) {
                     ribbon.hexagon(col, row, 0.80, 0.95, 6, tile == game.hovered() ? 0xFFFF5040 : 0xC0E03A30);

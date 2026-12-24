@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -76,9 +77,20 @@ public final class Diorama {
 
     /** Una unidad en un recuadro de 30 por 34. {@code (x, y)} es su esquina de arriba a la izquierda. */
     public static void portrait(GuiGraphics g, UnitType type, @Nullable UnitType cargo, Faction faction, int player, float x, float y, float time) {
-        // Los guardianes cuelgan por debajo de su punto de apoyo.
-        boolean hangs = type.sails && !type.isTransport();
-        unit(g, type, cargo, faction, player, x + 15, y + (hangs ? 27 : 31), UnitModels.portrait(type), time);
+        unit(g, type, cargo, faction, player, x + 15, y + ground(type), UnitModels.portrait(type), time);
+    }
+
+    /** Lo mismo con una unidad del tablero, que puede ser una manada. @param size cuantas veces mas grande es el recuadro */
+    public static void portrait(GuiGraphics g, Unit unit, Faction faction, float x, float y, float size, float time) {
+        PoseStack pose = begin(g, x + 15 * size, y + ground(unit.type()) * size, UnitModels.portrait(unit.type()) * size * (unit.herd() ? 0.62F : 1), 15, 0);
+        UnitModels.troop(pose, g.bufferSource(), unit.type(), unit.herd(), faction,
+                UnitModels.Stance.idle(35, time, unit.owner(), unit.cargo() == null ? null : unit.cargo().type()));
+        end(g);
+    }
+
+    /** Los guardianes cuelgan por debajo de su punto de apoyo. */
+    private static float ground(UnitType type) {
+        return type.sails && !type.isTransport() ? 27 : 31;
     }
 
     private static PoseStack begin(GuiGraphics g, float x, float y, float scale, float pitch, float yaw) {

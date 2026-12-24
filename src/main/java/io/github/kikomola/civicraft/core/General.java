@@ -247,6 +247,8 @@ final class General {
         for (int turn = 0; turn < PATIENCE && !left.isEmpty(); turn++) {
             int defense = city.strength(garrison, factions.get(city.owner())) - (walls == 0 && city.walls() > 0 ? City.WALL_STRENGTH : 0);
             int room = HexGrid.DIRECTIONS;
+            // Las que caben alrededor se ayudan unas a otras.
+            int siege = Math.min(GameState.MOST_SIEGE, GameState.SIEGE_STRENGTH * (left.size() - 1));
             for (Unit unit : List.copyOf(left)) {
                 boolean ranged = unit.type().isRanged();
                 if (!ranged && room-- <= 0) {
@@ -258,7 +260,7 @@ final class General {
                     }
                     continue;
                 }
-                double damage = Strike.damage(Strike.strength(unit), defense);
+                double damage = Strike.damage(Strike.strength(unit) + siege, defense);
                 if (walls > 0) {
                     walls = Math.max(0, walls - (int) Math.round(damage * unit.type().siege));
                 } else {
@@ -266,7 +268,7 @@ final class General {
                 }
                 if (!ranged) {
                     left.remove(unit);
-                    Unit hurt = unit.hurt(Strike.damage(defense, Strike.strength(unit)));
+                    Unit hurt = unit.hurt(Strike.damage(defense, Strike.strength(unit) + siege));
                     if (health == 0 && walls == 0 && unit.type().canSeize()) {
                         return losses;
                     }

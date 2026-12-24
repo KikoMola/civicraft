@@ -32,9 +32,14 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Fuerza que gana quien coge carrerilla por cada casilla que recorre hasta su objetivo, y hasta cuanta. */
     private static final int CHARGE_STRENGTH = 4;
     private static final int MOST_CHARGE = 8;
-    /** Fuerza que gana quien caza en grupo por cada otra tropa propia pegada a su presa, y hasta cuanta. */
-    private static final int PACK_STRENGTH = 3;
-    private static final int MOST_PACK = 6;
+    /** Fuerza que gana quien ataca por cada otra tropa propia pegada a su objetivo, y hasta cuanta. */
+    static final int SIEGE_STRENGTH = 3;
+    static final int MOST_SIEGE = 6;
+    /** Fuerza que gana quien sigue un rastro de sangre por cada diez de vida que le falten a su presa, y hasta cuanta. */
+    private static final int HUNT_STRENGTH = 2;
+    private static final int MOST_HUNT = 10;
+    /** Movimiento que le queda tras atacar a quien no se detiene a luchar. */
+    private static final int SKIRMISH_MOVES = 2;
     /** Parte del dano que recibe al defenderse quien se hace una bola. */
     private static final double ARMOR = 0.5;
     /** Produccion que saca de un saqueo quien sabe aprovecharlo. */
@@ -529,7 +534,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         City city = cityAt(target);
         Unit victim = unitAt(target);
         int rival = city != null ? city.owner() : victim != null ? victim.owner() : unit.owner();
-        if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0 || !fog.isVisible(target)) {
+        if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0 || unit.struck() || !fog.isVisible(target)) {
             return null;
         }
         // A un civil solo lo captura quien puede llegar hasta el: desde el mar o el aire, se le dispara.
@@ -547,7 +552,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (civilian) {
             return new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1);
         }
-        int attack = strength(unit, from, setup, map) + momentum(unit, from, target, map);
+        int attack = strength(unit, from, setup, map) + siege(unit, target, map) + momentum(unit, from, city == null ? victim : null, map);
         int defense = city != null ? city.strength(victim, setup.players().get(city.owner()))
                 : strength(victim, target, setup, map) + Strike.cover(tile(target, map));
         int health = walled ? city.walls() : city != null ? city.health() : victim.health();
@@ -570,19 +575,24 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 + (unit.type().trait == UnitType.Trait.TERRITORIAL && isHome(unit.owner(), tile) ? TERRITORIAL_STRENGTH : 0);
     }
 
-    /** Fuerza que gana una unidad por la manera en la que ataca: con carrerilla o en grupo. */
-    private int momentum(Unit unit, int from, int target, BoardMap map) {
+    /** Fuerza que gana una unidad por la manera en la que ataca. @param prey la unidad a la que ataca, o {@code null} si es una ciudad */
+    private int momentum(Unit unit, int from, Unit prey, BoardMap map) {
         return switch (unit.type().trait) {
             case CHARGE -> Math.min(MOST_CHARGE, CHARGE_STRENGTH * map.grid().distance(unit.tile(), from));
-            case PACK -> Math.min(MOST_PACK, PACK_STRENGTH * companions(unit, target, map));
+            case HUNTER -> prey == null ? 0 : Math.min(MOST_HUNT, HUNT_STRENGTH * ((Unit.MAX_HEALTH - prey.health()) / 10));
             default -> 0;
         };
     }
 
-    /** Cuantas tropas mas tiene el dueno de una unidad pegadas a una casilla. */
-    private int companions(Unit unit, int tile, BoardMap map) {
-        return (int) units.stream().filter(other -> other.owner() == unit.owner() && other.id() != unit.id()
-                && !other.type().isCivilian() && map.grid().distance(other.tile(), tile) == 1).count();
+    /**
+     * Fuerza que gana una unidad por cercar su objetivo: cuantas mas tropas de su dueno esten pegadas a el, mas. Quien
+     * caza en manada vale por dos.
+     */
+    public int siege(Unit unit, int target, BoardMap map) {
+        int companions = units.stream().filter(other -> other.owner() == unit.owner() && other.id() != unit.id()
+                && !other.type().isCivilian() && map.grid().distance(other.tile(), target) == 1)
+                .mapToInt(other -> other.type().trait == UnitType.Trait.PACK ? 2 : 1).sum();
+        return Math.min(MOST_SIEGE, SIEGE_STRENGTH * companions * (unit.type().trait == UnitType.Trait.PACK ? 2 : 1));
     }
 
     private boolean isHome(int player, int tile) {
@@ -619,7 +629,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return best;
     }
 
-    /** Ejecuta un ataque ya calculado por {@link #strike}. Atacar gasta todo el movimiento. */
+    /** Ejecuta un ataque ya calculado por {@link #strike}. Atacar gasta casi siempre todo el movimiento. */
     public GameState apply(Strike strike) {
         Unit attacker = unit(strike.attacker());
         City city = cityAt(strike.target());
@@ -628,7 +638,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (Unit unit : units) {
             if (unit == attacker) {
                 if (!strike.attackerFalls()) {
-                    after.add(unit.hurt(strike.taken()).movedTo(strike.advances() ? strike.target() : strike.from(), 0));
+                    after.add(unit.hurt(strike.taken()).movedTo(strike.advances() ? strike.target() : strike.from(), 0)
+                            .striking(unit.type().trait == UnitType.Trait.SKIRMISH ? SKIRMISH_MOVES : 0));
                 }
             } else if (unit != victim) {
                 after.add(unit);
@@ -656,6 +667,29 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         City struck = city.walls() > 0 ? city.battered(strike.dealt()) : city.hurt(strike.dealt());
         return next.withCity(attacker.type() == UnitType.ELDER_GUARDIAN ? struck.cursed() : struck);
+    }
+
+    // --- Uniones ---
+
+    /** Con que unidades vecinas puede unirse una, aunque aun no sepa como. */
+    public List<Fusion> fusions(Unit unit, BoardMap map) {
+        List<Fusion> all = new ArrayList<>();
+        for (Unit other : unit.movesLeft() <= 0 || unit.struck() ? List.<Unit>of() : units) {
+            Fusion fusion = map.grid().distance(unit.tile(), other.tile()) != 1 ? null : Fusion.of(unit, other, research(unit.owner()));
+            if (fusion != null && canEnter(unit, other.tile(), map) && canEnter(fusion.result(), other.tile(), map)) {
+                all.add(fusion);
+            }
+        }
+        return all;
+    }
+
+    /** Une una unidad a otra para siempre, o devuelve este mismo estado si no es legal. */
+    public GameState merge(int unitId, int partnerId, int player, BoardMap map) {
+        Unit unit = unit(unitId);
+        Fusion fusion = unit == null || unit.owner() != player ? null : fusions(unit, map).stream()
+                .filter(option -> option.partner().id() == partnerId && option.missing() == null).findFirst().orElse(null);
+        return fusion == null ? this
+                : withUnits(units.stream().filter(u -> u.id() != partnerId).map(u -> u == unit ? fusion.result() : u).toList());
     }
 
     // --- Mejoras y recursos ---

@@ -22,7 +22,7 @@ public final class Sight {
         Panorama panorama = map.panorama(state.cleared());
         for (Unit unit : state.units()) {
             if (unit.owner() == player) {
-                seen.or(panorama.from(unit.tile(), unit.type().flies, reach(unit, state), map));
+                seen.or(panorama.from(unit.tile(), unit.type().flies || unit.type() == UnitType.FALCONER, reach(unit, state), map));
             }
         }
         for (City city : state.cities()) {

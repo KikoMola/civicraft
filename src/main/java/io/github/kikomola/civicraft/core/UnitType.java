@@ -45,6 +45,16 @@ public enum UnitType {
     GHAST(4, 25, 2, 3, 0.8, Medium.AIR, Trait.NONE),
     /** Vuela junto a las tropas y las cura. No lucha. */
     ALLAY(3, 0, 0, 2, 0, Medium.AIR, Trait.NONE),
+
+    // Monturas, una por faccion. No las forma ninguna ciudad: salen de juntar a dos unidades.
+    DUNE_LANCER(4, 26, 1, 2),
+    /** Tan firme como un oso y con la punteria de un golem. */
+    BEAR_GUNNER(2, 28, 2, 2, 0.4, Medium.LAND, Trait.NONE),
+    CAVALRY(4, 24, 1, 2, Trait.SKIRMISH),
+    /** Su guacamayo le cuenta lo que hay detras de las montanas. */
+    FALCONER(3, 26, 1, 5),
+    TRACKER(3, 25, 1, 2, Trait.HUNTER),
+
     /** Barca con cofre: lleva a una unidad de tierra. Tan indefensa como un civil. */
     BOAT(4, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
     /** Barco ligero: escolta y caza barcas con su rayo. */
@@ -76,8 +86,12 @@ public enum UnitType {
         ARMOR,
         /** Lo que saquea lo aprovecha una de sus ciudades. */
         THIEF,
-        /** Ataca mejor a quien tiene al lado a otras tropas suyas. */
-        PACK;
+        /** Cercando vale por dos, tanto si ataca como si ayuda. */
+        PACK,
+        /** Tras atacar aun puede moverse un poco. */
+        SKIRMISH,
+        /** Lucha mejor cuanto mas herida este su presa. */
+        HUNTER;
 
         /** Si se aprovecha mejor sin salir de casa. */
         boolean isDomestic() {
@@ -155,6 +169,19 @@ public enum UnitType {
     /** Si puede llevar a otra unidad a bordo. */
     public boolean isTransport() {
         return this == BOAT;
+    }
+
+    /** Si es una montura: dos unidades que ya no se separan. */
+    public boolean isMount() {
+        return switch (this) {
+            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER -> true;
+            default -> false;
+        };
+    }
+
+    /** Si con otra igual puede formar una manada. */
+    public boolean isGregarious() {
+        return isTroop() && !isMount();
     }
 
     public String id() {
