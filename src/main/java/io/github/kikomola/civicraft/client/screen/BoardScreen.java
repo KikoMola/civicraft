@@ -726,9 +726,10 @@ public class BoardScreen extends Screen {
     }
 
     private void renderUnit(GuiGraphics g, ClientGame game) {
-        Unit unit = game.selected() == null ? null : game.shown(game.selected());
-        action.visible = canAct(game);
-        explore.visible = game.canExplore();
+        boolean raided = game.isRaided(); // que no tape el ataque
+        Unit unit = raided || game.selected() == null ? null : game.shown(game.selected());
+        action.visible = !raided && canAct(game);
+        explore.visible = !raided && game.canExplore();
         if (explore.visible) {
             boolean exploring = unit.order() == Order.EXPLORE;
             explore.setY(panelY(46) - (action.visible ? 68 : 46));

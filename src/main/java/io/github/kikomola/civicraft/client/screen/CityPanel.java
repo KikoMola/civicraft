@@ -59,10 +59,16 @@ final class CityPanel {
         this.rows = Math.clamp((screenHeight - margin - LIST_Y - LIST_HEADER - 4) / LIST_ROW, 1, Project.values().length);
     }
 
+    /** La ciudad abierta. Mientras atacan los rivales se aparta, para que se vea lo que pasa. */
+    @Nullable
+    private static City open(ClientGame game) {
+        return game.isRaided() ? null : game.selectedCity();
+    }
+
     /** La ciudad abierta, si es de este jugador y por tanto se puede gobernar. */
     @Nullable
     static City own(ClientGame game) {
-        City city = game.selectedCity();
+        City city = open(game);
         return city != null && city.owner() == game.viewer() ? city : null;
     }
 
@@ -75,7 +81,7 @@ final class CityPanel {
     }
 
     boolean contains(ClientGame game, double x, double y) {
-        if (game.selectedCity() == null) {
+        if (open(game) == null) {
             return false;
         }
         return x >= right && y >= top(game)
@@ -83,7 +89,7 @@ final class CityPanel {
     }
 
     void render(GuiGraphics g, Font font, ClientGame game, int mouseX, int mouseY) {
-        City city = game.selectedCity();
+        City city = open(game);
         if (city == null) {
             return;
         }

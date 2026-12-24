@@ -52,7 +52,7 @@ jugador, así que lo que tapa la niebla también se lo tapa a ellos, y no recibe
 
 Los ataques de los rivales se ven uno detrás de otro. Mientras tanto, el botón de pasar turno dice **Juegan los
 rivales…**: con él, o con Intro, te saltas los que falten. Los que hagan entre ellos solo se representan si los tienes en
-pantalla.
+pantalla. Los paneles de la ciudad y de la unidad se apartan hasta que terminan, para que se vea el ataque.
 
 Al crear la partida se elige cómo juegan todos. El nivel no cambia las reglas ni les da nada, solo cómo deciden:
 
