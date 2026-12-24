@@ -60,7 +60,7 @@ final class Routes {
                     if (nb < 0 || routes.cost[nb] <= spent || !view.fog().isExplored(nb) || blocked.get(nb) || !view.canEnter(unit, nb, map)) {
                         continue;
                     }
-                    int total = spent + costs.applyAsInt(nb) + (rivals.get(nb) ? RESISTANCE : 0);
+                    int total = spent + costs.applyAsInt(nb) + (rivals.get(nb) ? RESISTANCE : 0) + (view.isScorched(unit, nb, map) ? World.DETOUR : 0);
                     if (total < routes.cost[nb] && total <= limit) {
                         routes.cost[nb] = total;
                         routes.from[nb] = tile;

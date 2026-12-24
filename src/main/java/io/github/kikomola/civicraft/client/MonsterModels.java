@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 /** Los monstruos de los campamentos. */
 final class MonsterModels {
     private static final ItemStack BOW = new ItemStack(Items.BOW);
+    private static final ItemStack SWORD = new ItemStack(Items.STONE_SWORD);
     private static final ItemStack TRIDENT = new ItemStack(Items.TRIDENT);
     private static final float SPIDER_SIZE = 1.35F;
     /** Lo que se abren y lo que giran las patas de una arana, de atras adelante. */
@@ -24,6 +25,7 @@ final class MonsterModels {
 
     private static ModelPart zombie;
     private static ModelPart skeleton;
+    private static ModelPart witherSkeleton;
     private static ModelPart spider;
     private static ModelPart creeper;
     private static ModelPart drowned;
@@ -35,6 +37,7 @@ final class MonsterModels {
     static void bake(EntityModelSet models) {
         zombie = models.bakeLayer(ModelLayers.ZOMBIE);
         skeleton = models.bakeLayer(ModelLayers.SKELETON);
+        witherSkeleton = models.bakeLayer(ModelLayers.WITHER_SKELETON);
         spider = models.bakeLayer(ModelLayers.SPIDER);
         creeper = models.bakeLayer(ModelLayers.CREEPER);
         drowned = models.bakeLayer(ModelLayers.DROWNED);
@@ -72,6 +75,18 @@ final class MonsterModels {
         draw(pose, buffers, skeleton, stance, "skeleton/skeleton");
         float kick = Math.max(0, stance.strike() - 0.7F);
         IllagerModels.held(pose, buffers, stance, BOW, -0.3F, 1.4F, 0.75F - kick, 0, 0);
+    }
+
+    /** Tres esqueletos altos y negros con su espada de piedra. */
+    static void witherSkeletons(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        BeastModels.pack(pose, stance, 1.05F, (one, i) -> {
+            poseBiped(witherSkeleton, one, 0.55F);
+            pose.pushPose();
+            pose.scale(1.2F, 1.2F, 1.2F);
+            draw(pose, buffers, witherSkeleton, one, "skeleton/wither_skeleton");
+            IllagerModels.held(pose, buffers, one, SWORD, -0.32F, 1.05F + 0.5F * one.swing(), 0.6F, 90, 45);
+            pose.popPose();
+        });
     }
 
     static void spider(PoseStack pose, MultiBufferSource buffers, Stance stance) {

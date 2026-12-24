@@ -5,10 +5,11 @@ import java.util.List;
 /**
  * Todo lo que define una partida nueva. Quien la crea empieza en el sitio 0; ver {@link Table}.
  *
+ * @param world      donde se juega
  * @param rivals     como juega la maquina a quienes no lleve nadie
  * @param barbarians si salen campamentos en tierra de nadie; ver {@link Barbarians}
  */
-public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players, Skill rivals,
+public record GameSetup(World world, MapSize size, MapShape shape, long seed, List<Faction> players, Skill rivals,
         boolean barbarians) {
     public GameSetup {
         players = List.copyOf(players);
@@ -18,7 +19,7 @@ public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> p
     }
 
     public GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players) {
-        this(size, shape, seed, players, Skill.RUTHLESS, false);
+        this(World.OVERWORLD, size, shape, seed, players, Skill.RUTHLESS, false);
     }
 
     /** El pueblo de un jugador, contando a los barbaros. */

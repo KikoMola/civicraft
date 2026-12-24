@@ -8,12 +8,15 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapGenerator;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
+import io.github.kikomola.civicraft.core.World;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** Paso 1: forma, tamano, jugadores y semilla, con un mapa de ejemplo: el que se va a jugar hay que explorarlo. */
 public class SetupScreen extends Screen {
@@ -51,15 +54,16 @@ public class SetupScreen extends Screen {
     @Override
     protected void init() {
         if (example == null) {
-            for (MapShape shape : MapShape.values()) {
-                thumbnails.put(shape, new MapTexture(MapGenerator.generate(MapSize.TINY, shape, EXAMPLE_SEED)));
-            }
-            regenerate();
+            redraw();
         }
         leftWidth = Math.clamp((int) (width * 0.48), 190, 270);
         int inner = leftWidth - 16;
         int x = MARGIN + 8;
-        int y = TOP + 20;
+        int worldWidth = (inner - 4 * (World.values().length - 1)) / World.values().length;
+        for (World world : World.values()) {
+            addRenderableWidget(new WorldCard(x + world.ordinal() * (worldWidth + 4), TOP + 6, worldWidth, 20, world));
+        }
+        int y = TOP + 43;
         int cardWidth = (inner - 4) / 2;
         for (MapShape shape : MapShape.values()) {
             int i = shape.ordinal();
@@ -67,7 +71,7 @@ public class SetupScreen extends Screen {
         }
         int top = y + 60;
         int space = height - 34 - 4 - top;
-        int gap = Math.clamp(space / 3, 28, 42);
+        int gap = Math.clamp(space / 3, 27, 42);
         rowSize = top + Math.max(0, (space - gap * 3) / 2);
         rowPlayers = rowSize + gap;
         rowSeed = rowPlayers + gap;
@@ -118,11 +122,22 @@ public class SetupScreen extends Screen {
         morePlayers.active = draft.players() < draft.size.maxPlayers;
     }
 
+    /** Vuelve a generar todos los ejemplos, porque ha cambiado el mundo. */
+    private void redraw() {
+        for (MapShape shape : MapShape.values()) {
+            MapTexture old = thumbnails.put(shape, new MapTexture(MapGenerator.generate(draft.world, MapSize.TINY, shape, EXAMPLE_SEED)));
+            if (old != null) {
+                old.close();
+            }
+        }
+        regenerate();
+    }
+
     private void regenerate() {
         if (example != null) {
             example.close();
         }
-        example = new MapTexture(MapGenerator.generate(draft.size, draft.shape, EXAMPLE_SEED));
+        example = new MapTexture(MapGenerator.generate(draft.world, draft.size, draft.shape, EXAMPLE_SEED));
     }
 
     @Override
@@ -133,7 +148,7 @@ public class SetupScreen extends Screen {
         Ui.panel(g, MARGIN, TOP, leftWidth, panelHeight);
         int x = MARGIN + 8;
         int inner = leftWidth - 16;
-        Ui.heading(g, Component.translatable("civicraft.setup.shape"), x, TOP + 8, inner);
+        Ui.heading(g, Component.translatable("civicraft.setup.shape"), x, TOP + 31, inner);
 
         Ui.heading(g, Component.translatable("civicraft.setup.size"), x, rowSize, inner);
         centered(g, Component.translatable("civicraft.size." + draft.size.id()).append(
@@ -159,7 +174,7 @@ public class SetupScreen extends Screen {
     private void renderExample(GuiGraphics g, int x, int y, int w, int h) {
         Ui.panel(g, x, y, w, h);
         Component description = Component.translatable("civicraft.shape." + draft.shape.id() + ".desc");
-        Component rules = Component.translatable("civicraft.setup.world_note");
+        Component rules = Component.translatable("civicraft.world." + draft.world.id() + ".desc");
         Component note = Component.translatable("civicraft.setup.example_note");
         Ui.heading(g, Component.translatable("civicraft.setup.example", Component.translatable("civicraft.shape." + draft.shape.id())),
                 x + 8, y + 8, w - 16);
@@ -198,6 +213,34 @@ public class SetupScreen extends Screen {
         if (example != null) {
             example.close();
             example = null;
+        }
+    }
+
+    /** Un mundo en el que jugar. */
+    private final class WorldCard extends UiButton {
+        private final World world;
+
+        WorldCard(int x, int y, int width, int height, World world) {
+            super(x, y, width, height, Component.translatable("civicraft.world." + world.id()), Style.NORMAL, () -> {
+                draft.world = world;
+                redraw();
+            });
+            this.world = world;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean chosen = draft.world == world;
+            int x = getX();
+            int y = getY();
+            g.fill(x, y, x + width, y + height, chosen ? 0xFF3A3220 : isHoveredOrFocused() ? 0xFF33466A : Ui.INK_LIGHT);
+            Ui.frame(g, x, y, width, height, chosen ? Ui.GOLD : isHoveredOrFocused() ? Ui.PARCHMENT : Ui.BRONZE_DARK);
+            g.renderItem(new ItemStack(switch (world) {
+                case OVERWORLD -> Items.GRASS_BLOCK;
+                case NETHER -> Items.CRIMSON_NYLIUM;
+            }), x + 3, y + 2);
+            float scale = font.width(getMessage()) <= width - 26 ? 1 : Ui.smallTextScale();
+            Ui.scaled(g, getMessage(), x + 23, y + (height - 8 * scale) / 2, scale, chosen ? Ui.GOLD : Ui.PARCHMENT);
         }
     }
 

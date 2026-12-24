@@ -135,6 +135,10 @@ public final class Bot {
                 employ(city, openSites);
             }
         }
+        for (City city : cities()) {
+            // El oro parado no sirve de nada: en cuanto llega para una tropa, se gasta.
+            act(match.state().buy(city.tile(), player, match.board().setup()));
+        }
         if (view.needsResearch(player)) {
             Technology next = steward().study();
             if (next != null) {

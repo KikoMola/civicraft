@@ -10,12 +10,14 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
+import io.github.kikomola.civicraft.core.World;
 import io.github.kikomola.civicraft.core.Skill;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.WorldOptions;
 
 /** Partida a medio configurar, compartida por las dos pantallas de creacion. */
 final class GameDraft {
+    World world = World.OVERWORLD;
     MapSize size = MapSize.SMALL;
     MapShape shape = MapShape.CONTINENTS;
     String seedText = randomSeedText();
@@ -75,6 +77,6 @@ final class GameDraft {
         Random random = new Random();
         List<Faction> resolved = factions.stream()
                 .map(f -> f != null ? f : Faction.PLAYABLE.get(random.nextInt(Faction.PLAYABLE.size()))).toList();
-        return new GameSetup(size, shape, seed(), resolved, rivals, barbarians);
+        return new GameSetup(world, size, shape, seed(), resolved, rivals, barbarians);
     }
 }

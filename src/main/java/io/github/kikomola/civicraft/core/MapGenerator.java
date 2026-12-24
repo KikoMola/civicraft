@@ -14,20 +14,26 @@ public final class MapGenerator {
     /** Lagos: masas de agua de este tamano o menos. */
     private static final int MAX_LAKE_TILES = 5;
 
+    private final World world;
     private final MapShape shape;
     private final HexGrid grid;
     private final long seed;
     private final Random random;
 
-    private MapGenerator(MapSize size, MapShape shape, long seed) {
+    private MapGenerator(World world, MapSize size, MapShape shape, long seed) {
+        this.world = world;
         this.shape = shape;
         this.grid = size.grid();
         this.seed = seed;
         this.random = new Random(Noise.mix(seed ^ shape.ordinal() * 31L));
     }
 
-    public static BoardMap generate(MapSize size, MapShape shape, long seed) {
-        return new MapGenerator(size, shape, seed).run();
+    static BoardMap generate(MapSize size, MapShape shape, long seed) {
+        return generate(World.OVERWORLD, size, shape, seed);
+    }
+
+    public static BoardMap generate(World world, MapSize size, MapShape shape, long seed) {
+        return new MapGenerator(world, size, shape, seed).run();
     }
 
     private BoardMap run() {
@@ -47,7 +53,7 @@ public final class MapGenerator {
         for (int i = 0; i < n; i++) {
             tiles[i] = new Tile(terrain[i], relief[i], feature[i]);
         }
-        return new BoardMap(grid, ResourcePlacer.place(grid, tiles, seed), seed);
+        return new BoardMap(grid, ResourcePlacer.place(world, grid, tiles, seed), seed, world);
     }
 
     private boolean isPole(int index) {
@@ -255,7 +261,7 @@ public final class MapGenerator {
                 }
                 continue;
             }
-            double temperature = 1 - lat + heat[i] * 0.35;
+            double temperature = world.hasClimate() ? 1 - lat + heat[i] * 0.35 : 0.56 + heat[i] * 1.3;
             double m = moisture[i];
             if (temperature < 0.2) {
                 terrain[i] = Terrain.SNOW;

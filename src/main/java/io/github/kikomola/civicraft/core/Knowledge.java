@@ -68,13 +68,15 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
                 && state.cities().stream().noneMatch(c -> c.owner() == player && grid.distance(c.tile(), unit.tile()) <= 1);
     }
 
-    /** El estado tal y como lo conoce el jugador: sin las unidades que no ve ni lo que saben los demas, y con las ciudades que recuerda. */
+    /** El estado tal y como lo conoce el jugador: sin las unidades que no ve ni lo que saben o tienen los demas, y con las ciudades que recuerda. */
     GameState view(int player, GameState state, HexGrid grid) {
         List<Research> own = new ArrayList<>();
+        List<Integer> gold = new ArrayList<>();
         for (int i = 0; i <= player; i++) {
             own.add(i == player ? state.research(player) : Research.NONE);
+            gold.add(i == player ? state.goldOf(player) : 0);
         }
         return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile()) && !isHidden(u, player, state, grid)).toList(),
-                cities, state.nextUnit(), own, camps, new Fog(explored, visible));
+                cities, state.nextUnit(), own, gold, camps, new Fog(explored, visible));
     }
 }

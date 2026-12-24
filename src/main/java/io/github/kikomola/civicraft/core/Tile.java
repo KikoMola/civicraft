@@ -59,30 +59,4 @@ public record Tile(Terrain terrain, Relief relief, Feature feature, Resource res
         return resource.production + (!isPassable() ? 0 : (terrain == Terrain.PLAINS ? 1 : 0)
                 + (relief == Relief.HILLS ? 1 : 0) + (feature == Feature.FOREST ? 1 : 0));
     }
-
-    /** Color de minimapa con el relieve y la vegetacion aplicados. */
-    public int mapColor() {
-        if (relief == Relief.MOUNTAIN) {
-            return terrain == Terrain.SNOW || terrain == Terrain.TUNDRA ? 0xA9B2B8 : 0x7C7A78;
-        }
-        int color = switch (feature) {
-            case FOREST -> blend(terrain.color, 0x2F5E2B, 0.55);
-            case JUNGLE -> blend(terrain.color, 0x1E7A1E, 0.7);
-            case MARSH -> blend(terrain.color, 0x4B6B4A, 0.6);
-            case OASIS -> 0x3FB39B;
-            case SEA_ICE -> 0xC3DDF0;
-            case NONE -> terrain.color;
-        };
-        return relief == Relief.HILLS ? blend(color, 0x4A3B22, 0.2) : color;
-    }
-
-    private static int blend(int a, int b, double t) {
-        int out = 0;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            int ca = a >> shift & 0xFF;
-            int cb = b >> shift & 0xFF;
-            out |= (int) Math.round(ca + (cb - ca) * t) << shift;
-        }
-        return out;
-    }
 }

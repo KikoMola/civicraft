@@ -62,6 +62,7 @@ public final class ClientEvents {
     /** Sin nubes ni cielo, que taparian el tablero visto desde arriba. */
     private static final class BoardEffects extends DimensionSpecialEffects {
         private static final Vec3 BACKDROP = new Vec3(0.06, 0.09, 0.16);
+        private static final Vec3 NETHER = new Vec3(0.15, 0.04, 0.03);
 
         BoardEffects() {
             super(Float.NaN, true, SkyType.NONE, false, false);
@@ -69,7 +70,7 @@ public final class ClientEvents {
 
         @Override
         public Vec3 getBrightnessDependentFogColor(Vec3 color, float brightness) {
-            return BACKDROP;
+            return Guise.isNether() ? NETHER : BACKDROP;
         }
 
         @Override

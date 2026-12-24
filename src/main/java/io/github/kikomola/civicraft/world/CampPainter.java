@@ -28,7 +28,8 @@ final class CampPainter {
         return CityPainter.near(grid, camp.tile(), pos, RADIUS);
     }
 
-    void paint(Canvas canvas, Camp camp) {
+    void paint(Canvas plain, Camp camp) {
+        Canvas canvas = plain.dressed(Scenery.dress(board.setup().world()));
         HexGrid grid = board.grid();
         int row = grid.row(camp.tile());
         int cx = (int) grid.nearestCopyX(HexGrid.centerX(grid.col(camp.tile()), row), canvas.pos.getMinBlockX() + 8);

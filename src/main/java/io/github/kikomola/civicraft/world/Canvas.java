@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.world;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.function.BiConsumer;
 
 import net.minecraft.core.BlockPos;
@@ -40,9 +41,42 @@ abstract class Canvas {
         }
     }
 
+    /** Pone un bloque solo si no tapa nada. */
+    final void fill(int x, int y, int z, Block block) {
+        if (contains(x, z) && read(x, y, z).isAir()) {
+            write(x, y, z, block.defaultBlockState());
+        }
+    }
+
+    /** Este mismo lienzo, cambiando unos bloques por otros al pintar. */
+    final Canvas dressed(Map<Block, Block> dress) {
+        return dress.isEmpty() ? this : new Dressed(this, dress);
+    }
+
     abstract BlockState read(int x, int y, int z);
 
     abstract void write(int x, int y, int z, BlockState state);
+
+    private static final class Dressed extends Canvas {
+        private final Canvas under;
+        private final Map<Block, Block> dress;
+
+        Dressed(Canvas under, Map<Block, Block> dress) {
+            super(under.pos);
+            this.under = under;
+            this.dress = dress;
+        }
+
+        @Override
+        BlockState read(int x, int y, int z) {
+            return under.read(x, y, z);
+        }
+
+        @Override
+        void write(int x, int y, int z, BlockState state) {
+            under.write(x, y, z, Scenery.dress(dress, state));
+        }
+    }
 
     /** Chunk que se esta generando. */
     static final class OfChunk extends Canvas {

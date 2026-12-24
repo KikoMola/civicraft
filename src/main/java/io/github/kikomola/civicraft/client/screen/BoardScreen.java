@@ -14,6 +14,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 
 import io.github.kikomola.civicraft.client.BoardCamera;
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.ClientSettings;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.core.Camp;
@@ -219,6 +220,7 @@ public class BoardScreen extends Screen {
             renderResearch(g, game, mouseX, mouseY);
             renderVictory(g, game, mouseX, mouseY);
             renderPlayers(g, game, mouseX, mouseY);
+            renderGold(g, game, mouseX, mouseY);
             renderPending(g, game);
         }
         renderEndTurn(game);
@@ -434,6 +436,25 @@ public class BoardScreen extends Screen {
                 && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
     }
 
+    /** El oro reunido y el que entra cada turno, para quien sabe gastarlo. */
+    private void renderGold(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        int income = game.viewer() < 0 ? 0 : game.state().income(game.viewer(), game.faction(game.viewer()));
+        int hoard = game.state().goldOf(game.viewer());
+        if (income == 0 && hoard == 0) {
+            return;
+        }
+        Component text = Component.translatable("civicraft.board.gold", hoard, income);
+        int x = playersX(game) + playersWidth(game) + 4;
+        int w = font.width(text) + 26;
+        g.fill(x, RESEARCH_Y, x + w, RESEARCH_Y + RESEARCH_HEIGHT, Ui.INK);
+        Ui.frame(g, x, RESEARCH_Y, w, RESEARCH_HEIGHT, Ui.BRONZE);
+        g.renderItem(new ItemStack(Items.GOLD_INGOT), x + 2, RESEARCH_Y + 1);
+        g.drawString(font, text, x + 21, RESEARCH_Y + 5, Ui.GOLD, true);
+        if (mouseX >= x && mouseX < x + w && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT) {
+            g.renderTooltip(font, font.split(Component.translatable("civicraft.faction.piglins.ability.desc"), 200), mouseX, mouseY);
+        }
+    }
+
     /** Lista de lo que falta por hacer este turno. Cada linea lleva a su unidad o ciudad. */
     private void renderPending(GuiGraphics g, ClientGame game) {
         int y = PENDING_Y;
@@ -454,7 +475,7 @@ public class BoardScreen extends Screen {
     private static Component pendingText(ClientGame game, ClientGame.Pending pending) {
         return pending.unit() != null
                 ? Component.translatable("civicraft.pending.unit",
-                        Component.translatable("civicraft.unit." + pending.unit().type().id()))
+                        Guise.text("civicraft.unit." + pending.unit().type().id()))
                 : Component.translatable("civicraft.pending.city", game.cityName(pending.city()));
     }
 
@@ -483,12 +504,12 @@ public class BoardScreen extends Screen {
             return;
         }
         Tile tile = game.state().tile(game.hovered(), game.board().map());
-        MutableComponent name = Component.translatable("civicraft.terrain." + tile.terrain().id());
+        MutableComponent name = Guise.text("civicraft.terrain." + tile.terrain().id());
         if (tile.relief() != Relief.FLAT) {
             name.append(" · ").append(Component.translatable("civicraft.relief." + tile.relief().id()));
         }
         if (tile.feature() != Feature.NONE) {
-            name.append(" · ").append(Component.translatable("civicraft.feature." + tile.feature().id()));
+            name.append(" · ").append(Guise.text("civicraft.feature." + tile.feature().id()));
         }
         Improvement improvement = game.state().improvementAt(game.hovered());
         MutableComponent extra = Component.empty();

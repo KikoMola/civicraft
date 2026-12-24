@@ -146,6 +146,10 @@ public final class GameEvents {
         act(context, (game, player) -> game.enqueue(player, message.city(), message.project(), message.site()));
     }
 
+    public static void handleBuy(Payloads.Buy message, IPayloadContext context) {
+        act(context, (game, player) -> game.buy(player, message.city()));
+    }
+
     public static void handleEditQueue(Payloads.EditQueue message, IPayloadContext context) {
         act(context, (game, player) -> game.editQueue(player, message.city(), message.index(), message.promote()));
     }

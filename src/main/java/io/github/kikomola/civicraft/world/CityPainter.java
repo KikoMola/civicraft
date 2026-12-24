@@ -258,7 +258,8 @@ final class CityPainter {
                 if (town || land && column.tile().isPassable() && (site.covers(x, z, 1) || wall != null && wall.encloses(x, z))) {
                     canvas.write(x, column.topY(), z, street(style, x, z));
                     BlockState plant = canvas.read(x, column.topY() + 1, z);
-                    if (plant.canBeReplaced() || plant.is(Blocks.CACTUS) || plant.is(BlockTags.FLOWERS)) {
+                    if (plant.canBeReplaced() || plant.is(Blocks.CACTUS) || plant.is(BlockTags.FLOWERS) || plant.is(Blocks.CRIMSON_FUNGUS)
+                            || plant.is(Blocks.WARPED_FUNGUS)) {
                         canvas.write(x, column.topY() + 1, z, Blocks.AIR.defaultBlockState());
                     }
                 }
