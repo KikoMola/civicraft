@@ -23,25 +23,6 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
     /** Lo que suma a quien se defiende cada ventaja del terreno: colina y bosque. */
     private static final int COVER = 3;
 
-    /** Lo que se tarda en representar cada casilla recorrida. */
-    public static final long MILLIS_PER_TILE = 350;
-
-    /**
-     * Milisegundos desde que el atacante llega a su sitio hasta que alcanza al objetivo. Los clientes lo usan
-     * para la animacion y el servidor para no tocar los bloques antes del impacto.
-     */
-    public static long windup(UnitType type) {
-        return switch (type) {
-            case WARDEN -> 1900;
-            case GHAST -> 1100;
-            // El rayo va cambiando de color segun se carga.
-            case GUARDIAN -> 1300;
-            case ELDER_GUARDIAN -> 1800;
-            case SNOW_GOLEM -> 650;
-            default -> 450;
-        };
-    }
-
     static int damage(int attack, int defense) {
         return Math.max(1, (int) Math.round(EVEN_DAMAGE * Math.exp((attack - defense) / SCALE)));
     }

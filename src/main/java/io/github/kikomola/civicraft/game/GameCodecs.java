@@ -12,6 +12,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Faith;
@@ -28,11 +29,13 @@ import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.core.Victory;
+import net.minecraft.core.UUIDUtil;
 
 /** Serializacion de las clases del nucleo, para guardar la partida y enviarla por red. */
 public final class GameCodecs {
@@ -106,7 +109,7 @@ public final class GameCodecs {
             Codec.INT.listOf().xmap(Faith::new, Faith::followers).optionalFieldOf("faith", Faith.NONE).forGetter(City::faith)
     ).apply(i, City::new));
 
-    public static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
+    private static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("attacker").forGetter(Strike::attacker),
             Codec.INT.fieldOf("from").forGetter(Strike::from),
             Codec.INT.fieldOf("target").forGetter(Strike::target),
@@ -117,6 +120,12 @@ public final class GameCodecs {
             Codec.BOOL.fieldOf("captured").forGetter(Strike::captured),
             Codec.BOOL.fieldOf("advances").forGetter(Strike::advances)
     ).apply(i, Strike::new));
+
+    public static final Codec<Assault> ASSAULT = RecordCodecBuilder.create(i -> i.group(
+            STRIKE.fieldOf("strike").forGetter(Assault::strike),
+            UNIT.fieldOf("attacker").forGetter(Assault::attacker),
+            Codec.INT.listOf().fieldOf("approach").forGetter(Assault::approach)
+    ).apply(i, Assault::new));
 
     public static final Codec<Trail> TRAIL = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("unit").forGetter(Trail::unit),
@@ -132,10 +141,20 @@ public final class GameCodecs {
             CITY.listOf().fieldOf("cities").forGetter(Knowledge::cities)
     ).apply(i, (explored, cities) -> new Knowledge(explored, new BitSet(), cities)));
 
+    /** Quien observa lo ve todo, y entonces no hay casillas que enumerar. */
     public static final Codec<Fog> FOG = RecordCodecBuilder.create(i -> i.group(
-            TILES.fieldOf("explored").forGetter(Fog::explored),
-            TILES.fieldOf("visible").forGetter(Fog::visible)
-    ).apply(i, Fog::new));
+            TILES.optionalFieldOf("explored").forGetter(fog -> Optional.ofNullable(fog.explored())),
+            TILES.optionalFieldOf("visible").forGetter(fog -> Optional.ofNullable(fog.visible()))
+    ).apply(i, (explored, visible) -> new Fog(explored.orElse(null), visible.orElse(null))));
+
+    private static final Codec<Table.Seat> SEAT = RecordCodecBuilder.create(i -> i.group(
+            UUIDUtil.CODEC.optionalFieldOf("person").forGetter(seat -> Optional.ofNullable(seat.person())),
+            Codec.STRING.optionalFieldOf("name", "").forGetter(Table.Seat::name),
+            Codec.BOOL.optionalFieldOf("present", false).forGetter(Table.Seat::present),
+            Codec.BOOL.optionalFieldOf("ready", false).forGetter(Table.Seat::ready)
+    ).apply(i, (person, name, present, ready) -> new Table.Seat(person.orElse(null), name, present, ready)));
+
+    public static final Codec<Table> TABLE = SEAT.listOf().xmap(Table::new, Table::seats);
 
     private static final Codec<Technology> TECHNOLOGY = enumCodec(Technology.class);
 

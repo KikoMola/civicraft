@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.world;
 
 import java.util.Arrays;
+import java.util.function.BiConsumer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
@@ -9,6 +10,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Superficie de un chunk sobre la que se pinta. Ignora lo que caiga fuera de el. */
@@ -90,6 +92,21 @@ abstract class Canvas {
         @Override
         void write(int x, int y, int z, BlockState state) {
             blocks[index(x, y, z)] = state;
+        }
+
+        /** Recorre los bloques de un chunk que no son como en este. */
+        void compare(LevelChunk chunk, BiConsumer<BlockPos, BlockState> change) {
+            BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+            for (int y = 0; y < HEIGHT; y++) {
+                for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
+                    for (int z = pos.getMinBlockZ(); z <= pos.getMaxBlockZ(); z++) {
+                        BlockState wanted = read(x, y, z);
+                        if (chunk.getBlockState(cursor.set(x, y, z)) != wanted) {
+                            change.accept(cursor.immutable(), wanted);
+                        }
+                    }
+                }
+            }
         }
     }
 }

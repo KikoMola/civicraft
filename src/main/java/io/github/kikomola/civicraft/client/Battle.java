@@ -15,7 +15,8 @@ import net.minecraft.Util;
  * es el posterior, asi que aqui se guarda como estaban los contendientes para dibujarlos hasta el impacto.
  */
 final class Battle {
-    static final long MILLIS_PER_TILE = Strike.MILLIS_PER_TILE;
+    /** Lo que se tarda en recorrer cada casilla. */
+    static final long MILLIS_PER_TILE = 350;
     /** Lo que se ve tras el impacto: caidas, retroceso y entrada en la casilla ganada. */
     private static final long AFTERMATH = 900;
     /** Lo que tarda un proyectil en llegar. */
@@ -47,8 +48,17 @@ final class Battle {
         return strike.captured() && city == null;
     }
 
+    /** Milisegundos desde que el atacante llega a su sitio hasta que alcanza al objetivo. */
     private long windup() {
-        return isPeaceful() ? 450 : Strike.windup(attacker.type());
+        return isPeaceful() ? 450 : switch (attacker.type()) {
+            case WARDEN -> 1900;
+            case GHAST -> 1100;
+            // El rayo va cambiando de color segun se carga.
+            case GUARDIAN -> 1300;
+            case ELDER_GUARDIAN -> 1800;
+            case SNOW_GOLEM -> 650;
+            default -> 450;
+        };
     }
 
     /** Lo que dura el gesto de ataque entero. */

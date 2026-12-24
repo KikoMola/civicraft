@@ -1,19 +1,24 @@
 package io.github.kikomola.civicraft.client;
 
+import javax.annotation.Nullable;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.client.screen.BoardScreen;
 import io.github.kikomola.civicraft.client.screen.SetupScreen;
 import io.github.kikomola.civicraft.client.screen.UiButton;
+import io.github.kikomola.civicraft.network.Payloads;
 import net.minecraft.Util;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -26,13 +31,22 @@ import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Engancha la partida al bucle del cliente. */
 @EventBusSubscriber(modid = CiviCraft.MOD_ID, value = Dist.CLIENT)
 public final class ClientEvents {
+    /** Bloques por tick a partir de los que se avisa al servidor de que la camara salta. */
+    private static final double STRIDE = 6;
+
     private static long lastFrame;
+    /** Donde estaba el jugador en el tick anterior. */
+    @Nullable
+    private static Vec3 told;
 
     private ClientEvents() {
     }
@@ -90,9 +104,42 @@ public final class ClientEvents {
         }
     }
 
+    /** El servidor desconfia de los saltos de quien no juega en su propio ordenador: se le avisa antes. */
+    @SubscribeEvent
+    static void beforeTick(ClientTickEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientGame game = ClientGame.current();
+        if (game == null || mc.player == null || mc.isPaused()) {
+            return;
+        }
+        game.works().tick();
+        Vec3 feet = mc.player.position(); // donde lo dejo el ultimo fotograma: es lo que se va a mandar en este tick
+        if (!mc.hasSingleplayerServer() && (told == null || told.distanceTo(feet) > STRIDE)) {
+            PacketDistributor.sendToServer(new Payloads.Look(feet.x, feet.y, feet.z));
+        }
+        told = feet;
+    }
+
+    @SubscribeEvent
+    static void onChunkLoad(ChunkEvent.Load event) {
+        ClientGame game = ClientGame.current();
+        if (game != null && event.getLevel() instanceof ClientLevel level && event.getChunk() instanceof LevelChunk chunk) {
+            game.works().dress(level, chunk);
+        }
+    }
+
+    /** Los demas jugadores vuelan sobre el tablero, y un espectador los ve. */
+    @SubscribeEvent
+    static void onRenderPlayer(RenderPlayerEvent.Pre event) {
+        if (ClientGame.current() != null) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientGame.clear();
+        told = null;
     }
 
     /** La posicion se fija en cada fotograma, no en cada tick, para que el desplazamiento sea fluido. */

@@ -5,11 +5,15 @@ import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
 import io.github.kikomola.civicraft.game.GameEvents;
+import io.github.kikomola.civicraft.game.ServerSettings;
 import io.github.kikomola.civicraft.network.Payloads;
 import io.github.kikomola.civicraft.world.BoardWorld;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 // Punto de entrada comun: se carga tanto en cliente como en servidor dedicado.
@@ -20,7 +24,10 @@ public class CiviCraft {
     public static final String MOD_ID = "civicraft";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public CiviCraft(IEventBus modEventBus) {
+    public CiviCraft(IEventBus modEventBus, ModContainer container) {
+        if (FMLEnvironment.dist.isDedicatedServer()) {
+            container.registerConfig(ModConfig.Type.STARTUP, ServerSettings.SPEC, "civicraft-new-game.toml");
+        }
         BoardWorld.register(modEventBus);
         modEventBus.addListener(this::registerPayloads);
     }
@@ -30,7 +37,7 @@ public class CiviCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("13");
+        var registrar = event.registrar("14");
         registrar.playToClient(Payloads.Sync.TYPE, Payloads.Sync.CODEC,
                 (message, context) -> SyncReceiver.current.accept(message));
         registrar.playToServer(Payloads.MoveUnit.TYPE, Payloads.MoveUnit.CODEC, GameEvents::handleMove);
@@ -42,6 +49,8 @@ public class CiviCraft {
         registrar.playToServer(Payloads.EditQueue.TYPE, Payloads.EditQueue.CODEC, GameEvents::handleEditQueue);
         registrar.playToServer(Payloads.Study.TYPE, Payloads.Study.CODEC, GameEvents::handleStudy);
         registrar.playToServer(Payloads.EndTurn.TYPE, Payloads.EndTurn.CODEC, GameEvents::handleEndTurn);
+        registrar.playToServer(Payloads.TakeSeat.TYPE, Payloads.TakeSeat.CODEC, GameEvents::handleTakeSeat);
+        registrar.playToServer(Payloads.Look.TYPE, Payloads.Look.CODEC, GameEvents::handleLook);
     }
 
     /** El cliente se engancha aqui; asi el codigo comun no referencia clases de cliente. */

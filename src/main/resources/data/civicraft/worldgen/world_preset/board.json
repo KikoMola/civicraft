@@ -1,0 +1,10 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "civicraft:board",
+      "generator": {
+        "type": "civicraft:board"
+      }
+    }
+  }
+}

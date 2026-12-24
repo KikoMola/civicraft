@@ -1,7 +1,9 @@
 package io.github.kikomola.civicraft.client;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +11,7 @@ import java.util.function.IntToLongFunction;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Explorer;
@@ -24,6 +27,7 @@ import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Sight;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Task;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
@@ -31,6 +35,7 @@ import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.client.screen.EndScreen;
+import io.github.kikomola.civicraft.client.screen.PlayersScreen;
 import io.github.kikomola.civicraft.client.screen.ResearchScreen;
 import io.github.kikomola.civicraft.client.screen.VictoryScreen;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -45,10 +50,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Partida que esta viendo este cliente. */
 public final class ClientGame {
     /** Pausa antes de pasar turno solo: deja ver que ha ocurrido y arrepentirse. */
+    private static final Component AWAITED = Component.translatable("civicraft.notice.awaited");
     private static final long AUTO_TURN_MILLIS = 1200;
     private static final long NOTICE_MILLIS = 4000;
     /** Lo que la seleccion se queda donde se acaba de construir o saquear, para que se vea el resultado. */
     private static final long WORK_MILLIS = 1500;
+    /** Mensajes que se dejan esperar a que acabe un ataque. Con mas, se va directamente al ultimo. */
+    private static final int MAX_WAITING = 6;
+    /** Lo que parpadea en el minimapa el sitio de un ataque recibido. */
+    private static final long ALARM_MILLIS = 5000;
     /** Lo que se deja ver la jugada decisiva antes de anunciar el resultado. */
     private static final long FINALE_MILLIS = 2600;
     /** Nombres de ciudad por faccion en los archivos de idioma. */
@@ -104,6 +114,11 @@ public final class ClientGame {
     private GameState state;
     private int viewer;
     private Race race;
+    /** Quien juega y quien ha terminado el turno. */
+    private Table table;
+    private final CityWorks works;
+    /** Lo que ha llegado del servidor mientras se representaba un ataque y aun no se ha mostrado. */
+    private final Deque<Payloads.Sync> waiting = new ArrayDeque<>();
     /** Cuando ensenar el final de la partida, o -1 si no hay nada que ensenar. */
     private long finale = -1;
     private int selected = -1;
@@ -127,18 +142,28 @@ public final class ClientGame {
     private long workedAt = -WORK_MILLIS;
     /** Turno cuyo final ya se ha pedido al servidor. */
     private int endedTurn = -1;
+    /** Turno al que se ha vuelto despues de terminarlo: ya no pasa solo. */
+    private int heldTurn = -1;
+    /** Turno en el que ya se ha avisado de que los demas esperan. */
+    private int calledTurn = -1;
+    /** Ultimo ataque recibido: donde y cuando. */
+    private int alarmTile = -1;
+    private long alarmTime;
 
-    private ClientGame(Board board, GameState state, Race race, int viewer) {
-        this.board = board;
-        this.state = state;
-        this.race = race;
-        this.viewer = viewer;
+    private ClientGame(Payloads.Sync message) {
+        this.board = Board.of(message.setup());
+        this.state = message.state();
+        this.race = message.race();
+        this.table = message.table();
+        this.viewer = message.viewer();
         this.surface = new SurfaceCache(board);
         this.fog = new FogLayer(board.grid(), state.fog());
         this.camera = new BoardCamera(board, surface, fog);
         this.flatMap = new MapTexture(board.map());
         this.minimap = new MapTexture(board.map());
         minimap.veil(state.fog());
+        this.works = new CityWorks(this);
+        works.rebuild(List.of(), state.cities(), Util.getMillis()); // por si algun chunk ha llegado antes
         focusOnOwn();
         if (race.outcome() != null && race.outcome().turn() == state.turn()) {
             finale = Util.getMillis() + FINALE_MILLIS; // se dejo justo al acabar
@@ -174,9 +199,24 @@ public final class ClientGame {
     static void receive(Payloads.Sync message) {
         if (current == null || !current.board.setup().equals(message.setup())) {
             clear();
-            current = new ClientGame(Board.of(message.setup()), message.state(), message.race(), message.viewer());
+            current = new ClientGame(message);
         } else {
-            current.update(message.state(), message.race(), message.viewer(), message.events());
+            current.accept(message);
+        }
+    }
+
+    /** Un ataque no puede empezar mientras se ve otro, y lo que venga detras de el, tampoco. */
+    private void accept(Payloads.Sync message) {
+        if (waiting.isEmpty() && (battle == null || message.events().assault().isEmpty())) {
+            update(message, message.events());
+            return;
+        }
+        waiting.add(message);
+        if (waiting.size() > MAX_WAITING) {
+            Payloads.Sync last = waiting.getLast();
+            waiting.clear();
+            battle = null;
+            update(last, Payloads.Events.NONE);
         }
     }
 
@@ -189,23 +229,33 @@ public final class ClientGame {
         }
     }
 
-    private void update(GameState next, Race nextRace, int newViewer, Payloads.Events events) {
-        Strike strike = events.strike().orElse(null);
+    private void update(Payloads.Sync message, Payloads.Events events) {
+        GameState next = message.state();
+        Race nextRace = message.race();
+        int newViewer = message.viewer();
+        table = message.table();
+        if (newViewer == viewer && events.equals(Payloads.Events.NONE) && next.equals(state) && nextRace.equals(race)) {
+            callIfAwaited(); // solo ha cambiado quien esta o quien ha terminado
+            return;
+        }
         minimap.veil(next.fog());
         if (newViewer != viewer) {
+            works.rebuild(state.cities(), next.cities(), Util.getMillis());
+            battle = null;
+            walks.clear();
             state = next;
             race = nextRace;
             finale = -1;
             fog.reset(next.fog());
             viewer = newViewer;
             endedTurn = -1;
+            heldTurn = -1;
             select(null);
             focusOnOwn();
             return;
         }
-        if (strike != null) {
-            stage(strike);
-        }
+        Strike strike = events.assault().map(Assault::strike).orElse(null);
+        events.assault().ifPresent(this::stage);
         long now = Util.getMillis();
         Map<Walk, Unit> scouts = new HashMap<>();
         for (Unit unit : next.units()) {
@@ -219,7 +269,7 @@ public final class ClientGame {
             }
             Unit ferry = state.carrier(unit.id());
             Unit before = ferry != null ? ferry : state.unit(unit.id());
-            if (before != null && before.tile() != unit.tile() && (strike == null || strike.attacker() != unit.id())) {
+            if ((before == null || before.tile() != unit.tile()) && (strike == null || strike.attacker() != unit.id())) {
                 List<Integer> path = ferry != null ? List.of(ferry.tile(), unit.tile()) : pathOf(before, unit, events.trails());
                 if (path != null) {
                     Walk walk = new Walk(path, now);
@@ -240,6 +290,7 @@ public final class ClientGame {
         race = nextRace;
         GameState previous = state;
         Unit active = selected();
+        works.rebuild(previous.cities(), next.cities(), battle != null ? battle.impact() : now);
         state = next;
         viewer = newViewer;
         touch();
@@ -277,7 +328,7 @@ public final class ClientGame {
             City before = previous.cityAt(city.tile());
             if (city.owner() != viewer) {
                 if (before == null) {
-                    notify(Component.translatable("civicraft.notice.sighted", cityName(city), city.owner() + 1));
+                    notify(Component.translatable("civicraft.notice.sighted", cityName(city), playerName(city.owner())));
                 }
                 continue;
             }
@@ -331,17 +382,29 @@ public final class ClientGame {
                 notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
             }
         }
+        callIfAwaited();
+    }
+
+    /** Avisa, una vez por turno, de que ya solo falta quien mira por terminarlo. */
+    private void callIfAwaited() {
+        if (viewer < 0 || !isShared() || !awaited().equals(List.of(viewer))) {
+            notices.removeIf(notice -> notice.text() == AWAITED); // ya no es cierto
+        } else if (calledTurn != state.turn()) {
+            calledTurn = state.turn();
+            notify(AWAITED);
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL, 1));
+        }
     }
 
     /** Avisa de quien ha caido y de quien se acerca a la victoria cientifica, y prepara el final si lo hay. */
     private void reportRace(Race next, GameState nextState, long when) {
         for (int player = 0; player < next.standings().size(); player++) {
             if (race.isAlive(player) && !next.isAlive(player)) {
-                notify(Component.translatable("civicraft.notice.eliminated", player + 1), when);
+                notify(Component.translatable("civicraft.notice.eliminated", playerName(player)), when);
             }
             int steps = next.standings().get(player).steps();
             if (player != viewer && steps > race.standings().get(player).steps() && steps < Victory.STEPS) {
-                notify(Component.translatable("civicraft.notice.race." + steps, player + 1), when);
+                notify(Component.translatable("civicraft.notice.race." + steps, playerName(player)), when);
                 BattleEffects.play(SoundEvents.END_PORTAL_FRAME_FILL, 0.7F);
             }
         }
@@ -349,7 +412,7 @@ public final class ClientGame {
         for (int player = 0; player < next.standings().size(); player++) {
             // Con dos pueblos no avisa: a cada uno le falta siempre solo el otro.
             if (player != viewer && peoples > 2 && next.peoplesOf(player) == peoples - 1 && race.peoplesOf(player) < next.peoplesOf(player)) {
-                notify(Component.translatable("civicraft.notice.faith", religionName(player), player + 1), when);
+                notify(Component.translatable("civicraft.notice.faith", religionName(player), playerName(player)), when);
                 BattleEffects.play(SoundEvents.BELL_RESONATE, 1);
             }
         }
@@ -405,13 +468,20 @@ public final class ClientGame {
         }
     }
 
-    /** Por donde ha ido una unidad que ha cambiado de casilla, o {@code null} si no se sabe. */
+    /**
+     * Por donde ha ido una unidad que ha cambiado de casilla, o {@code null} si no se sabe.
+     *
+     * @param before {@code null} si no se la veia
+     */
     @Nullable
-    private List<Integer> pathOf(Unit before, Unit now, List<Trail> trails) {
+    private List<Integer> pathOf(@Nullable Unit before, Unit now, List<Trail> trails) {
         for (Trail trail : trails) {
             if (trail.unit() == now.id()) {
                 return trail.path();
             }
+        }
+        if (before == null) {
+            return null;
         }
         var reachable = state.reachable(before, board.map(), faction(now.owner()));
         return reachable.containsKey(now.tile()) ? GameState.path(reachable, before.tile(), now.tile()) : null;
@@ -451,15 +521,25 @@ public final class ClientGame {
     // --- Combate ---
 
     /** Prepara la representacion de un ataque. {@link #state} es todavia el anterior. */
-    private void stage(Strike strike) {
-        Unit attacker = state.unit(strike.attacker());
+    private void stage(Assault assault) {
+        Strike strike = assault.strike();
+        Unit attacker = assault.attacker();
         Unit defender = state.unitAt(strike.target());
         City city = state.cityAt(strike.target());
-        List<Integer> approach = attacker.tile() == strike.from() ? List.of(attacker.tile())
-                : GameState.path(state.reachable(attacker, board.map(), faction(attacker.owner())), attacker.tile(), strike.from());
+        if (city == null && defender == null) {
+            return;
+        }
         walks.remove(attacker.id());
-        battle = new Battle(strike, attacker, defender, city, approach);
+        battle = new Battle(strike, attacker, defender, city, assault.approach());
         long when = battle.impact();
+        if (attacker.owner() != viewer && (city != null ? city.owner() : defender.owner()) == viewer) {
+            alarmTile = strike.target();
+            alarmTime = Util.getMillis();
+            if (!strike.captured()) {
+                notify(Component.translatable(city == null && strike.targetFalls() ? "civicraft.notice.slain" : "civicraft.notice.attacked",
+                        unitName(attacker), city != null ? cityName(city) : unitName(defender)), when);
+            }
+        }
         if (strike.captured()) {
             Component prize = city != null ? cityName(city) : unitName(defender);
             boolean gain = attacker.owner() == viewer;
@@ -492,7 +572,17 @@ public final class ClientGame {
             BattleEffects.end(this, battle);
             battle = null;
             touch();
+            while (battle == null && !waiting.isEmpty()) {
+                Payloads.Sync next = waiting.poll();
+                update(next, next.events());
+            }
         }
+    }
+
+    /** Casilla propia atacada hace un momento que debe parpadear ahora en el minimapa, o -1. */
+    public int alarm() {
+        long elapsed = Util.getMillis() - alarmTime;
+        return elapsed < ALARM_MILLIS && elapsed % 600 < 380 ? alarmTile : -1;
     }
 
     @Nullable
@@ -654,8 +744,57 @@ public final class ClientGame {
 
     /** Si el turno va a pasar solo en un momento. */
     public boolean endingAlone() {
-        return ClientSettings.autoTurn() && viewer >= 0 && state.isAlive(viewer) && pending().isEmpty()
-                && selectedCity() == null;
+        return ClientSettings.autoTurn() && viewer >= 0 && state.isAlive(viewer) && !isReady() && heldTurn != state.turn()
+                && pending().isEmpty() && selectedCity() == null;
+    }
+
+    // --- Los demas ---
+
+    public Table table() {
+        return table;
+    }
+
+    /** Si hay alguien mas jugando ahora mismo. */
+    public boolean isShared() {
+        return playing() > 1;
+    }
+
+    /** Cuantas personas juegan ahora mismo. */
+    public int playing() {
+        return table.playing(race::isAlive);
+    }
+
+    /** Jugadores a los que se espera para pasar turno. */
+    public List<Integer> awaited() {
+        return table.awaited(race::isAlive);
+    }
+
+    /** Si quien mira ha terminado su turno y espera a los demas. */
+    public boolean isReady() {
+        return viewer >= 0 && table.seats().get(viewer).ready();
+    }
+
+    /** Como llamar a un jugador: por el nombre de quien lo lleva o, si no hay nadie, por su numero. */
+    public Component playerName(int player) {
+        Table.Seat seat = table.seats().get(player);
+        return seat.isFree() ? Component.translatable("civicraft.board.rival", player + 1) : Component.literal(seat.name());
+    }
+
+    /** Si quien mira puede cambiarse a un sitio. */
+    public boolean canTake(int player) {
+        return state.turn() == 1 && table.seats().get(player).isFree() && race.isAlive(player);
+    }
+
+    public void take(int player) {
+        PacketDistributor.sendToServer(new Payloads.TakeSeat(player));
+    }
+
+    public void openPlayers() {
+        Minecraft.getInstance().setScreen(new PlayersScreen());
+    }
+
+    CityWorks works() {
+        return works;
     }
 
     /** Lleva la seleccion a lo siguiente pendiente y, si no queda nada, pasa turno. */
@@ -1033,10 +1172,19 @@ public final class ClientGame {
         }
     }
 
+    /** Termina el turno o, si ya se habia terminado y se espera a alguien, vuelve a el. */
     public void endTurn() {
-        if (viewer >= 0 && endedTurn != state.turn()) {
-            endedTurn = state.turn();
-            PacketDistributor.sendToServer(new Payloads.EndTurn(endedTurn));
+        int turn = state.turn();
+        if (viewer < 0) {
+            return;
+        }
+        if (isReady()) {
+            heldTurn = turn;
+            PacketDistributor.sendToServer(new Payloads.EndTurn(turn, false));
+        } else if (endedTurn != turn || heldTurn == turn) {
+            endedTurn = turn;
+            heldTurn = -1;
+            PacketDistributor.sendToServer(new Payloads.EndTurn(turn, true));
         }
     }
 

@@ -122,11 +122,11 @@ public class EndScreen extends Screen {
         if (outcome != null && outcome.victory() == Victory.RELIGIOUS) {
             Component faith = ClientGame.religionName(outcome.winner());
             return won ? Component.translatable("civicraft.end.religious.won", faith)
-                    : Component.translatable("civicraft.end.religious.lost", faith, outcome.winner() + 1);
+                    : Component.translatable("civicraft.end.religious.lost", faith, game.playerName(outcome.winner()));
         }
         return outcome == null ? Component.translatable("civicraft.end.eliminated")
                 : won ? Component.translatable("civicraft.end." + outcome.victory().id() + ".won", winner)
-                : Component.translatable("civicraft.end." + outcome.victory().id() + ".lost", outcome.winner() + 1, winner);
+                : Component.translatable("civicraft.end." + outcome.victory().id() + ".lost", game.playerName(outcome.winner()), winner);
     }
 
     /** Lo que deja el imperio de quien mira. */

@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Function;
 
 import javax.annotation.Nullable;
 
@@ -26,7 +27,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EndPortalFrameBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 /**
  * Construye las ciudades con casas de aldea del bioma de su faccion: una plaza, cuatro casas a su
@@ -51,10 +52,10 @@ final class CityPainter {
     private static final List<String> SNOWY_SUBURBS = houses("snowy", 1, 3, 5, 6, 7, 8);
 
     private final Board board;
-    private final StructureTemplateManager templates;
+    private final Function<ResourceLocation, StructureTemplate> templates;
     private final Map<String, Blueprint> blueprints = new HashMap<>();
 
-    CityPainter(Board board, StructureTemplateManager templates) {
+    CityPainter(Board board, Function<ResourceLocation, StructureTemplate> templates) {
         this.board = board;
         this.templates = templates;
     }
@@ -165,7 +166,7 @@ final class CityPainter {
     /** Coloca una casa al lado {@code side} de un centro, con la puerta hacia el. */
     private Building place(String id, int cx, int cz, Direction side) {
         Blueprint blueprint = blueprints.computeIfAbsent(id,
-                key -> Blueprint.read(templates.getOrCreate(ResourceLocation.withDefaultNamespace(key))))
+                key -> Blueprint.read(templates.apply(ResourceLocation.withDefaultNamespace(key))))
                 .facing(side.getOpposite());
         int w = blueprint.width();
         int d = blueprint.depth();
