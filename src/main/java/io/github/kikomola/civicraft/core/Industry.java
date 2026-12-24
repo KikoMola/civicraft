@@ -41,10 +41,16 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         return queue.stream().anyMatch(job -> job.project() == project);
     }
 
-    /** Casilla del campamento, terminado o en obras, o -1. */
-    public int campSite() {
-        return built.getOrDefault(Project.CAMP,
-                queue.stream().filter(job -> job.project() == Project.CAMP).map(Job::tile).findFirst().orElse(-1));
+    /** Casilla de una zona, terminada o en obras, o -1. */
+    public int siteOf(Project zone) {
+        return built.getOrDefault(zone,
+                queue.stream().filter(job -> job.project() == zone).map(Job::tile).findFirst().orElse(-1));
+    }
+
+    /** Si una casilla esta reservada para una zona. */
+    public boolean isZone(int tile) {
+        return built.containsValue(tile)
+                || queue.stream().anyMatch(job -> job.project().kind == Project.Kind.ZONE && job.tile() == tile);
     }
 
     Industry with(List<Job> newQueue) {

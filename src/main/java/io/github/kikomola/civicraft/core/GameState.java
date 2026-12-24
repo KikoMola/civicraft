@@ -100,6 +100,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return null;
     }
 
+    /** Capital de un jugador, la gobierne quien la gobierne: la primera ciudad que fundo. {@code null} si no tiene. */
+    City capital(int player) {
+        return cities.stream().filter(city -> city.founder() == player).findFirst().orElse(null);
+    }
+
     /** Casilla tal y como esta ahora: donde hay una ciudad o una zona ya no queda vegetacion. */
     public Tile tile(int index, BoardMap map) {
         boolean cleared = cities.stream().anyMatch(c -> c.tile() == index || c.industry().built().containsValue(index));
@@ -573,7 +578,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
-        return tile != land.tile() && tile != land.industry().campSite() && Improvement.fitting(map.tile(tile), faction) != null;
+        return tile != land.tile() && !land.industry().isZone(tile) && Improvement.fitting(map.tile(tile), faction) != null;
     }
 
     /** Casillas de un jugador, de tierra y de agua, en las que un constructor tiene algo que hacer. */
@@ -724,7 +729,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         Project project = job.project();
         if (project.kind != Project.Kind.UNIT) {
             int place = project.kind == Project.Kind.ZONE ? job.tile()
-                    : project.requires == null ? city.tile() : city.industry().built().get(Project.CAMP);
+                    : project.zone() == null ? city.tile() : city.industry().built().get(project.zone());
             City built = city.with(rest.build(project, place));
             return withCity(project == Project.WALLS ? built.walled() : built);
         }

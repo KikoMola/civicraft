@@ -12,9 +12,11 @@ import io.github.kikomola.civicraft.core.Knowledge;
 import io.github.kikomola.civicraft.core.Match;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
+import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -65,7 +67,10 @@ public final class BoardGame extends SavedData {
         // Las partidas anteriores a la niebla no guardan nada: se empieza sabiendo lo que se ve ahora.
         List<Knowledge> knowledge = tag.contains("knowledge")
                 ? GameCodecs.KNOWLEDGE.listOf().parse(NbtOps.INSTANCE, tag.get("knowledge")).getOrThrow() : List.of();
-        BoardGame game = new BoardGame(Match.resume(board, state, knowledge), tag.hasUUID("human") ? tag.getUUID("human") : null);
+        Victory.Outcome outcome = tag.contains("outcome")
+                ? GameCodecs.OUTCOME.parse(NbtOps.INSTANCE, tag.get("outcome")).getOrThrow() : null;
+        BoardGame game = new BoardGame(Match.resume(board, state, knowledge, outcome),
+                tag.hasUUID("human") ? tag.getUUID("human") : null);
         game.seat = tag.getInt("seat");
         game.bareLand = !tag.getBoolean("resources") || !tag.getBoolean("sea_resources");
         return game;
@@ -75,6 +80,9 @@ public final class BoardGame extends SavedData {
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put("state", GameCodecs.STATE.encodeStart(NbtOps.INSTANCE, match.state()).getOrThrow());
         tag.put("knowledge", GameCodecs.KNOWLEDGE.listOf().encodeStart(NbtOps.INSTANCE, match.knowledge()).getOrThrow());
+        if (match.outcome() != null) {
+            tag.put("outcome", GameCodecs.OUTCOME.encodeStart(NbtOps.INSTANCE, match.outcome()).getOrThrow());
+        }
         if (human != null) {
             tag.putUUID("human", human);
         }
@@ -100,6 +108,11 @@ public final class BoardGame extends SavedData {
     /** Lo que sabe la persona. Es lo que se le envia, y tambien lo que ven los observadores. */
     public GameState view() {
         return match.view(seat);
+    }
+
+    /** Lo que sabe la persona de como va la partida. */
+    public Race race() {
+        return match.race(seat);
     }
 
     /** El primero que entra juega; el resto observa hasta que haya multijugador. */

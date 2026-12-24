@@ -35,7 +35,7 @@ class ExplorerTest {
     }
 
     private static Match match(Board board, Unit... units) {
-        return Match.resume(board, new GameState(1, List.of(units), List.of()), List.of());
+        return Match.resume(board, new GameState(1, List.of(units), List.of()), List.of(), null);
     }
 
     private static Unit unit(int id, UnitType type, int owner, int tile) {
@@ -127,7 +127,8 @@ class ExplorerTest {
             for (int player = 0; player < 2; player++) {
                 int owner = player;
                 Unit scout = start.units().stream().filter(u -> u.owner() == owner && u.type().isScout()).findFirst().orElseThrow();
-                Match match = Match.resume(board, new GameState(1, List.of(scout), List.of()), List.of()).explore(scout.id(), player).match();
+                Match match = Match.resume(board, new GameState(1, List.of(scout), List.of()), List.of(), null)
+                        .explore(scout.id(), player).match();
                 int turns = 1;
                 while (match.state().unit(scout.id()).order() == Order.EXPLORE) {
                     Match.Roaming next = match.endTurn();

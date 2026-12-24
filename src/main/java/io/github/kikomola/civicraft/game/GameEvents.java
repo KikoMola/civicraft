@@ -196,11 +196,7 @@ public final class GameEvents {
 
     private static void sync(BoardGame game, ServerPlayer player, Payloads.Events events) {
         GameState view = game.view();
-        int alive = 0;
-        for (int i = 0; i < game.board().setup().players().size(); i++) {
-            alive |= game.state().isAlive(i) ? 1 << i : 0;
-        }
-        PacketDistributor.sendToPlayer(player, new Payloads.Sync(game.board().setup(), view, view.fog(), alive,
+        PacketDistributor.sendToPlayer(player, new Payloads.Sync(game.board().setup(), view, view.fog(), game.race(),
                 game.playerOf(player.getUUID()), events));
     }
 }

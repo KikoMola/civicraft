@@ -19,6 +19,7 @@ import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
+import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Sight;
@@ -28,7 +29,10 @@ import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.core.Victory;
+import io.github.kikomola.civicraft.client.screen.EndScreen;
 import io.github.kikomola.civicraft.client.screen.ResearchScreen;
+import io.github.kikomola.civicraft.client.screen.VictoryScreen;
 import io.github.kikomola.civicraft.network.Payloads;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -45,6 +49,8 @@ public final class ClientGame {
     private static final long NOTICE_MILLIS = 4000;
     /** Lo que la seleccion se queda donde se acaba de construir o saquear, para que se vea el resultado. */
     private static final long WORK_MILLIS = 1500;
+    /** Lo que se deja ver la jugada decisiva antes de anunciar el resultado. */
+    private static final long FINALE_MILLIS = 2600;
     /** Nombres de ciudad por faccion en los archivos de idioma. */
     private static final int CITY_NAMES = 12;
 
@@ -97,8 +103,9 @@ public final class ClientGame {
     private int strikesUnit = -1;
     private GameState state;
     private int viewer;
-    /** Jugadores que siguen en pie, un bit por cada uno. */
-    private int alive;
+    private Race race;
+    /** Cuando ensenar el final de la partida, o -1 si no hay nada que ensenar. */
+    private long finale = -1;
     private int selected = -1;
     /** Casilla de la ciudad seleccionada, o -1. Nunca hay unidad y ciudad seleccionadas a la vez. */
     private int selectedCity = -1;
@@ -121,10 +128,10 @@ public final class ClientGame {
     /** Turno cuyo final ya se ha pedido al servidor. */
     private int endedTurn = -1;
 
-    private ClientGame(Board board, GameState state, int alive, int viewer) {
+    private ClientGame(Board board, GameState state, Race race, int viewer) {
         this.board = board;
         this.state = state;
-        this.alive = alive;
+        this.race = race;
         this.viewer = viewer;
         this.surface = new SurfaceCache(board);
         this.fog = new FogLayer(board.grid(), state.fog());
@@ -133,6 +140,9 @@ public final class ClientGame {
         this.minimap = new MapTexture(board.map());
         minimap.veil(state.fog());
         focusOnOwn();
+        if (race.outcome() != null && race.outcome().turn() == state.turn()) {
+            finale = Util.getMillis() + FINALE_MILLIS; // se dejo justo al acabar
+        }
     }
 
     /** Al entrar: una unidad propia, si no una ciudad propia y, para un observador, lo primero que haya. */
@@ -164,9 +174,9 @@ public final class ClientGame {
     static void receive(Payloads.Sync message) {
         if (current == null || !current.board.setup().equals(message.setup())) {
             clear();
-            current = new ClientGame(Board.of(message.setup()), message.state(), message.alive(), message.viewer());
+            current = new ClientGame(Board.of(message.setup()), message.state(), message.race(), message.viewer());
         } else {
-            current.update(message.state(), message.alive(), message.viewer(), message.events());
+            current.update(message.state(), message.race(), message.viewer(), message.events());
         }
     }
 
@@ -179,12 +189,13 @@ public final class ClientGame {
         }
     }
 
-    private void update(GameState next, int nextAlive, int newViewer, Payloads.Events events) {
+    private void update(GameState next, Race nextRace, int newViewer, Payloads.Events events) {
         Strike strike = events.strike().orElse(null);
         minimap.veil(next.fog());
         if (newViewer != viewer) {
             state = next;
-            alive = nextAlive;
+            race = nextRace;
+            finale = -1;
             fog.reset(next.fog());
             viewer = newViewer;
             endedTurn = -1;
@@ -224,12 +235,8 @@ public final class ClientGame {
         }
         fog.moveTo(next.fog(), battle != null ? tile -> battle.impact()
                 : !scouts.isEmpty() ? unveiling(scouts, next) : tile -> now);
-        for (int player = 0; player < board.setup().players().size(); player++) {
-            if ((alive & ~nextAlive & 1 << player) != 0) {
-                notify(Component.translatable("civicraft.notice.eliminated", player + 1), battle != null ? battle.impact() : now);
-            }
-        }
-        alive = nextAlive;
+        reportRace(nextRace, next, battle != null ? battle.impact() : now);
+        race = nextRace;
         GameState previous = state;
         Unit active = selected();
         state = next;
@@ -321,6 +328,34 @@ public final class ClientGame {
             }
             if (created && unit.owner() == viewer) {
                 notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
+            }
+        }
+    }
+
+    /** Avisa de quien ha caido y de quien se acerca a la victoria cientifica, y prepara el final si lo hay. */
+    private void reportRace(Race next, GameState nextState, long when) {
+        for (int player = 0; player < next.standings().size(); player++) {
+            if (race.isAlive(player) && !next.isAlive(player)) {
+                notify(Component.translatable("civicraft.notice.eliminated", player + 1), when);
+            }
+            int steps = next.standings().get(player).steps();
+            if (player != viewer && steps > race.standings().get(player).steps() && steps < Victory.STEPS) {
+                notify(Component.translatable("civicraft.notice.race." + steps, player + 1), when);
+                BattleEffects.play(SoundEvents.END_PORTAL_FRAME_FILL, 0.7F);
+            }
+        }
+        boolean decided = race.outcome() == null && next.outcome() != null;
+        if (decided || race.isAlive(viewer) && !next.isAlive(viewer)) {
+            finale = when + FINALE_MILLIS;
+        }
+        if (decided && next.outcome().victory() == Victory.SCIENTIFIC) {
+            for (City city : nextState.cities()) {
+                int portal = city.industry().siteOf(Project.END_PORTAL);
+                if (city.industry().has(Project.EXPEDITION) && city.owner() == next.outcome().winner() && fog.isUncovered(portal)) {
+                    select(null);
+                    camera.lookAt(portal);
+                    BattleEffects.departure(this, portal);
+                }
             }
         }
     }
@@ -594,6 +629,15 @@ public final class ClientGame {
 
     /** Lleva la seleccion a lo siguiente pendiente y, si no queda nada, pasa turno. */
     public void tick() {
+        if (finale >= 0) {
+            touch();
+            if (Util.getMillis() >= finale) {
+                finale = -1;
+                select(null);
+                Minecraft.getInstance().setScreen(new EndScreen(this));
+            }
+            return;
+        }
         if (battle != null || Util.getMillis() - workedAt < WORK_MILLIS || walks.values().stream().anyMatch(walk -> !walk.finished())) {
             touch();
             return;
@@ -675,6 +719,14 @@ public final class ClientGame {
         if (viewer >= 0) {
             Minecraft.getInstance().setScreen(new ResearchScreen());
         }
+    }
+
+    public Race race() {
+        return race;
+    }
+
+    public void openVictory() {
+        Minecraft.getInstance().setScreen(new VictoryScreen());
     }
 
     public static Component technologyName(Technology technology) {

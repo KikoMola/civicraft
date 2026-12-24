@@ -91,7 +91,11 @@ final class CityPanel {
         boolean own = own(game) != null;
         Ui.panel(g, right, y, WIDTH, own ? HEIGHT : RIVAL_HEIGHT);
         g.fill(right + 8, y + 8, right + 16, y + 16, 0xFF000000 | GameSetup.playerColor(city.owner()));
-        g.drawString(font, game.cityName(city), right + 20, y + 8, Ui.GOLD, true);
+        boolean capital = game.race().isCapital(city.tile());
+        if (capital) {
+            Ui.crown(g, right + 20, y + 8, Ui.GOLD);
+        }
+        g.drawString(font, game.cityName(city), right + 20 + (capital ? Ui.CROWN_WIDTH + 4 : 0), y + 8, Ui.GOLD, true);
         Component defense = Component.translatable("civicraft.city.defense",
                 city.strength(game.state().unitAt(city.tile())));
         g.drawString(font, defense, right + WIDTH - 8 - font.width(defense), y + 8, Ui.MUTED, true);
@@ -256,6 +260,9 @@ final class CityPanel {
             case GRANARY -> Items.HAY_BLOCK;
             case LIBRARY -> Items.BOOKSHELF;
             case WORKSHOP -> Items.SMITHING_TABLE;
+            case END_PORTAL -> Items.END_PORTAL_FRAME;
+            case ENDER_EYES -> Items.ENDER_EYE;
+            case EXPEDITION -> Items.DRAGON_HEAD;
         };
     }
 

@@ -50,7 +50,7 @@ class FogTest {
     }
 
     private static Match match(BoardMap map, List<City> cities, Unit... units) {
-        return Match.resume(new Board(SETUP, map, new TerrainShape(map)), new GameState(1, List.of(units), cities), List.of());
+        return Match.resume(new Board(SETUP, map, new TerrainShape(map)), new GameState(1, List.of(units), cities), List.of(), null);
     }
 
     private static BitSet look(Map<Integer, Tile> columns, UnitType type) {
@@ -200,8 +200,8 @@ class FogTest {
     @Test
     void savedKnowledgeSurvives() {
         Match match = match(map(Map.of()), List.of(), unit(0, UnitType.GHAST, 0, at(4))).move(0, at(7), 0);
-        Match loaded = Match.resume(match.board(), match.state(), match.knowledge());
+        Match loaded = Match.resume(match.board(), match.state(), match.knowledge(), null);
         assertEquals(match, loaded);
-        assertFalse(Match.resume(match.board(), match.state(), List.of()).view(0).fog().isExplored(at(1)));
+        assertFalse(Match.resume(match.board(), match.state(), List.of(), null).view(0).fog().isExplored(at(1)));
     }
 }

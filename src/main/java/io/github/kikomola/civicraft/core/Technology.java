@@ -32,9 +32,13 @@ public enum Technology {
     TAMING(3, 90, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),
     /** Ademas del taller, las minas dan mas produccion. */
     REDSTONE(3, 80, List.of(Project.WORKSHOP), List.of(), MASONRY),
-    RESONANCE(3, 90, List.of(Project.WARDEN), List.of(), MASONRY, SMELTING);
+    RESONANCE(3, 90, List.of(Project.WARDEN), List.of(), MASONRY, SMELTING),
 
-    public static final int ERAS = 3;
+    /** El final del arbol: abre el camino a la victoria cientifica. */
+    THE_END(4, 160, List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION), List.of(),
+            MONUMENTS, BREWING, TAMING, REDSTONE, RESONANCE);
+
+    public static final int ERAS = 4;
     private static final Map<Project, Technology> BY_PROJECT = new EnumMap<>(Project.class);
     private static final Map<Improvement.Kind, Technology> BY_IMPROVEMENT = new EnumMap<>(Improvement.Kind.class);
 

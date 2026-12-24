@@ -23,6 +23,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EndPortalFrameBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -75,11 +76,13 @@ final class CityPainter {
     /**
      * Copia de una ciudad en una vuelta concreta del tablero.
      *
-     * @param campX centro del campamento, si lo hay
+     * @param campX   centro del campamento, si lo hay
+     * @param portalX centro de la zona del portal, si la hay
      */
-    record Site(City city, int centerX, int centerZ, int campX, int campZ, List<Building> buildings) {
+    record Site(City city, int centerX, int centerZ, int campX, int campZ, int portalX, int portalZ,
+            List<Building> buildings) {
         boolean clears(int tile) {
-            return tile == city.tile() || tile == city.industry().campSite();
+            return tile == city.tile() || city.industry().isZone(tile);
         }
 
         boolean covers(int x, int z, int margin) {
@@ -89,8 +92,8 @@ final class CityPainter {
 
     /** Si algun bloque de la ciudad puede caer en ese chunk o en una de sus copias. */
     static boolean touches(HexGrid grid, City city, ChunkPos pos) {
-        int camp = city.industry().campSite();
-        return near(grid, city.tile(), pos, TOWN_RADIUS) || camp >= 0 && near(grid, camp, pos, ZONE_RADIUS)
+        return near(grid, city.tile(), pos, TOWN_RADIUS)
+                || city.territory().stream().anyMatch(t -> city.industry().isZone(t) && near(grid, t, pos, ZONE_RADIUS))
                 || city.improvements().stream().anyMatch(i -> near(grid, i.tile(), pos, ZONE_RADIUS));
     }
 
@@ -114,7 +117,8 @@ final class CityPainter {
         List<String> suburbs = shuffled(faction == Faction.SIROCCO ? DESERT_TOWN : SNOWY_SUBURBS, random);
 
         List<Building> buildings = new ArrayList<>();
-        int camp = city.industry().campSite();
+        int camp = city.industry().siteOf(Project.CAMP);
+        int portal = city.industry().siteOf(Project.END_PORTAL);
         int houses = city.population() + 1;
         for (int i = 0; i < Math.min(houses, TOWN.length); i++) {
             buildings.add(place(town.get(i), cx, cz, TOWN[i]));
@@ -122,7 +126,7 @@ final class CityPainter {
         // Barrios: una casa por casilla vecina propia sin otro uso, al norte de su centro para que no tape a las unidades.
         for (int d = 0; d < HexGrid.DIRECTIONS && buildings.size() < houses; d++) {
             int nb = grid.neighbor(city.tile(), d);
-            if (nb >= 0 && nb != camp && city.territory().contains(nb) && board.map().tile(nb).isPassable()
+            if (nb >= 0 && nb != camp && nb != portal && city.territory().contains(nb) && board.map().tile(nb).isPassable()
                     && board.map().tile(nb).resource() == Resource.NONE && city.improvementAt(nb) == null) {
                 int nc = grid.col(nb);
                 int nr = grid.row(nb);
@@ -130,12 +134,22 @@ final class CityPainter {
                         (int) HexGrid.centerZ(nr), Direction.NORTH));
             }
         }
-        int campX = camp < 0 ? 0 : (int) grid.nearestCopyX(HexGrid.centerX(grid.col(camp), grid.row(camp)), cx);
-        int campZ = camp < 0 ? 0 : (int) HexGrid.centerZ(grid.row(camp));
+        int campX = zoneX(camp, cx);
+        int campZ = zoneZ(camp);
         if (city.industry().has(Project.BARRACKS)) {
             buildings.add(place(faction == Faction.SIROCCO ? DESERT_BARRACKS : SNOWY_BARRACKS, campX, campZ, Direction.NORTH));
         }
-        return new Site(city, cx, cz, campX, campZ, buildings);
+        return new Site(city, cx, cz, campX, campZ, zoneX(portal, cx), zoneZ(portal), buildings);
+    }
+
+    /** Centro de la casilla de una zona, en la copia mas cercana a {@code nearX}. */
+    private int zoneX(int tile, int nearX) {
+        return tile < 0 ? 0
+                : (int) board.grid().nearestCopyX(HexGrid.centerX(board.grid().col(tile), board.grid().row(tile)), nearX);
+    }
+
+    private int zoneZ(int tile) {
+        return tile < 0 ? 0 : (int) HexGrid.centerZ(board.grid().row(tile));
     }
 
     private static List<String> shuffled(List<String> ids, Random random) {
@@ -177,8 +191,11 @@ final class CityPainter {
         WallPainter wall = site.city.walls() == 0 ? null
                 : new WallPainter(board, canvas, site, desert, Math.min(site.city.population() + 1, TOWN.length));
         pave(canvas, site, desert, wall);
-        if (site.city.industry().campSite() >= 0) {
+        if (site.city.industry().siteOf(Project.CAMP) >= 0) {
             camp(canvas, site, desert);
+        }
+        if (site.city.industry().siteOf(Project.END_PORTAL) >= 0) {
+            portal(canvas, site, desert);
         }
         if (wall != null) {
             wall.paint(BoardWorld.wool(site.city.owner()));
@@ -268,7 +285,7 @@ final class CityPainter {
     private void camp(Canvas canvas, Site site, boolean desert) {
         int cx = site.campX;
         int cz = site.campZ;
-        int tile = site.city.industry().campSite();
+        int tile = site.city.industry().siteOf(Project.CAMP);
         boolean finished = site.city.industry().has(Project.CAMP);
         for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
             for (int z = canvas.pos.getMinBlockZ(); z <= canvas.pos.getMaxBlockZ(); z++) {
@@ -316,6 +333,71 @@ final class CityPainter {
         stack(canvas, cx - 5, cz - 3, Blocks.HAY_BLOCK, Blocks.TARGET);
         stack(canvas, cx + 4, cz - 3, Blocks.HAY_BLOCK, Blocks.TARGET);
         stack(canvas, cx - 1, cz + 5, Blocks.CAMPFIRE);
+    }
+
+    /**
+     * Portal del End al norte de su casilla, para que las unidades quepan delante. Mientras se construye faltan
+     * marcos; con los ojos puestos se abre, y al volver la expedicion queda el huevo del dragon.
+     */
+    private void portal(Canvas canvas, Site site, boolean desert) {
+        int cx = site.portalX;
+        int cz = site.portalZ;
+        int pz = cz - 4;
+        int tile = site.city.industry().siteOf(Project.END_PORTAL);
+        boolean finished = site.city.industry().has(Project.END_PORTAL);
+        boolean open = site.city.industry().has(Project.ENDER_EYES);
+        for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
+            for (int z = canvas.pos.getMinBlockZ(); z <= canvas.pos.getMaxBlockZ(); z++) {
+                TerrainShape.Column column = board.shape().column(x, z);
+                if (board.grid().validRow(column.row()) && board.grid().index(column.col(), column.row()) == tile
+                        && column.edge() >= 1) {
+                    boolean rim = column.edge() < 2.1;
+                    canvas.write(x, column.topY() + 1, z, Blocks.AIR.defaultBlockState()); // matojos
+                    if (finished || rim) {
+                        canvas.write(x, column.topY(), z, finished ? masonry(x, z, rim) : Blocks.COARSE_DIRT.defaultBlockState());
+                    }
+                }
+            }
+        }
+        int y = board.shape().column(cx, pz).topY() + 1;
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                int side = Math.max(Math.abs(dx), Math.abs(dz));
+                boolean corner = Math.abs(dx) == Math.abs(dz);
+                level(canvas, cx + dx, y, pz + dz, desert);
+                canvas.set(cx + dx, y - 1, pz + dz, side < 2 ? Blocks.OBSIDIAN.defaultBlockState() : masonry(cx + dx, pz + dz, false));
+                if (side < 2 && open) {
+                    canvas.set(cx + dx, y, pz + dz, Blocks.END_PORTAL.defaultBlockState());
+                } else if (side == 2 && !corner && (finished || dz < 0)) {
+                    Direction inward = dx == -2 ? Direction.EAST : dx == 2 ? Direction.WEST : dz < 0 ? Direction.SOUTH : Direction.NORTH;
+                    canvas.set(cx + dx, y, pz + dz, Blocks.END_PORTAL_FRAME.defaultBlockState()
+                            .setValue(EndPortalFrameBlock.FACING, inward).setValue(EndPortalFrameBlock.HAS_EYE, open));
+                } else if (side == 3 && corner && finished) {
+                    for (int i = 0; i < 4; i++) {
+                        canvas.set(cx + dx, y + i, pz + dz, Blocks.OBSIDIAN.defaultBlockState());
+                    }
+                    if (open) {
+                        canvas.set(cx + dx, y + 4, pz + dz, Blocks.END_ROD.defaultBlockState());
+                    }
+                }
+            }
+        }
+        if (!finished) {
+            stack(canvas, cx - 5, cz + 1, Blocks.STONE_BRICKS, Blocks.STONE_BRICKS);
+            stack(canvas, cx - 4, cz + 1, Blocks.STONE_BRICKS);
+            stack(canvas, cx + 4, cz + 1, Blocks.OBSIDIAN);
+        }
+        if (site.city.industry().has(Project.EXPEDITION)) {
+            stack(canvas, cx + 5, cz + 1, Blocks.BEDROCK, Blocks.BEDROCK, Blocks.DRAGON_EGG);
+            stack(canvas, cx - 5, cz + 1, Blocks.END_STONE, Blocks.CHORUS_FLOWER);
+        }
+    }
+
+    /** Ladrillo de fortaleza, gastado siempre igual. */
+    private BlockState masonry(int x, int z, boolean rim) {
+        int wear = new Random(Math.floorMod(x, board.grid().widthInBlocks()) * 37L + z * 1013L).nextInt(100);
+        return (rim ? Blocks.DEEPSLATE_BRICKS : wear < 20 ? Blocks.CRACKED_STONE_BRICKS : wear < 40 ? Blocks.MOSSY_STONE_BRICKS
+                : Blocks.STONE_BRICKS).defaultBlockState();
     }
 
     /** Pila de bloques sobre el terreno. */

@@ -101,7 +101,7 @@ class ProductionTest {
         assertSame(state, state.enqueue(HOME, Project.CAMP, NEXT, 1, DESERT), "ciudad ajena");
         state = order(state, Project.CAMP);
         assertEquals(ProjectProblem.ALREADY_THERE, state.problem(state.cityAt(HOME), Project.CAMP, DESERT));
-        assertEquals(NEXT, state.cityAt(HOME).industry().campSite());
+        assertEquals(NEXT, state.cityAt(HOME).industry().siteOf(Project.CAMP));
         assertFalse(pass(state, DESERT, 9).cityAt(HOME).industry().has(Project.CAMP));
 
         state = order(pass(state, DESERT, 10), Project.MILITIA, Project.BARRACKS);
