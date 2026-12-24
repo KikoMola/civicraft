@@ -10,6 +10,9 @@ import java.util.stream.Stream;
 final class Steward {
     /** Hasta donde preocupa una tropa ajena, en casillas desde la ciudad. */
     static final int ALARM = 5;
+    /** Lo lejos de casa que va una tropa a por un campamento, y cuantas de mas hacen falta para ello. */
+    static final int OUTSKIRTS = 9;
+    private static final int SWEEPERS = 2;
     /** Turno hasta el que compensa formar mas exploradores. */
     private static final int AGE_OF_DISCOVERY = 40;
     private static final int SCOUTS = 2;
@@ -134,6 +137,9 @@ final class Steward {
         int threats = threats(city).size();
         if (threats > 0 && guards(city) <= threats) {
             wishes.addAll(List.of(Project.HEAVY, Project.VANGUARD, Project.MILITIA, Project.CAMP, Project.WALLS));
+        }
+        if (hasLairs() && troops() < cities.size() + SWEEPERS) {
+            wishes.addAll(List.of(Project.HEAVY, Project.VANGUARD, Project.MILITIA, Project.CAMP));
         }
         if (settle) {
             wishes.add(Project.SETTLER);
@@ -278,6 +284,11 @@ final class Steward {
         return ownUnits().filter(unit -> !unit.type().isCivilian() && map.grid().distance(unit.tile(), city.tile()) <= 2).count()
                 + city.industry().queue().stream().filter(job -> job.project().unit(faction) != null
                 && !job.project().unit(faction).isCivilian()).count();
+    }
+
+    /** Si hay campamentos de barbaros cerca de casa. */
+    private boolean hasLairs() {
+        return view.camps().stream().anyMatch(camp -> cities.stream().anyMatch(city -> map.grid().distance(city.tile(), camp.tile()) <= OUTSKIRTS));
     }
 
     /** Si hay cerca una ciudad de otro pueblo. */

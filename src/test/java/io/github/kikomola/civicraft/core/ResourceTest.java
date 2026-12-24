@@ -221,7 +221,7 @@ class ResourceTest {
                 for (Resource resource : Resource.values()) {
                     assertTrue(resource.isLivestock() || count[resource.ordinal()] >= (resource.strategic ? 2 : 1), size + " " + seed + ": falta " + resource);
                 }
-                List<Faction> players = IntStream.range(0, size.defaultPlayers).mapToObj(i -> Faction.values()[i % Faction.values().length]).toList();
+                List<Faction> players = IntStream.range(0, size.defaultPlayers).mapToObj(i -> Faction.PLAYABLE.get(i % Faction.PLAYABLE.size())).toList();
                 for (int start : StartPositions.choose(map, players)) {
                     assertTrue(StartPositions.bonusesNear(map, start) >= StartPositions.START_BONUSES,
                             "salida pobre en " + size + " " + seed);

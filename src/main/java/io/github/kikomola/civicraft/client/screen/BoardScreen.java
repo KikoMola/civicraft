@@ -16,6 +16,7 @@ import io.github.kikomola.civicraft.client.BoardCamera;
 import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.ClientSettings;
 import io.github.kikomola.civicraft.client.Diorama;
+import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.FoundingProblem;
@@ -500,7 +501,11 @@ public class BoardScreen extends Screen {
                 extra.append(" ").append(Component.translatable("civicraft.improvement.pillaged"));
             }
         }
-        boolean special = tile.resource() != Resource.NONE || improvement != null;
+        boolean camp = game.state().campAt(game.hovered()) != null;
+        if (camp) {
+            extra.append(Component.translatable("civicraft.board.camp"));
+        }
+        boolean special = camp || tile.resource() != Resource.NONE || improvement != null;
         int player = Math.max(0, game.viewer());
         Component cost = tile.isPassable()
                 ? Component.translatable("civicraft.board.cost", game.faction(player).movementCost(tile))
@@ -591,6 +596,12 @@ public class BoardScreen extends Screen {
             }
             minimapMark(g, game, city.tile(), pan, 3, 0xFF10131A);
             minimapMark(g, game, city.tile(), pan, 2, 0xFF000000 | color);
+        }
+        for (Camp camp : game.state().camps()) {
+            if (game.isUncovered(camp.tile())) {
+                minimapMark(g, game, camp.tile(), pan, 3, 0xFFE0402F);
+                minimapMark(g, game, camp.tile(), pan, 2, 0xFF10131A);
+            }
         }
         for (Unit unit : game.state().units()) {
             minimapMark(g, game, unit.tile(), pan, 2, 0xFF10131A);

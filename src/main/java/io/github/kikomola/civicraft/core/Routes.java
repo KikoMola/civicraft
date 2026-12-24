@@ -13,6 +13,9 @@ final class Routes {
     private static final int RESISTANCE = 6;
     private static final int UNREACHED = Integer.MAX_VALUE;
 
+    /** A cuantas casillas de los barbaros se acerca un civil. */
+    private static final int LAIR = 2;
+
     private final int origin;
     private final int[] cost;
     private final int[] from;
@@ -36,6 +39,11 @@ final class Routes {
         // Una tropa cuenta con abrirse paso, y un clerigo, con colarse; los demas dan el rodeo que haga falta.
         view.units().stream().filter(other -> other.owner() != unit.owner()).map(Unit::tile)
                 .forEach(unit.type().isCivilian() && unit.type() != UnitType.CLERIC || unit.type().isScout() ? blocked::set : rivals::set);
+        if (unit.type().isCivilian()) {
+            // Los barbaros no perdonan a quien pase cerca.
+            view.units().stream().filter(other -> other.owner() == Barbarians.OWNER).forEach(other -> grid.within(other.tile(), LAIR).forEach(blocked::set));
+            blocked.clear(unit.tile());
+        }
         view.cities().stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(blocked::set);
         Routes routes = new Routes(unit.tile(), grid.tileCount());
         IntUnaryOperator costs = view.movementCosts(unit, map, faction);

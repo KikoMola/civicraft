@@ -80,6 +80,9 @@ final class BoardRenderer {
         float now = Util.getMillis() % 3_600_000L / 1000F;
         for (Battle.Actor actor : game.actors()) {
             Unit unit = actor.unit();
+            if (actor.fall() > 0 && unit.type() == UnitType.CREEPER) {
+                continue; // ha reventado
+            }
             Vec3 at = position(game, actor);
             UnitModels.Stance stance = new UnitModels.Stance(heading(game, actor), now + unit.id() * 1.7F,
                     actor.walking() ? 1 : 0, actor.strike(), actor.hurt(),
@@ -88,6 +91,9 @@ final class BoardRenderer {
                 pose.pushPose();
                 pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
                 pose.scale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
+                if (unit.type() == UnitType.DROWNED && game.board().shape().column((int) Math.floor(at.x), (int) Math.floor(at.z)).tile().terrain().water) {
+                    pose.translate(0, -0.85, 0); // vadea con el agua al pecho
+                }
                 if (actor.fall() > 0 && unit.type().sails) {
                     // Se va a pique de popa.
                     pose.translate(0, -3 * actor.fall(), 0);

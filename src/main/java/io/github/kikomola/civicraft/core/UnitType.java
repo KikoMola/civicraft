@@ -62,6 +62,18 @@ public enum UnitType {
     /** Asedia sin acercarse. */
     SIEGE_BEAST(2, 26, 2, 2, 0.8, Medium.LAND, Trait.NONE),
 
+    // Los de los campamentos.
+    /** A quien captura lo convierte en otro como el. */
+    ZOMBIE(2, 16, 1, 2),
+    SKELETON(2, 12, 2, 2),
+    /** Trepa: las montanas no la detienen. */
+    SPIDER(3, 14, 1, 2, 0.1, Medium.LAND, Trait.CLIMBER),
+    /** Revienta con lo que ataca, y a las murallas les hace mas dano que a nadie. No se acerca a los gatos. */
+    CREEPER(2, 32, 1, 2, 1.5, Medium.LAND, Trait.EXPLOSIVE),
+    /** Anda por el fondo tan bien como por la orilla. */
+    DROWNED(2, 17, 1, 2, 0.2, Medium.AMPHIBIOUS, Trait.NONE),
+    SPIDER_JOCKEY(3, 15, 2, 2, 0.1, Medium.LAND, Trait.CLIMBER),
+
     /** Barca con cofre: lleva a una unidad de tierra. Tan indefensa como un civil. */
     BOAT(4, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
     /** Barco ligero: escolta y caza barcas con su rayo. */
@@ -71,7 +83,9 @@ public enum UnitType {
 
     /** Por donde se mueve. */
     public enum Medium {
-        LAND, SEA, AIR
+        LAND, SEA, AIR,
+        /** Tierra y mar, menos el oceano. */
+        AMPHIBIOUS
     }
 
     /** Lo que hace distinta a una tropa de una faccion. Una por tropa como mucho: asi se entiende de un vistazo. */
@@ -100,7 +114,11 @@ public enum UnitType {
         /** Lucha mejor cuanto mas herida este su presa. */
         HUNTER,
         /** Pega mas fuerte de lo que aguanta. */
-        FRENZY;
+        FRENZY,
+        /** Cruza montanas. */
+        CLIMBER,
+        /** Muere al atacar. */
+        EXPLOSIVE;
 
         /** Si se aprovecha mejor sin salir de casa. */
         boolean isDomestic() {
@@ -183,7 +201,7 @@ public enum UnitType {
     /** Si es una montura: dos unidades que ya no se separan. */
     public boolean isMount() {
         return switch (this) {
-            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER, SIEGE_BEAST -> true;
+            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER, SIEGE_BEAST, SPIDER_JOCKEY -> true;
             default -> false;
         };
     }

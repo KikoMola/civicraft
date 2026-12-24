@@ -13,6 +13,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.civicraft.core.Assault;
+import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Faith;
@@ -59,7 +60,8 @@ public final class GameCodecs {
             Codec.LONG.fieldOf("seed").forGetter(GameSetup::seed),
             enumCodec(Faction.class).listOf(1, 8).fieldOf("players").forGetter(GameSetup::players),
             // Las partidas de antes de poder elegirlo eran asi.
-            enumCodec(Skill.class).optionalFieldOf("rivals", Skill.RUTHLESS).forGetter(GameSetup::rivals)
+            enumCodec(Skill.class).optionalFieldOf("rivals", Skill.RUTHLESS).forGetter(GameSetup::rivals),
+            Codec.BOOL.optionalFieldOf("barbarians", false).forGetter(GameSetup::barbarians)
     ).apply(i, GameSetup::new));
 
     public static final Codec<Unit> UNIT = Codec.recursive("Unit", self -> RecordCodecBuilder.create(i -> i.group(
@@ -142,11 +144,17 @@ public final class GameCodecs {
     private static final Codec<BitSet> TILES =
             Codec.LONG_STREAM.xmap(words -> BitSet.valueOf(words.toArray()), tiles -> LongStream.of(tiles.toLongArray()));
 
+    private static final Codec<Camp> CAMP = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("tile").forGetter(Camp::tile),
+            Codec.INT.fieldOf("age").forGetter(Camp::age)
+    ).apply(i, Camp::new));
+
     /** Lo que se ve en cada momento no se guarda: sale del estado. */
     public static final Codec<Knowledge> KNOWLEDGE = RecordCodecBuilder.create(i -> i.group(
             TILES.fieldOf("explored").forGetter(Knowledge::explored),
-            CITY.listOf().fieldOf("cities").forGetter(Knowledge::cities)
-    ).apply(i, (explored, cities) -> new Knowledge(explored, new BitSet(), cities)));
+            CITY.listOf().fieldOf("cities").forGetter(Knowledge::cities),
+            CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(Knowledge::camps)
+    ).apply(i, (explored, cities, camps) -> new Knowledge(explored, new BitSet(), cities, camps)));
 
     /** Quien observa lo ve todo, y entonces no hay casillas que enumerar. */
     public static final Codec<Fog> FOG = RecordCodecBuilder.create(i -> i.group(
@@ -178,8 +186,9 @@ public final class GameCodecs {
             UNIT.listOf().fieldOf("units").forGetter(GameState::units),
             CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities),
             Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit),
-            RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research)
-    ).apply(i, GameState::new));
+            RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research),
+            CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps)
+    ).apply(i, (turn, units, cities, next, research, camps) -> new GameState(turn, units, cities, next, research, camps, Fog.CLEAR)));
 
     public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),

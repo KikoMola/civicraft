@@ -20,6 +20,7 @@ final class GameDraft {
     MapShape shape = MapShape.CONTINENTS;
     String seedText = randomSeedText();
     Skill rivals = Skill.NORMAL;
+    boolean barbarians;
     /** Una entrada por jugador; {@code null} es faccion aleatoria. El humano es la 0. */
     final List<Faction> factions = new ArrayList<>();
 
@@ -58,22 +59,22 @@ final class GameDraft {
     /** Aleatoria, primera, segunda... y vuelta a empezar. */
     void cycleFaction(int player) {
         Faction now = factions.get(player);
-        Faction[] all = Faction.values();
+        List<Faction> all = Faction.PLAYABLE;
         factions.set(player, next(now, all));
     }
 
     @Nullable
-    private static Faction next(@Nullable Faction now, Faction[] all) {
+    private static Faction next(@Nullable Faction now, List<Faction> all) {
         if (now == null) {
-            return all[0];
+            return all.getFirst();
         }
-        return now.ordinal() + 1 < all.length ? all[now.ordinal() + 1] : null;
+        return now == all.getLast() ? null : all.get(all.indexOf(now) + 1);
     }
 
     GameSetup finish() {
         Random random = new Random();
         List<Faction> resolved = factions.stream()
-                .map(f -> f != null ? f : Faction.values()[random.nextInt(Faction.values().length)]).toList();
-        return new GameSetup(size, shape, seed(), resolved, rivals);
+                .map(f -> f != null ? f : Faction.PLAYABLE.get(random.nextInt(Faction.PLAYABLE.size()))).toList();
+        return new GameSetup(size, shape, seed(), resolved, rivals, barbarians);
     }
 }

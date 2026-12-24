@@ -5,9 +5,11 @@ import java.util.List;
 /**
  * Todo lo que define una partida nueva. Quien la crea empieza en el sitio 0; ver {@link Table}.
  *
- * @param rivals como juega la maquina a quienes no lleve nadie
+ * @param rivals     como juega la maquina a quienes no lleve nadie
+ * @param barbarians si salen campamentos en tierra de nadie; ver {@link Barbarians}
  */
-public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players, Skill rivals) {
+public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players, Skill rivals,
+        boolean barbarians) {
     public GameSetup {
         players = List.copyOf(players);
         if (players.isEmpty() || players.size() > size.maxPlayers) {
@@ -16,14 +18,20 @@ public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> p
     }
 
     public GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players) {
-        this(size, shape, seed, players, Skill.RUTHLESS);
+        this(size, shape, seed, players, Skill.RUTHLESS, false);
+    }
+
+    /** El pueblo de un jugador, contando a los barbaros. */
+    public Faction faction(int player) {
+        return player == Barbarians.OWNER ? Faction.BARBARIANS : players.get(player);
     }
 
     /** Colores de jugador, en orden. */
     private static final int[] PLAYER_COLORS = {
             0xE24B4B, 0x4B8BE2, 0x57C257, 0xE2C14B, 0xA65BD9, 0xE2844B, 0x4BD0C6, 0xE06BB0};
+    private static final int BARBARIAN_COLOR = 0x3A3F38;
 
     public static int playerColor(int player) {
-        return PLAYER_COLORS[player % PLAYER_COLORS.length];
+        return player == Barbarians.OWNER ? BARBARIAN_COLOR : PLAYER_COLORS[player % PLAYER_COLORS.length];
     }
 }

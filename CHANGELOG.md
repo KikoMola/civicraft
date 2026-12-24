@@ -11,6 +11,8 @@
   de las ciudades que toman, con patrullas de ballesteros, vindicadores y devastadores que rompen murallas.
 - **Uniones**: dos unidades vecinas pueden formar una montura, distinta en cada facción, o una manada, dos tropas en una
   más fuerte.
+- **Poblados bárbaros**, si se encienden al crear la partida: campamentos de zombis, esqueletos, arañas, ahogados y
+  creepers que atacan a todos por igual, y que dejan botín a quien los arrasa.
 - **Cerco**: cada tropa propia pegada al objetivo da 3 de fuerza a quien ataca, hasta 6.
 - **Allays** que curan a las tropas de al lado y **delfines** para explorar el mar.
 - **Vacas, ovejas y gallinas**, además de cerdos, en los pastos.

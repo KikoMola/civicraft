@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.client;
 
+import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.world.Style;
 import net.minecraft.client.Minecraft;
@@ -39,6 +40,11 @@ final class BattleEffects {
             case DUNE_LANCER -> play(SoundEvents.CAMEL_DASH, 1);
             case FALCONER -> play(SoundEvents.PARROT_AMBIENT, 1);
             case PATROL, SIEGE_BEAST -> play(SoundEvents.CROSSBOW_LOADING_END.value(), 1);
+            case CREEPER -> play(SoundEvents.CREEPER_PRIMED, 1);
+            case ZOMBIE -> play(SoundEvents.ZOMBIE_AMBIENT, 1);
+            case DROWNED -> play(SoundEvents.DROWNED_AMBIENT, 1);
+            case SKELETON, SPIDER_JOCKEY -> play(SoundEvents.SKELETON_AMBIENT, 1);
+            case SPIDER -> play(SoundEvents.SPIDER_AMBIENT, 1);
             case VINDICATOR -> play(SoundEvents.VINDICATOR_AMBIENT, 1);
             case RAVAGER -> play(SoundEvents.RAVAGER_ROAR, 1);
             case GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 1.2F);
@@ -59,6 +65,13 @@ final class BattleEffects {
         play(SoundEvents.HORSE_SADDLE, 1);
         play(SoundEvents.PLAYER_LEVELUP, 1.4F);
         burst(game, tile, ParticleTypes.HAPPY_VILLAGER, 40, 3);
+    }
+
+    /** Una tropa propia arrasa un campamento. */
+    static void razed(ClientGame game, int tile) {
+        play(SoundEvents.PLAYER_LEVELUP, 0.8F);
+        burst(game, tile, ParticleTypes.LARGE_SMOKE, 60, 3);
+        burst(game, tile, ParticleTypes.FLAME, 40, 3);
     }
 
     /** Un clerigo predica en una ciudad. */
@@ -84,6 +97,11 @@ final class BattleEffects {
 
     static void impact(ClientGame game, Battle battle) {
         UnitType type = battle.attacker.type();
+        if (battle.isPeaceful() && battle.attacker.owner() == Barbarians.OWNER) {
+            burst(game, battle.strike.target(), ParticleTypes.LARGE_SMOKE, 30, 2);
+            play(SoundEvents.ZOMBIE_INFECT, 1);
+            return;
+        }
         if (battle.isPeaceful()) {
             burst(game, battle.strike.target(), ParticleTypes.HAPPY_VILLAGER, 20, 3);
             play(SoundEvents.VILLAGER_YES, 1);
@@ -97,7 +115,7 @@ final class BattleEffects {
             case SNIFFER -> SoundEvents.SNIFFER_DROP_SEED;
             case POLAR_BEAR -> SoundEvents.POLAR_BEAR_WARNING;
             case BEES -> SoundEvents.BEE_STING;
-            case PATROL, SIEGE_BEAST -> SoundEvents.ARROW_HIT;
+            case PATROL, SIEGE_BEAST, SKELETON, SPIDER_JOCKEY -> SoundEvents.ARROW_HIT;
             case VINDICATOR -> SoundEvents.PLAYER_ATTACK_CRIT;
             case COWS, RAVAGER -> SoundEvents.RAVAGER_ATTACK;
             case LLAMA -> SoundEvents.LLAMA_SPIT;
@@ -108,13 +126,18 @@ final class BattleEffects {
             case PARROT -> SoundEvents.PARROT_IMITATE_RAVAGER;
             case DOLPHIN -> SoundEvents.DOLPHIN_ATTACK;
             case WARDEN -> SoundEvents.WARDEN_SONIC_BOOM;
-            case GHAST -> SoundEvents.GENERIC_EXPLODE.value();
+            case GHAST, CREEPER -> SoundEvents.GENERIC_EXPLODE.value();
             case GUARDIAN, ELDER_GUARDIAN -> SoundEvents.TRIDENT_HIT;
             default -> SoundEvents.PLAYER_ATTACK_SWEEP;
         }, 1);
         int target = battle.strike.target();
         switch (type) {
             case SNOW_GOLEM, BEAR_GUNNER -> burst(game, target, ParticleTypes.ITEM_SNOWBALL, 40, 2);
+            case CREEPER -> {
+                burst(game, battle.strike.from(), ParticleTypes.EXPLOSION, 10, 2);
+                burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
+                burst(game, target, ParticleTypes.LARGE_SMOKE, 40, 3);
+            }
             case GHAST -> {
                 burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
                 burst(game, target, ParticleTypes.FLAME, 40, 2);

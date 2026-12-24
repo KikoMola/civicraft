@@ -35,7 +35,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
             Knowledge known = knowledge.get(player);
             boolean same = before != null && Sight.isUnchanged(player, before, state);
             // Si tampoco ha cambiado ninguna ciudad, no hay nada nuevo que saber.
-            next.add(same && before.cities() == state.cities() ? known
+            next.add(same && before.cities() == state.cities() && before.camps().equals(state.camps()) ? known
                     : known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map())));
         }
         return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size()));
@@ -56,17 +56,17 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
 
     /** Esta partida en otro estado, una vez que todos lo han mirado. */
     public Match with(GameState next) {
-        return next == state ? this : new Match(board, next, knowledge, outcome).observed(state);
+        return next == state ? this : new Match(board, next.razed(board.map()), knowledge, outcome).observed(state);
     }
 
     /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo. */
     public GameState view(int player) {
-        return player == Table.OBSERVER ? state : knowledge.get(player).view(player, state, board.grid());
+        return player == Table.OBSERVER || player == Barbarians.OWNER ? state : knowledge.get(player).view(player, state, board.grid());
     }
 
     /** Si alguien ve ahora mismo una casilla. */
     public boolean sees(int player, int tile) {
-        return player == Table.OBSERVER || knowledge.get(player).visible().get(tile);
+        return player == Table.OBSERVER || player == Barbarians.OWNER || knowledge.get(player).visible().get(tile);
     }
 
     /**
@@ -83,7 +83,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         if (view.landings(unit, board.map()).contains(destination)) {
             return state.isTaken(destination, player) ? this : with(state.landing(unitId, destination));
         }
-        var reachable = view.reachable(unit, board.map(), board.setup().players().get(player));
+        var reachable = view.reachable(unit, board.map(), board.setup().faction(player));
         if (!reachable.containsKey(destination)) {
             return this;
         }
@@ -130,7 +130,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         if (unit.tile() == destination) {
             return List.of(destination);
         }
-        return GameState.path(view(player).reachable(unit, board.map(), board.setup().players().get(player)), destination);
+        return GameState.path(view(player).reachable(unit, board.map(), board.setup().faction(player)), destination);
     }
 
     /** Una partida tras moverse algunas unidades, y por donde han ido. */
@@ -163,7 +163,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
     /** Explora mientras le queden movimientos, decidiendo de nuevo en cada casilla. Si no queda nada, espera ordenes. */
     private Match roam(int unitId, List<Trail> trails) {
         int player = state.unit(unitId).owner();
-        Faction faction = board.setup().players().get(player);
+        Faction faction = board.setup().faction(player);
         List<Integer> walked = new ArrayList<>(List.of(state.unit(unitId).tile()));
         Match match = this;
         while (true) {

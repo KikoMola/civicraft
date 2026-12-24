@@ -17,10 +17,11 @@ import java.util.stream.Collectors;
  * Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo.
  *
  * @param research lo que sabe cada jugador. A quien no aparezca se le supone sin tecnologias
+ * @param camps campamentos de los barbaros
  * @param fog lo que alcanza a ver quien mira este estado. El estado real no tiene niebla; las reglas solo se
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
-public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research, Fog fog) {
+public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research, List<Camp> camps, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -54,12 +55,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         units = List.copyOf(units);
         cities = List.copyOf(cities);
         research = List.copyOf(research);
+        camps = List.copyOf(camps);
         // Los identificadores no se reutilizan: asi nadie confunde una unidad nueva con una desaparecida.
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research) {
-        this(turn, units, cities, nextUnit, research, Fog.CLEAR);
+        this(turn, units, cities, nextUnit, research, List.of(), Fog.CLEAR);
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities) {
@@ -68,17 +70,21 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, research, fog);
+        return new GameState(turn, units, cities, nextUnit, research, camps, fog);
+    }
+
+    GameState with(List<Camp> newCamps, List<Unit> newUnits, int newNextUnit) {
+        return new GameState(turn, newUnits, cities, newNextUnit, research, newCamps, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit, research);
+        return new GameState(turn, newUnits, cities, nextUnit, research, camps, fog);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
-                research);
+                research, camps, fog);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -86,7 +92,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         List<Unit> units = new ArrayList<>();
         for (int player = 0; player < starts.size(); player++) {
             int home = starts.get(player);
-            Faction faction = setup.players().get(player);
+            Faction faction = setup.faction(player);
             units.add(new Unit(units.size(), UnitType.SETTLER, player, home, UnitType.SETTLER.movement));
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = map.grid().neighbor(home, d);
@@ -106,6 +112,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             }
         }
         return null;
+    }
+
+    /** El campamento de una casilla, o {@code null}. */
+    public Camp campAt(int tile) {
+        return camps.stream().filter(camp -> camp.tile() == tile).findFirst().orElse(null);
     }
 
     public Unit unitAt(int tile) {
@@ -190,7 +201,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     boolean canEnter(Unit unit, int index, BoardMap map) {
         Tile tile = map.tile(index);
         return switch (unit.type().medium) {
-            case LAND -> tile.isPassable();
+            case LAND -> tile.isPassable() || unit.type().trait == UnitType.Trait.CLIMBER && tile.relief() == Relief.MOUNTAIN && !tile.terrain().water;
+            case AMPHIBIOUS -> tile.isPassable() || tile.isNavigable() && tile.terrain() != Terrain.OCEAN;
             case AIR -> tile.terrain() != Terrain.POLAR_ICE;
             case SEA -> {
                 City port = cityAt(index);
@@ -200,14 +212,19 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         };
     }
 
+    /** Si a una unidad le da igual el terreno: las que navegan, las que vuelan y las que trepan. */
+    private static boolean isSurefooted(Unit unit) {
+        return unit.type().medium != UnitType.Medium.LAND || unit.type().trait == UnitType.Trait.CLIMBER;
+    }
+
     /** Lo que gasta una unidad en entrar en una casilla. Navegar y volar cuestan siempre 1. */
     int movementCost(Unit unit, int index, BoardMap map, Faction faction) {
-        return unit.type().medium == UnitType.Medium.LAND ? faction.movementCost(tile(index, map)) : 1;
+        return isSurefooted(unit) ? 1 : faction.movementCost(tile(index, map));
     }
 
     /** {@link #movementCost} para mirar muchas casillas seguidas sin repasar en cada una todas las ciudades. */
     IntUnaryOperator movementCosts(Unit unit, BoardMap map, Faction faction) {
-        if (unit.type().medium != UnitType.Medium.LAND) {
+        if (isSurefooted(unit)) {
             return tile -> 1;
         }
         BitSet cleared = cleared();
@@ -307,7 +324,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (landings(unit, map).contains(destination)) {
             return landing(unitId, destination);
         }
-        Step step = reachable(unit, map, setup.players().get(player)).get(destination);
+        Step step = reachable(unit, map, setup.faction(player)).get(destination);
         if (step == null) {
             return this;
         }
@@ -408,12 +425,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 territory.add(nb);
             }
         }
-        Faction faction = setup.players().get(player);
-        int name = (int) cities.stream().filter(c -> setup.players().get(c.founder()) == faction).count();
+        Faction faction = setup.faction(player);
+        int name = (int) cities.stream().filter(c -> setup.faction(c.founder()) == faction).count();
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, camps, fog);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -421,11 +438,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map))).toList(), cities, nextUnit, research);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map))).toList(), cities, nextUnit, research, camps, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
-            next = next.withCity(next.fed(city, setup, map).repaired(setup.players().get(city.owner())));
-            next = next.produce(next.cityAt(city.tile()), setup.players().get(city.owner()), map);
+            next = next.withCity(next.fed(city, setup, map).repaired(setup.faction(city.owner())));
+            next = next.produce(next.cityAt(city.tile()), setup.faction(city.owner()), map);
             next = next.withCity(next.cityAt(city.tile()).recovering());
         }
         if (next.turn % Faith.SPREAD_TURNS == 0) {
@@ -436,7 +453,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (int player = 0; player < setup.players().size(); player++) {
             learned.add(research(player).advanced(science(player)));
         }
-        return next.withResearch(learned);
+        return Barbarians.muster(next.withResearch(learned), setup, map);
     }
 
     /**
@@ -462,7 +479,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withResearch(List<Research> newResearch) {
-        return new GameState(turn, units, cities, nextUnit, newResearch);
+        return new GameState(turn, units, cities, nextUnit, newResearch, camps, fog);
     }
 
     /** Ciencia que reune un jugador por turno. */
@@ -510,7 +527,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             }
             for (Unit unit : units) {
                 for (Project project : Project.values()) {
-                    if (unit.owner() == player && project.unit(setup.players().get(player)) == unit.type()) {
+                    if (unit.owner() == player && project.unit(setup.faction(player)) == unit.type()) {
                         projects.add(project);
                     }
                 }
@@ -539,14 +556,19 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return null;
         }
         // A un civil solo lo captura quien puede llegar hasta el: desde el mar o el aire, se le dispara.
-        boolean civilian = city == null && victim.type().isCivilian() && !unit.type().flies && canEnter(unit, target, map);
+        boolean civilian = city == null && victim.type().isCivilian() && !unit.type().flies && !(unit.type().trait == UnitType.Trait.EXPLOSIVE) && canEnter(unit, target, map);
         boolean ranged = unit.type().isRanged() && !civilian;
         boolean walled = city != null && city.walls() > 0;
-        boolean seizes = unit.type().canSeize();
+        boolean seizes = unit.type().canSeize() && unit.owner() != Barbarians.OWNER;
+        boolean explosive = unit.type().trait == UnitType.Trait.EXPLOSIVE;
+        if (explosive && units.stream().anyMatch(cat -> cat.type() == UnitType.CAT && cat.owner() != unit.owner()
+                && map.grid().distance(cat.tile(), target) <= 1)) {
+            return null; // les tiene panico
+        }
         if (!seizes && city != null && !walled && city.health() == 0) {
             return null; // ya no quedan defensas que derribar: hay que entrar
         }
-        int from = approach(unit, target, ranged ? unit.type().range : 1, map, setup.players().get(unit.owner()));
+        int from = approach(unit, target, ranged ? unit.type().range : 1, map, setup.faction(unit.owner()));
         if (from < 0) {
             return null;
         }
@@ -554,7 +576,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1);
         }
         int attack = strength(unit, from, setup, map) + siege(unit, target, map) + momentum(unit, from, city == null ? victim : null, map);
-        int defense = city != null ? city.strength(victim, setup.players().get(city.owner()))
+        int defense = city != null ? city.strength(victim, setup.faction(city.owner()))
                 : strength(victim, target, setup, map) + Strike.cover(tile(target, map));
         int health = walled ? city.walls() : city != null ? city.health() : victim.health();
         double weight = walled ? unit.type().siege : city == null && victim.type().trait == UnitType.Trait.ARMOR ? ARMOR : 1;
@@ -564,15 +586,18 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (falls && taken >= unit.health()) {
             taken = unit.health() - 1; // quien gana el combate sale vivo de el
         }
+        if (explosive) {
+            taken = unit.health();
+        }
         boolean captured = falls && city != null && seizes;
         return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
-                falls && !ranged && (city == null || seizes) && canEnter(unit, target, map),
+                falls && !ranged && !explosive && (city == null || seizes) && canEnter(unit, target, map),
                 unit.type().trait == UnitType.Trait.RAM && city == null && !falls && taken < unit.health() ? shove(from, victim, map) : -1);
     }
 
     /** Fuerza de una unidad que lucha desde una casilla. */
     public int strength(Unit unit, int tile, GameSetup setup, BoardMap map) {
-        return Strike.strength(unit) + setup.players().get(unit.owner()).strength(tile(tile, map))
+        return Strike.strength(unit) + setup.faction(unit.owner()).strength(tile(tile, map))
                 + (unit.type().trait == UnitType.Trait.TERRITORIAL && isHome(unit.owner(), tile) ? TERRITORIAL_STRENGTH : 0);
     }
 
@@ -649,8 +674,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 if (!strike.captured()) {
                     after.add(unit); // la guarnicion resiste mientras resista la ciudad
                 }
-            } else if (strike.captured() && unit.type() == UnitType.CLERIC) {
-                continue; // los clerigos no predican la fe de quien los captura: se acaban ahi
+            } else if (strike.captured() && (unit.type() == UnitType.CLERIC || attacker.owner() == Barbarians.OWNER)) {
+                // Los clerigos no predican la fe de quien los captura: se acaban ahi. Y los monstruos no hacen prisioneros.
+                if (attacker.owner() == Barbarians.OWNER && !unit.type().isTransport()) {
+                    after.add(new Unit(unit.id(), UnitType.ZOMBIE, attacker.owner(), unit.tile(), 0));
+                }
             } else if (strike.captured()) {
                 after.add(unit.capturedBy(attacker.owner()));
             } else if (!strike.targetFalls()) {
@@ -767,7 +795,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int strongest = Faith.strongestAround(city, cities, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
-        return new GameState(turn, units, after, nextUnit, research);
+        return new GameState(turn, units, after, nextUnit, research, camps, fog);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -795,7 +823,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (unit == null || unit.owner() != player) {
             return this;
         }
-        Task task = task(unit, map, setup.players().get(player));
+        Task task = task(unit, map, setup.faction(player));
         if (task == null || task.problem() != null) {
             return this;
         }
@@ -821,14 +849,27 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         GameState after = withCity(territoryOf(unit.tile())
                 .with(new Improvement(unit.tile(), task.kind(), task.action() == Task.Action.PILLAGE))).withUnits(next);
-        int loot = task.action() == Task.Action.PILLAGE ? Math.max(setup.players().get(player).spoils(),
+        int loot = task.action() == Task.Action.PILLAGE ? Math.max(setup.faction(player).spoils(),
                 unit.type().trait == UnitType.Trait.THIEF ? STOLEN : 0) : 0;
         return loot > 0 ? after.enriched(player, unit.tile(), loot, map) : after;
     }
 
+    /** Este estado sin los campamentos que ha pisado la tropa de algun jugador, que se queda con lo que hubiera dentro. */
+    GameState razed(BoardMap map) {
+        GameState next = this;
+        for (Camp camp : camps) {
+            Unit unit = unitAt(camp.tile());
+            if (unit != null && unit.owner() != Barbarians.OWNER && !unit.type().isCivilian() && !unit.type().flies) {
+                next = next.with(next.camps.stream().filter(other -> other != camp).toList(), units, nextUnit)
+                        .enriched(unit.owner(), camp.tile(), Barbarians.BOUNTY, map);
+            }
+        }
+        return next;
+    }
+
     /** Este estado con lo que se lleva una faccion por haber tomado una ciudad, si vive de eso. */
     GameState sacked(int player, int tile, GameSetup setup, BoardMap map) {
-        int loot = setup.players().get(player).sack();
+        int loot = setup.faction(player).sack();
         return loot > 0 ? enriched(player, tile, loot, map) : this;
     }
 
@@ -987,7 +1028,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** La ciudad tras comer un turno. Al crecer suma un habitante y una casilla. */
     private City fed(City city, GameSetup setup, BoardMap map) {
-        Faction faction = setup.players().get(city.owner());
+        Faction faction = setup.faction(city.owner());
         int food = city.food() + surplus(city, map, faction);
         if (food < city.foodToGrow(faction)) {
             return city.grown(city.population(), food, city.territory());

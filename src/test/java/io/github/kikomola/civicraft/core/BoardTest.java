@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 class BoardTest {
     private static List<Faction> players(int n) {
-        return IntStream.range(0, n).mapToObj(i -> Faction.values()[i % Faction.values().length]).toList();
+        return IntStream.range(0, n).mapToObj(i -> Faction.PLAYABLE.get(i % Faction.PLAYABLE.size())).toList();
     }
 
     @Test

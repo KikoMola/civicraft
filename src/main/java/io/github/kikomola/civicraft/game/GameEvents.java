@@ -108,7 +108,7 @@ public final class GameEvents {
     /** Cuenta en el chat a quien lleva quien acaba de sentarse. */
     static void announce(BoardGame game, ServerPlayer player, boolean seated) {
         if (seated) {
-            var faction = game.board().setup().players().get(game.playerOf(player.getUUID()));
+            var faction = game.board().setup().faction(game.playerOf(player.getUUID()));
             player.server.getPlayerList().broadcastSystemMessage(Component.translatable("civicraft.chat.seated", player.getDisplayName(),
                     Component.translatable("civicraft.faction." + faction.id())), false);
         } else {

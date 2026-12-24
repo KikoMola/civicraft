@@ -87,7 +87,7 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
             case MEADOW -> MEADOW;
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
-            case RAIDERS -> RAIDERS;
+            case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }
 
