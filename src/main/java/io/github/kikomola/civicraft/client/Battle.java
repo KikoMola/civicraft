@@ -56,7 +56,7 @@ final class Battle {
             // El rayo va cambiando de color segun se carga.
             case GUARDIAN -> 1300;
             case ELDER_GUARDIAN -> 1800;
-            case SNOW_GOLEM -> 650;
+            case SNOW_GOLEM, LLAMA -> 650;
             default -> 450;
         };
     }

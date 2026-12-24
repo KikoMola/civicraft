@@ -65,6 +65,8 @@ public class BoardScreen extends Screen {
     private static final int PIPS = 22;
     private static final int PIP = 12;
     private static final int GREEN = 0xFF9BD05A;
+    /** El verde enfermo de los corazones envenenados. */
+    private static final int POISON = 0xFFB5B83C;
     /** Barra de la muralla. */
     private static final int STONE = 0xFFC9CDD6;
     private static final int RED = 0xFFE08A7A;
@@ -601,7 +603,7 @@ public class BoardScreen extends Screen {
             int health = game.shown(unit).health();
             if (health < Unit.MAX_HEALTH && !game.isFighting(unit)) {
                 Vec2 at = onScreen(game, unit.tile(), 1, 5.5);
-                healthBar(g, (int) at.x - 11, (int) at.y, 22, (float) health / Unit.MAX_HEALTH);
+                healthBar(g, (int) at.x - 11, (int) at.y, 22, (float) health / Unit.MAX_HEALTH, unit.poison() > 0);
             }
         }
         for (ClientGame.DamageMark mark : game.damageMarks()) {
@@ -618,9 +620,9 @@ public class BoardScreen extends Screen {
         }
     }
 
-    private static void healthBar(GuiGraphics g, int x, int y, int w, float share) {
+    private static void healthBar(GuiGraphics g, int x, int y, int w, float share, boolean poisoned) {
         g.fill(x - 1, y - 1, x + w + 1, y + 3, 0xE0101218);
-        g.fill(x, y, x + Math.max(1, Math.round(w * share)), y + 2, share > 0.6 ? GREEN : share > 0.3 ? 0xFFF2C14E : 0xFFE0503A);
+        g.fill(x, y, x + Math.max(1, Math.round(w * share)), y + 2, poisoned ? POISON : share > 0.6 ? GREEN : share > 0.3 ? 0xFFF2C14E : 0xFFE0503A);
     }
 
     /** Punto de la pantalla sobre una casilla, a {@code up} bloques del suelo y {@code south} al sur de su centro. */
@@ -673,7 +675,7 @@ public class BoardScreen extends Screen {
                 FaithIcons.small(g, city.religion(), px + w - 5 - FaithIcons.SMALL, py + 2);
             }
             int track = w - box - 2;
-            g.fill(px + box + 1, py + PLATE_HEIGHT - 3, px + box + 1 + track * city.food() / city.foodToGrow(),
+            g.fill(px + box + 1, py + PLATE_HEIGHT - 3, px + box + 1 + track * city.food() / city.foodToGrow(game.faction(city.owner())),
                     py + PLATE_HEIGHT - 1, GREEN);
             Ui.frame(g, px - 1, py - 1, w + 2, PLATE_HEIGHT + 2,
                     selected != null && selected.tile() == city.tile() ? Ui.GOLD : Ui.BRONZE_DARK);
@@ -684,7 +686,7 @@ public class BoardScreen extends Screen {
                 bar += 4;
             }
             if (city.health() < City.MAX_HEALTH) {
-                healthBar(g, px, bar, w, (float) city.health() / City.MAX_HEALTH);
+                healthBar(g, px, bar, w, (float) city.health() / City.MAX_HEALTH, false);
             }
             plates.add(new Plate(city, px, py, w));
         }
@@ -751,7 +753,8 @@ public class BoardScreen extends Screen {
         Diorama.portrait(g, unit.type(), unit.cargo() == null ? null : unit.cargo().type(), game.faction(unit.owner()),
                 unit.owner(), x + 6, y + 6, Util.getMillis() % 3_600_000L / 1000F);
         g.disableScissor();
-        int ty = Ui.paragraph(g, Component.translatable("civicraft.unit." + unit.type().id()), x + 42, y + 8, w - 48, Ui.GOLD);
+        Component name = Component.translatable("civicraft.unit." + unit.type().id());
+        Ui.scaled(g, name, x + 42, y + 8, Math.min(1, (w - 48F) / font.width(name)), Ui.GOLD);
         Ui.paragraph(g, unit.owner() == game.viewer()
                 ? Component.translatable(switch (unit.order()) {
                     case SLEEP -> "civicraft.order.asleep";
@@ -759,15 +762,15 @@ public class BoardScreen extends Screen {
                     default -> "civicraft.board.moves";
                 },
                         unit.movesLeft(), unit.type().movement)
-                : game.playerName(unit.owner()), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
+                : game.playerName(unit.owner()), x + 42, y + 19, w - 48, Ui.PARCHMENT);
         Component detail = unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
                 : unit.type() == UnitType.CLERIC ? Component.translatable("civicraft.unit.sermons", unit.charges())
                 : unit.type().isTransport() ? unit.cargo() == null ? Component.translatable("civicraft.unit.empty")
                 : Component.translatable("civicraft.unit.cargo", ClientGame.unitName(unit.cargo()))
                 : unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
-                : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), game.state().strength(unit, unit.tile()));
+                : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), game.state().strength(unit, unit.tile(), game.board().setup(), game.board().map()));
         boolean fits = font.width(detail) <= w - 48;
-        Ui.scaled(g, detail, x + 42, y + (fits ? 31 : 33), fits ? 1 : Ui.smallTextScale(), Ui.MUTED);
+        Ui.scaled(g, detail, x + 42, y + (fits ? 31 : 33), fits ? 1 : Ui.smallTextScale(), unit.poison() > 0 ? POISON : Ui.MUTED);
         if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 46) {
             g.renderTooltip(font, font.split(game.unitDescription(unit), 170), mouseX, mouseY);
         }

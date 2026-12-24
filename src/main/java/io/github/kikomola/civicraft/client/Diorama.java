@@ -19,7 +19,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Pequenas escenas de bloques en 3D para la interfaz. */
@@ -29,6 +32,9 @@ public final class Diorama {
 
     private static final List<Placed> DESERT = desert();
     private static final List<Placed> SNOW = snow();
+    private static final List<Placed> MEADOW = meadow();
+    private static final List<Placed> SAVANNA = savanna();
+    private static final List<Placed> TAIGA = taiga();
 
     private Diorama() {
     }
@@ -37,6 +43,9 @@ public final class Diorama {
         return switch (faction) {
             case SIROCCO -> DESERT;
             case BLIZZARD -> SNOW;
+            case MEADOW -> MEADOW;
+            case SAVANNA -> SAVANNA;
+            case TAIGA -> TAIGA;
         };
     }
 
@@ -161,5 +170,70 @@ public final class Diorama {
         b.put(2, 2, -2, Blocks.SPRUCE_LEAVES).put(2, 4, -2, Blocks.SNOW);
         b.put(2, -1, 1, Blocks.BLUE_ICE).put(3, -1, 1, Blocks.PACKED_ICE).put(2, -1, 2, Blocks.PACKED_ICE);
         return b.blocks;
+    }
+
+    /** Fachada de cuatro de ancho y tres de alto con tejadillo de escaleras y un tronco en cada punta. */
+    private static void front(Builder b, Block log, Block base, Block wall, Block roof) {
+        for (int x = -3; x <= 0; x++) {
+            boolean post = x == -3 || x == 0;
+            b.put(x, 0, -3, post ? log : base).put(x, 1, -3, post ? log : wall).put(x, 2, -3, post ? log : wall);
+            b.put(x, 2, -2, stairs(roof, Direction.NORTH)).put(x, 3, -3, stairs(roof, Direction.NORTH));
+        }
+    }
+
+    private static List<Placed> meadow() {
+        Builder b = new Builder().floor(Blocks.GRASS_BLOCK, Blocks.DIRT);
+        front(b, Blocks.OAK_LOG, Blocks.COBBLESTONE, Blocks.OAK_PLANKS, Blocks.OAK_STAIRS);
+        b.put(-2, 0, -2, Blocks.COMPOSTER).put(-3, 0, 1, Blocks.HAY_BLOCK).put(-3, 1, 1, Blocks.LANTERN).put(-3, 0, 0, Blocks.HAY_BLOCK);
+        // Huerto con su acequia
+        for (int z = -3; z <= 0; z++) {
+            b.put(2, -1, z, Blocks.FARMLAND).put(2, 0, z, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7 - (z & 1)));
+            b.put(3, -1, z, Blocks.FARMLAND);
+        }
+        b.put(3, 0, -3, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7)).put(3, 0, -2, Blocks.PUMPKIN)
+                .put(3, 0, -1, Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 6)).put(3, 0, 0, Blocks.CARVED_PUMPKIN
+                        .defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH));
+        b.put(3, 0, 2, Blocks.POPPY).put(-1, 0, 2, Blocks.DANDELION).put(2, 0, 2, Blocks.CORNFLOWER);
+        return b.blocks;
+    }
+
+    private static List<Placed> savanna() {
+        Builder b = new Builder().floor(Blocks.COARSE_DIRT, Blocks.TERRACOTTA);
+        front(b, Blocks.ACACIA_LOG, Blocks.ORANGE_TERRACOTTA, Blocks.YELLOW_TERRACOTTA, Blocks.ACACIA_STAIRS);
+        b.put(-2, 0, -2, Blocks.CAULDRON).put(-3, 0, 1, Blocks.RED_WOOL).put(-3, 1, 1, Blocks.WHITE_CARPET).put(-3, 0, 0, Blocks.BARREL);
+        // Acacia de copa plana
+        b.put(2, 0, -2, Blocks.ACACIA_LOG).put(2, 1, -2, Blocks.ACACIA_LOG).put(2, 2, -2, Blocks.ACACIA_LOG);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                b.put(2 + dx, 3, -2 + dz, Blocks.ACACIA_LEAVES);
+            }
+        }
+        b.put(2, 4, -2, Blocks.ACACIA_LEAVES);
+        b.put(3, 0, 1, Blocks.SHORT_GRASS).put(2, 0, 2, Blocks.DEAD_BUSH).put(1, 0, -2, Blocks.SHORT_GRASS);
+        b.put(1, -1, 0, Blocks.PACKED_MUD).put(0, -1, 1, Blocks.PACKED_MUD).put(-1, -1, 0, Blocks.PACKED_MUD);
+        return b.blocks;
+    }
+
+    private static List<Placed> taiga() {
+        Builder b = new Builder().floor(Blocks.PODZOL, Blocks.DIRT);
+        front(b, Blocks.SPRUCE_LOG, Blocks.MOSSY_COBBLESTONE, Blocks.SPRUCE_PLANKS, Blocks.DARK_OAK_STAIRS);
+        b.put(-2, 0, -2, Blocks.FLETCHING_TABLE).put(-3, 0, 1, Blocks.TARGET).put(-3, 1, 1, Blocks.LANTERN);
+        // Dos abetos, el de delante mas bajo
+        spruce(b, 2, -3, 3);
+        b.put(3, 0, 0, Blocks.SPRUCE_LEAVES).put(3, 1, 0, Blocks.SPRUCE_LEAVES);
+        b.put(2, 0, 1, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, 3)).put(-1, 0, 2, Blocks.FERN)
+                .put(1, 0, -2, Blocks.FERN).put(3, 0, 2, Blocks.BROWN_MUSHROOM);
+        b.put(1, -1, 0, Blocks.COARSE_DIRT).put(0, -1, 1, Blocks.COARSE_DIRT).put(2, -1, 2, Blocks.MOSS_BLOCK);
+        return b.blocks;
+    }
+
+    private static void spruce(Builder b, int x, int z, int height) {
+        b.put(x, 0, z, Blocks.SPRUCE_LOG);
+        for (int y = 1; y <= height; y += 2) {
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                b.put(x + side.getStepX(), y, z + side.getStepZ(), Blocks.SPRUCE_LEAVES);
+            }
+            b.put(x, y, z, Blocks.SPRUCE_LEAVES).put(x, y + 1, z, Blocks.SPRUCE_LEAVES);
+        }
     }
 }

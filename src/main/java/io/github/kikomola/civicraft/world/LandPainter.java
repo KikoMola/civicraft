@@ -84,6 +84,22 @@ final class LandPainter {
                     canvas.write(x, column.topY() + 1, z, AIR);
                 }
             });
+            // Los demas dejan el prado comido, con lo que cada uno se deja atras.
+            case COWS, SHEEP, CHICKENS -> each(canvas, col, row, 1, (x, z, dx, dz, column) -> {
+                if (nearest(spots, dx, dz) < 1.9) {
+                    int chance = roll(salt, dx, dz);
+                    Block ground = switch (resource) {
+                        case COWS -> chance < 45 ? Blocks.COARSE_DIRT : null;
+                        case SHEEP -> chance < 40 ? Blocks.MOSS_BLOCK : null;
+                        default -> chance < 60 ? Blocks.DIRT_PATH : null;
+                    };
+                    if (ground != null) {
+                        canvas.write(x, column.topY(), z, ground.defaultBlockState());
+                    }
+                    canvas.write(x, column.topY() + 1, z, ground != null || chance < 80 ? AIR
+                            : resource == Resource.SHEEP ? Blocks.OXEYE_DAISY.defaultBlockState() : Blocks.SHORT_GRASS.defaultBlockState());
+                }
+            });
             case FISH -> each(canvas, col, row, 2, (x, z, dx, dz, column) -> {
                 if (roll(salt, dx, dz) < 25) {
                     canvas.write(x, column.topY() + 1, z, Blocks.SEAGRASS.defaultBlockState());

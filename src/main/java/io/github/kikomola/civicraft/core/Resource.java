@@ -8,6 +8,9 @@ public enum Resource {
     WHEAT(1, 0, Improvement.Kind.FARM, false),
     PUMPKINS(1, 0, Improvement.Kind.FARM, false),
     PIGS(0, 1, Improvement.Kind.PASTURE, false),
+    COWS(1, 0, Improvement.Kind.PASTURE, false),
+    SHEEP(0, 1, Improvement.Kind.PASTURE, false),
+    CHICKENS(1, 0, Improvement.Kind.PASTURE, false),
     FISH(2, 0, Improvement.Kind.PLATFORM, false),
     IRON(0, 1, Improvement.Kind.MINE, true),
     SCULK(0, 1, Improvement.Kind.MINE, true),
@@ -28,6 +31,11 @@ public enum Resource {
         this.production = production;
         this.improvement = improvement;
         this.strategic = strategic;
+    }
+
+    /** Si son animales que pastan. */
+    public boolean isLivestock() {
+        return improvement == Improvement.Kind.PASTURE;
     }
 
     public String id() {

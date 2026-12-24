@@ -20,10 +20,17 @@ public record Look(String villager, String leader, Boat.Type boat, Item boatItem
     private static final Look SIROCCO = new Look("desert", "cartographer", Boat.Type.ACACIA, Items.ACACIA_CHEST_BOAT, 0xFF6FB2DA, 0xFFF6D9A0);
     private static final Look BLIZZARD = new Look("snow", "weaponsmith", Boat.Type.SPRUCE, Items.SPRUCE_CHEST_BOAT, 0xFF39506F, 0xFFB9CFE0);
 
+    private static final Look MEADOW = new Look("plains", "farmer", Boat.Type.OAK, Items.OAK_CHEST_BOAT, 0xFF5FA8E8, 0xFFD6EFC0);
+    private static final Look SAVANNA = new Look("savanna", "leatherworker", Boat.Type.JUNGLE, Items.JUNGLE_CHEST_BOAT, 0xFF7C6BB5, 0xFFF7B267);
+    private static final Look TAIGA = new Look("taiga", "fletcher", Boat.Type.DARK_OAK, Items.DARK_OAK_CHEST_BOAT, 0xFF2E5D5A, 0xFFB5D3B0);
+
     public static Look of(Faction faction) {
         return switch (faction) {
             case SIROCCO -> SIROCCO;
             case BLIZZARD -> BLIZZARD;
+            case MEADOW -> MEADOW;
+            case SAVANNA -> SAVANNA;
+            case TAIGA -> TAIGA;
         };
     }
 

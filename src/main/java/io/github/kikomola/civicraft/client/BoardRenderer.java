@@ -150,7 +150,7 @@ final class BoardRenderer {
         return game.state().cities().stream().anyMatch(city -> city.industry().isZone(tile));
     }
 
-    /** Cerdos sueltos o en sus pastos y peces que saltan: viven en su casilla y no cuentan para nada. */
+    /** Ganado suelto o en sus pastos y peces que saltan: viven en su casilla y no cuentan para nada. */
     static void wildlife(ClientGame game, Vec3 eye) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         PoseStack pose = new PoseStack();
@@ -159,7 +159,7 @@ final class BoardRenderer {
         double now = Util.getMillis() % 3_600_000L / 1000.0;
         for (int tile = 0; tile < board.grid().tileCount(); tile++) {
             Resource resource = board.map().tile(tile).resource();
-            if (resource != Resource.PIGS && resource != Resource.FISH || !game.fog().isUncovered(tile)
+            if (!resource.isLivestock() && resource != Resource.FISH || !game.fog().isUncovered(tile)
                     || game.state().cityAt(tile) != null || isZone(game, tile)) {
                 continue;
             }
@@ -176,7 +176,7 @@ final class BoardRenderer {
                 if (resource == Resource.FISH) {
                     fish(game, buffers, pose, eye, reach, center, now, seed);
                 } else {
-                    pig(game, buffers, pose, eye, reach, center, now, seed);
+                    grazer(game, buffers, pose, eye, reach, center, now, seed, resource);
                 }
             }
         }
@@ -184,8 +184,8 @@ final class BoardRenderer {
     }
 
     /** Pasea alrededor de un punto y se para de vez en cuando. */
-    private static void pig(ClientGame game, MultiBufferSource buffers, PoseStack pose, Vec3 eye, double reach, Vec3 center,
-            double now, double seed) {
+    private static void grazer(ClientGame game, MultiBufferSource buffers, PoseStack pose, Vec3 eye, double reach, Vec3 center,
+            double now, double seed, Resource kind) {
         double cycle = now * 0.12 + seed;
         double phase = cycle - Math.floor(cycle);
         double turn = Math.floor(cycle) * 2.4 + Math.min(1, phase * 2) * 2.4;
@@ -197,7 +197,7 @@ final class BoardRenderer {
             pose.pushPose();
             pose.translate(copy - eye.x, y - eye.y, z - eye.z);
             pose.scale(WILDLIFE_SCALE, WILDLIFE_SCALE, WILDLIFE_SCALE);
-            UnitModels.pig(pose, buffers, yaw, (float) (now + seed), phase < 0.5 ? 1 : 0);
+            LivestockModels.animal(pose, buffers, kind, yaw, (float) (now + seed), phase < 0.5 ? 1 : 0);
             pose.popPose();
         });
     }

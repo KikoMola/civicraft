@@ -15,6 +15,8 @@ final class Steward {
     private static final int SCOUTS = 2;
     /** Barcas para explorar los mares y llevar colonos a otras costas. */
     private static final int BOATS = 2;
+    /** Tropas por cada allay que las cuida. */
+    private static final int WARD = 6;
     /** Guardianes que acompanan a una flota. */
     private static final int ESCORTS = 3;
     /** Por muchas ciudades que tenga, mas tropas solo se estorban. */
@@ -145,6 +147,9 @@ final class Steward {
         if (view.turn() > AGE_OF_DISCOVERY / 4 && count(UnitType.BOAT) < boats) {
             wishes.add(Project.BOAT);
         }
+        if (view.turn() > AGE_OF_DISCOVERY / 4 && view.turn() < 2 * AGE_OF_DISCOVERY && count(UnitType.DOLPHIN) == 0) {
+            wishes.add(Project.DOLPHIN);
+        }
         wishes.add(Project.GRANARY);
         if (campsWanted() > camps() && isBusiest(city)) {
             wishes.add(Project.CAMP);
@@ -159,6 +164,9 @@ final class Steward {
         wishes.addAll(List.of(Project.WORKSHOP, Project.BARRACKS, Project.TEMPLE));
         if (count(UnitType.CLERIC) < clericsWanted()) {
             wishes.add(Project.CLERIC);
+        }
+        if (count(UnitType.ALLAY) < troops() / WARD) {
+            wishes.add(Project.ALLAY);
         }
         if (isBorder(city)) {
             wishes.add(Project.WALLS);

@@ -13,22 +13,38 @@ public enum UnitType {
     CAMEL_SCOUT(4, 10, 1, 3),
     /** Lanza bolas de nieve: ataca a distancia y no recibe respuesta. */
     SNOW_GOLEM(3, 10, 2, 3),
+    HORSE_RIDER(5, 10, 1, 3),
+    /** Vuela: ni los mares ni las montanas lo detienen. */
+    PARROT(4, 8, 1, 3, 0.1, Medium.AIR, Trait.NONE),
+    FOX(4, 10, 1, 3, Trait.THIEF),
+    /** Explora los mares, en todas las facciones. */
+    DOLPHIN(6, 8, 1, 3, 0.1, Medium.SEA, Trait.NONE),
 
     MILITIA(2, 20, 1, 2),
 
     // Tropas tempranas, una por faccion.
     CAT(3, 18, 1, 2, Trait.STEALTH),
     GOAT(2, 19, 1, 2, Trait.RAM),
+    BEES(3, 14, 1, 2, 0.1, Medium.AIR, Trait.VENOM),
+    /** Escupe desde lejos y no recibe respuesta. */
+    LLAMA(2, 15, 2, 2),
+    WOLVES(3, 17, 1, 2, Trait.PACK),
 
     // Tropas pesadas, una por faccion.
     SNIFFER(2, 34, 1, 2, 0.4, Medium.LAND, Trait.FORAGER),
     POLAR_BEAR(2, 32, 1, 2, 0.4, Medium.LAND, Trait.TERRITORIAL),
+    COWS(3, 30, 1, 2, 0.4, Medium.LAND, Trait.CHARGE),
+    ARMADILLO(2, 28, 1, 2, 0.4, Medium.LAND, Trait.ARMOR),
+    /** No hay tropa pesada mas fuerte ni mas lenta. */
+    PANDA(1, 40, 1, 2, 0.5, Medium.LAND, Trait.NONE),
 
     IRON_GOLEM(2, 42, 1, 2, 0.3, Medium.LAND, Trait.NONE),
     /** Rompemurallas: su estampido sonico las derriba. */
     WARDEN(2, 30, 1, 2, 1.5, Medium.LAND, Trait.NONE),
     /** Bombardero: vuela sobre mares y montanas, pero no puede tomar nada. */
     GHAST(4, 25, 2, 3, 0.8, Medium.AIR, Trait.NONE),
+    /** Vuela junto a las tropas y las cura. No lucha. */
+    ALLAY(3, 0, 0, 2, 0, Medium.AIR, Trait.NONE),
     /** Barca con cofre: lleva a una unidad de tierra. Tan indefensa como un civil. */
     BOAT(4, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
     /** Barco ligero: escolta y caza barcas con su rayo. */
@@ -51,7 +67,17 @@ public enum UnitType {
         /** Desentierra comida para la ciudad en cuyo territorio esta. */
         FORAGER,
         /** Lucha mejor en las tierras de su jugador. */
-        TERRITORIAL;
+        TERRITORIAL,
+        /** Envenena a quien sobrevive a su golpe: durante unos turnos pierde vida y no se cura. */
+        VENOM,
+        /** Golpea mas fuerte cuanta mas carrerilla coge. */
+        CHARGE,
+        /** Se hace una bola: al defenderse recibe la mitad de dano. */
+        ARMOR,
+        /** Lo que saquea lo aprovecha una de sus ciudades. */
+        THIEF,
+        /** Ataca mejor a quien tiene al lado a otras tropas suyas. */
+        PACK;
 
         /** Si se aprovecha mejor sin salir de casa. */
         boolean isDomestic() {
@@ -107,7 +133,7 @@ public enum UnitType {
     /** Si sabe explorar sola. */
     public boolean isScout() {
         return switch (this) {
-            case CAMEL_SCOUT, SNOW_GOLEM, BOAT -> true;
+            case CAMEL_SCOUT, SNOW_GOLEM, HORSE_RIDER, PARROT, FOX, DOLPHIN, BOAT -> true;
             default -> false;
         };
     }
@@ -119,6 +145,11 @@ public enum UnitType {
 
     public boolean isRanged() {
         return range > 1;
+    }
+
+    /** Si puede entrar en una ciudad vencida o quedarse con un civil. Desde lejos o desde el aire, no. */
+    public boolean canSeize() {
+        return !flies && !isRanged();
     }
 
     /** Si puede llevar a otra unidad a bordo. */

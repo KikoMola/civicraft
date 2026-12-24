@@ -20,6 +20,9 @@ final class ResourceIcons {
             case WHEAT -> Items.WHEAT;
             case PUMPKINS -> Items.PUMPKIN;
             case PIGS -> Items.PORKCHOP;
+            case COWS -> Items.BEEF;
+            case SHEEP -> Items.WHITE_WOOL;
+            case CHICKENS -> Items.EGG;
             case FISH -> Items.COD;
             case IRON -> Items.RAW_IRON;
             case SCULK -> Items.ECHO_SHARD;

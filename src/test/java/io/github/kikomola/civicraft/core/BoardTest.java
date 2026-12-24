@@ -143,7 +143,7 @@ class BoardTest {
             List<Integer> starts = StartPositions.choose(map, players);
             for (int i = 0; i < 4; i++) {
                 total++;
-                home += players.get(i).isHomeland(map.tile(starts.get(i)).terrain()) ? 1 : 0;
+                home += players.get(i).isHomeland(map.tile(starts.get(i))) ? 1 : 0;
             }
         }
         assertTrue(home > total * 0.9, home + " de " + total);

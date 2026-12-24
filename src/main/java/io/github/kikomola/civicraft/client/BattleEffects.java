@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
@@ -32,6 +33,8 @@ final class BattleEffects {
             case WARDEN -> play(SoundEvents.WARDEN_SONIC_CHARGE, 1);
             case GHAST -> play(SoundEvents.GHAST_WARN, 1);
             case GOAT -> play(SoundEvents.GOAT_PREPARE_RAM, 1);
+            case COWS -> play(SoundEvents.COW_AMBIENT, 0.7F);
+            case WOLVES -> play(SoundEvents.WOLF_GROWL, 1);
             case GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 1.2F);
             case ELDER_GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 0.8F);
             default -> {
@@ -61,6 +64,11 @@ final class BattleEffects {
         burst(game, tile, ParticleTypes.DRAGON_BREATH, 120, 3);
     }
 
+    /** Burbujas de una tropa envenenada. */
+    static void sicken(ClientGame game, int tile) {
+        burst(game, tile, ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0xFF87A363), 3, 1.2);
+    }
+
     static void impact(ClientGame game, Battle battle) {
         UnitType type = battle.attacker.type();
         if (battle.isPeaceful()) {
@@ -75,6 +83,15 @@ final class BattleEffects {
             case GOAT -> SoundEvents.GOAT_RAM_IMPACT;
             case SNIFFER -> SoundEvents.SNIFFER_DROP_SEED;
             case POLAR_BEAR -> SoundEvents.POLAR_BEAR_WARNING;
+            case BEES -> SoundEvents.BEE_STING;
+            case COWS -> SoundEvents.RAVAGER_ATTACK;
+            case LLAMA -> SoundEvents.LLAMA_SPIT;
+            case ARMADILLO -> SoundEvents.ARMADILLO_ROLL;
+            case FOX -> SoundEvents.FOX_BITE;
+            case WOLVES -> SoundEvents.WOLF_HURT;
+            case PANDA -> SoundEvents.PANDA_BITE;
+            case PARROT -> SoundEvents.PARROT_IMITATE_RAVAGER;
+            case DOLPHIN -> SoundEvents.DOLPHIN_ATTACK;
             case WARDEN -> SoundEvents.WARDEN_SONIC_BOOM;
             case GHAST -> SoundEvents.GENERIC_EXPLODE.value();
             case GUARDIAN, ELDER_GUARDIAN -> SoundEvents.TRIDENT_HIT;
@@ -87,6 +104,15 @@ final class BattleEffects {
                 burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
                 burst(game, target, ParticleTypes.FLAME, 40, 2);
                 burst(game, target, ParticleTypes.LARGE_SMOKE, 30, 2.5);
+            }
+            case BEES -> {
+                burst(game, target, ParticleTypes.CRIT, 25, 2);
+                burst(game, target, ParticleTypes.ITEM_SLIME, 45, 2.5);
+            }
+            case LLAMA -> burst(game, target, ParticleTypes.SPIT, 30, 1.5);
+            case COWS, PANDA -> {
+                burst(game, target, ParticleTypes.CRIT, 50, 2);
+                burst(game, target, ParticleTypes.CLOUD, 25, 2);
             }
             case WARDEN -> sonicBoom(game, battle.strike.from(), target);
             case GUARDIAN, ELDER_GUARDIAN -> {
