@@ -45,6 +45,8 @@ public class BoardScreen extends Screen {
     private static final int PENDING_ROW = 14;
     private static final int PENDING_MAX = 5;
     private static final int GREEN = 0xFF9BD05A;
+    /** Barra de la muralla. */
+    private static final int STONE = 0xFFC9CDD6;
     private static final int RED = 0xFFE08A7A;
 
     private long lastFrame = Util.getMillis();
@@ -79,7 +81,7 @@ public class BoardScreen extends Screen {
         if (game == null) {
             return;
         }
-        cityPanel = new CityPanel(MARGIN, width, height - MARGIN - 26);
+        cityPanel = new CityPanel(MARGIN, width, height);
         mapWidth = Math.min(150, width / 3);
         mapHeight = game.minimap().heightFor(mapWidth);
         mapX = MARGIN + 4;
@@ -252,8 +254,11 @@ public class BoardScreen extends Screen {
         Unit victim = game.state().unitAt(strike.target());
         Component title = Component.translatable("civicraft.strike.title",
                 city != null ? game.cityName(city) : ClientGame.unitName(victim));
-        int health = city != null ? city.health() : victim.health();
-        Component outcome = Component.translatable(strike.captured()
+        boolean walled = city != null && city.walls() > 0;
+        int health = walled ? city.walls() : city != null ? city.health() : victim.health();
+        Component outcome = Component.translatable(walled
+                ? strike.dealt() >= health ? "civicraft.strike.breaches" : "civicraft.strike.batters"
+                : strike.captured()
                 ? city != null ? "civicraft.strike.takes_city" : "civicraft.strike.captures"
                 : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
                 : "civicraft.strike.deals", strike.dealt(), health);
@@ -381,8 +386,14 @@ public class BoardScreen extends Screen {
                     py + PLATE_HEIGHT - 1, GREEN);
             Ui.frame(g, px - 1, py - 1, w + 2, PLATE_HEIGHT + 2,
                     selected != null && selected.tile() == city.tile() ? Ui.GOLD : Ui.BRONZE_DARK);
+            int bar = py + PLATE_HEIGHT + 3;
+            if (city.walls() > 0) {
+                g.fill(px - 1, bar - 1, px + w + 1, bar + 3, 0xE0101218);
+                g.fill(px, bar, px + Math.max(1, w * city.walls() / City.MAX_WALLS), bar + 2, STONE);
+                bar += 4;
+            }
             if (city.health() < City.MAX_HEALTH) {
-                healthBar(g, px, py + PLATE_HEIGHT + 3, w, (float) city.health() / City.MAX_HEALTH);
+                healthBar(g, px, bar, w, (float) city.health() / City.MAX_HEALTH);
             }
             plates.add(new Plate(city, px, py, w));
         }
@@ -440,10 +451,11 @@ public class BoardScreen extends Screen {
         g.enableScissor(x + 6, y + 6, x + 36, y + 40);
         float scale = switch (unit.type()) {
             case CAMEL_SCOUT -> 8.5F;
-            case IRON_GOLEM -> 11;
+            case IRON_GOLEM, WARDEN -> 11;
+            case GHAST -> 6.5F;
             default -> 14;
         };
-        Diorama.unit(g, unit.type(), game.faction(unit.owner()), x + 21, y + 37, scale, Util.getMillis() % 3_600_000L / 1000F);
+        Diorama.unit(g, unit.type(), game.faction(unit.owner()), unit.owner(), x + 21, y + 37, scale, Util.getMillis() % 3_600_000L / 1000F);
         g.disableScissor();
         int ty = Ui.paragraph(g, Component.translatable("civicraft.unit." + unit.type().id()), x + 42, y + 8, w - 48, Ui.GOLD);
         Ui.paragraph(g, unit.owner() == game.viewer()
@@ -590,7 +602,9 @@ public class BoardScreen extends Screen {
         ClientGame game = ClientGame.current();
         if (game != null) {
             game.touch();
-            game.camera().zoom(scrollY);
+            if (!cityPanel.scroll(game, mouseX, mouseY, scrollY)) {
+                game.camera().zoom(scrollY);
+            }
         }
         return true;
     }

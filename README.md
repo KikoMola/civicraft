@@ -8,10 +8,11 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 ## Estado
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
-tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, producción con colas, zonas y tropas, combate y conquista de ciudades.
+tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, producción con colas, zonas y tropas,
+combate, conquista de ciudades, murallas y unidades de asedio.
 
-Pendiente: murallas y asedio, recursos, niebla de guerra, tecnologías, condiciones de victoria, multijugador e IA (los
-rivales aparecen en el mapa, pero no juegan; ver [Probar contra alguien](#probar-contra-alguien)).
+Pendiente: recursos, niebla de guerra, tecnologías, condiciones de victoria, multijugador e IA (los rivales
+aparecen en el mapa, pero no juegan; ver [Probar contra alguien](#probar-contra-alguien)).
 
 ## Turnos
 
@@ -38,8 +39,11 @@ el desierto; con más producción bajan.
 | Unidad propia de la facción | 8 | 3 | | Exploradora |
 | Campamento | 30 | 10 | Una casilla propia | Zona militar: permite tropas y cuartel |
 | Miliciano | 12 | 4 | Campamento | Tropa básica |
-| Cuartel | 24 | 8 | Campamento | Permite gólems de hierro |
+| Cuartel | 24 | 8 | Campamento | Permite gólems de hierro, wardens y ghasts |
 | Gólem de hierro | 24 | 8 | Cuartel | Tropa pesada |
+| Warden | 36 | 12 | Cuartel | Rompemurallas |
+| Ghast domado | 40 | 14 | Cuartel | Bombardero volador |
+| Murallas | 30 | 10 | | Protegen la ciudad hasta que caen |
 | Granero | 18 | 6 | | +2 de comida |
 | Taller | 24 | 8 | | +2 de producción |
 
@@ -55,6 +59,8 @@ con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 | Jinete de camello | 10 | Cuerpo a cuerpo |
 | Gólem de nieve | 10 | 2 casillas |
 | Miliciano | 20 | Cuerpo a cuerpo |
+| Warden | 30 | Cuerpo a cuerpo |
+| Ghast domado | 25 | 2 casillas |
 | Gólem de hierro | 35 | Cuerpo a cuerpo |
 
 - El daño depende de la diferencia de fuerza: `30 · e^(diferencia / 25)`. Colina y bosque dan +3 cada uno a quien
@@ -64,6 +70,16 @@ con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 - Una unidad que no se mueve ni ataca recupera 10 de vida por turno, 15 en territorio propio y 20 en una ciudad propia.
 - Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden mejor con habitantes y guarnición. Solo una tropa
   cuerpo a cuerpo puede tomarlas: cambian de dueño, pierden un habitante y la cola, y conservan edificios y casas.
+
+### Asedio
+
+- Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
+- El warden le hace 1,5 veces su daño, el ghast 0,8 y las demás unidades 0,2.
+- Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
+- El ghast vuela: cruza mares y montañas a 1 de movimiento por casilla. No toma ciudades ni captura civiles.
+
+La 1.21.1 no tiene los ghasts domesticables de la 1.21.6, así que se dibuja el ghast clásico con un arnés del color del
+jugador y un aldeano encima.
 
 ### Probar contra alguien
 

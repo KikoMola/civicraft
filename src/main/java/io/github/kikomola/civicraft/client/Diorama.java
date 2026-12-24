@@ -49,9 +49,10 @@ public final class Diorama {
     }
 
     /** Una unidad suelta. */
-    public static void unit(GuiGraphics g, UnitType type, Faction faction, float x, float y, float scale, float time) {
+    public static void unit(GuiGraphics g, UnitType type, Faction faction, int player, float x, float y, float scale,
+            float time) {
         PoseStack pose = begin(g, x, y, scale, 15, 0);
-        UnitModels.unit(pose, g.bufferSource(), type, faction, UnitModels.Stance.idle(35, time));
+        UnitModels.unit(pose, g.bufferSource(), type, faction, UnitModels.Stance.idle(35, time, player));
         end(g);
     }
 

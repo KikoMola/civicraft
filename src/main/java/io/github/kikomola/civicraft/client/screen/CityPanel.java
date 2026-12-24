@@ -41,12 +41,16 @@ final class CityPanel {
     private final int margin;
     private final int right;
     private final int bottom;
+    /** Proyectos que caben a la vez en la lista. */
+    private final int rows;
+    /** Primer proyecto a la vista. */
+    private int first;
 
-    /** @param bottom borde inferior del panel de la derecha */
-    CityPanel(int margin, int screenWidth, int bottom) {
+    CityPanel(int margin, int screenWidth, int screenHeight) {
         this.margin = margin;
         this.right = screenWidth - margin - WIDTH;
-        this.bottom = bottom;
+        this.bottom = screenHeight - margin - 26; // encima del boton de pasar turno
+        this.rows = Math.clamp((screenHeight - margin - LIST_Y - LIST_HEADER - 4) / LIST_ROW, 1, Project.values().length);
     }
 
     /** La ciudad abierta, si es de este jugador y por tanto se puede gobernar. */
@@ -56,8 +60,8 @@ final class CityPanel {
         return city != null && city.owner() == game.viewer() ? city : null;
     }
 
-    private static int listHeight() {
-        return LIST_HEADER + Project.values().length * LIST_ROW + 4;
+    private int listHeight() {
+        return LIST_HEADER + rows * LIST_ROW + 4;
     }
 
     private int top(ClientGame game) {
@@ -146,8 +150,18 @@ final class CityPanel {
     private void renderProjects(GuiGraphics g, Font font, ClientGame game, City city, int mouseX, int mouseY) {
         Ui.panel(g, margin, LIST_Y, WIDTH, listHeight());
         Ui.heading(g, Component.translatable("civicraft.city.produce"), margin + 8, LIST_Y + 7, WIDTH - 16);
-        for (Project project : Project.values()) {
-            int y = LIST_Y + LIST_HEADER + project.ordinal() * LIST_ROW;
+        int hidden = Project.values().length - rows;
+        if (hidden > 0) {
+            int track = rows * LIST_ROW - 1;
+            int thumb = track * rows / Project.values().length;
+            int y = LIST_Y + LIST_HEADER;
+            g.fill(margin + WIDTH - 4, y, margin + WIDTH - 2, y + track, Ui.INK_LIGHT);
+            g.fill(margin + WIDTH - 4, y + (track - thumb) * first / hidden, margin + WIDTH - 2,
+                    y + (track - thumb) * first / hidden + thumb, Ui.BRONZE);
+        }
+        for (int i = 0; i < rows; i++) {
+            Project project = Project.values()[first + i];
+            int y = LIST_Y + LIST_HEADER + i * LIST_ROW;
             ProjectProblem problem = city.problem(project);
             boolean lit = projectAt(mouseX, mouseY) == project;
             boolean placing = game.placing() == project;
@@ -205,6 +219,9 @@ final class CityPanel {
             case MILITIA -> Items.IRON_SWORD;
             case BARRACKS -> Items.ANVIL;
             case IRON_GOLEM -> Items.IRON_BLOCK;
+            case WARDEN -> Items.SCULK_SHRIEKER;
+            case GHAST -> Items.FIRE_CHARGE;
+            case WALLS -> Items.STONE_BRICK_WALL;
             case GRANARY -> Items.HAY_BLOCK;
             case WORKSHOP -> Items.SMITHING_TABLE;
         };
@@ -213,8 +230,19 @@ final class CityPanel {
     @Nullable
     private Project projectAt(double x, double y) {
         int row = (int) Math.floor((y - LIST_Y - LIST_HEADER) / LIST_ROW);
-        return x >= margin + 5 && x < margin + WIDTH - 5 && row >= 0 && row < Project.values().length
-                ? Project.values()[row] : null;
+        return x >= margin + 5 && x < margin + WIDTH - 5 && row >= 0 && row < rows
+                ? Project.values()[first + row] : null;
+    }
+
+    /** @return si la rueda era para la lista de este panel */
+    boolean scroll(ClientGame game, double x, double y, double amount) {
+        if (!contains(game, x, y)) {
+            return false;
+        }
+        if (own(game) != null && x < margin + WIDTH) {
+            first = Math.clamp(first - (int) Math.signum(amount), 0, Project.values().length - rows);
+        }
+        return true;
     }
 
     /** @return si el clic era para este panel */

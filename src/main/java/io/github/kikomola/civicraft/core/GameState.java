@@ -121,10 +121,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             boolean fresh = tile == unit.tile() && left == unit.type().movement;
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = map.grid().neighbor(tile, d);
-                if (nb < 0 || !map.tile(nb).isPassable() || occupied.contains(nb)) {
+                if (nb < 0 || !unit.type().canEnter(map.tile(nb)) || occupied.contains(nb)) {
                     continue;
                 }
-                int cost = faction.movementCost(tile(nb, map));
+                int cost = unit.type().flies ? 1 : faction.movementCost(tile(nb, map));
                 if (cost > left && !fresh) {
                     continue;
                 }
@@ -259,9 +259,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0) {
             return null;
         }
-        boolean civilian = city == null && victim.type().isCivilian();
+        boolean civilian = city == null && victim.type().isCivilian() && !unit.type().flies;
         boolean ranged = unit.type().isRanged() && !civilian;
-        if (ranged && city != null && city.health() == 0) {
+        boolean walled = city != null && city.walls() > 0;
+        if (ranged && city != null && !walled && city.health() == 0) {
             return null; // ya no quedan defensas que derribar: hay que entrar
         }
         int from = approach(unit, target, ranged ? unit.type().range : 1, map, setup.players().get(unit.owner()));
@@ -269,19 +270,21 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return null;
         }
         if (civilian) {
-            return new Strike(unit.id(), from, target, 0, 0, false, false, true);
+            return new Strike(unit.id(), from, target, 0, 0, false, false, true, false);
         }
         int attack = Strike.strength(unit);
         int defense = city != null ? city.strength(victim) : Strike.strength(victim) + Strike.cover(tile(target, map));
-        int health = city != null ? city.health() : victim.health();
-        int dealt = Math.min(health, Strike.damage(attack, defense));
-        boolean falls = dealt >= health;
+        int health = walled ? city.walls() : city != null ? city.health() : victim.health();
+        double weight = walled ? unit.type().siege : 1;
+        int dealt = Math.min(health, Math.max(1, (int) Math.round(Strike.damage(attack, defense) * weight)));
+        boolean falls = dealt >= health && !walled; // tras la muralla quedan las defensas de la ciudad
         int taken = ranged ? 0 : Math.min(unit.health(), Strike.damage(defense, attack));
         if (falls && taken >= unit.health()) {
             taken = unit.health() - 1; // quien gana el combate sale vivo de el
         }
-        return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(),
-                falls && city != null && !ranged);
+        boolean captured = falls && city != null && !ranged;
+        return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
+                falls && !ranged && unit.type().canEnter(map.tile(target)));
     }
 
     /** Casilla desde la que atacar: la propia o, si no llega, la que deja mas movimiento de las que alcanza. */
@@ -307,12 +310,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         Unit attacker = unit(strike.attacker());
         City city = cityAt(strike.target());
         Unit victim = unitAt(strike.target());
-        boolean enters = !attacker.type().isRanged() && strike.targetFalls();
         List<Unit> after = new ArrayList<>();
         for (Unit unit : units) {
             if (unit == attacker) {
                 if (!strike.attackerFalls()) {
-                    after.add(unit.hurt(strike.taken()).movedTo(enters ? strike.target() : strike.from(), 0));
+                    after.add(unit.hurt(strike.taken()).movedTo(strike.advances() ? strike.target() : strike.from(), 0));
                 }
             } else if (unit != victim) {
                 after.add(unit);
@@ -327,8 +329,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             }
         }
         GameState next = withUnits(after);
-        return city == null ? next
-                : next.withCity(strike.captured() ? city.capturedBy(attacker.owner()) : city.hurt(strike.dealt()));
+        if (city == null) {
+            return next;
+        }
+        return next.withCity(strike.captured() ? city.capturedBy(attacker.owner())
+                : city.walls() > 0 ? city.battered(strike.dealt()) : city.hurt(strike.dealt()));
     }
 
     // --- Produccion ---
@@ -391,7 +396,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (project.kind != Project.Kind.UNIT) {
             int place = project.kind == Project.Kind.ZONE ? job.tile()
                     : project.requires == null ? city.tile() : city.industry().built().get(Project.CAMP);
-            return withCity(city.with(rest.build(project, place)));
+            City built = city.with(rest.build(project, place));
+            return withCity(project == Project.WALLS ? built.walled() : built);
         }
         int exit = freeTileNear(city.tile(), map);
         boolean settler = project == Project.SETTLER;

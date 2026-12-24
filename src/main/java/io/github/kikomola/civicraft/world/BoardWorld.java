@@ -11,6 +11,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
@@ -24,6 +26,10 @@ public final class BoardWorld {
             DeferredRegister.create(Registries.CHUNK_GENERATOR, CiviCraft.MOD_ID);
     private static final DeferredRegister<MapCodec<? extends BiomeSource>> BIOME_SOURCES =
             DeferredRegister.create(Registries.BIOME_SOURCE, CiviCraft.MOD_ID);
+
+    /** En el orden de los colores de jugador. */
+    private static final Block[] WOOL = {Blocks.RED_WOOL, Blocks.BLUE_WOOL, Blocks.LIME_WOOL, Blocks.YELLOW_WOOL,
+            Blocks.PURPLE_WOOL, Blocks.ORANGE_WOOL, Blocks.CYAN_WOOL, Blocks.PINK_WOOL};
 
     static {
         GENERATORS.register("board", () -> BoardChunkGenerator.CODEC);
@@ -62,5 +68,10 @@ public final class BoardWorld {
         rules.getRule(GameRules.RULE_ANNOUNCE_ADVANCEMENTS).set(false, null);
         rules.getRule(GameRules.RULE_RANDOMTICKING).set(0, null);
         return rules;
+    }
+
+    /** Lana del color de un jugador. */
+    public static Block wool(int player) {
+        return WOOL[player % WOOL.length];
     }
 }
