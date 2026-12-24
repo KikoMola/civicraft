@@ -128,7 +128,7 @@ class CombatTest {
         GameState state = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, HOME),
                 wounded(unit(1, UnitType.MILITIA, 1, NEXT), 10)), List.of(city(3, 200)));
         Strike strike = strike(state, NEXT, MAP);
-        assertEquals(23, state.cityAt(NEXT).strength(state.unit(1)));
+        assertEquals(21, state.cityAt(NEXT).strength(state.unit(1)), "10, la mitad de los habitantes y la mitad de la guarnicion");
         assertTrue(strike.dealt() < 30 && strike.taken() > 30);
         GameState after = state.apply(strike);
         assertEquals(10, after.unit(1).health());

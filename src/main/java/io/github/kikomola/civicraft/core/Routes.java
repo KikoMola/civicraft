@@ -10,6 +10,8 @@ import java.util.Set;
 
 /** Caminos de una unidad a varios turnos vista, por el terreno que conoce su jugador. */
 final class Routes {
+    /** Lo que retrasa una unidad ajena en mitad del camino, en puntos de movimiento. */
+    private static final int RESISTANCE = 6;
     private static final int UNREACHED = Integer.MAX_VALUE;
 
     private final int origin;
@@ -31,12 +33,10 @@ final class Routes {
     static Routes of(GameState view, Unit unit, BoardMap map, Faction faction, int limit) {
         HexGrid grid = map.grid();
         Set<Integer> blocked = new HashSet<>();
-        for (Unit other : view.units()) {
-            // Las propias que estan lejos ya se habran movido cuando llegue.
-            if (other.owner() != unit.owner() || grid.distance(other.tile(), unit.tile()) <= unit.type().movement) {
-                blocked.add(other.tile());
-            }
-        }
+        Set<Integer> rivals = new HashSet<>();
+        // Una tropa cuenta con abrirse paso; quien no combate da el rodeo que haga falta.
+        view.units().stream().filter(other -> other.owner() != unit.owner()).map(Unit::tile)
+                .forEach(unit.type().isCivilian() || unit.type().isScout() ? blocked::add : rivals::add);
         view.cities().stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(blocked::add);
         Routes routes = new Routes(unit.tile(), grid.tileCount());
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> a[1] != b[1] ? a[1] - b[1] : a[0] - b[0]);
@@ -52,7 +52,7 @@ final class Routes {
                 if (nb < 0 || !view.fog().isExplored(nb) || blocked.contains(nb) || !view.canEnter(unit, nb, map)) {
                     continue;
                 }
-                int total = entry[1] + view.movementCost(unit, nb, map, faction);
+                int total = entry[1] + view.movementCost(unit, nb, map, faction) + (rivals.contains(nb) ? RESISTANCE : 0);
                 if (total < routes.cost[nb] && total <= limit) {
                     routes.cost[nb] = total;
                     routes.from[nb] = tile;

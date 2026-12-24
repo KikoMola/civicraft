@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
@@ -180,35 +181,53 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return unit.type().medium == UnitType.Medium.LAND ? faction.movementCost(tile(index, map)) : 1;
     }
 
-    /** Llegada a una casilla: puntos que quedarian y casilla desde la que se entra. */
-    public record Step(int movesLeft, int from) {
+    /**
+     * Llegada a una casilla.
+     *
+     * @param movesLeft puntos que quedarian
+     * @param previous  paso anterior, o {@code null} si es la casilla de salida
+     */
+    public record Step(int tile, int movesLeft, Step previous) {
+        /** Los pasos desde la salida, incluida. */
+        public List<Step> walk() {
+            LinkedList<Step> walk = new LinkedList<>();
+            for (Step step = this; step != null; step = step.previous) {
+                walk.addFirst(step);
+            }
+            return walk;
+        }
     }
 
     /**
      * Casillas a las que puede llegar la unidad este turno y como. Una unidad
      * que no se ha movido siempre puede avanzar una casilla, por mucho que cueste. Solo se
-     * puede ir por terreno explorado. Subir a una barca propia vacia gasta lo que quede de turno.
+     * puede ir por terreno explorado. Entre las unidades propias se pasa, pero sin quedarse en su casilla. Subir a una
+     * barca propia vacia gasta lo que quede de turno.
      */
     public Map<Integer, Step> reachable(Unit unit, BoardMap map, Faction faction) {
-        Set<Integer> occupied = units.stream().map(Unit::tile).collect(Collectors.toSet());
+        Set<Integer> friends = new HashSet<>();
+        Set<Integer> occupied = new HashSet<>();
+        units.forEach(other -> (other.owner() == unit.owner() ? friends : occupied).add(other.tile()));
         cities.stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(occupied::add);
         Set<Integer> boats = units.stream().filter(boat -> canBoard(unit, boat)).map(Unit::tile).collect(Collectors.toSet());
+        Map<Integer, Step> aboard = new HashMap<>();
         Map<Integer, Step> best = new HashMap<>();
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> b[1] - a[1]);
-        best.put(unit.tile(), new Step(unit.movesLeft(), unit.tile()));
+        best.put(unit.tile(), new Step(unit.tile(), unit.movesLeft(), null));
         queue.add(new int[] {unit.tile(), unit.movesLeft()});
         while (!queue.isEmpty()) {
             int[] entry = queue.poll();
             int tile = entry[0];
             int left = entry[1];
-            if (left <= 0 || best.get(tile).movesLeft() > left) {
+            Step here = best.get(tile);
+            if (left <= 0 || here.movesLeft() > left) {
                 continue;
             }
             boolean fresh = tile == unit.tile() && left == unit.type().movement;
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = map.grid().neighbor(tile, d);
                 if (boats.contains(nb)) {
-                    best.putIfAbsent(nb, new Step(0, tile));
+                    aboard.putIfAbsent(nb, new Step(nb, 0, here));
                 }
                 if (nb < 0 || !fog.isExplored(nb) || !canEnter(unit, nb, map) || occupied.contains(nb)) {
                     continue;
@@ -220,25 +239,19 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 int remaining = Math.max(0, left - cost);
                 Step known = best.get(nb);
                 if (known == null || remaining > known.movesLeft()) {
-                    best.put(nb, new Step(remaining, tile));
+                    best.put(nb, new Step(nb, remaining, here));
                     queue.add(new int[] {nb, remaining});
                 }
             }
         }
-        best.remove(unit.tile());
+        best.keySet().removeAll(friends); // la suya, tambien
+        best.putAll(aboard);
         return best;
     }
 
     /** Casillas que se recorren hasta {@code destination}, incluidas la de salida y la de llegada. */
-    public static List<Integer> path(Map<Integer, Step> reachable, int start, int destination) {
-        List<Integer> path = new ArrayList<>();
-        int tile = destination;
-        path.add(tile);
-        while (tile != start) {
-            tile = reachable.get(tile).from();
-            path.add(0, tile);
-        }
-        return path;
+    public static List<Integer> path(Map<Integer, Step> reachable, int destination) {
+        return reachable.get(destination).walk().stream().map(Step::tile).toList();
     }
 
     /** Mueve la unidad, o devuelve este mismo estado si el movimiento no es legal. */

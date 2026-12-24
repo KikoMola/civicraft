@@ -1,0 +1,211 @@
+package io.github.kikomola.civicraft.core;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+/** Decide a que ciudad ajena ir y si hay fuerzas para tomarla, con lo que sabe un jugador que lleva la maquina. */
+final class General {
+    /** Hasta donde se busca enemigo, en casillas a pie desde las ciudades propias. */
+    private static final int THEATRE = 24;
+    /** A que distancia del objetivo esperan las que llegan antes. */
+    static final int CAMP_NEAR = 2;
+    static final int CAMP_FAR = 4;
+    /** Hasta donde se extiende la reunion en torno a la ciudad de la que se sale. */
+    static final int MUSTER = 3;
+    /** Tropas que se cuenta con poder llevar en barca. */
+    private static final int LANDING_FORCE = 6;
+    /** Turnos en los que tiene que caer una ciudad para que compense el asedio. */
+    private static final int PATIENCE = 6;
+    /** Fuerza que se le supone a la guarnicion que no se ve. */
+    private static final UnitType EXPECTED_GARRISON = UnitType.MILITIA;
+
+    enum Stage {
+        /** Reunirse en casa hasta ser bastantes. */
+        MUSTER,
+        /** Ir todas juntas. */
+        MARCH,
+        /** Atacar la ciudad. */
+        STORM
+    }
+
+    /**
+     * @param base  ciudad propia de la que se sale, o {@code null} si hay que cruzar el mar
+     * @param steps casillas a pie hasta el objetivo desde cada una, o {@link Integer#MAX_VALUE} si no se llega
+     */
+    record Campaign(City target, City base, int[] steps, Stage stage) {
+        boolean isOverseas() {
+            return base == null;
+        }
+
+        /** Si a una tropa hay que llevarla en barca. */
+        boolean needsBoat(Unit unit) {
+            return isOverseas() && unit.type().medium == UnitType.Medium.LAND && steps[unit.tile()] > THEATRE;
+        }
+    }
+
+    private final GameState view;
+    private final Race race;
+    private final int player;
+    private final BoardMap map;
+
+    General(GameState view, Race race, int player, BoardMap map) {
+        this.view = view;
+        this.race = race;
+        this.player = player;
+        this.map = map;
+    }
+
+    /**
+     * El objetivo que mas merece la pena de los que podria tomar un ejercito, o {@code null}. Solo cruza el mar si no hay
+     * ninguno al que ir a pie.
+     *
+     * @param aboard tropas que ya van en barca
+     */
+    Campaign campaign(List<Unit> army, List<Unit> aboard) {
+        Campaign march = march(army);
+        return march != null ? march : invasion(army, aboard);
+    }
+
+    private Campaign march(List<Unit> army) {
+        List<City> homes = view.cities().stream().filter(city -> city.owner() == player).toList();
+        Campaign best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (City target : army.isEmpty() ? List.<City>of() : view.cities()) {
+            if (target.owner() == player) {
+                continue;
+            }
+            int[] steps = approaches(target);
+            City base = homes.stream().filter(home -> steps[home.tile()] <= THEATRE)
+                    .min(Comparator.<City>comparingInt(home -> steps[home.tile()]).thenComparingInt(City::tile)).orElse(null);
+            if (base == null) {
+                continue;
+            }
+            int losses = losses(target, within(army, target, steps, THEATRE));
+            double score = prize(target) - 4.0 * steps[base.tile()] - 5.0 * losses;
+            if (losses >= 0 && score > bestScore) {
+                bestScore = score;
+                best = new Campaign(target, base, steps, losses(target, within(army, target, steps, CAMP_FAR)) >= 0 ? Stage.STORM
+                        : losses(target, within(army, target, steps, steps[base.tile()] + MUSTER)) >= 0 ? Stage.MARCH : Stage.MUSTER);
+            }
+        }
+        return best;
+    }
+
+    private Campaign invasion(List<Unit> army, List<Unit> aboard) {
+        List<City> homes = view.cities().stream().filter(city -> city.owner() == player).toList();
+        Campaign best = null;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (City target : army.isEmpty() || homes.isEmpty() ? List.<City>of() : view.cities()) {
+            int voyage = homes.stream().mapToInt(home -> map.grid().distance(home.tile(), target.tile())).min().orElseThrow();
+            if (target.owner() == player || voyage > THEATRE) {
+                continue;
+            }
+            int[] steps = approaches(target);
+            List<Unit> force = new ArrayList<>(within(army, target, steps, THEATRE));
+            Stream.concat(aboard.stream(), army.stream().filter(unit -> unit.type().medium == UnitType.Medium.LAND && !force.contains(unit)))
+                    .limit(LANDING_FORCE).forEach(force::add);
+            int losses = losses(target, force);
+            double score = prize(target) - 4.0 * voyage - 5.0 * losses;
+            if (losses >= 0 && score > bestScore) {
+                bestScore = score;
+                best = new Campaign(target, null, steps, losses(target, within(army, target, steps, CAMP_FAR)) >= 0 ? Stage.STORM : Stage.MARCH);
+            }
+        }
+        return best;
+    }
+
+    /** Las tropas que estan, como mucho, a esas casillas del objetivo por su camino. */
+    private List<Unit> within(List<Unit> army, City target, int[] steps, int distance) {
+        return army.stream().filter(unit -> switch (unit.type().medium) {
+            case LAND -> steps[unit.tile()] <= distance;
+            case AIR -> map.grid().distance(unit.tile(), target.tile()) <= distance;
+            // Los barcos ayudan si ya estan alli: no se cuenta con ellos para decidir una campana.
+            case SEA -> map.grid().distance(unit.tile(), target.tile()) <= Math.min(distance, CAMP_FAR);
+        }).toList();
+    }
+
+    /** Casillas a pie desde cada una hasta una ciudad, por tierra conocida y sin cruzar otras ciudades ajenas. */
+    private int[] approaches(City target) {
+        HexGrid grid = map.grid();
+        int[] steps = new int[grid.tileCount()];
+        Arrays.fill(steps, Integer.MAX_VALUE);
+        steps[target.tile()] = 0;
+        ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(target.tile()));
+        while (!queue.isEmpty()) {
+            int tile = queue.poll();
+            for (int d = 0; d < HexGrid.DIRECTIONS && steps[tile] <= THEATRE; d++) {
+                int nb = grid.neighbor(tile, d);
+                if (nb >= 0 && steps[nb] == Integer.MAX_VALUE && view.fog().isExplored(nb) && map.tile(nb).isPassable()) {
+                    City city = view.cityAt(nb);
+                    if (city == null || city.owner() == player) {
+                        steps[nb] = steps[tile] + 1;
+                        queue.add(nb);
+                    }
+                }
+            }
+        }
+        return steps;
+    }
+
+    /** Lo que se gana con una ciudad. Un portal en marcha es lo mas urgente: puede ser el final. */
+    private double prize(City city) {
+        boolean portal = city.industry().siteOf(Project.END_PORTAL) >= 0;
+        return city.population() / 2.0 + (race.isCapital(city.tile()) ? 15 : 0) + (portal ? 40 : 0);
+    }
+
+    /** Las bajas que costaria tomar una ciudad, jugando el asedio turno a turno, o -1 si no caeria. */
+    private int losses(City city, List<Unit> troops) {
+        int losses = 0;
+        Unit seen = view.unitAt(city.tile());
+        Unit garrison = seen != null ? seen : new Unit(-1, EXPECTED_GARRISON, city.owner(), city.tile(), 0);
+        int walls = city.walls();
+        int health = city.health();
+        List<Unit> left = new ArrayList<>(troops);
+        left.sort(Comparator.comparing((Unit unit) -> !unit.type().isRanged())); // antes los que no reciben respuesta
+        // Cada tropa que ande por alli tendra ocupada a otra.
+        long escort = view.units().stream().filter(unit -> unit.owner() == city.owner() && !unit.type().isCivilian()
+                && unit.tile() != city.tile() && map.grid().distance(unit.tile(), city.tile()) <= CAMP_NEAR).count();
+        left.subList(0, (int) Math.min(left.size(), escort)).clear();
+        for (int turn = 0; turn < PATIENCE && !left.isEmpty(); turn++) {
+            int defense = city.strength(garrison) - (walls == 0 && city.walls() > 0 ? City.WALL_STRENGTH : 0);
+            int room = HexGrid.DIRECTIONS;
+            for (Unit unit : List.copyOf(left)) {
+                boolean ranged = unit.type().isRanged();
+                if (!ranged && room-- <= 0) {
+                    continue;
+                }
+                if (health == 0) {
+                    if (!ranged && unit.type().medium == UnitType.Medium.LAND) {
+                        return losses;
+                    }
+                    continue;
+                }
+                double damage = Strike.damage(Strike.strength(unit), defense);
+                if (walls > 0) {
+                    walls = Math.max(0, walls - (int) Math.round(damage * unit.type().siege));
+                } else {
+                    health = Math.max(0, health - (int) damage);
+                }
+                if (!ranged) {
+                    left.remove(unit);
+                    Unit hurt = unit.hurt(Strike.damage(defense, Strike.strength(unit)));
+                    if (health == 0 && walls == 0) {
+                        return losses;
+                    }
+                    if (hurt.health() > 0) {
+                        left.add(hurt);
+                    } else {
+                        losses++;
+                    }
+                }
+            }
+            walls = walls == 0 ? 0 : Math.min(City.MAX_WALLS, walls + City.WALL_REPAIR);
+            health = Math.min(City.MAX_HEALTH, health + City.REPAIR);
+        }
+        return -1;
+    }
+}

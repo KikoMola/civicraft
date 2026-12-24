@@ -30,10 +30,10 @@ public enum Project {
     /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
     CLERIC(Kind.UNIT, 16, TEMPLE),
     /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
-    END_PORTAL(Kind.ZONE, 60, null),
-    ENDER_EYES(Kind.BUILDING, 60, END_PORTAL),
+    END_PORTAL(Kind.ZONE, 150, null),
+    ENDER_EYES(Kind.BUILDING, 250, END_PORTAL),
     /** Terminarla gana la partida. */
-    EXPEDITION(Kind.BUILDING, 100, ENDER_EYES);
+    EXPEDITION(Kind.BUILDING, 400, ENDER_EYES);
 
     public enum Kind {
         /** Se puede repetir. */

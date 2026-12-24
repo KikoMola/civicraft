@@ -23,9 +23,9 @@ public record City(int owner, int name, int tile, int population, int food, List
     public static final int MAX_HEALTH = 200;
     public static final int MAX_WALLS = 100;
     /** Defensas que se reparan cada turno. */
-    private static final int REPAIR = 20;
-    private static final int WALL_REPAIR = 10;
-    private static final int WALL_STRENGTH = 8;
+    static final int REPAIR = 20;
+    static final int WALL_REPAIR = 10;
+    static final int WALL_STRENGTH = 8;
     /** Aspectos de una muralla segun su estado: entera, danada y en ruinas. */
     public static final int WALL_STAGES = 3;
     private static final int BASE_STRENGTH = 10;
@@ -95,7 +95,7 @@ public record City(int owner, int name, int tile, int population, int food, List
      * @param garrison unidad que hay dentro, o {@code null}
      */
     public int strength(Unit garrison) {
-        return BASE_STRENGTH + population + (walls > 0 ? WALL_STRENGTH : 0)
+        return BASE_STRENGTH + population / 2 + (walls > 0 ? WALL_STRENGTH : 0)
                 + (garrison == null ? 0 : garrison.type().strength / 2);
     }
 
