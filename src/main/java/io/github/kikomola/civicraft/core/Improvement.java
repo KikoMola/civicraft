@@ -11,7 +11,9 @@ public record Improvement(int tile, Kind kind, boolean pillaged) {
     public enum Kind {
         FARM(1, 0),
         MINE(0, 1),
-        PASTURE(1, 1);
+        PASTURE(1, 1),
+        /** En el agua: la levanta un constructor desde una barca. */
+        PLATFORM(1, 0);
 
         /** Comida y produccion que anade a la casilla. */
         public final int food;
@@ -27,8 +29,11 @@ public record Improvement(int tile, Kind kind, boolean pillaged) {
         }
     }
 
-    /** La mejora que admite una casilla, o {@code null}: la de su recurso, minas en colinas o granjas en tierra fertil. */
+    /** La mejora que admite una casilla, o {@code null}: la de su recurso, minas en colinas o granjas en tierra fertil. En el agua, solo los recursos. */
     public static Kind fitting(Tile tile, Faction faction) {
+        if (tile.isNavigable()) {
+            return tile.resource().improvement;
+        }
         if (!tile.isPassable() || tile.feature() != Feature.NONE) {
             return null;
         }

@@ -34,7 +34,7 @@ public final class BoardGame extends SavedData {
     private UUID human;
     /** Jugador al que maneja la persona. */
     private int seat;
-    /** Si la partida es anterior a los recursos: los chunks que tenga guardados no los llevan. */
+    /** Si la partida es anterior a algun recurso: los chunks que tenga guardados no lo llevan. */
     private boolean bareLand;
     /** Lo que se ha movido solo en la ultima accion. */
     private List<Trail> trails = List.of();
@@ -67,7 +67,7 @@ public final class BoardGame extends SavedData {
                 ? GameCodecs.KNOWLEDGE.listOf().parse(NbtOps.INSTANCE, tag.get("knowledge")).getOrThrow() : List.of();
         BoardGame game = new BoardGame(Match.resume(board, state, knowledge), tag.hasUUID("human") ? tag.getUUID("human") : null);
         game.seat = tag.getInt("seat");
-        game.bareLand = !tag.getBoolean("resources");
+        game.bareLand = !tag.getBoolean("resources") || !tag.getBoolean("sea_resources");
         return game;
     }
 
@@ -80,6 +80,7 @@ public final class BoardGame extends SavedData {
         }
         tag.putInt("seat", seat);
         tag.putBoolean("resources", !bareLand);
+        tag.putBoolean("sea_resources", !bareLand);
         return tag;
     }
 

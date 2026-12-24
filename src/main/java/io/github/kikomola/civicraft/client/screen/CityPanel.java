@@ -119,8 +119,10 @@ final class CityPanel {
         g.fill(right + 8, y + 48, right + 8 + inner, y + 51, Ui.INK_LIGHT);
         g.fill(right + 8, y + 48, right + 8 + inner * city.food() / city.foodToGrow(), y + 51, GREEN);
         g.renderItem(TOOLS, right + 6, y + 54);
-        g.drawString(font, Component.translatable("civicraft.city.production", city.production(map, faction, research)),
-                right + 25, y + 58, COPPER, true);
+        int production = city.production(map, faction, research);
+        g.drawString(font, city.fatigue() == 0 ? Component.translatable("civicraft.city.production", production)
+                : Component.translatable("civicraft.city.fatigued", production, city.fatigue()),
+                right + 25, y + 58, city.fatigue() == 0 ? COPPER : RED, true);
         g.renderItem(BOOK, right + 6, y + 70);
         g.drawString(font, Component.translatable("civicraft.city.science", city.science()), right + 25, y + 74, Ui.TEAL, true);
         Ui.heading(g, Component.translatable("civicraft.city.queue"), right + 8, y + 90, inner);
@@ -247,6 +249,9 @@ final class CityPanel {
             case IRON_GOLEM -> Items.IRON_BLOCK;
             case WARDEN -> Items.SCULK_SHRIEKER;
             case GHAST -> Items.FIRE_CHARGE;
+            case BOAT -> faction == Faction.SIROCCO ? Items.ACACIA_CHEST_BOAT : Items.SPRUCE_CHEST_BOAT;
+            case GUARDIAN -> Items.PRISMARINE_CRYSTALS;
+            case ELDER_GUARDIAN -> Items.WET_SPONGE;
             case WALLS -> Items.STONE_BRICK_WALL;
             case GRANARY -> Items.HAY_BLOCK;
             case LIBRARY -> Items.BOOKSHELF;

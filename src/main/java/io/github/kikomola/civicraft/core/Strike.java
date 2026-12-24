@@ -34,6 +34,9 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
         return switch (type) {
             case WARDEN -> 1900;
             case GHAST -> 1100;
+            // El rayo va cambiando de color segun se carga.
+            case GUARDIAN -> 1300;
+            case ELDER_GUARDIAN -> 1800;
             case SNOW_GOLEM -> 650;
             default -> 450;
         };

@@ -51,10 +51,10 @@ public final class Explorer {
             }
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = grid.neighbor(tile, d);
-                if (nb < 0 || !view.fog().isExplored(nb) || !unit.type().canEnter(map.tile(nb)) || occupied.contains(nb)) {
+                if (nb < 0 || !view.fog().isExplored(nb) || !view.canEnter(unit, nb, map) || occupied.contains(nb)) {
                     continue;
                 }
-                int total = cost[tile] + (unit.type().flies ? 1 : faction.movementCost(view.tile(nb, map)));
+                int total = cost[tile] + view.movementCost(unit, nb, map, faction);
                 if (total < cost[nb]) {
                     cost[nb] = total;
                     from[nb] = tile;

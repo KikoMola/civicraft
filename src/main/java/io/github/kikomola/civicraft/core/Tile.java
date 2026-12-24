@@ -18,6 +18,11 @@ public record Tile(Terrain terrain, Relief relief, Feature feature, Resource res
         return isLand() && relief != Relief.MOUNTAIN;
     }
 
+    /** Agua abierta, por la que pasan los barcos. */
+    public boolean isNavigable() {
+        return terrain.water && feature != Feature.SEA_ICE;
+    }
+
     /** La misma casilla con la vegetacion despejada, como queda al fundar una ciudad en ella. */
     public Tile cleared() {
         return new Tile(terrain, relief, Feature.NONE, resource);
@@ -51,8 +56,8 @@ public record Tile(Terrain terrain, Relief relief, Feature feature, Resource res
 
     /** Produccion que da por turno a la ciudad que la trabaja. */
     public int production() {
-        return !isPassable() ? 0 : (terrain == Terrain.PLAINS ? 1 : 0) + (relief == Relief.HILLS ? 1 : 0)
-                + (feature == Feature.FOREST ? 1 : 0) + resource.production;
+        return resource.production + (!isPassable() ? 0 : (terrain == Terrain.PLAINS ? 1 : 0)
+                + (relief == Relief.HILLS ? 1 : 0) + (feature == Feature.FOREST ? 1 : 0));
     }
 
     /** Color de minimapa con el relieve y la vegetacion aplicados. */

@@ -1,6 +1,12 @@
 package io.github.kikomola.civicraft.client;
 
+import java.util.EnumMap;
+import java.util.Map;
+
+import javax.annotation.Nullable;
+
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.core.Faction;
@@ -21,6 +27,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,6 +50,10 @@ public final class UnitModels {
     static final long SONIC_BOOM_MILLIS = 3000;
     static final long EMERGE_MILLIS = 3340;
     private static final float GHAST_SIZE = 1.8F;
+    private static final float GUARDIAN_SIZE = 1.25F;
+    private static final float ELDER_SIZE = 2;
+    private static final float BOAT_SIZE = 1.5F;
+    private static final ResourceLocation BEAM = ResourceLocation.withDefaultNamespace("textures/entity/guardian_beam.png");
     private static final Vector3f KEYFRAME = new Vector3f();
 
     /** Capa que se superpone a lo que se esta dibujando: el rojo de los golpes. */
@@ -55,6 +66,8 @@ public final class UnitModels {
     private static ModelPart ghast;
     private static ModelPart pig;
     private static ModelPart cod;
+    private static ModelPart guardian;
+    private static final Map<Faction, ModelPart> BOATS = new EnumMap<>(Faction.class);
     private static WardenModel<Warden> warden;
 
     private UnitModels() {
@@ -69,6 +82,12 @@ public final class UnitModels {
         ghast = models.bakeLayer(ModelLayers.GHAST);
         pig = models.bakeLayer(ModelLayers.PIG);
         cod = models.bakeLayer(ModelLayers.COD);
+        guardian = models.bakeLayer(ModelLayers.GUARDIAN);
+        for (Faction faction : Faction.values()) {
+            ModelPart boat = models.bakeLayer(ModelLayers.createChestBoatModelName(boatWood(faction)));
+            boat.getChild("water_patch").visible = false; // solo sirve para tapar el agua de dentro
+            BOATS.put(faction, boat);
+        }
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
@@ -82,10 +101,12 @@ public final class UnitModels {
      * @param hurt   si acaba de recibir un golpe: se tine de rojo
      * @param player jugador al que pertenece
      * @param emerge milisegundos que lleva saliendo de la tierra, o -1
+     * @param cargo  unidad que lleva a bordo, o {@code null}
      */
-    public record Stance(float yaw, float time, float walk, float strike, boolean hurt, int player, long emerge) {
-        public static Stance idle(float yaw, float time, int player) {
-            return new Stance(yaw, time, 0, 0, false, player, -1);
+    public record Stance(float yaw, float time, float walk, float strike, boolean hurt, int player, long emerge,
+            @Nullable UnitType cargo) {
+        public static Stance idle(float yaw, float time, int player, @Nullable UnitType cargo) {
+            return new Stance(yaw, time, 0, 0, false, player, -1, cargo);
         }
 
         /** El gesto como golpe: sube hasta 1 a mitad y vuelve a 0. */
@@ -109,6 +130,9 @@ public final class UnitModels {
             case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk, stance.swing());
             case WARDEN -> warden(pose, buffers, stance);
             case GHAST -> ghastRider(pose, buffers, faction, stance);
+            case BOAT -> boat(pose, buffers, faction, stance);
+            case GUARDIAN -> guardianRider(pose, buffers, faction, stance, GUARDIAN_SIZE, "guardian");
+            case ELDER_GUARDIAN -> guardianRider(pose, buffers, faction, stance, ELDER_SIZE, "guardian_elder");
         }
         overlay = OverlayTexture.NO_OVERLAY;
     }
@@ -249,6 +273,150 @@ public final class UnitModels {
         pose.scale(0.8F, 0.8F, 0.8F);
         villager(pose, buffers, faction, null, 0, stance.time, 0);
         pose.popPose();
+    }
+
+    private static Boat.Type boatWood(Faction faction) {
+        return switch (faction) {
+            case SIROCCO -> Boat.Type.ACACIA;
+            case BLIZZARD -> Boat.Type.SPRUCE;
+        };
+    }
+
+    /** Barca con cofre y bandera. El remero va sentado en el cofre y el pasajero, de pie en la proa. */
+    private static void boat(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
+        ModelPart boat = BOATS.get(faction);
+        boat.getAllParts().forEach(ModelPart::resetPose);
+        float stroke = stance.time * 7;
+        float effort = 0.15F + 0.85F * stance.walk;
+        for (String side : new String[] {"left", "right"}) {
+            ModelPart paddle = boat.getChild(side + "_paddle");
+            paddle.xRot = Mth.lerp((Mth.sin(-stroke) + 1) / 2 * effort, -Mth.PI / 3, -Mth.PI / 12);
+            float reach = Mth.lerp((Mth.sin(-stroke + 1) + 1) / 2 * effort, -Mth.PI / 4, Mth.PI / 4);
+            paddle.yRot = side.equals("left") ? reach : Mth.PI - reach;
+        }
+        pose.pushPose();
+        pose.translate(0, 0.04F * Mth.sin(stance.time * 1.8F), 0); // la mecen las olas
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw));
+        pose.mulPose(Axis.ZP.rotationDegrees(2 * Mth.sin(stance.time * 1.3F)));
+        pose.pushPose();
+        pose.translate(0, 0.3F * BOAT_SIZE, 0);
+        pose.mulPose(Axis.YP.rotationDegrees(180));
+        pose.scale(-BOAT_SIZE, -BOAT_SIZE, BOAT_SIZE);
+        pose.mulPose(Axis.YP.rotationDegrees(90));
+        layer(pose, buffers, boat, "chest_boat/" + boatWood(faction).getName());
+        pose.popPose();
+
+        BlockState cloth = BoardWorld.wool(stance.player).defaultBlockState();
+        box(pose, buffers, Blocks.STRIPPED_OAK_LOG.defaultBlockState(), 0, 1.55F, -1.35F, 0.1F, 2.5F, 0.1F);
+        box(pose, buffers, cloth, 0.42F, 2.5F, -1.35F, 0.75F, 0.5F, 0.06F);
+
+        pose.pushPose();
+        pose.translate(0, 0.55F * BOAT_SIZE, -0.5F * BOAT_SIZE);
+        pose.scale(0.72F, 0.72F, 0.72F);
+        villager(pose, buffers, faction, "fisherman", 0, stance.time, 0);
+        pose.popPose();
+        if (stance.cargo != null) {
+            pose.translate(0, 0.17F * BOAT_SIZE, 0.4F * BOAT_SIZE);
+            float size = switch (stance.cargo) {
+                case IRON_GOLEM, WARDEN, CAMEL_SCOUT -> 0.55F;
+                default -> 0.72F;
+            };
+            pose.scale(size, size, size);
+            int glow = overlay;
+            unit(pose, buffers, stance.cargo, faction, new Stance(0, stance.time + 2, 0, 0, stance.hurt, stance.player, -1, null));
+            overlay = glow;
+        }
+        pose.popPose();
+    }
+
+    /** Guardian a medio sumergir, con arnes del color del jugador y un aldeano encima. Al cargar el rayo recoge las puas. */
+    private static void guardianRider(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance, float size,
+            String texture) {
+        guardian.getAllParts().forEach(ModelPart::resetPose);
+        ModelPart head = guardian.getChild("head");
+        float out = 1 + Mth.cos(stance.time * 30) * 0.01F - 0.45F * Math.max(stance.walk, stance.strike > 0 ? 1 : 0);
+        for (int i = 0; i < 12; i++) {
+            ModelPart spike = head.getChild("spike" + i);
+            spike.x *= out;
+            spike.y = 16 + (spike.y - 16) * out;
+            spike.z *= out;
+        }
+        float wag = Mth.sin(stance.time * (stance.walk > 0 ? 14 : 3)) * Mth.PI;
+        ModelPart tail = head.getChild("tail0");
+        tail.yRot = wag * 0.05F;
+        tail.getChild("tail1").yRot = wag * 0.1F;
+        tail.getChild("tail1").getChild("tail2").yRot = wag * 0.15F;
+        // Tiembla cada vez mas mientras carga.
+        float shake = stance.strike > 0 && stance.strike < 0.85F ? 0.04F * stance.strike * Mth.sin(stance.time * 60) : 0;
+        pose.pushPose();
+        pose.translate(shake, -0.3F * size + 0.06F * Mth.sin(stance.time * 1.6F), 0);
+        beginModel(pose, stance.yaw, size);
+        layer(pose, buffers, guardian, texture);
+        pose.popPose();
+
+        // El cuerpo es un cubo de un bloque apoyado en el origen, con las esquinas metidas.
+        pose.translate(0, size / 2, 0);
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw));
+        BlockState cloth = BoardWorld.wool(stance.player).defaultBlockState();
+        box(pose, buffers, cloth, 0, 0, -size * 0.12F, size * 1.03F, size * 1.03F, size * 0.2F);
+        box(pose, buffers, cloth, 0, size / 2, -size * 0.05F, size * 0.6F, 0.12F, size * 0.6F);
+        pose.translate(0, size / 2 - 0.1F, -size * 0.05F);
+        pose.scale(0.75F, 0.75F, 0.75F);
+        villager(pose, buffers, faction, null, 0, stance.time, 0);
+        pose.popPose();
+    }
+
+    /** Altura del ojo de un guardian. */
+    static float eye(UnitType type) {
+        return 0.2F * (type == UnitType.ELDER_GUARDIAN ? ELDER_SIZE : GUARDIAN_SIZE);
+    }
+
+    /**
+     * El rayo de un guardian, del origen hacia +Y. Va de morado a amarillo segun se carga.
+     *
+     * @param charge de 0 a 1
+     */
+    static void beam(PoseStack pose, MultiBufferSource buffers, UnitType type, float length, float charge, float time) {
+        VertexConsumer out = buffers.getBuffer(RenderType.entityCutoutNoCull(BEAM));
+        PoseStack.Pose at = pose.last();
+        float heat = charge * charge;
+        // Mas claro y mas grueso que el original: la camara esta muy arriba.
+        int color = FastColor.ARGB32.color(150 + (int) (heat * 105), 70 + (int) (heat * 185), 230 - (int) (heat * 120));
+        float radius = (type == UnitType.ELDER_GUARDIAN ? 0.55F : 0.36F) * (0.5F + 0.5F * charge);
+        float repeats = length * 0.5F / radius;
+        float flow = time * 10 % 1 - 1;
+        float spin = time * -1.5F;
+        for (int side = 0; side < 2; side++) {
+            float x = Mth.cos(spin + side * Mth.HALF_PI) * radius;
+            float z = Mth.sin(spin + side * Mth.HALF_PI) * radius;
+            beamVertex(out, at, x, length, z, color, 0.4999F, repeats + flow);
+            beamVertex(out, at, x, 0, z, color, 0.4999F, flow);
+            beamVertex(out, at, -x, 0, -z, color, 0, flow);
+            beamVertex(out, at, -x, length, -z, color, 0, repeats + flow);
+        }
+        // La espiral sola no se lee desde la camara del tablero: dentro lleva luz, primero el nucleo y encima el halo.
+        VertexConsumer light = buffers.getBuffer(RenderType.debugQuads());
+        float pulse = 0.85F + 0.15F * Mth.sin(time * 30);
+        prism(light, at, length, radius * 0.22F * pulse, spin, FastColor.ARGB32.color(235, 255, 230 + (int) (heat * 25),
+                255 - (int) (heat * 80)));
+        prism(light, at, length, radius * 0.7F * pulse, spin, FastColor.ARGB32.color(50 + (int) (heat * 70), color));
+    }
+
+    /** Barra de luz de seccion cuadrada, del origen hacia +Y. */
+    private static void prism(VertexConsumer out, PoseStack.Pose at, float length, float radius, float spin, int color) {
+        for (int side = 0; side < 4; side++) {
+            float x = Mth.cos(spin + side * Mth.HALF_PI) * radius;
+            float z = Mth.sin(spin + side * Mth.HALF_PI) * radius;
+            out.addVertex(at, x, 0, z).setColor(color);
+            out.addVertex(at, x, length, z).setColor(color);
+            out.addVertex(at, -z, length, x).setColor(color);
+            out.addVertex(at, -z, 0, x).setColor(color);
+        }
+    }
+
+    private static void beamVertex(VertexConsumer out, PoseStack.Pose at, float x, float y, float z, int color, float u, float v) {
+        out.addVertex(at, x, y, z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LIGHT)
+                .setNormal(at, 0, 1, 0);
     }
 
     /** Bloque estirado, centrado en un punto. */

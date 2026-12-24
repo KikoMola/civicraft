@@ -114,9 +114,27 @@ final class LandPainter {
                 // Restos de un portal: por ahi se cuelan los ghasts.
                 portal(canvas, cx, cz - 5);
             }
+            // Ruinas de un monumento que asoman entre las olas.
+            case PRISMARINE -> each(canvas, col, row, 1, (x, z, dx, dz, column) -> {
+                double distance = nearest(spots, dx, dz);
+                if (distance + roll(salt, dx, dz) / 80.0 < 3) {
+                    canvas.write(x, column.topY(), z, prismarine(roll(salt, dz, dx)));
+                }
+                if (distance < 1.3) {
+                    int top = TerrainShape.WATER_Y + (distance < 0.8 ? 2 : 0) + roll(salt, dx, dz) % 2;
+                    for (int y = column.topY() + 1; y <= top; y++) {
+                        canvas.write(x, y, z, prismarine(roll(salt, dx + 31 * y, dz)));
+                    }
+                }
+            });
             case NONE -> {
             }
         }
+    }
+
+    private static BlockState prismarine(int roll) {
+        return (roll < 45 ? Blocks.PRISMARINE : roll < 72 ? Blocks.PRISMARINE_BRICKS : roll < 88 ? Blocks.DARK_PRISMARINE : Blocks.SEA_LANTERN)
+                .defaultBlockState();
     }
 
     private void portal(Canvas canvas, int x, int z) {
@@ -190,6 +208,11 @@ final class LandPainter {
             case FARM -> farm(canvas, col, row, improvement.pillaged(), resource, timber, salt);
             case MINE -> mine(canvas, col, row, improvement.pillaged(), resource, timber, salt);
             case PASTURE -> pasture(canvas, col, row, improvement.pillaged(), timber, salt);
+            case PLATFORM -> {
+                resource(canvas, col, row, resource, random);
+                platform(canvas, col, row, improvement.pillaged(), resource, timber, salt);
+                return;
+            }
         }
         if (improvement.pillaged()) {
             int cx = (int) HexGrid.centerX(col, row);
@@ -329,6 +352,56 @@ final class LandPainter {
         stack(canvas, cx + 4, cz - 4, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
         stack(canvas, cx + 3, cz - 4, Blocks.HAY_BLOCK);
         stack(canvas, cx + 5, cz + 1, Blocks.COMPOSTER);
+    }
+
+    /** Muelle sobre pilotes con su caseta, en el agua. Saqueado, solo quedan tablones sueltos y ascuas. */
+    private void platform(Canvas canvas, int col, int row, boolean pillaged, Resource resource, Timber timber, long salt) {
+        int deck = TerrainShape.WATER_Y + 1;
+        each(canvas, col, row, 0.8, (x, z, dx, dz, column) -> {
+            boolean north = dz >= -7 && dz <= -4 && dx >= -6 && dx <= 5;
+            boolean west = dx >= -6 && dx <= -5 && dz > -4 && dz <= 2;
+            if (!north && !west) {
+                return;
+            }
+            boolean post = Math.floorMod(dx, 4) == 2 && (dz == -7 || dz == -4) || dx == -6 && (dz == -1 || dz == 2);
+            if (post) {
+                for (int y = column.topY() + 1; y < deck; y++) {
+                    canvas.write(x, y, z, timber.log.defaultBlockState());
+                }
+            }
+            if (!pillaged || roll(salt, dx, dz) < 50) {
+                canvas.write(x, deck, z, (post ? timber.log : timber.planks).defaultBlockState());
+            }
+            canvas.write(x, deck + 1, z, AIR);
+        });
+        int cx = (int) HexGrid.centerX(col, row);
+        int cz = (int) HexGrid.centerZ(row);
+        if (pillaged) {
+            for (int dx : new int[] {-5, 1}) {
+                pile(canvas, cx + dx, deck, cz - 5, Blocks.HAY_BLOCK, Blocks.CAMPFIRE);
+            }
+            return;
+        }
+        // Caseta abierta al sur
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -7; dz <= -5; dz++) {
+                boolean corner = Math.abs(dx) == 2 && dz != -6;
+                Block wall = corner ? timber.fence : dz == -7 && dx == 0 ? Blocks.BARREL : Blocks.AIR;
+                pile(canvas, cx + dx, deck + 1, cz + dz, wall, corner ? timber.fence : Blocks.AIR, timber.planks);
+            }
+        }
+        boolean fishing = resource != Resource.PRISMARINE;
+        pile(canvas, cx + 4, deck + 1, cz - 5, fishing ? Blocks.BARREL : Blocks.PRISMARINE_BRICKS, fishing ? Blocks.BARREL : Blocks.SEA_LANTERN);
+        pile(canvas, cx + 3, deck + 1, cz - 5, fishing ? Blocks.SMOKER : Blocks.PRISMARINE);
+        pile(canvas, cx - 5, deck + 1, cz - 5, fishing ? Blocks.BARREL : Blocks.DARK_PRISMARINE);
+        pile(canvas, cx - 6, deck + 1, cz + 2, timber.fence, Blocks.LANTERN);
+    }
+
+    /** Pila de bloques a partir de una altura. */
+    private static void pile(Canvas canvas, int x, int y, int z, Block... blocks) {
+        for (Block block : blocks) {
+            canvas.set(x, y++, z, block.defaultBlockState());
+        }
     }
 
     /** Cerca de un bloque de ancho, con un hueco al sur. */

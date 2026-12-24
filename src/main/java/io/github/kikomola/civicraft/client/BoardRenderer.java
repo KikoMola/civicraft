@@ -83,12 +83,16 @@ final class BoardRenderer {
             Vec3 at = position(game, actor);
             UnitModels.Stance stance = new UnitModels.Stance(heading(game, actor), now + unit.id() * 1.7F,
                     actor.walking() ? 1 : 0, actor.strike(), actor.hurt(),
-                    unit.owner(), game.emerging(unit));
+                    unit.owner(), game.emerging(unit), unit.cargo() == null ? null : unit.cargo().type());
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {
                 pose.pushPose();
                 pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
                 pose.scale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
-                if (actor.fall() > 0) {
+                if (actor.fall() > 0 && unit.type().sails) {
+                    // Se va a pique de popa.
+                    pose.translate(0, -3 * actor.fall(), 0);
+                    pose.mulPose(Axis.XP.rotationDegrees(-50 * actor.fall()));
+                } else if (actor.fall() > 0) {
                     // Cae de lado, como cualquier criatura del juego, y se encoge al desaparecer.
                     pose.mulPose(Axis.ZP.rotationDegrees(90 * Math.min(1, actor.fall() * 2)));
                     float size = Math.min(1, 2 - actor.fall() * 2);
@@ -99,6 +103,9 @@ final class BoardRenderer {
             });
         }
         Battle battle = game.battle();
+        if (battle != null && battle.beam() >= 0) {
+            beam(game, battle, buffers, pose, eye, reach, now);
+        }
         if (battle != null && battle.projectile() >= 0) {
             double t = battle.projectile();
             Vec3 at = position(game, new Battle.Actor(battle.attacker, battle.strike.from(), battle.strike.target(), t,
@@ -112,6 +119,28 @@ final class BoardRenderer {
             });
         }
         buffers.endBatch();
+    }
+
+    /** El rayo de un guardian, desde su ojo hasta el objetivo. */
+    private static void beam(ClientGame game, Battle battle, MultiBufferSource buffers, PoseStack pose, Vec3 eye, double reach, float now) {
+        UnitType type = battle.attacker.type();
+        int source = battle.strike.from();
+        int target = battle.strike.target();
+        Vec3 start = position(game, new Battle.Actor(battle.attacker, source, target, 0, false, 0, false, 0))
+                .add(0, UnitModels.eye(type) * UNIT_SCALE, 0);
+        Vec3 end = position(game, new Battle.Actor(battle.attacker, source, target, 1, false, 0, false, 0)).add(0, 3, 0);
+        Vec3 path = end.subtract(start);
+        Vec3 from = start.add(path.normalize().scale(type == UnitType.ELDER_GUARDIAN ? 3.6 : 2.2)); // sale de la pupila
+        double length = end.subtract(from).length();
+        forEachCopy(game.board(), from.x, eye.x, reach, x -> {
+            pose.pushPose();
+            pose.translate(x - eye.x, from.y - eye.y, from.z - eye.z);
+            pose.mulPose(Axis.YP.rotation((float) Math.atan2(path.x, path.z)));
+            pose.mulPose(Axis.XP.rotation((float) Math.acos(path.y / path.length())));
+            pose.scale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
+            UnitModels.beam(pose, buffers, type, (float) length / UNIT_SCALE, battle.beam(), now);
+            pose.popPose();
+        });
     }
 
     // --- Animales de los recursos ---
@@ -251,6 +280,7 @@ final class BoardRenderer {
         List<Integer> sites = game.placementSites();
         List<Integer> worksites = game.worksites();
         var reachable = game.reachable();
+        List<Integer> landings = game.landings();
         var strikes = game.strikes().keySet();
         Unit selected = game.selected();
         for (int row = firstRow; row <= lastRow; row++) {
@@ -285,6 +315,9 @@ final class BoardRenderer {
                 }
                 if (reachable.containsKey(tile)) {
                     ribbon.hexagon(col, row, 0.86, 0.95, 6, 0xC05CE0C8);
+                }
+                if (landings.contains(tile)) {
+                    ribbon.hexagon(col, row, 0.80, 0.95, 6, tile == game.hovered() ? 0xF09BD05A : 0xA09BD05A);
                 }
                 if (strikes.contains(tile)) {
                     ribbon.hexagon(col, row, 0.80, 0.95, 6, tile == game.hovered() ? 0xFFFF5040 : 0xC0E03A30);

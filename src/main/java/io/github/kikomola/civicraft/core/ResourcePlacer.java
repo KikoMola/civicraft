@@ -13,6 +13,7 @@ final class ResourcePlacer {
     private static final int DEPOSIT_SPACING = 7;
     private static final int LAND_PER_BONUS = 9;
     private static final int SHORE_PER_FISH = 14;
+    private static final int COAST_PER_PRISMARINE = 60;
 
     private final HexGrid grid;
     private final Tile[] tiles;
@@ -42,9 +43,11 @@ final class ResourcePlacer {
     private Tile[] run() {
         int land = 0;
         int shore = 0;
+        int coast = 0;
         for (Tile tile : tiles) {
             land += tile.isPassable() ? 1 : 0;
             shore += isFishable(tile) ? 1 : 0;
+            coast += isFishable(tile) && tile.terrain() == Terrain.COAST ? 1 : 0;
         }
         deposits(Resource.IRON, Math.max(2, land / LAND_PER_IRON));
         deposits(Resource.SCULK, Math.max(2, land / LAND_PER_RARE));
@@ -68,6 +71,8 @@ final class ResourcePlacer {
                 }
             }
         }
+        // La ultima: los mapas de partidas anteriores a los barcos conservan todo lo demas en su sitio.
+        deposits(Resource.PRISMARINE, Math.max(2, coast / COAST_PER_PRISMARINE));
         Tile[] out = new Tile[tiles.length];
         for (int i = 0; i < out.length; i++) {
             out[i] = tiles[i].with(placed[i]);
@@ -127,6 +132,9 @@ final class ResourcePlacer {
 
     private boolean suits(Resource resource, int index, boolean strict) {
         Tile tile = tiles[index];
+        if (resource == Resource.PRISMARINE) {
+            return isFishable(tile) && tile.terrain() == Terrain.COAST;
+        }
         if (!tile.isPassable() || tile.feature() != Feature.NONE) {
             return false;
         }

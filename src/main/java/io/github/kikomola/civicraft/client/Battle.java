@@ -109,8 +109,21 @@ final class Battle {
         return Math.clamp((float) (Util.getMillis() - impact()) / rest(), 0, 1);
     }
 
+    private boolean hasBeam() {
+        return attacker.type() == UnitType.GUARDIAN || attacker.type() == UnitType.ELDER_GUARDIAN;
+    }
+
+    /** Lo cargado que esta el rayo de un guardian, de 0 a 1, o -1 si no hay rayo. Tras el impacto aun dura un instante. */
+    float beam() {
+        double t = (Util.getMillis() - inPosition()) / (double) windup();
+        return hasBeam() && !isPeaceful() && t > 0.08 && t < 1.12 ? (float) Math.min(1, t) : -1;
+    }
+
     /** Si hay algo volando hacia el objetivo, por donde va, de 0 a 1; si no, -1. */
     double projectile() {
+        if (hasBeam()) {
+            return -1;
+        }
         double t = (Util.getMillis() - impact() + FLIGHT) / (double) FLIGHT;
         return attacker.type().isRanged() && !isPeaceful() && t > 0 && t < 1 ? t : -1;
     }

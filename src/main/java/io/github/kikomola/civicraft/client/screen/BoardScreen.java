@@ -364,7 +364,7 @@ public class BoardScreen extends Screen {
         int player = Math.max(0, game.viewer());
         Component cost = tile.isPassable()
                 ? Component.translatable("civicraft.board.cost", game.faction(player).movementCost(tile))
-                : Component.translatable("civicraft.board.impassable");
+                : Component.translatable(tile.isNavigable() ? "civicraft.board.navigable" : "civicraft.board.impassable");
         Component food = Component.translatable("civicraft.board.food", game.state().food(game.hovered(), game.board().map(), game.faction(player)));
         Component production = Component.translatable("civicraft.board.production",
                 game.state().production(game.hovered(), game.board().map()));
@@ -375,7 +375,7 @@ public class BoardScreen extends Screen {
         Ui.panel(g, x, MARGIN, w, last + 14 - MARGIN);
         g.drawString(font, name, x + 8, MARGIN + 7, Ui.PARCHMENT, true);
         g.drawString(font, extra, x + 8, MARGIN + 18, improvement != null && improvement.pillaged() ? RED : Ui.GOLD, true);
-        g.drawString(font, cost, x + 8, last, tile.isPassable() ? Ui.TEAL : RED, true);
+        g.drawString(font, cost, x + 8, last, tile.isPassable() || tile.isNavigable() ? Ui.TEAL : RED, true);
         g.drawString(font, food, x + w - 8 - yields, last, GREEN, true);
         g.drawString(font, production, x + w - 8 - font.width(production), last, 0xFFE39A5B, true);
     }
@@ -384,6 +384,7 @@ public class BoardScreen extends Screen {
     private void renderForecast(GuiGraphics g, ClientGame game) {
         Strike strike = game.strikes().get(game.hovered());
         if (strike == null || game.isFighting()) {
+            renderFerry(g, game);
             return;
         }
         City city = game.state().cityAt(strike.target());
@@ -408,6 +409,19 @@ public class BoardScreen extends Screen {
         g.drawString(font, title, x + 8, y + 7, Ui.GOLD, true);
         g.drawString(font, outcome, x + 8, y + 18, GREEN, true);
         g.drawString(font, cost, x + 8, y + 29, strike.taken() == 0 ? Ui.PARCHMENT : RED, true);
+    }
+
+    /** Si el clic derecho en la casilla que hay bajo el raton haria subir o bajar a alguien de una barca, quien. */
+    private void renderFerry(GuiGraphics g, ClientGame game) {
+        boolean landing = game.landings().contains(game.hovered());
+        if (!landing && game.ferryAt(game.hovered()) == null) {
+            return;
+        }
+        Unit passenger = landing ? game.selected().cargo() : game.selected();
+        Component text = Component.translatable(landing ? "civicraft.board.land" : "civicraft.board.embark", ClientGame.unitName(passenger));
+        int w = font.width(text) + 16;
+        Ui.panel(g, width - MARGIN - w, MARGIN + 45, w, 20);
+        g.drawString(font, text, width - MARGIN - w + 8, MARGIN + 51, GREEN, true);
     }
 
     private void renderMinimap(GuiGraphics g, ClientGame game) {
@@ -604,9 +618,15 @@ public class BoardScreen extends Screen {
             case CAMEL_SCOUT -> 8.5F;
             case IRON_GOLEM, WARDEN -> 11;
             case GHAST -> 6.5F;
+            case BOAT -> 9;
+            case GUARDIAN -> 10;
+            case ELDER_GUARDIAN -> 7.5F;
             default -> 14;
         };
-        Diorama.unit(g, unit.type(), game.faction(unit.owner()), unit.owner(), x + 21, y + 37, scale, Util.getMillis() % 3_600_000L / 1000F);
+        // Los guardianes cuelgan por debajo de su punto de apoyo.
+        boolean guardian = unit.type().sails && !unit.type().isTransport();
+        Diorama.unit(g, unit.type(), unit.cargo() == null ? null : unit.cargo().type(), game.faction(unit.owner()),
+                unit.owner(), x + 21, y + (guardian ? 33 : 37), scale, Util.getMillis() % 3_600_000L / 1000F);
         g.disableScissor();
         int ty = Ui.paragraph(g, Component.translatable("civicraft.unit." + unit.type().id()), x + 42, y + 8, w - 48, Ui.GOLD);
         Ui.paragraph(g, unit.owner() == game.viewer()
@@ -617,10 +637,13 @@ public class BoardScreen extends Screen {
                 },
                         unit.movesLeft(), unit.type().movement)
                 : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
-        g.drawString(font, unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
+        Component detail = unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
+                : unit.type().isTransport() ? unit.cargo() == null ? Component.translatable("civicraft.unit.empty")
+                : Component.translatable("civicraft.unit.cargo", ClientGame.unitName(unit.cargo()))
                 : unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
-                : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), Strike.strength(unit)),
-                x + 42, y + 31, Ui.MUTED, true);
+                : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), Strike.strength(unit));
+        boolean fits = font.width(detail) <= w - 48;
+        Ui.scaled(g, detail, x + 42, y + (fits ? 31 : 33), fits ? 1 : Ui.smallTextScale(), Ui.MUTED);
         skip.active = unit.needsOrders();
         sleep.setMessage(Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.wake" : "civicraft.order.sleep"));
         Task task = game.task();

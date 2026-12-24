@@ -49,7 +49,7 @@ class ResearchTest {
         for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
             land.add(GRID.neighbor(tile, d));
         }
-        return new City(owner, 0, tile, population, 0, land, industry, owner, City.MAX_HEALTH, 0, List.of(improvements));
+        return new City(owner, 0, tile, population, 0, land, industry, owner, City.MAX_HEALTH, 0, List.of(improvements), 0);
     }
 
     private static Research knowing(Technology... technologies) {
@@ -208,7 +208,7 @@ class ResearchTest {
 
     @Test
     void someTechnologiesImproveTheTroops() {
-        Unit hurt = new Unit(0, UnitType.MILITIA, 0, FAR, UnitType.MILITIA.movement, Order.NONE, 50, 0);
+        Unit hurt = new Unit(0, UnitType.MILITIA, 0, FAR, UnitType.MILITIA.movement, Order.NONE, 50, 0, null);
         City city = city(0, HOME, 1, Industry.EMPTY);
         assertEquals(60, state(city, Research.NONE, hurt).endTurn(SETUP, MAP).unit(0).health());
         assertEquals(70, state(city, knowing(Technology.BREWING), hurt).endTurn(SETUP, MAP).unit(0).health());

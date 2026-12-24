@@ -247,6 +247,7 @@ public class ResearchScreen extends Screen {
             case IRRIGATION -> Items.WATER_BUCKET;
             case MASONRY -> Items.STONECUTTER;
             case SMELTING -> Items.BLAST_FURNACE;
+            case MONUMENTS -> Items.SEA_LANTERN;
             case BREWING -> Items.BREWING_STAND;
             case TAMING -> Items.SADDLE;
             case REDSTONE -> Items.REDSTONE;
@@ -265,6 +266,7 @@ public class ResearchScreen extends Screen {
                 case FARM -> Items.WHEAT;
                 case MINE -> Items.RAW_IRON;
                 case PASTURE -> Items.PORKCHOP;
+                case PLATFORM -> Items.COD;
             }));
         }
         return icons;

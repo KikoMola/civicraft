@@ -44,20 +44,30 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge) {
         return knowledge.get(player).view(player, state);
     }
 
-    /** Mueve la unidad casilla a casilla. Si topa con algo que su dueno no veia, se queda delante. */
+    /**
+     * Mueve la unidad casilla a casilla. Si topa con algo que su dueno no veia, se queda delante. Si el destino es una
+     * barca propia, sube a ella; si la unidad es una barca y el destino es tierra, desembarca a su pasajero.
+     */
     public Match move(int unitId, int destination, int player) {
         GameState view = view(player);
         Unit unit = view.unit(unitId);
         if (unit == null || unit.owner() != player) {
             return this;
         }
+        if (view.landings(unit, board.map()).contains(destination)) {
+            return state.isTaken(destination, player) ? this : with(state.landing(unitId, destination));
+        }
         var reachable = view.reachable(unit, board.map(), board.setup().players().get(player));
         if (!reachable.containsKey(destination)) {
             return this;
         }
+        boolean boarding = view.unitAt(destination) != null;
         Match match = this;
         List<Integer> path = GameState.path(reachable, unit.tile(), destination);
         for (int tile : path.subList(1, path.size())) {
+            if (boarding && tile == destination) {
+                return match.with(match.state.boarding(unitId, tile));
+            }
             if (state.isTaken(tile, player)) {
                 break;
             }

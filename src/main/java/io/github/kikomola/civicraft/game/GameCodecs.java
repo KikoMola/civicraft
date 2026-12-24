@@ -4,6 +4,7 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.LongStream;
 
@@ -52,7 +53,7 @@ public final class GameCodecs {
             enumCodec(Faction.class).listOf(1, 8).fieldOf("players").forGetter(GameSetup::players)
     ).apply(i, GameSetup::new));
 
-    public static final Codec<Unit> UNIT = RecordCodecBuilder.create(i -> i.group(
+    public static final Codec<Unit> UNIT = Codec.recursive("Unit", self -> RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("id").forGetter(Unit::id),
             enumCodec(UnitType.class).fieldOf("type").forGetter(Unit::type),
             Codec.INT.fieldOf("owner").forGetter(Unit::owner),
@@ -60,8 +61,10 @@ public final class GameCodecs {
             Codec.INT.fieldOf("moves_left").forGetter(Unit::movesLeft),
             enumCodec(Order.class).optionalFieldOf("order", Order.NONE).forGetter(Unit::order),
             Codec.INT.optionalFieldOf("health", Unit.MAX_HEALTH).forGetter(Unit::health),
-            Codec.INT.optionalFieldOf("charges", 0).forGetter(Unit::charges)
-    ).apply(i, Unit::new));
+            Codec.INT.optionalFieldOf("charges", 0).forGetter(Unit::charges),
+            self.optionalFieldOf("cargo").forGetter(unit -> Optional.ofNullable(unit.cargo()))
+    ).apply(i, (id, type, owner, tile, movesLeft, order, health, charges, cargo) ->
+            new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo.orElse(null)))));
 
     private static final Codec<Project> PROJECT = enumCodec(Project.class);
 
@@ -95,7 +98,8 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("founder", -1).forGetter(City::founder),
             Codec.INT.optionalFieldOf("health", City.MAX_HEALTH).forGetter(City::health),
             Codec.INT.optionalFieldOf("walls", 0).forGetter(City::walls),
-            IMPROVEMENT.listOf().optionalFieldOf("improvements", List.of()).forGetter(City::improvements)
+            IMPROVEMENT.listOf().optionalFieldOf("improvements", List.of()).forGetter(City::improvements),
+            Codec.INT.optionalFieldOf("fatigue", 0).forGetter(City::fatigue)
     ).apply(i, City::new));
 
     public static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
