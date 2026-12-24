@@ -47,10 +47,10 @@ final class BoardPainter {
         }
     }
 
-    /** Vegetacion de una casilla. Donde hay una ciudad no queda ninguna. */
+    /** Vegetacion de una casilla. Donde hay una ciudad o una zona no queda ninguna. */
     private Feature featureAt(int col, int row, List<CityPainter.Site> sites) {
         boolean cleared = board.grid().validRow(row)
-                && sites.stream().anyMatch(s -> s.city().tile() == board.grid().index(col, row));
+                && sites.stream().anyMatch(s -> s.clears(board.grid().index(col, row)));
         return cleared ? Feature.NONE : board.map().tile(col, row).feature();
     }
 

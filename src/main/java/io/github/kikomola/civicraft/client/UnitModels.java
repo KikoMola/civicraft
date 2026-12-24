@@ -15,6 +15,9 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -23,10 +26,12 @@ import net.minecraft.world.level.block.Blocks;
  */
 public final class UnitModels {
     private static final int LIGHT = LightTexture.FULL_BRIGHT;
+    private static final ItemStack SWORD = new ItemStack(Items.IRON_SWORD);
 
     private static ModelPart villager;
     private static ModelPart camel;
     private static ModelPart snowGolem;
+    private static ModelPart ironGolem;
 
     private UnitModels() {
     }
@@ -36,6 +41,7 @@ public final class UnitModels {
         villager = models.bakeLayer(ModelLayers.VILLAGER);
         camel = models.bakeLayer(ModelLayers.CAMEL);
         snowGolem = models.bakeLayer(ModelLayers.SNOW_GOLEM);
+        ironGolem = models.bakeLayer(ModelLayers.IRON_GOLEM);
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
 
@@ -51,6 +57,8 @@ public final class UnitModels {
             case SETTLER -> villager(pose, buffers, faction, null, yaw, time, walk);
             case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
             case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk);
+            case MILITIA -> militia(pose, buffers, faction, yaw, time, walk);
+            case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk);
         }
     }
 
@@ -103,6 +111,30 @@ public final class UnitModels {
         pose.pushPose();
         pose.translate(0, 1.55F + Math.abs(Mth.sin(time * 6)) * 0.06F * walk, 0);
         villager(pose, buffers, faction, null, yaw, time, 0);
+        pose.popPose();
+    }
+
+    /** Aldeano con oficio de armero y una espada en la mano. */
+    private static void militia(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time,
+            float walk) {
+        villager(pose, buffers, faction, "weaponsmith", yaw, time, walk);
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.translate(0.12F, 1.15F, 0.5F);
+        pose.scale(0.95F, 0.95F, 0.95F);
+        Minecraft mc = Minecraft.getInstance();
+        mc.getItemRenderer().renderStatic(SWORD, ItemDisplayContext.FIXED, LIGHT, OverlayTexture.NO_OVERLAY, pose, buffers,
+                mc.level, 0);
+        pose.popPose();
+    }
+
+    private static void ironGolem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk) {
+        ironGolem.getAllParts().forEach(ModelPart::resetPose);
+        ironGolem.getChild("head").yRot = Mth.sin(time * 0.6F) * 0.2F * (1 - walk);
+        swingLegs(ironGolem.getChild("right_leg"), ironGolem.getChild("left_leg"), time * 0.7F, walk);
+        swingLegs(ironGolem.getChild("left_arm"), ironGolem.getChild("right_arm"), time * 0.7F, walk);
+        beginModel(pose, yaw, 0.85F);
+        layer(pose, buffers, ironGolem, "iron_golem/iron_golem");
         pose.popPose();
     }
 

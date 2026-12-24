@@ -4,6 +4,7 @@ import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -63,6 +64,36 @@ public final class Payloads {
 
         @Override
         public Type<OrderUnit> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: encargar un proyecto a una ciudad. */
+    public record Enqueue(int city, Project project, int site) implements CustomPacketPayload {
+        public static final Type<Enqueue> TYPE = new Type<>(CiviCraft.id("enqueue"));
+        public static final StreamCodec<ByteBuf, Enqueue> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Enqueue::city,
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Project.class)), Enqueue::project,
+                ByteBufCodecs.VAR_INT, Enqueue::site,
+                Enqueue::new);
+
+        @Override
+        public Type<Enqueue> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: adelantar o retirar un trabajo de la cola. */
+    public record EditQueue(int city, int index, boolean promote) implements CustomPacketPayload {
+        public static final Type<EditQueue> TYPE = new Type<>(CiviCraft.id("edit_queue"));
+        public static final StreamCodec<ByteBuf, EditQueue> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, EditQueue::city,
+                ByteBufCodecs.VAR_INT, EditQueue::index,
+                ByteBufCodecs.BOOL, EditQueue::promote,
+                EditQueue::new);
+
+        @Override
+        public Type<EditQueue> type() {
             return TYPE;
         }
     }

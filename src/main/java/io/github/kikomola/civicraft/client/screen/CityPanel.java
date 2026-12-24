@@ -1,0 +1,243 @@
+package io.github.kikomola.civicraft.client.screen;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.annotation.Nullable;
+
+import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.core.BoardMap;
+import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.Industry;
+import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.ProjectProblem;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/** Ciudad abierta: a la izquierda lo que puede producir y a la derecha como va y su cola. */
+final class CityPanel {
+    static final int WIDTH = 150;
+    private static final int HEIGHT = 162;
+    private static final int RIVAL_HEIGHT = 41;
+    private static final int LIST_Y = 30;
+    private static final int LIST_HEADER = 20;
+    private static final int LIST_ROW = 20;
+    private static final int QUEUE_Y = 86;
+    private static final int QUEUE_ROW = 14;
+    private static final int GREEN = 0xFF9BD05A;
+    private static final int COPPER = 0xFFE39A5B;
+    private static final int RED = 0xFFE08A7A;
+    private static final ItemStack FOOD = new ItemStack(Items.BREAD);
+    private static final ItemStack TOOLS = new ItemStack(Items.IRON_PICKAXE);
+
+    private final int margin;
+    private final int right;
+    private final int bottom;
+
+    /** @param bottom borde inferior del panel de la derecha */
+    CityPanel(int margin, int screenWidth, int bottom) {
+        this.margin = margin;
+        this.right = screenWidth - margin - WIDTH;
+        this.bottom = bottom;
+    }
+
+    /** La ciudad abierta, si es de este jugador y por tanto se puede gobernar. */
+    @Nullable
+    static City own(ClientGame game) {
+        City city = game.selectedCity();
+        return city != null && city.owner() == game.viewer() ? city : null;
+    }
+
+    private static int listHeight() {
+        return LIST_HEADER + Project.values().length * LIST_ROW + 4;
+    }
+
+    private int top(ClientGame game) {
+        return bottom - (own(game) == null ? RIVAL_HEIGHT : HEIGHT);
+    }
+
+    boolean contains(ClientGame game, double x, double y) {
+        if (game.selectedCity() == null) {
+            return false;
+        }
+        return x >= right && y >= top(game)
+                || own(game) != null && x < margin + WIDTH && y >= LIST_Y && y < LIST_Y + listHeight();
+    }
+
+    void render(GuiGraphics g, Font font, ClientGame game, int mouseX, int mouseY) {
+        City city = game.selectedCity();
+        if (city == null) {
+            return;
+        }
+        int y = top(game);
+        boolean own = own(game) != null;
+        Ui.panel(g, right, y, WIDTH, own ? HEIGHT : RIVAL_HEIGHT);
+        g.fill(right + 8, y + 8, right + 16, y + 16, 0xFF000000 | GameSetup.playerColor(city.owner()));
+        g.drawString(font, game.cityName(city), right + 20, y + 8, Ui.GOLD, true);
+        Component land = Component.translatable("civicraft.city.territory", city.territory().size());
+        g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
+                : Component.translatable("civicraft.board.rival", city.owner() + 1), right + 8, y + 21, Ui.PARCHMENT, true);
+        g.drawString(font, land, right + WIDTH - 8 - font.width(land), y + 21, Ui.PARCHMENT, true);
+        if (own) {
+            renderStats(g, font, game, city, y);
+            renderQueue(g, font, game, city, y + QUEUE_Y, mouseX, mouseY);
+            renderProjects(g, font, game, city, mouseX, mouseY);
+        }
+    }
+
+    private void renderStats(GuiGraphics g, Font font, ClientGame game, City city, int y) {
+        BoardMap map = game.board().map();
+        Faction faction = game.faction(city.owner());
+        int turns = city.turnsToGrow(map, faction);
+        int inner = WIDTH - 16;
+        g.renderItem(FOOD, right + 6, y + 31);
+        g.drawString(font, turns < 0 ? Component.translatable("civicraft.city.stagnant")
+                : Component.translatable("civicraft.city.food", city.surplus(map, faction), turns), right + 25, y + 35,
+                turns < 0 ? Ui.MUTED : GREEN, true);
+        g.fill(right + 8, y + 48, right + 8 + inner, y + 51, Ui.INK_LIGHT);
+        g.fill(right + 8, y + 48, right + 8 + inner * city.food() / city.foodToGrow(), y + 51, GREEN);
+        g.renderItem(TOOLS, right + 6, y + 54);
+        g.drawString(font, Component.translatable("civicraft.city.production", city.production(map, faction)),
+                right + 25, y + 58, COPPER, true);
+        Ui.heading(g, Component.translatable("civicraft.city.queue"), right + 8, y + 74, inner);
+    }
+
+    private void renderQueue(GuiGraphics g, Font font, ClientGame game, City city, int y, int mouseX, int mouseY) {
+        List<Industry.Job> queue = city.industry().queue();
+        if (queue.isEmpty()) {
+            Ui.paragraph(g, Component.translatable("civicraft.city.idle"), right + 8, y + 3, WIDTH - 16, RED);
+            return;
+        }
+        for (int i = 0; i < queue.size(); i++) {
+            Industry.Job job = queue.get(i);
+            int rowY = y + i * QUEUE_ROW;
+            int x = right + 8;
+            if (i == 0) {
+                g.fill(x, rowY, x + (WIDTH - 44) * job.progress() / job.project().cost, rowY + QUEUE_ROW - 2, 0x60E39A5B);
+            }
+            g.drawString(font, name(game, city, job.project()), x + 2, rowY + 2, i == 0 ? Ui.PARCHMENT : Ui.MUTED, true);
+            Component turns = job.remaining() == 0 ? Component.translatable("civicraft.city.waiting")
+                    : turns(game, city, job.remaining());
+            g.drawString(font, turns, right + WIDTH - 36 - font.width(turns), rowY + 2, i == 0 ? COPPER : Ui.MUTED, true);
+            if (i > 0) {
+                queueButton(g, font, "▲", right + WIDTH - 32, rowY, mouseX, mouseY);
+            }
+            queueButton(g, font, "✕", right + WIDTH - 19, rowY, mouseX, mouseY);
+        }
+    }
+
+    private static void queueButton(GuiGraphics g, Font font, String symbol, int x, int y, int mouseX, int mouseY) {
+        boolean lit = mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 12;
+        g.fill(x, y, x + 12, y + 12, lit ? 0xFF33466A : Ui.INK_LIGHT);
+        g.drawString(font, symbol, x + (13 - font.width(symbol)) / 2, y + 2, lit ? Ui.GOLD : Ui.PARCHMENT, false);
+    }
+
+    private void renderProjects(GuiGraphics g, Font font, ClientGame game, City city, int mouseX, int mouseY) {
+        Ui.panel(g, margin, LIST_Y, WIDTH, listHeight());
+        Ui.heading(g, Component.translatable("civicraft.city.produce"), margin + 8, LIST_Y + 7, WIDTH - 16);
+        for (Project project : Project.values()) {
+            int y = LIST_Y + LIST_HEADER + project.ordinal() * LIST_ROW;
+            ProjectProblem problem = city.problem(project);
+            boolean lit = projectAt(mouseX, mouseY) == project;
+            boolean placing = game.placing() == project;
+            g.fill(margin + 5, y, margin + WIDTH - 5, y + LIST_ROW - 1, lit && problem == null ? 0xFF33466A : 0x5022304A);
+            if (placing) {
+                Ui.frame(g, margin + 5, y, WIDTH - 10, LIST_ROW - 1, Ui.GOLD);
+            }
+            g.renderItem(new ItemStack(icon(project, game.faction(city.owner()))), margin + 7, y + 1);
+            g.drawString(font, name(game, city, project), margin + 27, y + (problem == null ? 6 : 1),
+                    problem == null ? Ui.PARCHMENT : 0xFF77746A, true);
+            if (problem == null) {
+                int left = project.cost - city.industry().shelved().getOrDefault(project, 0);
+                Component turns = turns(game, city, left);
+                g.drawString(font, turns, margin + WIDTH - 9 - font.width(turns), y + 6, COPPER, true);
+            } else {
+                g.drawString(font, reason(game, city, project, problem), margin + 27, y + 10, 0xFF9A6A60, false);
+            }
+            if (lit) {
+                g.renderTooltip(font, tooltip(font, game, city, project), mouseX, mouseY);
+            }
+        }
+    }
+
+    private static List<FormattedCharSequence> tooltip(Font font, ClientGame game, City city, Project project) {
+        List<FormattedCharSequence> lines = new ArrayList<>();
+        lines.add(name(game, city, project).copy().withColor(Ui.GOLD & 0xFFFFFF).getVisualOrderText());
+        lines.addAll(font.split(Component.translatable("civicraft.project." + project.id() + ".desc"), 170));
+        lines.add(Component.translatable("civicraft.city.cost", project.cost).withColor(COPPER & 0xFFFFFF).getVisualOrderText());
+        if (city.problem(project) == null) {
+            lines.addAll(font.split(Component.translatable("civicraft.city.shift").withColor(Ui.MUTED & 0xFFFFFF), 170));
+        }
+        return lines;
+    }
+
+    private static Component reason(ClientGame game, City city, Project project, ProjectProblem problem) {
+        return problem == ProjectProblem.MISSING_REQUIREMENT
+                ? Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.requires))
+                : Component.translatable("civicraft.problem." + problem.id());
+    }
+
+    private static Component turns(ClientGame game, City city, int points) {
+        return Component.translatable("civicraft.city.turns",
+                city.turnsFor(points, game.board().map(), game.faction(city.owner())));
+    }
+
+    static Component name(ClientGame game, City city, Project project) {
+        return game.projectName(project, game.faction(city.owner()));
+    }
+
+    private static Item icon(Project project, Faction faction) {
+        return switch (project) {
+            case SETTLER -> Items.BELL;
+            case SCOUT -> faction == Faction.SIROCCO ? Items.SADDLE : Items.CARVED_PUMPKIN;
+            case CAMP -> Items.TARGET;
+            case MILITIA -> Items.IRON_SWORD;
+            case BARRACKS -> Items.ANVIL;
+            case IRON_GOLEM -> Items.IRON_BLOCK;
+            case GRANARY -> Items.HAY_BLOCK;
+            case WORKSHOP -> Items.SMITHING_TABLE;
+        };
+    }
+
+    @Nullable
+    private Project projectAt(double x, double y) {
+        int row = (int) Math.floor((y - LIST_Y - LIST_HEADER) / LIST_ROW);
+        return x >= margin + 5 && x < margin + WIDTH - 5 && row >= 0 && row < Project.values().length
+                ? Project.values()[row] : null;
+    }
+
+    /** @return si el clic era para este panel */
+    boolean click(ClientGame game, double x, double y) {
+        if (!contains(game, x, y)) {
+            return false;
+        }
+        City city = own(game);
+        if (city == null) {
+            return true;
+        }
+        Project project = projectAt(x, y);
+        if (project != null) {
+            if (city.problem(project) == null) {
+                game.choose(project, Screen.hasShiftDown());
+            }
+            return true;
+        }
+        int row = (int) Math.floor((y - top(game) - QUEUE_Y) / QUEUE_ROW);
+        if (x >= right && row >= 0 && row < city.industry().queue().size()) {
+            if (x >= right + WIDTH - 19 && x < right + WIDTH - 7) {
+                game.editQueue(row, false);
+            } else if (row > 0 && x >= right + WIDTH - 32 && x < right + WIDTH - 20) {
+                game.editQueue(row, true);
+            }
+        }
+        return true;
+    }
+}

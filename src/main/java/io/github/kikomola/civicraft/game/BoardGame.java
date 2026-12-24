@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -93,6 +94,15 @@ public final class BoardGame extends SavedData {
 
     public boolean order(int player, int unitId, Order order) {
         return replace(state.order(unitId, order, player));
+    }
+
+    public boolean enqueue(int player, int city, Project project, int site) {
+        return replace(state.enqueue(city, project, site, player, board.map()));
+    }
+
+    /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
+    public boolean editQueue(int player, int city, int index, boolean promote) {
+        return replace(promote ? state.promoteJob(city, index, player) : state.cancelJob(city, index, player));
     }
 
     /** @param turn turno que el jugador da por terminado: si ya ha pasado, el mensaje llega tarde y se ignora */
