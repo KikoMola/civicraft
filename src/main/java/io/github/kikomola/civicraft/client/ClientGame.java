@@ -14,10 +14,14 @@ import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.ProjectProblem;
+import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Sight;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Task;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -34,6 +38,8 @@ public final class ClientGame {
     /** Pausa antes de pasar turno solo: deja ver que ha ocurrido y arrepentirse. */
     private static final long AUTO_TURN_MILLIS = 1200;
     private static final long NOTICE_MILLIS = 4000;
+    /** Lo que la seleccion se queda donde se acaba de construir o saquear, para que se vea el resultado. */
+    private static final long WORK_MILLIS = 1500;
     /** Nombres de ciudad por faccion en los archivos de idioma. */
     private static final int CITY_NAMES = 12;
 
@@ -100,10 +106,13 @@ public final class ClientGame {
     /** Casilla bajo el raton, o -1. */
     private int hovered = -1;
     private boolean showGrid = true;
+    /** Si se ven los iconos de los recursos sobre el tablero. */
+    private boolean showResources = true;
     /** Ultima vez que paso algo o que el jugador toco algo. */
     private long lastActivity = Util.getMillis();
     /** La seleccion debe saltar a lo siguiente pendiente en cuanto acaben las animaciones. */
     private boolean advance = true;
+    private long workedAt = -WORK_MILLIS;
     /** Turno cuyo final ya se ha pedido al servidor. */
     private int endedTurn = -1;
 
@@ -213,6 +222,15 @@ public final class ClientGame {
         boolean done = active != null && active.owner() == viewer && active.needsOrders()
                 && (selected() == null || !selected().needsOrders());
         advance |= done || previous.turn() != next.turn();
+        if (active != null && active.owner() == viewer) {
+            Improvement worked = next.improvementAt(active.tile());
+            if (worked != null && !worked.equals(previous.improvementAt(active.tile()))) {
+                workedAt = now;
+                if (next.territoryOf(active.tile()).owner() != viewer) {
+                    notify(Component.translatable("civicraft.notice.plundered", improvementName(worked.kind())));
+                }
+            }
+        }
         for (City city : next.cities()) {
             City before = previous.cityAt(city.tile());
             if (city.owner() != viewer) {
@@ -233,6 +251,14 @@ public final class ClientGame {
             }
             if (before.population() < city.population()) {
                 notify(Component.translatable("civicraft.notice.grown", cityName(city), city.population()));
+            }
+            reportImprovements(before, city);
+            for (Project project : city.industry().shelved().keySet()) {
+                if (project.resource != Resource.NONE && !before.industry().shelved().containsKey(project)
+                        && next.sources(viewer, project.resource, board.map()) == 0) {
+                    notify(Component.translatable("civicraft.notice.halted", cityName(city),
+                            projectName(project, faction(viewer)), resourceName(project.resource)));
+                }
             }
             for (Project project : city.industry().built().keySet()) {
                 if (!before.industry().has(project)) {
@@ -262,6 +288,20 @@ public final class ClientGame {
             if (created && unit.owner() == viewer) {
                 notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
             }
+        }
+    }
+
+    /** Avisa de lo que han construido los constructores de una ciudad propia y de lo que le han saqueado. */
+    private void reportImprovements(City before, City city) {
+        for (Improvement improvement : city.improvements()) {
+            Improvement old = before.improvementAt(improvement.tile());
+            if (improvement.equals(old)) {
+                continue;
+            }
+            notify(Component.translatable("civicraft.notice." + (improvement.pillaged() ? "pillaged" : old == null ? "improved" : "repaired"),
+                    cityName(city), improvementName(improvement.kind())));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                    improvement.pillaged() ? SoundEvents.FIRE_AMBIENT : SoundEvents.VILLAGER_WORK_MASON, 1));
         }
     }
 
@@ -482,7 +522,7 @@ public final class ClientGame {
 
     /** Lleva la seleccion a lo siguiente pendiente y, si no queda nada, pasa turno. */
     public void tick() {
-        if (battle != null || walks.values().stream().anyMatch(walk -> !walk.finished())) {
+        if (battle != null || Util.getMillis() - workedAt < WORK_MILLIS || walks.values().stream().anyMatch(walk -> !walk.finished())) {
             touch();
             return;
         }
@@ -526,7 +566,7 @@ public final class ClientGame {
      */
     public void choose(Project project, boolean keepOpen) {
         City city = selectedCity();
-        if (city == null || city.problem(project) != null) {
+        if (city == null || problem(city, project) != null) {
             return;
         }
         // Quien abre una ciudad con trabajo es porque quiere mirarla: esa no se cierra sola.
@@ -537,6 +577,20 @@ public final class ClientGame {
             placing = null;
             PacketDistributor.sendToServer(new Payloads.Enqueue(city.tile(), project, 0));
         }
+    }
+
+    /** Que impide a una ciudad encargar un proyecto, o {@code null} si puede. */
+    @Nullable
+    public ProjectProblem problem(City city, Project project) {
+        return state.problem(city, project, board.map());
+    }
+
+    public static Component resourceName(Resource resource) {
+        return Component.translatable("civicraft.resource." + resource.id());
+    }
+
+    public static Component improvementName(Improvement.Kind kind) {
+        return Component.translatable("civicraft.improvement." + kind.id());
     }
 
     @Nullable
@@ -636,6 +690,14 @@ public final class ClientGame {
         showGrid = !showGrid;
     }
 
+    public boolean showResources() {
+        return showResources;
+    }
+
+    public void toggleResources() {
+        showResources = !showResources;
+    }
+
     /** Destinos de la unidad seleccionada. */
     public Map<Integer, GameState.Step> reachable() {
         Unit unit = selected();
@@ -687,6 +749,27 @@ public final class ClientGame {
         if (canTryFounding() && foundingProblem() == null) {
             PacketDistributor.sendToServer(new Payloads.FoundCity(selected));
         }
+    }
+
+    /** Lo que la unidad propia seleccionada puede hacer con la casilla que pisa, o {@code null}. */
+    @Nullable
+    public Task task() {
+        Unit unit = selected();
+        return unit == null || unit.owner() != viewer ? null : state.task(unit, board.map(), faction(viewer));
+    }
+
+    public void work() {
+        Task task = task();
+        if (task != null && task.problem() == null) {
+            PacketDistributor.sendToServer(new Payloads.Work(selected));
+        }
+    }
+
+    /** Casillas en las que tiene trabajo el constructor seleccionado. */
+    public List<Integer> worksites() {
+        Unit unit = selected();
+        return unit == null || unit.owner() != viewer || unit.type() != UnitType.BUILDER ? List.of()
+                : state.worksites(viewer, board.map(), faction(viewer));
     }
 
     /** Pasa a lo siguiente pendiente o, si no hay nada, a la siguiente unidad propia. */

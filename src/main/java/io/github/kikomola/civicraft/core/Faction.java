@@ -29,7 +29,7 @@ public enum Faction {
 
     /** Comida que saca la faccion de una casilla: sabe cultivar su terreno de origen aunque sea esteril. */
     public int food(Tile tile) {
-        return tile.isPassable() && isHomeland(tile.terrain()) ? Math.max(HOMELAND_FOOD, tile.food()) : tile.food();
+        return tile.isPassable() && isHomeland(tile.terrain()) ? Math.max(HOMELAND_FOOD, tile.soil()) + tile.resource().food : tile.food();
     }
 
     /** Habilidad de ambas facciones: en su terreno de origen, entrar en una casilla cuesta siempre 1. */

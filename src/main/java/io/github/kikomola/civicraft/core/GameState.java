@@ -19,6 +19,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
     public static final int CITY_REACH = 3;
+    /** Vida que recupera una unidad al saquear. */
+    private static final int PILLAGE_HEALING = 25;
 
     public GameState {
         units = List.copyOf(units);
@@ -108,6 +110,23 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             }
         }
         return null;
+    }
+
+    /** Mejora que hay en una casilla, o {@code null}. */
+    public Improvement improvementAt(int tile) {
+        City city = territoryOf(tile);
+        return city == null ? null : city.improvementAt(tile);
+    }
+
+    /** Comida que daria una casilla tal y como esta ahora a una ciudad de esa faccion. */
+    public int food(int index, BoardMap map, Faction faction) {
+        Improvement improvement = improvementAt(index);
+        return faction.food(tile(index, map)) + (improvement == null ? 0 : improvement.food());
+    }
+
+    public int production(int index, BoardMap map) {
+        Improvement improvement = improvementAt(index);
+        return tile(index, map).production() + (improvement == null ? 0 : improvement.production());
     }
 
     /** Si una unidad de ese jugador no puede entrar en la casilla por quien la ocupa. */
@@ -361,7 +380,99 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 : city.walls() > 0 ? city.battered(strike.dealt()) : city.hurt(strike.dealt()));
     }
 
+    // --- Mejoras y recursos ---
+
+    /**
+     * Lo que puede hacer una unidad con la casilla que pisa: los constructores, mejorarla o repararla; las tropas de
+     * tierra, saquear la mejora de un rival. {@code null} si no hay nada que plantearse.
+     */
+    public Task task(Unit unit, BoardMap map, Faction faction) {
+        City land = territoryOf(unit.tile());
+        Improvement there = land == null ? null : land.improvementAt(unit.tile());
+        Task.Problem tired = unit.movesLeft() <= 0 ? Task.Problem.NO_MOVES : null;
+        if (unit.type() != UnitType.BUILDER) {
+            boolean loot = there != null && !there.pillaged() && land.owner() != unit.owner();
+            return loot && !unit.type().isCivilian() && !unit.type().flies
+                    ? new Task(Task.Action.PILLAGE, there.kind(), tired) : null;
+        }
+        Improvement.Kind kind = Improvement.fitting(map.tile(unit.tile()), faction);
+        if (land == null || land.owner() != unit.owner()) {
+            return new Task(Task.Action.BUILD, kind, Task.Problem.NOT_OUR_LAND);
+        }
+        if (there != null) {
+            return there.pillaged() ? new Task(Task.Action.REPAIR, there.kind(), tired)
+                    : new Task(Task.Action.BUILD, there.kind(), Task.Problem.ALREADY_THERE);
+        }
+        return new Task(Task.Action.BUILD, kind, isImprovable(unit.tile(), land, map, faction) ? tired : Task.Problem.UNSUITABLE);
+    }
+
+    private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
+        return tile != land.tile() && tile != land.industry().campSite() && Improvement.fitting(map.tile(tile), faction) != null;
+    }
+
+    /** Casillas de un jugador en las que un constructor tiene algo que hacer. */
+    public List<Integer> worksites(int player, BoardMap map, Faction faction) {
+        List<Integer> sites = new ArrayList<>();
+        for (City city : cities) {
+            for (int tile : city.owner() == player ? city.territory() : List.<Integer>of()) {
+                Improvement there = city.improvementAt(tile);
+                if (there == null ? isImprovable(tile, city, map, faction) : there.pillaged()) {
+                    sites.add(tile);
+                }
+            }
+        }
+        return sites;
+    }
+
+    /** Hace lo que diga {@link #task}, que ocupa todo el turno, o devuelve este mismo estado si no es legal. */
+    public GameState work(int unitId, int player, GameSetup setup, BoardMap map) {
+        Unit unit = unit(unitId);
+        if (unit == null || unit.owner() != player) {
+            return this;
+        }
+        Task task = task(unit, map, setup.players().get(player));
+        if (task == null || task.problem() != null) {
+            return this;
+        }
+        // Reparar no gasta al constructor.
+        int charges = unit.charges() - (task.action() == Task.Action.BUILD ? 1 : 0);
+        Unit after = task.action() == Task.Action.PILLAGE ? unit.fed(PILLAGE_HEALING) : unit.worked(charges);
+        boolean spent = task.action() == Task.Action.BUILD && charges <= 0;
+        List<Unit> next = new ArrayList<>();
+        for (Unit u : units) {
+            if (u != unit) {
+                next.add(u);
+            } else if (!spent) {
+                next.add(after);
+            }
+        }
+        return withCity(territoryOf(unit.tile())
+                .with(new Improvement(unit.tile(), task.kind(), task.action() == Task.Action.PILLAGE))).withUnits(next);
+    }
+
+    /** Cuantos yacimientos de un recurso explota un jugador. */
+    public int sources(int player, Resource resource, BoardMap map) {
+        int count = 0;
+        for (City city : cities) {
+            for (int tile : city.owner() == player ? city.territory() : List.<Integer>of()) {
+                count += map.tile(tile).resource() == resource && city.exploits(tile) ? 1 : 0;
+            }
+        }
+        return count;
+    }
+
+    private boolean lacksResource(Project project, int player, BoardMap map) {
+        return project.resource != Resource.NONE && sources(player, project.resource, map) == 0;
+    }
+
     // --- Produccion ---
+
+    /** Que impide a una ciudad encargar un proyecto, o {@code null} si puede. */
+    public ProjectProblem problem(City city, Project project, BoardMap map) {
+        ProjectProblem problem = city.problem(project);
+        boolean lacking = lacksResource(project, city.owner(), map);
+        return (problem == null || problem == ProjectProblem.QUEUE_FULL) && lacking ? ProjectProblem.MISSING_RESOURCE : problem;
+    }
 
     /** Ciudades de un jugador sin nada que hacer. */
     public List<City> idleCities(int player) {
@@ -375,7 +486,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
      */
     public GameState enqueue(int cityTile, Project project, int site, int player, BoardMap map) {
         City city = cityAt(cityTile);
-        if (city == null || city.owner() != player || city.problem(project) != null) {
+        if (city == null || city.owner() != player || problem(city, project, map) != null) {
             return this;
         }
         boolean zone = project.kind == Project.Kind.ZONE;
@@ -402,8 +513,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withCity(city.with(city.industry().promote(index)));
     }
 
-    /** Un turno de trabajo en el primer puesto de la cola. */
+    /** Un turno de trabajo en el primer puesto de la cola. Lo que se queda sin su recurso se aparta, con lo avanzado. */
     private GameState produce(City city, Faction faction, BoardMap map) {
+        if (!city.industry().queue().isEmpty() && lacksResource(city.industry().queue().getFirst().project(), city.owner(), map)) {
+            City shelved = city.with(city.industry().remove(0));
+            return withCity(shelved).produce(shelved, faction, map);
+        }
         if (city.industry().queue().isEmpty()) {
             return this;
         }
@@ -470,7 +585,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return city.grown(city.population() + 1, food - city.foodToGrow(), territory);
     }
 
-    /** Mejor casilla libre pegada al territorio: antes las cercanas y, entre ellas, las que mas comida dan. */
+    /** Mejor casilla libre pegada al territorio: antes las cercanas y, entre ellas, las que tienen recursos o mas comida. */
     private int nextClaim(City city, Faction faction, BoardMap map) {
         int best = -1;
         int bestScore = Integer.MIN_VALUE;
@@ -481,7 +596,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                     continue;
                 }
                 int distance = map.grid().distance(city.tile(), nb);
-                int score = faction.food(map.tile(nb)) - 100 * distance;
+                int score = faction.food(map.tile(nb)) + (map.tile(nb).resource() == Resource.NONE ? 0 : 3) - 100 * distance;
                 if (distance <= CITY_REACH && (score > bestScore || score == bestScore && nb < best)) {
                     best = nb;
                     bestScore = score;

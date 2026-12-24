@@ -14,6 +14,7 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Industry;
 import io.github.kikomola.civicraft.core.Knowledge;
 import io.github.kikomola.civicraft.core.MapShape;
@@ -53,7 +54,8 @@ public final class GameCodecs {
             Codec.INT.fieldOf("tile").forGetter(Unit::tile),
             Codec.INT.fieldOf("moves_left").forGetter(Unit::movesLeft),
             enumCodec(Order.class).optionalFieldOf("order", Order.NONE).forGetter(Unit::order),
-            Codec.INT.optionalFieldOf("health", Unit.MAX_HEALTH).forGetter(Unit::health)
+            Codec.INT.optionalFieldOf("health", Unit.MAX_HEALTH).forGetter(Unit::health),
+            Codec.INT.optionalFieldOf("charges", 0).forGetter(Unit::charges)
     ).apply(i, Unit::new));
 
     private static final Codec<Project> PROJECT = enumCodec(Project.class);
@@ -70,6 +72,12 @@ public final class GameCodecs {
             Codec.unboundedMap(PROJECT, Codec.INT).fieldOf("shelved").forGetter(Industry::shelved)
     ).apply(i, Industry::new));
 
+    private static final Codec<Improvement> IMPROVEMENT = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("tile").forGetter(Improvement::tile),
+            enumCodec(Improvement.Kind.class).fieldOf("kind").forGetter(Improvement::kind),
+            Codec.BOOL.fieldOf("pillaged").forGetter(Improvement::pillaged)
+    ).apply(i, Improvement::new));
+
     // Los campos opcionales no estan en partidas guardadas con versiones anteriores.
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("owner").forGetter(City::owner),
@@ -81,7 +89,8 @@ public final class GameCodecs {
             INDUSTRY.optionalFieldOf("industry", Industry.EMPTY).forGetter(City::industry),
             Codec.INT.optionalFieldOf("founder", -1).forGetter(City::founder),
             Codec.INT.optionalFieldOf("health", City.MAX_HEALTH).forGetter(City::health),
-            Codec.INT.optionalFieldOf("walls", 0).forGetter(City::walls)
+            Codec.INT.optionalFieldOf("walls", 0).forGetter(City::walls),
+            IMPROVEMENT.listOf().optionalFieldOf("improvements", List.of()).forGetter(City::improvements)
     ).apply(i, City::new));
 
     public static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(

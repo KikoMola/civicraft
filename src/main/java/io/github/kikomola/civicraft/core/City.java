@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -13,9 +14,10 @@ import java.util.Map;
  * @param founder   jugador que la fundo: de su faccion salen el nombre y las casas, la gobierne quien la gobierne
  * @param health    defensas que le quedan; sin ellas, una unidad enemiga puede entrar
  * @param walls     lo que aguanta su muralla, que la protege por completo mientras siga en pie; 0 si no tiene
+ * @param improvements obras de los constructores en su territorio
  */
 public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
-        int founder, int health, int walls) {
+        int founder, int health, int walls, List<Improvement> improvements) {
     public static final int MAX_HEALTH = 200;
     public static final int MAX_WALLS = 100;
     /** Defensas que se reparan cada turno. */
@@ -35,6 +37,7 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     public City {
         territory = List.copyOf(territory);
+        improvements = List.copyOf(improvements);
         founder = founder < 0 ? owner : founder;
     }
 
@@ -42,12 +45,17 @@ public record City(int owner, int name, int tile, int population, int food, List
         this(owner, name, tile, population, food, territory, Industry.EMPTY, owner, MAX_HEALTH, 0);
     }
 
+    City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
+            int founder, int health, int walls) {
+        this(owner, name, tile, population, food, territory, industry, founder, health, walls, List.of());
+    }
+
     City with(Industry newIndustry) {
-        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health, walls);
+        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health, walls, improvements);
     }
 
     City grown(int newPopulation, int newFood, List<Integer> newTerritory) {
-        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health, walls);
+        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health, walls, improvements);
     }
 
     // --- Defensa ---
@@ -64,35 +72,72 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     City hurt(int damage) {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.max(0, health - damage), walls);
+                Math.max(0, health - damage), walls, improvements);
     }
 
     City repaired() {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR));
+                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR), improvements);
     }
 
     /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
     City capturedBy(int player) {
         int left = Math.max(1, population - 1);
         return new City(player, name, tile, left, Math.min(food, foodToGrow(left) - 1), territory,
-                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls);
+                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls, improvements);
     }
 
     City walled() {
-        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS);
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS, improvements);
     }
 
     /** Dano en la muralla. Al caer desaparece, y para volver a tenerla hay que construirla otra vez. */
     City battered(int damage) {
         int left = Math.max(0, walls - damage);
         return new City(owner, name, tile, population, food, territory,
-                left == 0 ? industry.demolish(Project.WALLS) : industry, founder, health, left);
+                left == 0 ? industry.demolish(Project.WALLS) : industry, founder, health, left, improvements);
     }
 
     /** Aspecto de la muralla, de {@link #WALL_STAGES} (entera) a 1; 0 si no hay. */
     public int wallStage() {
         return Math.ceilDiv(walls * WALL_STAGES, MAX_WALLS);
+    }
+
+    // --- Casillas ---
+
+    /** Mejora de una casilla, aunque este saqueada, o {@code null}. */
+    public Improvement improvementAt(int index) {
+        for (Improvement improvement : improvements) {
+            if (improvement.tile() == index) {
+                return improvement;
+            }
+        }
+        return null;
+    }
+
+    /** Pone una mejora en una casilla, en lugar de la que hubiera. */
+    City with(Improvement improvement) {
+        List<Improvement> next = new ArrayList<>(improvements);
+        next.removeIf(i -> i.tile() == improvement.tile());
+        next.add(improvement);
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, next);
+    }
+
+    /** Comida que saca quien trabaje una casilla del territorio, con su mejora. */
+    int food(int index, BoardMap map, Faction faction) {
+        Improvement improvement = improvementAt(index);
+        return faction.food(map.tile(index)) + (improvement == null ? 0 : improvement.food());
+    }
+
+    int production(int index, BoardMap map) {
+        Improvement improvement = improvementAt(index);
+        return map.tile(index).production() + (improvement == null ? 0 : improvement.production());
+    }
+
+    /** Si explota el recurso de una de sus casillas: con su mejora o por tener la ciudad encima. */
+    boolean exploits(int index) {
+        Improvement improvement = improvementAt(index);
+        return index == tile || improvement != null && !improvement.pillaged();
     }
 
     /**
@@ -102,9 +147,9 @@ public record City(int owner, int name, int tile, int population, int food, List
     public List<Integer> worked(BoardMap map, Faction faction) {
         return territory.stream()
                 .filter(t -> t != tile && !industry.built().containsValue(t))
-                .filter(t -> faction.food(map.tile(t)) + map.tile(t).production() > 0)
-                .sorted(Comparator.<Integer>comparingInt(t -> -faction.food(map.tile(t)))
-                        .thenComparingInt(t -> -map.tile(t).production()).thenComparingInt(t -> t))
+                .filter(t -> food(t, map, faction) + production(t, map) > 0)
+                .sorted(Comparator.<Integer>comparingInt(t -> -food(t, map, faction))
+                        .thenComparingInt(t -> -production(t, map)).thenComparingInt(t -> t))
                 .limit(population)
                 .toList();
     }
@@ -113,7 +158,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     public int surplus(BoardMap map, Faction faction) {
         int income = Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
         for (int t : worked(map, faction)) {
-            income += faction.food(map.tile(t));
+            income += food(t, map, faction);
         }
         income += industry.has(Project.GRANARY) ? GRANARY_FOOD : 0;
         return Math.max(0, income - UPKEEP * population);
@@ -123,7 +168,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     public int production(BoardMap map, Faction faction) {
         int points = CENTER_PRODUCTION + map.tile(tile).cleared().production();
         for (int t : worked(map, faction)) {
-            points += map.tile(t).production();
+            points += production(t, map);
         }
         return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0);
     }
@@ -133,8 +178,8 @@ public record City(int owner, int name, int tile, int population, int food, List
         return Math.max(1, Math.ceilDiv(points, production(map, faction)));
     }
 
-    /** Que impide encargar este proyecto, o {@code null} si se puede. */
-    public ProjectProblem problem(Project project) {
+    /** Que impide encargar este proyecto, sin contar los recursos, o {@code null} si nada. */
+    ProjectProblem problem(Project project) {
         if (project.kind != Project.Kind.UNIT && (industry.has(project) || industry.isQueued(project))) {
             return ProjectProblem.ALREADY_THERE;
         }
@@ -147,17 +192,19 @@ public record City(int owner, int name, int tile, int population, int food, List
         return industry.queue().size() >= Industry.QUEUE_LIMIT ? ProjectProblem.QUEUE_FULL : null;
     }
 
-    /** Casillas del territorio en las que cabe una zona. */
+    /** Casillas del territorio en las que cabe una zona: las que no tienen ni recursos ni obras. */
     public List<Integer> zoneSites(BoardMap map) {
         return territory.stream()
-                .filter(t -> t != tile && map.tile(t).isPassable() && !industry.built().containsValue(t))
+                .filter(t -> t != tile && map.tile(t).isPassable() && !industry.built().containsValue(t)
+                        && map.tile(t).resource() == Resource.NONE && improvementAt(t) == null)
                 .toList();
     }
 
-    /** Si se ve igual que otra: misma bandera, muralla, casas, zonas y edificios. */
+    /** Si se ve igual que otra: misma bandera, muralla, casas, zonas, edificios y mejoras. */
     public boolean looksLike(City other) {
         return owner == other.owner && wallStage() == other.wallStage() && population == other.population && territory.equals(other.territory)
-                && industry.built().equals(other.industry.built()) && industry.campSite() == other.industry.campSite();
+                && industry.built().equals(other.industry.built()) && industry.campSite() == other.industry.campSite()
+                && improvements.equals(other.improvements);
     }
 
     /** Comida necesaria para que nazca el siguiente habitante. */

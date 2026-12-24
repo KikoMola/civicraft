@@ -35,6 +35,7 @@ import org.joml.Vector3f;
 public final class UnitModels {
     private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final ItemStack SWORD = new ItemStack(Items.IRON_SWORD);
+    private static final ItemStack PICKAXE = new ItemStack(Items.IRON_PICKAXE);
     private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
 
     private static final ItemStack FIREBALL = new ItemStack(Items.FIRE_CHARGE);
@@ -52,6 +53,8 @@ public final class UnitModels {
     private static ModelPart snowGolem;
     private static ModelPart ironGolem;
     private static ModelPart ghast;
+    private static ModelPart pig;
+    private static ModelPart cod;
     private static WardenModel<Warden> warden;
 
     private UnitModels() {
@@ -64,6 +67,8 @@ public final class UnitModels {
         snowGolem = models.bakeLayer(ModelLayers.SNOW_GOLEM);
         ironGolem = models.bakeLayer(ModelLayers.IRON_GOLEM);
         ghast = models.bakeLayer(ModelLayers.GHAST);
+        pig = models.bakeLayer(ModelLayers.PIG);
+        cod = models.bakeLayer(ModelLayers.COD);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
@@ -97,9 +102,10 @@ public final class UnitModels {
         overlay = OverlayTexture.pack(0, stance.hurt);
         switch (type) {
             case SETTLER -> villager(pose, buffers, faction, null, yaw, time, walk);
+            case BUILDER -> armed(pose, buffers, faction, "mason", PICKAXE, yaw, time, walk, 0);
             case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
             case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk, stance.swing());
-            case MILITIA -> militia(pose, buffers, faction, yaw, time, walk, stance.swing());
+            case MILITIA -> armed(pose, buffers, faction, "weaponsmith", SWORD, yaw, time, walk, stance.swing());
             case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk, stance.swing());
             case WARDEN -> warden(pose, buffers, stance);
             case GHAST -> ghastRider(pose, buffers, faction, stance);
@@ -159,17 +165,17 @@ public final class UnitModels {
         pose.popPose();
     }
 
-    /** Aldeano con oficio de armero y una espada en la mano. */
-    private static void militia(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time,
-            float walk, float swing) {
-        villager(pose, buffers, faction, "weaponsmith", yaw, time, walk);
+    /** Aldeano con un oficio y su herramienta en la mano. */
+    private static void armed(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession, ItemStack tool,
+            float yaw, float time, float walk, float swing) {
+        villager(pose, buffers, faction, profession, yaw, time, walk);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(0.12F, 1.15F, 0.5F);
-        pose.mulPose(Axis.XP.rotationDegrees(80 * swing)); // la espada cae hacia delante
+        pose.mulPose(Axis.XP.rotationDegrees(80 * swing)); // cae hacia delante
         pose.scale(0.95F, 0.95F, 0.95F);
         Minecraft mc = Minecraft.getInstance();
-        mc.getItemRenderer().renderStatic(SWORD, ItemDisplayContext.FIXED, LIGHT, OverlayTexture.NO_OVERLAY, pose, buffers,
+        mc.getItemRenderer().renderStatic(tool, ItemDisplayContext.FIXED, LIGHT, OverlayTexture.NO_OVERLAY, pose, buffers,
                 mc.level, 0);
         pose.popPose();
     }
@@ -276,6 +282,29 @@ public final class UnitModels {
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(Blocks.CARVED_PUMPKIN.defaultBlockState(), pose,
                 buffers, LIGHT, OverlayTexture.NO_OVERLAY);
         pose.popPose();
+        pose.popPose();
+    }
+
+    static void pig(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk) {
+        pig.getAllParts().forEach(ModelPart::resetPose);
+        ModelPart head = pig.getChild("head");
+        head.yRot = Mth.sin(time * 0.9F) * 0.3F * (1 - walk);
+        head.xRot = (1 - walk) * Math.max(0, Mth.sin(time * 0.6F)) * 0.6F; // hoza cuando se para
+        swingLegs(pig.getChild("right_hind_leg"), pig.getChild("left_hind_leg"), time, walk);
+        swingLegs(pig.getChild("left_front_leg"), pig.getChild("right_front_leg"), time, walk);
+        beginModel(pose, yaw, 1);
+        layer(pose, buffers, pig, "pig/pig");
+        pose.popPose();
+    }
+
+    /** @param pitch grados que apunta hacia arriba */
+    static void fish(PoseStack pose, MultiBufferSource buffers, float yaw, float pitch, float time) {
+        cod.getAllParts().forEach(ModelPart::resetPose);
+        cod.getChild("tail_fin").yRot = -0.6F * Mth.sin(time * 14);
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.mulPose(Axis.XP.rotationDegrees(-pitch));
+        beginModel(pose, 0, 1);
+        layer(pose, buffers, cod, "fish/cod");
         pose.popPose();
     }
 

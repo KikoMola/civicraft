@@ -8,10 +8,10 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 ## Estado
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
-tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, producción con colas, zonas y tropas,
-combate, conquista de ciudades, murallas, unidades de asedio y niebla de guerra.
+tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
+producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio y niebla de guerra.
 
-Pendiente: recursos, tecnologías, condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no
+Pendiente: tecnologías, condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no
 juegan; ver [Probar contra alguien](#probar-contra-alguien)).
 
 ## Turnos
@@ -40,6 +40,37 @@ El servidor solo envía a cada jugador lo que sabe. Los bloques también muestra
 - Con la comida que sobra nacen habitantes. Cada uno añade una casilla de territorio (hasta 3 de distancia) y, hasta
   llegar a diez, una casa de aldea del bioma de la facción.
 
+## Recursos y mejoras
+
+Un constructor mejora hasta 3 casillas del territorio propio y se gasta con la última. Cada obra ocupa su turno. En cada
+casilla solo cabe una mejora: la de su recurso o, si no tiene, una mina en colinas y una granja en pradera, llanura o la
+tierra natal de la facción. Donde hay bosque, selva, pantano u oasis no se construye.
+
+| Mejora | Efecto | Dónde |
+| --- | --- | --- |
+| Granja | +1 de comida | Trigo, calabazas y tierra fértil |
+| Pasto | +1 de comida y +1 de producción | Cerdos |
+| Mina | +1 de producción | Hierro, sculk, lágrimas de ghast y colinas |
+
+| Recurso | La casilla da, además | Dónde aparece |
+| --- | --- | --- |
+| Trigo | +1 de comida | Pradera, llanura y desierto |
+| Calabazas | +1 de comida | Llanura, tundra y nieve |
+| Cerdos | +1 de producción | Pradera y llanura |
+| Pescado | +2 de comida | Costa y lagos. No tiene mejora |
+| Hierro | +1 de producción | Colinas |
+| Sculk | +1 de producción | Al pie de las montañas |
+| Lágrimas de ghast | +1 de producción | Llanos de desierto, tundra y nieve |
+
+- Los tres últimos son estratégicos: sin explotar al menos uno no se forman gólems de hierro, wardens ni ghasts. Se
+  explotan con una mina o fundando encima. El jugador ve arriba cuántos tiene.
+- Las tropas de tierra pueden saquear una mejora enemiga al pisarla: gastan el turno y recuperan 25 de vida. En ruinas no
+  da nada ni cuenta como explotada, hasta que un constructor la repara (sin gastar obras).
+- Si una ciudad se queda sin el recurso de lo que está formando, lo aparta con lo avanzado y sigue con lo siguiente.
+- Cada jugador empieza con al menos dos recursos básicos a 2 casillas o menos. Los estratégicos hay que buscarlos.
+- Los recursos tienen su propio azar: el terreno de cada semilla es el mismo que antes de que existieran. Las partidas
+  guardadas sin ellos también los reciben.
+
 ## Producción
 
 Cada ciudad avanza por turno el primer trabajo de su cola (hasta cinco) con su producción: 3 de base más lo que den su
@@ -49,13 +80,14 @@ el desierto; con más producción bajan.
 | Proyecto | Coste | Turnos | Requiere | Efecto |
 | --- | --- | --- | --- | --- |
 | Colono | 9 | 3 | 2 habitantes | Se lleva un habitante y funda otra ciudad |
+| Constructor | 10 | 4 | | Mejora casillas |
 | Unidad propia de la facción | 8 | 3 | | Exploradora |
 | Campamento | 30 | 10 | Una casilla propia | Zona militar: permite tropas y cuartel |
 | Miliciano | 12 | 4 | Campamento | Tropa básica |
 | Cuartel | 24 | 8 | Campamento | Permite gólems de hierro, wardens y ghasts |
-| Gólem de hierro | 24 | 8 | Cuartel | Tropa pesada |
-| Warden | 36 | 12 | Cuartel | Rompemurallas |
-| Ghast domado | 40 | 14 | Cuartel | Bombardero volador |
+| Gólem de hierro | 24 | 8 | Cuartel y hierro | Tropa pesada |
+| Warden | 36 | 12 | Cuartel y sculk | Rompemurallas |
+| Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
 | Murallas | 30 | 10 | | Protegen la ciudad hasta que caen |
 | Granero | 18 | 6 | | +2 de comida |
 | Taller | 24 | 8 | | +2 de producción |
@@ -107,12 +139,12 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Zoom | Rueda |
 | Seleccionar / mover unidad | Clic izquierdo / clic derecho |
 | Atacar | Clic derecho en una casilla marcada en rojo |
-| Fundar ciudad | B, o el botón del colono |
+| Fundar, construir, reparar o saquear | B, o el botón de la unidad |
 | Siguiente pendiente / centrar en la selección | Tab / C |
 | Esperar / dormir o despertar | Espacio / F |
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Pasar turno | Intro |
-| Mostrar u ocultar la rejilla | G |
+| Mostrar u ocultar la rejilla / los recursos | G / R |
 | Abrir el chat | T |
 
 ## Código

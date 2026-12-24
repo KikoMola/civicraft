@@ -13,6 +13,7 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.Industry;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
+import io.github.kikomola.civicraft.core.Resource;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -162,7 +163,7 @@ final class CityPanel {
         for (int i = 0; i < rows; i++) {
             Project project = Project.values()[first + i];
             int y = LIST_Y + LIST_HEADER + i * LIST_ROW;
-            ProjectProblem problem = city.problem(project);
+            ProjectProblem problem = game.problem(city, project);
             boolean lit = projectAt(mouseX, mouseY) == project;
             boolean placing = game.placing() == project;
             g.fill(margin + 5, y, margin + WIDTH - 5, y + LIST_ROW - 1, lit && problem == null ? 0xFF33466A : 0x5022304A);
@@ -190,16 +191,22 @@ final class CityPanel {
         lines.add(name(game, city, project).copy().withColor(Ui.GOLD & 0xFFFFFF).getVisualOrderText());
         lines.addAll(font.split(Component.translatable("civicraft.project." + project.id() + ".desc"), 170));
         lines.add(Component.translatable("civicraft.city.cost", project.cost).withColor(COPPER & 0xFFFFFF).getVisualOrderText());
-        if (city.problem(project) == null) {
+        if (project.resource != Resource.NONE) {
+            lines.add(Component.translatable("civicraft.city.resource", ClientGame.resourceName(project.resource),
+                    game.state().sources(city.owner(), project.resource, game.board().map())).withColor(Ui.TEAL & 0xFFFFFF).getVisualOrderText());
+        }
+        if (game.problem(city, project) == null) {
             lines.addAll(font.split(Component.translatable("civicraft.city.shift").withColor(Ui.MUTED & 0xFFFFFF), 170));
         }
         return lines;
     }
 
     private static Component reason(ClientGame game, City city, Project project, ProjectProblem problem) {
-        return problem == ProjectProblem.MISSING_REQUIREMENT
-                ? Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.requires))
-                : Component.translatable("civicraft.problem." + problem.id());
+        return switch (problem) {
+            case MISSING_REQUIREMENT -> Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.requires));
+            case MISSING_RESOURCE -> Component.translatable("civicraft.problem.missing_requirement", ClientGame.resourceName(project.resource));
+            default -> Component.translatable("civicraft.problem." + problem.id());
+        };
     }
 
     private static Component turns(ClientGame game, City city, int points) {
@@ -214,6 +221,7 @@ final class CityPanel {
     private static Item icon(Project project, Faction faction) {
         return switch (project) {
             case SETTLER -> Items.BELL;
+            case BUILDER -> Items.STONE_SHOVEL;
             case SCOUT -> faction == Faction.SIROCCO ? Items.SADDLE : Items.CARVED_PUMPKIN;
             case CAMP -> Items.TARGET;
             case MILITIA -> Items.IRON_SWORD;
@@ -256,7 +264,7 @@ final class CityPanel {
         }
         Project project = projectAt(x, y);
         if (project != null) {
-            if (city.problem(project) == null) {
+            if (game.problem(city, project) == null) {
                 game.choose(project, Screen.hasShiftDown());
             }
             return true;

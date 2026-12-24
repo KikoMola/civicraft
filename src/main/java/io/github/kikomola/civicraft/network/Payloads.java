@@ -84,6 +84,18 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: que una unidad construya, repare o saquee donde esta. */
+    public record Work(int unit) implements CustomPacketPayload {
+        public static final Type<Work> TYPE = new Type<>(CiviCraft.id("work"));
+        public static final StreamCodec<ByteBuf, Work> CODEC =
+                StreamCodec.composite(ByteBufCodecs.VAR_INT, Work::unit, Work::new);
+
+        @Override
+        public Type<Work> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: que una unidad descanse, duerma o despierte. */
     public record OrderUnit(int unit, Order order) implements CustomPacketPayload {
         public static final Type<OrderUnit> TYPE = new Type<>(CiviCraft.id("order_unit"));

@@ -32,6 +32,8 @@ public final class BoardGame extends SavedData {
     private UUID human;
     /** Jugador al que maneja la persona. */
     private int seat;
+    /** Si la partida es anterior a los recursos: los chunks que tenga guardados no los llevan. */
+    private boolean bareLand;
 
     private BoardGame(Match match, @Nullable UUID human) {
         this.match = match;
@@ -58,6 +60,7 @@ public final class BoardGame extends SavedData {
                 ? GameCodecs.KNOWLEDGE.listOf().parse(NbtOps.INSTANCE, tag.get("knowledge")).getOrThrow() : List.of();
         BoardGame game = new BoardGame(Match.resume(board, state, knowledge), tag.hasUUID("human") ? tag.getUUID("human") : null);
         game.seat = tag.getInt("seat");
+        game.bareLand = !tag.getBoolean("resources");
         return game;
     }
 
@@ -69,7 +72,12 @@ public final class BoardGame extends SavedData {
             tag.putUUID("human", human);
         }
         tag.putInt("seat", seat);
+        tag.putBoolean("resources", !bareLand);
         return tag;
+    }
+
+    public boolean hasBareLand() {
+        return bareLand;
     }
 
     public Board board() {
@@ -136,6 +144,11 @@ public final class BoardGame extends SavedData {
 
     public boolean order(int player, int unitId, Order order) {
         return replace(state().order(unitId, order, player));
+    }
+
+    /** La unidad trabaja en la casilla que pisa: construye, repara o saquea. */
+    public boolean work(int player, int unitId) {
+        return player != OBSERVER && replace(state().work(unitId, player, board().setup(), board().map()));
     }
 
     public boolean enqueue(int player, int city, Project project, int site) {

@@ -14,6 +14,8 @@ import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Improvement;
+import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Terrain;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Unit;
@@ -30,6 +32,7 @@ import org.joml.Matrix4f;
 /** Dibuja sobre el mundo lo que no son bloques: rejilla, resaltados y unidades. */
 final class BoardRenderer {
     private static final float UNIT_SCALE = 3.4F;
+    private static final float WILDLIFE_SCALE = 1.9F;
     /** Por debajo del bloque mas profundo que coloca el generador. */
     static final double UNDERGROUND_Y = 43;
     /** Trozos en que se parte cada lado para que las lineas se adapten al relieve. */
@@ -111,6 +114,81 @@ final class BoardRenderer {
         buffers.endBatch();
     }
 
+    // --- Animales de los recursos ---
+
+    /** Cerdos sueltos o en sus pastos y peces que saltan: viven en su casilla y no cuentan para nada. */
+    static void wildlife(ClientGame game, Vec3 eye) {
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        PoseStack pose = new PoseStack();
+        Board board = game.board();
+        double reach = game.camera().distance() * 1.4;
+        double now = Util.getMillis() % 3_600_000L / 1000.0;
+        for (int tile = 0; tile < board.grid().tileCount(); tile++) {
+            Resource resource = board.map().tile(tile).resource();
+            if (resource != Resource.PIGS && resource != Resource.FISH || !game.fog().isUncovered(tile)
+                    || game.state().cityAt(tile) != null) {
+                continue;
+            }
+            Vec3 center = tileCenter(board, tile);
+            if (Math.abs(center.z - eye.z) > reach + 40) {
+                continue;
+            }
+            Improvement improvement = game.state().improvementAt(tile);
+            if (improvement != null && improvement.pillaged()) {
+                continue;
+            }
+            for (int i = 0; i < 3; i++) {
+                double seed = tile * 2.399 + i * 2.094;
+                if (resource == Resource.FISH) {
+                    fish(game, buffers, pose, eye, reach, center, now, seed);
+                } else {
+                    pig(game, buffers, pose, eye, reach, center, now, seed);
+                }
+            }
+        }
+        buffers.endBatch();
+    }
+
+    /** Pasea alrededor de un punto y se para de vez en cuando. */
+    private static void pig(ClientGame game, MultiBufferSource buffers, PoseStack pose, Vec3 eye, double reach, Vec3 center,
+            double now, double seed) {
+        double cycle = now * 0.12 + seed;
+        double phase = cycle - Math.floor(cycle);
+        double turn = Math.floor(cycle) * 2.4 + Math.min(1, phase * 2) * 2.4;
+        double x = center.x + Math.cos(seed) * 5 + Math.cos(turn) * 0.9;
+        double z = center.z + Math.sin(seed) * 5 + Math.sin(turn) * 0.9;
+        double y = game.surface().at(x, z);
+        float yaw = (float) Math.toDegrees(Math.atan2(-Math.sin(turn), Math.cos(turn)));
+        forEachCopy(game.board(), x, eye.x, reach, copy -> {
+            pose.pushPose();
+            pose.translate(copy - eye.x, y - eye.y, z - eye.z);
+            pose.scale(WILDLIFE_SCALE, WILDLIFE_SCALE, WILDLIFE_SCALE);
+            UnitModels.pig(pose, buffers, yaw, (float) (now + seed), phase < 0.5 ? 1 : 0);
+            pose.popPose();
+        });
+    }
+
+    /** Salta fuera del agua cada pocos segundos. */
+    private static void fish(ClientGame game, MultiBufferSource buffers, PoseStack pose, Vec3 eye, double reach, Vec3 center,
+            double now, double seed) {
+        double cycle = now * 0.35 + seed;
+        double t = (cycle - Math.floor(cycle)) * 2.6;
+        if (t >= 1) {
+            return;
+        }
+        double angle = Math.floor(cycle) * 2.4 + seed;
+        double x = center.x + Math.cos(seed) * 3 + Math.cos(angle) * 4 * (t - 0.5);
+        double z = center.z + Math.sin(seed) * 3 + Math.sin(angle) * 4 * (t - 0.5);
+        double y = TerrainShape.WATER_Y + 8 * t * (1 - t);
+        forEachCopy(game.board(), x, eye.x, reach, copy -> {
+            pose.pushPose();
+            pose.translate(copy - eye.x, y - eye.y, z - eye.z);
+            pose.scale(3, 3, 3);
+            UnitModels.fish(pose, buffers, (float) Math.toDegrees(Math.PI / 2 - angle), (float) (70 * (1 - 2 * t)), (float) now);
+            pose.popPose();
+        });
+    }
+
     private interface CopyConsumer {
         void accept(double x);
     }
@@ -171,6 +249,7 @@ final class BoardRenderer {
         List<Integer> worked = inspected == null ? List.of()
                 : inspected.worked(game.board().map(), game.faction(inspected.owner()));
         List<Integer> sites = game.placementSites();
+        List<Integer> worksites = game.worksites();
         var reachable = game.reachable();
         var strikes = game.strikes().keySet();
         Unit selected = game.selected();
@@ -200,6 +279,9 @@ final class BoardRenderer {
                     ribbon.hexagon(col, row, 0.70, 0.92, 6, tile == game.hovered() ? 0xF0F2CF7A : 0x90F2CF7A);
                 } else if (worked.contains(tile)) {
                     ribbon.hexagon(col, row, 0.10, 0.22, 6, 0xE09BD05A);
+                }
+                if (worksites.contains(tile)) {
+                    ribbon.hexagon(col, row, 0.74, 0.80, 6, 0xC0F2CF7A);
                 }
                 if (reachable.containsKey(tile)) {
                     ribbon.hexagon(col, row, 0.86, 0.95, 6, 0xC05CE0C8);

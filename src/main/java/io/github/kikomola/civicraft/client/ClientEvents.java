@@ -142,6 +142,7 @@ public final class ClientEvents {
         Vec3 eye = event.getCamera().getPosition();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
             BoardRenderer.ground(game, eye);
+            BoardRenderer.wildlife(game, eye);
             BoardRenderer.units(game, eye);
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             // Con la escena completa, agua y particulas incluidas en cualquier calidad de graficos.
