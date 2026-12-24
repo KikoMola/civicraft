@@ -12,7 +12,7 @@ public enum UnitType {
     /** Lanza bolas de nieve: ataca a distancia y no recibe respuesta. */
     SNOW_GOLEM(3, 10, 2, 3),
     MILITIA(2, 20, 1, 2),
-    IRON_GOLEM(2, 35, 1, 2),
+    IRON_GOLEM(2, 35, 1, 2, 0.4, Medium.LAND),
     /** Rompemurallas: su estampido sonico las derriba. */
     WARDEN(2, 30, 1, 2, 1.5, Medium.LAND),
     /** Bombardero: vuela sobre mares y montanas, pero no puede tomar nada. */

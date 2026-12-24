@@ -40,15 +40,26 @@ jugador, así que lo que tapa la niebla también se lo tapa a ellos, y no recibe
   tierras si les compensa.
 - **Hacen la guerra**: eligen la ciudad ajena que más vale para lo que cuesta llegar a ella y tomarla (antes una capital
   o una con un portal del End), se reúnen en su ciudad más próxima, salen cuando son bastantes y no la asaltan hasta que
-  están delante las que hacen falta. Primero atacan las que disparan y después las que se pegan a la ciudad. Saquean lo
-  que pisan, y las heridas vuelven a casa. Si no hay ningún objetivo al que ir a pie, cruzan el mar en barca.
+  están delante las que hacen falta. Si les sobran tropas, van a por varias a la vez. Primero atacan las que disparan y
+  después las que se pegan a la ciudad. Saquean lo que pisan, y las heridas vuelven a casa. Si no hay ningún objetivo al
+  que ir a pie, cruzan el mar en barca.
 - **Buscan la victoria** cada uno a su manera, que depende de la semilla y se reparte entre los jugadores: el
-  conquistador forma el doble de tropas, el sabio va directo a El End y el predicador llena de clérigos las ciudades de
-  los demás. Desde el turno 120, quien no haya ganado así prueba también con la ciencia.
+  conquistador forma el triple de tropas, el sabio va directo a El End y el predicador manda clérigos a las ciudades de
+  los demás. Desde el turno 160, quien no haya ganado así prueba también con la ciencia.
 
 Los ataques de los rivales se ven uno detrás de otro. Mientras tanto, el botón de pasar turno dice **Juegan los
 rivales…**: con él, o con Intro, te saltas los que falten. Los que hagan entre ellos solo se representan si los tienes en
 pantalla.
+
+Al crear la partida se elige cómo juegan todos. El nivel no cambia las reglas ni les da nada, solo cómo deciden:
+
+| Nivel | Van a por las ciudades ajenas | Encargan algo a una ciudad parada | Tropas |
+| --- | --- | --- | --- |
+| Tranquilos | Desde el turno 81 | Cada 4 turnos | La mitad |
+| Normales | Desde el turno 41 | Cada 2 turnos | Todas |
+| Despiadados | En cuanto pueden | Cada turno | Todas |
+
+Si les atacan una ciudad o les quitan una, empiezan antes. Están en `core/Skill.java`.
 
 A quien se desconecta no lo sustituye la máquina: su sitio sigue siendo suyo. Al liberarlo pasa a llevarlo ella, y quien
 entra después se queda con su imperio como esté.
@@ -99,7 +110,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Doma de ghasts | 90 | Regadío y fundición | Ghasts |
 | Redstone | 80 | Cantería | Taller, y las minas dan +1 de producción |
 | Resonancia | 90 | Cantería y fundición | Wardens |
-| El End | 1000 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
+| El End | 1500 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
 
 - Al elegir una lejana se planean también las que hacen falta. Con Mayús + clic se añade al final del plan.
 - Lo dedicado a una tecnología se guarda al cambiar de plan, y lo que sobra al terminarla pasa a la siguiente. Sin plan,
@@ -173,9 +184,9 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 | Taller | 24 | 8 | | +2 de producción |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
-| Portal del End | 150 | 50 | Una casilla propia | Segundo paso de la victoria científica |
-| Ojos de ender | 250 | 84 | Portal del End | Abren el portal |
-| Expedición al End | 400 | 134 | Ojos de ender | Gana la partida |
+| Portal del End | 225 | 75 | Una casilla propia | Segundo paso de la victoria científica |
+| Ojos de ender | 375 | 125 | Portal del End | Abren el portal |
+| Expedición al End | 600 | 200 | Ojos de ender | Gana la partida |
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
@@ -203,13 +214,14 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 - Se pasa entre las unidades propias, pero no se puede acabar el movimiento en la casilla de otra.
 - Una unidad que no se mueve ni ataca recupera 10 de vida por turno, 15 en territorio propio y 20 en una ciudad propia.
 - Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden con 10 de fuerza, más la mitad de sus habitantes
-  y la mitad de la fuerza de su guarnición. Solo una tropa cuerpo a cuerpo puede tomarlas: cambian de dueño, pierden un
-  habitante y la cola, y conservan edificios y casas.
+  (hasta 10) y la mitad de la fuerza de su guarnición. Solo una tropa cuerpo a cuerpo puede tomarlas: cambian de dueño,
+  pierden un habitante y la cola, y conservan edificios y casas.
 
 ### Asedio
 
 - Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
-- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, el guardián 0,3 y las demás unidades 0,2.
+- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, el gólem de hierro 0,4, el
+  guardián 0,3 y las demás unidades 0,2.
 - Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
 - El ghast vuela: cruza mares y montañas a 1 de movimiento por casilla. No toma ciudades ni captura civiles.
 
@@ -239,9 +251,9 @@ Cada jugador tiene su fe, con su nombre y su símbolo. Los habitantes de una ciu
 ciudad sigue la de más de la mitad: su símbolo sale junto al nombre. Quien nace sigue la fe de su ciudad.
 
 - **Templo:** al terminarlo, toda la ciudad pasa a seguir la fe de su dueño.
-- **Clérigo:** tiene tres sermones, uno por turno. Desde una ciudad o la casilla de al lado convierte a 2 habitantes,
-  antes a los que no creen en nada; en una ciudad con templo que sigue otra fe, a 1. Es un civil: lo captura cualquier
-  tropa, y desde entonces predica la fe de su nuevo dueño.
+- **Clérigo:** tiene tres sermones, uno por turno. A 2 casillas o menos de una ciudad convierte a 2 habitantes,
+  antes a los que no creen en nada; en una ciudad con templo que sigue otra fe, a 1. Es un civil: cualquier tropa puede
+  capturarlo, y entonces desaparece.
 - **Contagio:** cada 5 turnos, un habitante de cada ciudad se pasa a la fe que más influye en ella. Influyen las
   ciudades a 8 casillas o menos, ella incluida: 1 cada una, o 3 si tiene templo. Con un empate no cambia nadie.
 
@@ -273,9 +285,9 @@ De 2 a 8 jugadores, según el tamaño del mapa. Todos necesitan el mod.
 - **En red local**: en la partida, pantalla **Jugadores** (P) y **Abrir en red local**. Los demás la encuentran en el
   menú Multijugador de Minecraft; si no sale, con la dirección del ordenador y el puerto que indica la pantalla.
 - **En un servidor dedicado**: pon `level-type=civicraft\:board` en `server.properties` antes de que se cree el mundo.
-  La partida se configura en `config/civicraft-new-game.toml` (forma, tamaño, jugadores, facciones y semilla), que
-  aparece al arrancar por primera vez. Los cambios valen para el siguiente mundo: para empezarlo, borra la carpeta del
-  anterior con el servidor parado.
+  La partida se configura en `config/civicraft-new-game.toml` (forma, tamaño, jugadores, facciones, nivel de los rivales
+  y semilla), que aparece al arrancar por primera vez. Los cambios valen para el siguiente mundo: para empezarlo, borra
+  la carpeta del anterior con el servidor parado.
 
 Quien entra ocupa el primer jugador libre, y lo conserva aunque se vaya: al volver sigue donde estaba. A quien no está
 no se le espera, y sus ciudades siguen con lo que tenían encargado. Si no queda sitio, se entra de observador y se ve

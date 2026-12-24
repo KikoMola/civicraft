@@ -643,8 +643,11 @@ public final class ClientGame {
             actors.add(battle.attackerNow());
             if (battle.defender != null) {
                 Unit after = state.unit(battle.defender.id());
-                actors.add(battle.hasLanded() && after != null && battle.strike.captured()
-                        ? Battle.Actor.idle(after) : battle.defenderNow());
+                if (!battle.hasLanded() || !battle.strike.captured() || battle.city != null) {
+                    actors.add(battle.defenderNow());
+                } else if (after != null) { // de un clerigo capturado no queda nada
+                    actors.add(Battle.Actor.idle(after));
+                }
             }
         }
         return actors;

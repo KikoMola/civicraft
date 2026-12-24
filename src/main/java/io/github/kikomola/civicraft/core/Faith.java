@@ -10,8 +10,11 @@ import java.util.List;
  */
 public record Faith(List<Integer> followers) {
     public static final Faith NONE = new Faith(List.of());
-    /** A cuantos convierte un clerigo cada vez. En una ciudad con templo de otra fe, a la mitad. */
+    /** A cuantos convierte un clerigo cada vez, y a cuantos en una ciudad con templo de otra fe. */
     static final int SERMON = 2;
+    static final int WARY_SERMON = 1;
+    /** A que distancia se le oye. */
+    static final int EARSHOT = 2;
     /** Cada cuantos turnos se contagia la fe entre ciudades. */
     public static final int SPREAD_TURNS = 5;
     /** Hasta donde llega la influencia de una ciudad, en casillas. */

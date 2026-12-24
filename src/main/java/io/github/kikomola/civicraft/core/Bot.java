@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
@@ -30,6 +31,10 @@ public final class Bot {
     private static final double BOLD = 0.7;
     /** Dano por debajo del cual no merece la pena hostigar a un explorador que va de paso. */
     private static final int NUISANCE = 40;
+    /** A que distancia de una ciudad ajena desembarca un clerigo. */
+    private static final int PARISH = 3;
+    /** Ciudades ajenas a las que va a la vez. */
+    private static final int MOST_FRONTS = 4;
     /** A partir de cuantos sitios libres da igual que haya mas. */
     private static final int MANY_SITES = 8;
 
@@ -38,10 +43,13 @@ public final class Bot {
     private final BoardMap map;
     private final HexGrid grid;
     private final Ambition ambition;
+    private final Skill skill;
     /** La guerra de este turno, o {@code null}. */
     private General.Campaign campaign;
     /** Tropas que se quedan defendiendo una ciudad. */
     private final Set<Integer> guards = new HashSet<>();
+    /** Clerigos que solo pueden seguir por mar. */
+    private final Set<Integer> stranded = new HashSet<>();
     private final List<Deed> deeds = new ArrayList<>();
     private Match match;
     private GameState view;
@@ -50,7 +58,8 @@ public final class Bot {
     /** Sitios a los que ya van colonos este turno. */
     private final List<Integer> claims = new ArrayList<>();
 
-    private Bot(Match match, int player) {
+    private Bot(Match match, int player, Skill skill) {
+        this.skill = skill;
         this.match = match;
         this.player = player;
         faction = match.board().setup().players().get(player);
@@ -62,7 +71,11 @@ public final class Bot {
 
     /** Todo lo que hace un jugador en su turno, por orden. Vacio si no hace nada. */
     public static List<Deed> play(Match match, int player) {
-        Bot bot = new Bot(match, player);
+        return play(match, player, match.board().setup().rivals());
+    }
+
+    static List<Deed> play(Match match, int player, Skill skill) {
+        Bot bot = new Bot(match, player, skill);
         bot.play();
         return List.copyOf(bot.deeds);
     }
@@ -78,6 +91,9 @@ public final class Bot {
         for (Unit troop : own(this::isBound)) {
             embark(troop, routes(troop));
         }
+        for (Unit cleric : own(unit -> unit.type() == UnitType.CLERIC)) {
+            preach(cleric);
+        }
         for (Unit boat : emptyBoats()) {
             fetch(boat);
         }
@@ -87,12 +103,9 @@ public final class Bot {
         for (Unit scout : own(unit -> unit.type().isScout() && unit.order() == Order.NONE && unit.cargo() == null && !isWounded(unit))) {
             act(match.explore(scout.id(), player));
         }
-        for (Unit cleric : own(unit -> unit.type() == UnitType.CLERIC)) {
-            preach(cleric);
-        }
         int openSites = openSites();
         for (City city : cities()) {
-            if (city.industry().queue().isEmpty()) {
+            if (city.industry().queue().isEmpty() && Math.floorMod(view.turn() + city.tile(), skill.hesitation) == 0) {
                 employ(city, openSites);
             }
         }
@@ -139,7 +152,7 @@ public final class Bot {
     }
 
     private Steward steward() {
-        return new Steward(view, player, faction, map, ambition, campaign != null && campaign.isOverseas());
+        return new Steward(view, player, faction, map, ambition, skill, campaign != null && campaign.isOverseas() || !stranded.isEmpty());
     }
 
     private Routes routes(Unit unit) {
@@ -308,15 +321,26 @@ public final class Bot {
 
     /** La playa libre mas cercana desde la que atacar la ciudad a la que se va, o {@code null}. */
     private Landfall beach(Routes routes) {
+        return campaign == null ? null : nearest(routes, land -> campaign.steps()[land] >= General.CAMP_NEAR
+                && campaign.steps()[land] <= General.CAMP_FAR + 1);
+    }
+
+    /** La costa mas cercana desde la que ir a predicar, o {@code null}. */
+    private Landfall mission(Routes routes) {
+        Set<Integer> parishes = new HashSet<>();
+        view.cities().stream().filter(city -> city.owner() != player && isHeathen(city)).forEach(city -> parishes.addAll(ring(city.tile(), 1, PARISH)));
+        return nearest(routes, parishes::contains);
+    }
+
+    /** El desembarco mas corto en una casilla libre de las que valen, o {@code null}. */
+    private Landfall nearest(Routes routes, IntPredicate wanted) {
         Landfall best = null;
-        for (int land = 0; campaign != null && land < grid.tileCount(); land++) {
-            int steps = campaign.steps()[land];
-            if (steps < General.CAMP_NEAR || steps > General.CAMP_FAR + 1 || view.isTaken(land, player)) {
-                continue;
-            }
-            int water = quay(land, routes);
-            if (water >= 0 && (best == null || routes.cost(water) < routes.cost(best.from()))) {
-                best = new Landfall(water, land);
+        for (int land = 0; land < grid.tileCount(); land++) {
+            if (map.tile(land).isPassable() && wanted.test(land) && !view.isTaken(land, player)) {
+                int water = quay(land, routes);
+                if (water >= 0 && (best == null || routes.cost(water) < routes.cost(best.from()))) {
+                    best = new Landfall(water, land);
+                }
             }
         }
         return best;
@@ -324,7 +348,12 @@ public final class Bot {
 
     /** A donde llevaria una barca a una unidad, o {@code null}. */
     private Landfall destination(Unit passenger, Routes voyage) {
-        return passenger.type() == UnitType.SETTLER ? shore(voyage) : passenger.type().isCivilian() ? null : beach(voyage);
+        return switch (passenger.type()) {
+            case SETTLER -> shore(voyage);
+            case CLERIC -> mission(voyage);
+            case BUILDER -> null;
+            default -> beach(voyage);
+        };
     }
 
     /** Lleva a quien va a bordo a donde haga falta y lo deja en tierra. */
@@ -407,6 +436,7 @@ public final class Bot {
     private void fetch(Unit boat) {
         List<Unit> waiting = new ArrayList<>(own(unit -> unit.type() == UnitType.SETTLER && site(routes(unit), Homestead.MODEST) < 0));
         waiting.addAll(own(this::isBound));
+        waiting.addAll(own(unit -> stranded.contains(unit.id())));
         if (waiting.isEmpty()) {
             return;
         }
@@ -468,21 +498,22 @@ public final class Bot {
     // --- Clerigos ---
 
     /**
-     * Va a predicar a la ciudad que menos cueste convertir: antes las propias que siguen otra fe y, si es lo que ambiciona,
-     * las demas. Junto a una ciudad ajena siempre hay peligro, asi que no huye mientras tenga adonde ir.
+     * Va a predicar a la ciudad que menos cueste convertir, antes a las propias, y no huye mientras tenga adonde ir: junto
+     * a una ciudad ajena siempre hay peligro.
      */
     private void preach(Unit cleric) {
         Routes routes = routes(cleric);
         int best = -1;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (City city : view.cities()) {
-            if (city.religion() == player || city.owner() != player && ambition != Ambition.FAITH) {
+            if (!isHeathen(city)) {
                 continue;
             }
             int missing = city.population() / 2 + 1 - city.faith().of(player);
-            for (int tile : grid.within(city.tile(), 1)) {
+            int sermons = Math.ceilDiv(missing, city.isWaryOf(player) ? Faith.WARY_SERMON : Faith.SERMON);
+            for (int tile : grid.within(city.tile(), Faith.EARSHOT)) {
                 if (routes.reaches(tile) && (view.unitAt(tile) == null || tile == cleric.tile())) {
-                    double score = (city.owner() == player ? 10 : 0) - missing - (double) routes.cost(tile) / cleric.type().movement;
+                    double score = (city.owner() == player ? 10 : 0) - sermons - 2.0 * routes.cost(tile) / cleric.type().movement;
                     if (score > bestScore) {
                         best = tile;
                         bestScore = score;
@@ -492,7 +523,8 @@ public final class Bot {
         }
         if (best < 0) {
             if (!flee(cleric)) {
-                stepAside(cleric);
+                stranded.add(cleric.id());
+                embark(cleric, routes);
             }
             return;
         }
@@ -501,9 +533,17 @@ public final class Bot {
         }
         Unit arrived = view.unit(cleric.id());
         City audience = arrived == null ? null : view.audience(arrived, map);
-        if (audience != null && audience.religion() != player && (audience.owner() == player || ambition == Ambition.FAITH)) {
+        if (audience != null && isHeathen(audience)) {
             act(match.state().work(cleric.id(), player, match.board().setup(), map));
         }
+    }
+
+    /**
+     * Si merece un sermon: las propias que siguen otra fe y, si es lo que ambiciona, las de los pueblos que aun no siguen
+     * la suya. A los demas basta con la mitad de sus ciudades.
+     */
+    private boolean isHeathen(City city) {
+        return city.religion() != player && (city.owner() == player || ambition == Ambition.FAITH && view.religionOf(city.owner()) != player);
     }
 
     // --- Tropas ---
@@ -511,10 +551,10 @@ public final class Bot {
     /**
      * Ataca mientras compense.
      *
-     * @param siege  ciudad que se quiere tomar, o {@code null}
+     * @param sieges casillas de las ciudades que se quieren tomar
      * @param afield si se ataca a cualquiera; si no, solo a quien se meta donde no debe
      */
-    private void fight(City siege, boolean afield) {
+    private void fight(Set<Integer> sieges, boolean afield) {
         while (true) {
             Strike best = null;
             double bestScore = 0;
@@ -534,7 +574,7 @@ public final class Bot {
                 for (City city : view.cities()) {
                     if (city.owner() != player && grid.distance(unit.tile(), city.tile()) <= reach) {
                         Strike strike = match.strike(unit.id(), city.tile(), player);
-                        double score = strike == null ? 0 : merit(strike, unit, siege != null && city.tile() == siege.tile());
+                        double score = strike == null ? 0 : merit(strike, unit, sieges.contains(city.tile()));
                         if (score > bestScore) {
                             best = strike;
                             bestScore = score;
@@ -579,37 +619,38 @@ public final class Bot {
         return strike.attackerFalls() ? 1 : strike.taken() == 0 ? 200 + strike.dealt() : 100 + strike.dealt() + unit.health() / 10.0;
     }
 
+    /** Unas tropas y lo que van a hacer juntas. @param campaign {@code null} si nada */
+    private record Front(General.Campaign campaign, List<Unit> troops) {
+        boolean isAway() {
+            return campaign != null && campaign.stage() != General.Stage.MUSTER;
+        }
+
+        /** La ciudad que se asalta, o {@code null}. */
+        City siege() {
+            return campaign != null && campaign.stage() == General.Stage.STORM ? campaign.target() : null;
+        }
+    }
+
     /** Reparte las tropas entre las ciudades que hay que cubrir y, con las que sobran, hace la guerra. */
     private void wage() {
         List<Unit> free = new ArrayList<>(own(unit -> !unit.type().isCivilian() && !unit.type().isScout()));
         garrison(free);
-        List<Unit> army = free.stream().filter(unit -> !isWounded(unit)).toList();
-        campaign = new General(view, match.race(player), player, map)
-                .campaign(army, own(unit -> unit.cargo() != null).stream().map(Unit::cargo).filter(unit -> !unit.type().isCivilian()).toList());
-        boolean away = campaign != null && campaign.stage() != General.Stage.MUSTER;
-        City siege = campaign != null && campaign.stage() == General.Stage.STORM ? campaign.target() : null;
         free.sort(Comparator.comparing(unit -> unit.type().isRanged()));
-        if (siege != null) {
-            // Quienes tienen que pegarse a la ciudad, antes de que les tapen el paso quienes disparan.
-            army.stream().filter(unit -> !unit.type().isRanged()).forEach(unit -> close(unit, siege.tile()));
-        }
-        fight(siege, away);
-        for (Unit unit : free) {
-            Unit now = view.unit(unit.id());
-            if (now == null || now.movesLeft() <= 0 || isBound(now)) {
-                continue;
-            }
-            if (campaign == null || isWounded(now)) {
-                rest(now);
-            } else if (siege != null) {
-                close(now, siege.tile());
-            } else {
-                int back = now.type().isRanged() ? 1 : 0;
-                goTo(now, away ? ring(campaign.target().tile(), General.CAMP_NEAR + back, General.CAMP_FAR)
-                        : ring(campaign.base().tile(), 0, General.MUSTER));
+        List<Front> fronts = fronts(free);
+        campaign = fronts.getFirst().campaign();
+        Set<Integer> sieges = new HashSet<>();
+        for (Front front : fronts) {
+            City siege = front.siege();
+            if (siege != null) {
+                sieges.add(siege.tile());
+                // Quienes tienen que pegarse a la ciudad, antes de que les tapen el paso quienes disparan.
+                front.troops().stream().filter(unit -> !unit.type().isRanged()).forEach(unit -> close(unit, siege.tile()));
             }
         }
-        fight(siege, away);
+        boolean away = fronts.stream().anyMatch(Front::isAway);
+        fight(sieges, away);
+        fronts.forEach(this::deploy);
+        fight(sieges, away);
         for (Unit unit : free) {
             Unit now = view.unit(unit.id());
             Task loot = now == null ? null : view.task(now, map, faction);
@@ -617,6 +658,57 @@ public final class Bot {
                 act(match.state().work(now.id(), player, match.board().setup(), map));
             }
         }
+    }
+
+    /** Un frente por cada ciudad a la que se puede ir a la vez, empezando por la mejor; quienes sobran, en el primero. */
+    private List<Front> fronts(List<Unit> free) {
+        List<Unit> army = free.stream().filter(unit -> !isWounded(unit)).toList();
+        General general = new General(view, match.race(player), player, map);
+        General.Campaign first = !isAtWar() ? null : general.campaign(army, own(unit -> unit.cargo() != null).stream().map(Unit::cargo)
+                .filter(unit -> !unit.type().isCivilian()).toList());
+        List<Unit> rest = new ArrayList<>(free);
+        List<Front> fronts = new ArrayList<>();
+        Set<Integer> targets = new HashSet<>();
+        General.Campaign next = first;
+        while (next != null && !next.isOverseas() && fronts.size() < MOST_FRONTS - 1) {
+            targets.add(next.target().tile());
+            List<Unit> host = general.host(rest.stream().filter(unit -> !isWounded(unit)).toList(), next);
+            General.Campaign other = general.march(rest.stream().filter(unit -> !isWounded(unit) && !host.contains(unit)).toList(), targets);
+            if (other == null) {
+                break;
+            }
+            fronts.add(new Front(next, host));
+            rest.removeAll(host);
+            next = other;
+        }
+        fronts.add(new Front(next, rest));
+        return fronts;
+    }
+
+    /** Lleva a su sitio a las tropas de un frente que aun pueden moverse. */
+    private void deploy(Front front) {
+        General.Campaign plan = front.campaign();
+        for (Unit unit : front.troops()) {
+            Unit now = view.unit(unit.id());
+            if (now == null || now.movesLeft() <= 0 || isBound(now)) {
+                continue;
+            }
+            if (plan == null || isWounded(now)) {
+                rest(now);
+            } else if (front.siege() != null) {
+                close(now, plan.target().tile());
+            } else {
+                int back = now.type().isRanged() ? 1 : 0;
+                goTo(now, front.isAway() ? ring(plan.target().tile(), General.CAMP_NEAR + back, General.CAMP_FAR)
+                        : ring(plan.base().tile(), 0, General.MUSTER));
+            }
+        }
+    }
+
+    /** Si ya va a por ciudades ajenas: le ha llegado la hora, o han empezado los demas. */
+    private boolean isAtWar() {
+        return view.turn() > skill.truce || view.cities().stream().anyMatch(city -> city.owner() == player ? city.health() < City.MAX_HEALTH
+                : city.founder() == player);
     }
 
     /** Se pone a tiro de una ciudad o, si no queda sitio, lo mas cerca que puede. */

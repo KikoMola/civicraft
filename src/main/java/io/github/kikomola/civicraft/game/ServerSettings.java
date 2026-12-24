@@ -9,6 +9,7 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
+import io.github.kikomola.civicraft.core.Skill;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -30,6 +31,9 @@ public final class ServerSettings {
             .comment("En el orden de los jugadores. A quien falte le toca una al azar",
                     "In player order. Missing ones are random", "sirocco, blizzard, " + RANDOM)
             .defineList("factions", List.of("sirocco", "blizzard"), () -> RANDOM, value -> value instanceof String);
+    private static final ModConfigSpec.EnumValue<Skill> RIVALS = BUILDER
+            .comment("Como juega la maquina a quienes no lleve nadie", "How the computer plays whoever nobody plays")
+            .defineEnum("rivals", Skill.NORMAL);
     private static final ModConfigSpec.LongValue SEED = BUILDER
             .comment("0: al azar / random")
             .defineInRange("seed", 0L, Long.MIN_VALUE, Long.MAX_VALUE);
@@ -50,7 +54,8 @@ public final class ServerSettings {
         for (int i = 0; i < players; i++) {
             factions.add(faction(i < names.size() ? names.get(i) : RANDOM, random));
         }
-        return new GameSetup(size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions);
+        return new GameSetup(size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions,
+                loaded ? RIVALS.get() : Skill.NORMAL);
     }
 
     private static Faction faction(String name, Random random) {

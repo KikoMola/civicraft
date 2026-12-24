@@ -2,7 +2,7 @@ package io.github.kikomola.civicraft.core;
 
 /** Como quiere ganar un jugador que lleva la maquina. Ninguna le impide defenderse ni aprovechar lo que se le ponga a tiro. */
 enum Ambition {
-    CONQUEST(4), SCIENCE(2), FAITH(2);
+    CONQUEST(6), SCIENCE(2), FAITH(2);
 
     /** Tropas que quiere por cada ciudad. */
     final int troopsPerCity;

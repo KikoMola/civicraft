@@ -83,8 +83,12 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Tras oir a un clerigo. Un templo de otra fe la hace mas dificil de convencer. */
     City preached(int player) {
-        boolean wary = industry.has(Project.TEMPLE) && religion() >= 0 && religion() != player;
-        return with(faith.converting(player, wary ? Faith.SERMON / 2 : Faith.SERMON, population));
+        return with(faith.converting(player, isWaryOf(player) ? Faith.WARY_SERMON : Faith.SERMON, population));
+    }
+
+    /** Si tiene un templo de otra fe, y cuesta mas convencerla. */
+    boolean isWaryOf(int player) {
+        return industry.has(Project.TEMPLE) && religion() >= 0 && religion() != player;
     }
 
     // --- Defensa ---
@@ -95,7 +99,7 @@ public record City(int owner, int name, int tile, int population, int food, List
      * @param garrison unidad que hay dentro, o {@code null}
      */
     public int strength(Unit garrison) {
-        return BASE_STRENGTH + population / 2 + (walls > 0 ? WALL_STRENGTH : 0)
+        return BASE_STRENGTH + Math.min(population / 2, 10) + (walls > 0 ? WALL_STRENGTH : 0)
                 + (garrison == null ? 0 : garrison.type().strength / 2);
     }
 

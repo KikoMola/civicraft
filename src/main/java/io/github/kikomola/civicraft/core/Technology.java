@@ -35,7 +35,7 @@ public enum Technology {
     RESONANCE(3, 90, List.of(Project.WARDEN), List.of(), MASONRY, SMELTING),
 
     /** El final del arbol: abre el camino a la victoria cientifica. */
-    THE_END(4, 1000, List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION), List.of(),
+    THE_END(4, 1500, List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION), List.of(),
             MONUMENTS, BREWING, TAMING, REDSTONE, RESONANCE);
 
     public static final int ERAS = 4;

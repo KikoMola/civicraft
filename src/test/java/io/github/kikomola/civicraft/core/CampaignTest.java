@@ -3,8 +3,10 @@ package io.github.kikomola.civicraft.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -56,8 +58,12 @@ class CampaignTest {
 
     /** Juega solo la maquina. */
     private static Match play(Match match, int turns) {
+        return play(match, turns, Skill.RUTHLESS);
+    }
+
+    private static Match play(Match match, int turns, Skill skill) {
         for (int i = 0; i < turns && match.outcome() == null; i++) {
-            List<Deed> deeds = Bot.play(match, 0);
+            List<Deed> deeds = Bot.play(match, 0, skill);
             match = (deeds.isEmpty() ? match : deeds.getLast().after()).endTurn().match();
         }
         return match;
@@ -98,6 +104,61 @@ class CampaignTest {
         Match after = play(match, 6);
         assertEquals(City.MAX_WALLS, after.state().cityAt(at(9, 5)).walls());
         assertNotNull(after.state().unit(1));
+    }
+
+    private static Unit[] army() {
+        return new Unit[] {unit(1, UnitType.IRON_GOLEM, 0, at(8, 4)), unit(2, UnitType.IRON_GOLEM, 0, at(8, 5)), unit(3, UnitType.IRON_GOLEM, 0, at(8, 6)),
+                unit(4, UnitType.IRON_GOLEM, 0, at(7, 5)), unit(5, UnitType.IRON_GOLEM, 0, at(7, 4))};
+    }
+
+    @Test
+    void theRelaxedKeepThePeaceUnlessTheyAreAttacked() {
+        List<City> cities = List.of(city(0, at(5, 5), 3, 0), city(1, at(11, 5), 3, 0));
+        Match quiet = match(Ambition.CONQUEST, map(), cities, List.of(), army());
+        assertNull(play(quiet, 12, Skill.RELAXED).outcome());
+        assertNull(play(quiet, 12, Skill.NORMAL).outcome());
+        Match hurt = match(Ambition.CONQUEST, map(), List.of(cities.getFirst().hurt(60), cities.getLast()), List.of(), army());
+        assertTrue(play(hurt, 1, Skill.RELAXED).state().units().stream().anyMatch(unit -> GRID.distance(unit.tile(), at(11, 5)) <= 2));
+    }
+
+    @Test
+    void theRelaxedForgetTheirCitiesForAWhile() {
+        Match match = match(Ambition.SCIENCE, map(), List.of(city(0, at(5, 5), 3, 0)), List.of(), unit(1, UnitType.MILITIA, 0, at(5, 5)));
+        int[] idle = new int[Skill.values().length];
+        for (Skill skill : Skill.values()) {
+            Match now = match;
+            while (now.state().cityAt(at(5, 5)).industry().queue().isEmpty()) {
+                List<Deed> deeds = Bot.play(now, 0, skill);
+                now = deeds.isEmpty() ? now : deeds.getLast().after();
+                if (now.state().cityAt(at(5, 5)).industry().queue().isEmpty()) {
+                    now = now.endTurn().match();
+                    idle[skill.ordinal()]++;
+                }
+            }
+        }
+        assertEquals(0, idle[Skill.RUTHLESS.ordinal()]);
+        assertTrue(idle[Skill.NORMAL.ordinal()] < Skill.NORMAL.hesitation && idle[Skill.RELAXED.ordinal()] < Skill.RELAXED.hesitation);
+    }
+
+    @Test
+    void aBigArmyGoesForSeveralCitiesAtOnce() {
+        List<Unit> troops = new ArrayList<>();
+        for (int i = 0; i < 24; i++) {
+            troops.add(unit(i, UnitType.IRON_GOLEM, 0, at(8 + i % 3, 1 + i / 3)));
+        }
+        Match match = match(Ambition.CONQUEST, map(), List.of(city(0, at(9, 0), 3, 0), city(1, at(12, 2), 3, 0), city(1, at(12, 8), 3, 0)),
+                List.of(), troops.toArray(Unit[]::new));
+        Set<Integer> struck = new HashSet<>();
+        for (int i = 0; i < 3 && match.outcome() == null; i++) {
+            for (Deed deed : Bot.play(match, 0)) {
+                if (deed.strike() != null) {
+                    struck.add(deed.strike().target());
+                }
+                match = deed.after();
+            }
+            match = match.endTurn().match();
+        }
+        assertTrue(struck.containsAll(List.of(at(12, 2), at(12, 8))), struck.toString());
     }
 
     @Test

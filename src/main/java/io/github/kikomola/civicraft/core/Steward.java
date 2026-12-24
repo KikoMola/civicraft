@@ -16,9 +16,9 @@ final class Steward {
     /** Barcas para explorar los mares y llevar colonos a otras costas. */
     private static final int BOATS = 2;
     /** Por muchas ciudades que tenga, mas tropas solo se estorban. */
-    private static final int MOST_TROOPS = 40;
+    private static final int MOST_TROOPS = 50;
     /** Turno a partir del cual quien no ha ganado a su manera prueba con la ciencia, para que la partida no se eternice. */
-    private static final int LAST_RESORT = 120;
+    private static final int LAST_RESORT = 160;
     private static final List<Project> RACE = List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION);
     /** A que distancia de otro pueblo conviene amurallarse. */
     private static final int BORDER = 9;
@@ -28,11 +28,13 @@ final class Steward {
     private final Faction faction;
     private final BoardMap map;
     private final Ambition ambition;
+    private final Skill skill;
     private final int boats;
     private final List<City> cities;
 
     /** @param view el estado tal y como lo conoce el jugador */
-    Steward(GameState view, int player, Faction faction, BoardMap map, Ambition ambition, boolean overseas) {
+    Steward(GameState view, int player, Faction faction, BoardMap map, Ambition ambition, Skill skill, boolean overseas) {
+        this.skill = skill;
         boats = overseas ? 2 * BOATS : BOATS;
         this.ambition = ambition;
         this.view = view;
@@ -157,7 +159,7 @@ final class Steward {
         if (ambition == Ambition.SCIENCE && chosen) {
             wishes.addAll(RACE);
         }
-        if (troops() < Math.min(MOST_TROOPS, ambition.troopsPerCity * cities.size())) {
+        if (troops() < Math.min(MOST_TROOPS, ambition.troopsPerCity * skill.army * cities.size())) {
             addTroops(wishes);
         }
         if (chosen) {
@@ -180,7 +182,7 @@ final class Steward {
 
     private long clericsWanted() {
         long lost = cities.stream().filter(this::isLost).count();
-        return ambition == Ambition.FAITH ? 2 + cities.size() / 2 : Math.min(2, lost);
+        return ambition == Ambition.FAITH ? 3 + 2 * cities.size() : Math.min(2, lost);
     }
 
     /** Las que rompen murallas, si las sabe formar y no tiene ya de sobra; si no, las de siempre. */
