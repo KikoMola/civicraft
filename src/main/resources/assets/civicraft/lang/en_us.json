@@ -199,5 +199,10 @@
   "civicraft.notice.repaired": "%s repairs: %s",
   "civicraft.notice.pillaged": "Pillaged! %s loses: %s",
   "civicraft.notice.plundered": "You pillaged: %s (+25 health)",
-  "civicraft.notice.halted": "%1$s halts %2$s: no %3$s"
+  "civicraft.notice.halted": "%1$s halts %2$s: no %3$s",
+  "civicraft.order.explore": "Auto-explore (E)",
+  "civicraft.order.explore.stop": "Stop exploring (E)",
+  "civicraft.order.explore.hint": "Every turn it heads on its own for what is left to discover",
+  "civicraft.order.exploring": "Exploring",
+  "civicraft.notice.explored": "%s: nothing left to explore within reach"
 }

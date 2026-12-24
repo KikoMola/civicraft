@@ -24,7 +24,7 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
         return new Unit(id, type, owner, tile, movesLeft, newOrder, health, charges);
     }
 
-    /** Recibe un golpe. Si dormia, se despierta. */
+    /** Recibe un golpe. Si dormia o exploraba, lo deja. */
     Unit hurt(int damage) {
         return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health - damage, charges);
     }
@@ -49,9 +49,9 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
         return movesLeft == type.movement;
     }
 
-    /** Empieza un turno: recupera los movimientos y algo de vida y, si no duerme, vuelve a esperar ordenes. */
+    /** Empieza un turno: recupera los movimientos y algo de vida y, si no duerme ni explora, vuelve a esperar ordenes. */
     public Unit refreshed(int healing) {
-        return new Unit(id, type, owner, tile, type.movement, order == Order.SLEEP ? order : Order.NONE,
+        return new Unit(id, type, owner, tile, type.movement, order == Order.SKIP ? Order.NONE : order,
                 Math.min(MAX_HEALTH, health + healing), charges);
     }
 

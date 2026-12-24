@@ -13,6 +13,7 @@ import io.github.kikomola.civicraft.core.Match;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -34,6 +35,8 @@ public final class BoardGame extends SavedData {
     private int seat;
     /** Si la partida es anterior a los recursos: los chunks que tenga guardados no los llevan. */
     private boolean bareLand;
+    /** Lo que se ha movido solo en la ultima accion. */
+    private List<Trail> trails = List.of();
 
     private BoardGame(Match match, @Nullable UUID human) {
         this.match = match;
@@ -143,7 +146,7 @@ public final class BoardGame extends SavedData {
     }
 
     public boolean order(int player, int unitId, Order order) {
-        return replace(state().order(unitId, order, player));
+        return order == Order.EXPLORE ? replace(match.explore(unitId, player)) : replace(state().order(unitId, order, player));
     }
 
     /** La unidad trabaja en la casilla que pisa: construye, repara o saquea. */
@@ -162,7 +165,18 @@ public final class BoardGame extends SavedData {
 
     /** @param turn turno que el jugador da por terminado: si ya ha pasado, el mensaje llega tarde y se ignora */
     public boolean endTurn(int player, int turn) {
-        return player != OBSERVER && turn == state().turn() && replace(state().endTurn(board().setup(), board().map()));
+        return player != OBSERVER && turn == state().turn() && replace(match.endTurn());
+    }
+
+    /** Recorridos de las unidades de la persona que se han movido solas en la ultima accion. */
+    public List<Trail> trails() {
+        return trails.stream().filter(trail -> state().unit(trail.unit()).owner() == seat).toList();
+    }
+
+    private boolean replace(Match.Roaming next) {
+        boolean changed = replace(next.match());
+        trails = next.trails();
+        return changed;
     }
 
     private boolean replace(GameState next) {
@@ -170,6 +184,7 @@ public final class BoardGame extends SavedData {
     }
 
     private boolean replace(Match next) {
+        trails = List.of();
         if (next == match) {
             return false;
         }

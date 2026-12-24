@@ -18,7 +18,8 @@ juegan; ver [Probar contra alguien](#probar-contra-alguien)).
 
 Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes y todas
 las ciudades tienen trabajo. Una unidad deja de esperarlas al gastar sus movimientos, al esperar (hasta el turno
-siguiente) o al dormir (hasta que se la despierta o se la mueve). Con una ciudad abierta, el paso automático se detiene.
+siguiente), al dormir (hasta que se la despierta o se la mueve) o al explorar sola. Con una ciudad abierta, el paso
+automático se detiene.
 
 ## Niebla de guerra
 
@@ -28,6 +29,9 @@ siguiente) o al dormir (hasta que se la despierta o se la mueve). Con una ciudad
   y lo que lo rodea.
 - Colinas, bosques, selvas y montañas tapan lo que tienen detrás. Desde una colina se ve por encima de colinas y bosques
   llanos; las montañas asoman por encima de todo lo demás, y el ghast mira por encima de cualquier cosa.
+- El jinete de camello y el gólem de nieve pueden **explorar solos** (E): cada turno van hacia donde más descubran por
+  punto de movimiento, guiándose solo por lo que su jugador conoce. Lo dejan al recibir un golpe, al moverlos a mano o
+  cuando no les queda nada a su alcance.
 - Solo se puede ordenar ir a casillas exploradas y atacar lo que se ve. Si una unidad topa con alguien oculto, se detiene
   delante. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
 
@@ -142,6 +146,7 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Fundar, construir, reparar o saquear | B, o el botón de la unidad |
 | Siguiente pendiente / centrar en la selección | Tab / C |
 | Esperar / dormir o despertar | Espacio / F |
+| Explorar en automático, o dejar de hacerlo | E |
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Pasar turno | Intro |
 | Mostrar u ocultar la rejilla / los recursos | G / R |

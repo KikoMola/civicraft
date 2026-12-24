@@ -68,7 +68,7 @@ public final class GameEvents {
             if (game != null) {
                 player.setGameMode(GameType.SPECTATOR);
                 game.join(player.getUUID());
-                sync(game, player, Optional.empty());
+                sync(game, player, Payloads.Events.NONE);
             }
         }
     }
@@ -88,7 +88,7 @@ public final class GameEvents {
             GameState before = game.view();
             AtomicReference<Strike> strike = new AtomicReference<>();
             if (game.attack(game.playerOf(player.getUUID()), message.unit(), message.target(), strike::set)) {
-                syncAll(game, player.getServer(), Optional.ofNullable(strike.get()));
+                syncAll(game, player.getServer(), new Payloads.Events(Optional.ofNullable(strike.get()), List.of()));
                 // Los bloques no deben delatar el resultado antes de que se vea el golpe.
                 rebuildCities(game, player.getServer(), before, strike.get() == null ? 0 : delay(game, before, strike.get()));
             }
@@ -104,8 +104,8 @@ public final class GameEvents {
     public static void handleOrder(Payloads.OrderUnit message, IPayloadContext context) {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
-        if (game != null && game.order(game.playerOf(player.getUUID()), message.unit(), message.order())) {
-            syncAll(game, player.getServer());
+        if (game != null) {
+            update(game, player.getServer(), () -> game.order(game.playerOf(player.getUUID()), message.unit(), message.order()));
         }
     }
 
@@ -178,21 +178,21 @@ public final class GameEvents {
     }
 
     private static void syncAll(BoardGame game, MinecraftServer server) {
-        syncAll(game, server, Optional.empty());
+        syncAll(game, server, new Payloads.Events(Optional.empty(), game.trails()));
     }
 
-    /** @param strike ataque que ha llevado a este estado, para que los clientes lo representen */
-    private static void syncAll(BoardGame game, MinecraftServer server, Optional<Strike> strike) {
-        server.getPlayerList().getPlayers().forEach(player -> sync(game, player, strike));
+    /** @param events lo que ha llevado a este estado, para que los clientes lo representen */
+    private static void syncAll(BoardGame game, MinecraftServer server, Payloads.Events events) {
+        server.getPlayerList().getPlayers().forEach(player -> sync(game, player, events));
     }
 
-    private static void sync(BoardGame game, ServerPlayer player, Optional<Strike> strike) {
+    private static void sync(BoardGame game, ServerPlayer player, Payloads.Events events) {
         GameState view = game.view();
         int alive = 0;
         for (int i = 0; i < game.board().setup().players().size(); i++) {
             alive |= game.state().isAlive(i) ? 1 << i : 0;
         }
         PacketDistributor.sendToPlayer(player, new Payloads.Sync(game.board().setup(), view, view.fog(), alive,
-                game.playerOf(player.getUUID()), strike));
+                game.playerOf(player.getUUID()), events));
     }
 }

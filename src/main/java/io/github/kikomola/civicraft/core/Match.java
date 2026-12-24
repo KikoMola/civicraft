@@ -66,6 +66,59 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge) {
         return match;
     }
 
+    /** Una partida tras moverse solas algunas unidades, y por donde han ido. */
+    public record Roaming(Match match, List<Trail> trails) {
+    }
+
+    /** Manda a una unidad a explorar sola. Empieza ya, con los movimientos que le queden. */
+    public Roaming explore(int unitId, int player) {
+        Unit unit = state.unit(unitId);
+        if (unit == null || unit.owner() != player || !unit.type().isScout()) {
+            return new Roaming(this, List.of());
+        }
+        List<Trail> trails = new ArrayList<>();
+        Match next = with(state.order(unitId, Order.EXPLORE, player)).roam(unitId, trails);
+        return new Roaming(next, trails);
+    }
+
+    /** Pasa turno y pone en marcha a las unidades que exploran solas. */
+    public Roaming endTurn() {
+        Match next = with(state.endTurn(board.setup(), board.map()));
+        List<Trail> trails = new ArrayList<>();
+        for (Unit unit : next.state.units()) {
+            if (unit.order() == Order.EXPLORE) {
+                next = next.roam(unit.id(), trails);
+            }
+        }
+        return new Roaming(next, trails);
+    }
+
+    /** Explora mientras le queden movimientos, decidiendo de nuevo en cada casilla. Si no queda nada, espera ordenes. */
+    private Match roam(int unitId, List<Trail> trails) {
+        int player = state.unit(unitId).owner();
+        Faction faction = board.setup().players().get(player);
+        List<Integer> walked = new ArrayList<>(List.of(state.unit(unitId).tile()));
+        Match match = this;
+        while (true) {
+            Unit unit = match.state.unit(unitId);
+            List<Integer> route = Explorer.route(match.view(player), unit, board.map(), faction);
+            if (route == null) {
+                match = match.with(match.state.order(unitId, Order.NONE, player));
+                break;
+            }
+            Match next = match.move(unitId, route.get(1), player);
+            if (next == match) {
+                break; // no le llega para dar ese paso, o alguien oculto se lo impide: ya seguira
+            }
+            match = next.with(next.state.order(unitId, Order.EXPLORE, player));
+            walked.add(route.get(1));
+        }
+        if (walked.size() > 1) {
+            trails.add(new Trail(unitId, walked));
+        }
+        return match;
+    }
+
     /**
      * El ataque que resulta de la orden, o {@code null} si no es legal: solo se ataca lo que se ve. Tampoco lo
      * hay si algo oculto corta el camino hasta el objetivo; entonces la orden es solo un movimiento.

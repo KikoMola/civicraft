@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.BitSet;
+import java.util.function.IntUnaryOperator;
 
 /** Reglas de vision. Colinas, bosques y montanas tapan lo que tienen detras, salvo a quien mira desde mas alto. */
 public final class Sight {
@@ -36,6 +37,19 @@ public final class Sight {
 
     /** Casillas que ve una unidad de ese tipo desde una casilla. Las vecinas se ven siempre. */
     public static BitSet from(int origin, UnitType type, GameState state, BoardMap map) {
+        return from(origin, type, state, map, tile -> height(state.tile(tile, map)));
+    }
+
+    /**
+     * Casillas sin explorar que un jugador espera descubrir desde una casilla explorada. De lo que no conoce supone
+     * que es llano, asi que una vez alli no espera nada mas.
+     */
+    static int unveiled(int origin, UnitType type, GameState view, BoardMap map) {
+        BitSet seen = from(origin, type, view, map, tile -> view.fog().isExplored(tile) ? height(view.tile(tile, map)) : 0);
+        return (int) seen.stream().filter(tile -> !view.fog().isExplored(tile)).count();
+    }
+
+    private static BitSet from(int origin, UnitType type, GameState state, BoardMap map, IntUnaryOperator height) {
         int eye = type.flies ? MOUNTAIN_HEIGHT : state.tile(origin, map).relief() == Relief.HILLS ? 1 : 0;
         BitSet seen = new BitSet(map.grid().tileCount());
         seen.set(origin);
@@ -43,12 +57,12 @@ public final class Sight {
         for (int distance = 1; distance <= type.sight; distance++) {
             BitSet next = new BitSet();
             for (int near = ring.nextSetBit(0); near >= 0; near = ring.nextSetBit(near + 1)) {
-                int obstacle = near == origin ? 0 : height(state.tile(near, map));
+                int obstacle = near == origin ? 0 : height.applyAsInt(near);
                 for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                     int far = map.grid().neighbor(near, d);
                     // Por encima de un obstaculo solo asoma lo que sea mas alto que el.
                     if (far >= 0 && map.grid().distance(origin, far) == distance
-                            && (obstacle <= eye || height(state.tile(far, map)) > obstacle)) {
+                            && (obstacle <= eye || height.applyAsInt(far) > obstacle)) {
                         next.set(far);
                     }
                 }

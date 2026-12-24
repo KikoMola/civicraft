@@ -66,6 +66,7 @@ public class BoardScreen extends Screen {
     private UiButton action;
     private UiButton skip;
     private UiButton sleep;
+    private UiButton explore;
     private UiButton auto;
     /** Carteles de ciudad dibujados en este fotograma, para saber en cual se hace clic. */
     private final List<Plate> plates = new ArrayList<>();
@@ -109,6 +110,10 @@ public class BoardScreen extends Screen {
         action = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 46, PANEL_WIDTH, 20,
                 Component.empty(), UiButton.Style.NORMAL, () -> act(game)));
         action.visible = false;
+        explore = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 46, PANEL_WIDTH, 20,
+                Component.empty(), UiButton.Style.NORMAL, game::toggleExploring));
+        explore.setTooltip(Tooltip.create(Component.translatable("civicraft.order.explore.hint")));
+        explore.visible = false;
     }
 
     @Override
@@ -539,6 +544,13 @@ public class BoardScreen extends Screen {
     private void renderUnit(GuiGraphics g, ClientGame game) {
         Unit unit = game.selected() == null ? null : game.shown(game.selected());
         action.visible = canAct(game);
+        explore.visible = game.canExplore();
+        if (explore.visible) {
+            boolean exploring = unit.order() == Order.EXPLORE;
+            explore.setY(panelY(46) - (action.visible ? 68 : 46));
+            explore.setSelected(exploring);
+            explore.setMessage(Component.translatable(exploring ? "civicraft.order.explore.stop" : "civicraft.order.explore"));
+        }
         skip.visible = sleep.visible = unit != null && unit.owner() == game.viewer();
         if (unit == null) {
             return;
@@ -560,7 +572,11 @@ public class BoardScreen extends Screen {
         g.disableScissor();
         int ty = Ui.paragraph(g, Component.translatable("civicraft.unit." + unit.type().id()), x + 42, y + 8, w - 48, Ui.GOLD);
         Ui.paragraph(g, unit.owner() == game.viewer()
-                ? Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.asleep" : "civicraft.board.moves",
+                ? Component.translatable(switch (unit.order()) {
+                    case SLEEP -> "civicraft.order.asleep";
+                    case EXPLORE -> "civicraft.order.exploring";
+                    default -> "civicraft.board.moves";
+                },
                         unit.movesLeft(), unit.type().movement)
                 : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
         g.drawString(font, unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
@@ -598,7 +614,11 @@ public class BoardScreen extends Screen {
     /** Borde superior de lo que haya sobre el boton de pasar turno. */
     private int panelTop(ClientGame game) {
         Unit unit = game.selected();
-        return unit == null ? height : panelY(46) - (canAct(game) ? 46 : unit.owner() == game.viewer() ? 22 : 0);
+        if (unit == null) {
+            return height;
+        }
+        int rows = (canAct(game) ? 1 : 0) + (game.canExplore() ? 1 : 0);
+        return panelY(46) - (unit.owner() == game.viewer() ? 22 : 0) - (rows == 0 ? 0 : 2 + rows * 22);
     }
 
     @Nullable
@@ -727,6 +747,7 @@ public class BoardScreen extends Screen {
         switch (key) {
             case GLFW.GLFW_KEY_SPACE -> game.order(Order.SKIP);
             case GLFW.GLFW_KEY_F -> toggleSleep();
+            case GLFW.GLFW_KEY_E -> game.toggleExploring();
             case GLFW.GLFW_KEY_ESCAPE -> {
                 if (game.placing() != null) {
                     game.cancelPlacing();
