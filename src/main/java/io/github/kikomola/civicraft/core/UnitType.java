@@ -6,6 +6,8 @@ public enum UnitType {
     SETTLER(2, 0, 0, 2),
     /** Mejora casillas del territorio propio. */
     BUILDER(2, 0, 0, 2),
+    /** Predica en las ciudades, propias o ajenas. */
+    CLERIC(3, 0, 0, 2),
     CAMEL_SCOUT(4, 10, 1, 3),
     /** Lanza bolas de nieve: ataca a distancia y no recibe respuesta. */
     SNOW_GOLEM(3, 10, 2, 3),
@@ -61,9 +63,9 @@ public enum UnitType {
         return strength == 0;
     }
 
-    /** Obras que puede hacer antes de gastarse. */
+    /** Obras o sermones que puede hacer antes de gastarse. */
     public int charges() {
-        return this == BUILDER ? 3 : 0;
+        return this == BUILDER || this == CLERIC ? 3 : 0;
     }
 
     /** Si sabe explorar sola. */

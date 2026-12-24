@@ -236,6 +236,7 @@ public final class ClientGame {
         fog.moveTo(next.fog(), battle != null ? tile -> battle.impact()
                 : !scouts.isEmpty() ? unveiling(scouts, next) : tile -> now);
         reportRace(nextRace, next, battle != null ? battle.impact() : now);
+        reportFaith(next, newViewer);
         race = nextRace;
         GameState previous = state;
         Unit active = selected();
@@ -344,6 +345,14 @@ public final class ClientGame {
                 BattleEffects.play(SoundEvents.END_PORTAL_FRAME_FILL, 0.7F);
             }
         }
+        long peoples = next.standings().stream().filter(Race.Standing::alive).count();
+        for (int player = 0; player < next.standings().size(); player++) {
+            // Con dos pueblos no avisa: a cada uno le falta siempre solo el otro.
+            if (player != viewer && peoples > 2 && next.peoplesOf(player) == peoples - 1 && race.peoplesOf(player) < next.peoplesOf(player)) {
+                notify(Component.translatable("civicraft.notice.faith", religionName(player), player + 1), when);
+                BattleEffects.play(SoundEvents.BELL_RESONATE, 1);
+            }
+        }
         boolean decided = race.outcome() == null && next.outcome() != null;
         if (decided || race.isAlive(viewer) && !next.isAlive(viewer)) {
             finale = when + FINALE_MILLIS;
@@ -356,6 +365,28 @@ public final class ClientGame {
                     camera.lookAt(portal);
                     BattleEffects.departure(this, portal);
                 }
+            }
+        }
+    }
+
+    /** Avisa de las ciudades que cambian de fe y representa los sermones. {@link #state} es todavia el anterior. */
+    private void reportFaith(GameState next, int newViewer) {
+        for (City city : next.cities()) {
+            City before = state.cityAt(city.tile());
+            if (before == null || before.faith().equals(city.faith())) {
+                continue;
+            }
+            boolean sermon = state.turn() == next.turn() && before.owner() == city.owner();
+            if (sermon) {
+                BattleEffects.sermon(this, city.tile());
+                workedAt = Util.getMillis();
+            }
+            int religion = city.religion();
+            int gained = city.faith().of(newViewer) - before.faith().of(newViewer);
+            if (religion >= 0 && religion != before.religion() && (city.owner() == newViewer || religion == newViewer)) {
+                notify(Component.translatable("civicraft.notice.converted", cityName(city), religionName(religion)));
+            } else if (sermon && gained > 0) {
+                notify(Component.translatable("civicraft.notice.preached", cityName(city), city.faith().of(newViewer), city.population()));
             }
         }
     }
@@ -721,6 +752,11 @@ public final class ClientGame {
         }
     }
 
+    /** Nombre de la fe de un jugador. */
+    public static Component religionName(int player) {
+        return Component.translatable("civicraft.religion." + player);
+    }
+
     public Race race() {
         return race;
     }
@@ -941,10 +977,13 @@ public final class ClientGame {
         }
     }
 
-    /** Casillas en las que tiene trabajo el constructor seleccionado, o el que vaya en la barca seleccionada. */
+    /** Casillas en las que tiene trabajo el constructor o el clerigo seleccionado, o el constructor que vaya en la barca. */
     public List<Integer> worksites() {
         Unit unit = selected();
         boolean aboard = unit != null && unit.cargo() != null;
+        if (unit != null && unit.owner() == viewer && unit.type() == UnitType.CLERIC) {
+            return state.cities().stream().filter(city -> city.faith().of(viewer) < city.population()).map(City::tile).toList();
+        }
         if (unit == null || unit.owner() != viewer || (aboard ? unit.cargo() : unit).type() != UnitType.BUILDER) {
             return List.of();
         }

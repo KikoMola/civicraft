@@ -45,6 +45,8 @@ final class CityPainter {
     private static final List<String> DESERT_TOWN = houses("desert", 1, 3, 4, 5, 8);
     private static final String DESERT_BARRACKS = "village/desert/houses/desert_armorer_1";
     private static final String SNOWY_BARRACKS = "village/snowy/houses/snowy_armorer_house_1";
+    private static final String DESERT_TEMPLE = "village/desert/houses/desert_temple_1";
+    private static final String SNOWY_TEMPLE = "village/snowy/houses/snowy_temple_1";
     private static final List<String> SNOWY_TOWN = houses("snowy", 2, 3, 6, 7);
     private static final List<String> SNOWY_SUBURBS = houses("snowy", 1, 3, 5, 6, 7, 8);
 
@@ -121,7 +123,9 @@ final class CityPainter {
         int portal = city.industry().siteOf(Project.END_PORTAL);
         int houses = city.population() + 1;
         for (int i = 0; i < Math.min(houses, TOWN.length); i++) {
-            buildings.add(place(town.get(i), cx, cz, TOWN[i]));
+            // El templo ocupa el mejor sitio: al norte de la plaza, donde se le ve la fachada.
+            boolean temple = TOWN[i] == Direction.NORTH && city.industry().has(Project.TEMPLE);
+            buildings.add(place(!temple ? town.get(i) : faction == Faction.SIROCCO ? DESERT_TEMPLE : SNOWY_TEMPLE, cx, cz, TOWN[i]));
         }
         // Barrios: una casa por casilla vecina propia sin otro uso, al norte de su centro para que no tape a las unidades.
         for (int d = 0; d < HexGrid.DIRECTIONS && buildings.size() < houses; d++) {
@@ -231,13 +235,14 @@ final class CityPainter {
             }
         }
         BlockState fence = (desert ? Blocks.JUNGLE_FENCE : Blocks.SPRUCE_FENCE).defaultBlockState();
-        flag(canvas, site.centerX + 4, site.centerZ - 5, fence, BoardWorld.wool(site.city.owner()).defaultBlockState());
+        int aside = site.city.industry().has(Project.TEMPLE) ? 3 : 0; // el templo es mas ancho que las casas
+        flag(canvas, site.centerX + 4 + aside, site.centerZ - 5, fence, BoardWorld.wool(site.city.owner()).defaultBlockState());
         lamp(canvas, site.centerX - 5, site.centerZ + 4, fence);
         if (site.city.industry().has(Project.LIBRARY)) {
             // Junto a la bandera: es el rincon que menos tapan las casas.
-            stack(canvas, site.centerX + 5, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.BOOKSHELF, Blocks.LANTERN);
-            stack(canvas, site.centerX + 6, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.CHISELED_BOOKSHELF);
-            stack(canvas, site.centerX + 6, site.centerZ - 5, Blocks.LECTERN);
+            stack(canvas, site.centerX + 5 + aside, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.BOOKSHELF, Blocks.LANTERN);
+            stack(canvas, site.centerX + 6 + aside, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.CHISELED_BOOKSHELF);
+            stack(canvas, site.centerX + 6 + aside, site.centerZ - 5, Blocks.LECTERN);
         }
         if (site.city.industry().has(Project.WORKSHOP)) {
             stack(canvas, site.centerX + 4, site.centerZ + 4, Blocks.SMITHING_TABLE, Blocks.ANVIL);
@@ -247,9 +252,9 @@ final class CityPainter {
             lamp(canvas, site.centerX + 4, site.centerZ + 4, fence);
         }
         if (site.city.industry().has(Project.GRANARY)) {
-            stack(canvas, site.centerX - 5, site.centerZ - 5, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
-            stack(canvas, site.centerX - 6, site.centerZ - 5, Blocks.HAY_BLOCK);
-            stack(canvas, site.centerX - 5, site.centerZ - 6, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
+            stack(canvas, site.centerX - 5 - aside, site.centerZ - 5, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
+            stack(canvas, site.centerX - 6 - aside, site.centerZ - 5, Blocks.HAY_BLOCK);
+            stack(canvas, site.centerX - 5 - aside, site.centerZ - 6, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
         }
     }
 

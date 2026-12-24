@@ -16,9 +16,10 @@ import java.util.Map;
  * @param walls     lo que aguanta su muralla, que la protege por completo mientras siga en pie; 0 si no tiene
  * @param improvements obras de los constructores en su territorio
  * @param fatigue   turnos de fatiga minera que le quedan: mientras dure, produce la mitad
+ * @param faith     en que creen sus habitantes
  */
 public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
-        int founder, int health, int walls, List<Improvement> improvements, int fatigue) {
+        int founder, int health, int walls, List<Improvement> improvements, int fatigue, Faith faith) {
     public static final int MAX_HEALTH = 200;
     public static final int MAX_WALLS = 100;
     /** Defensas que se reparan cada turno. */
@@ -45,6 +46,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         territory = List.copyOf(territory);
         improvements = List.copyOf(improvements);
         founder = founder < 0 ? owner : founder;
+        faith = faith.within(population);
     }
 
     public City(int owner, int name, int tile, int population, int food, List<Integer> territory) {
@@ -53,15 +55,36 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
             int founder, int health, int walls) {
-        this(owner, name, tile, population, food, territory, industry, founder, health, walls, List.of(), 0);
+        this(owner, name, tile, population, food, territory, industry, founder, health, walls, List.of(), 0, Faith.NONE);
     }
 
     City with(Industry newIndustry) {
-        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health, walls, improvements, fatigue);
+        return new City(owner, name, tile, population, food, territory, newIndustry, founder, health, walls, improvements, fatigue, faith);
     }
 
+    /** Quien nace sigue la fe de su ciudad. */
     City grown(int newPopulation, int newFood, List<Integer> newTerritory) {
-        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health, walls, improvements, fatigue);
+        Faith next = religion() < 0 ? faith
+                : faith.converting(religion(), newPopulation - population, Math.max(newPopulation, population));
+        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry, founder, health, walls,
+                improvements, fatigue, next);
+    }
+
+    // --- Fe ---
+
+    City with(Faith newFaith) {
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, improvements, fatigue, newFaith);
+    }
+
+    /** La fe que sigue la ciudad, la de mas de la mitad de sus habitantes, o -1 si no hay ninguna. */
+    public int religion() {
+        return faith.main(population);
+    }
+
+    /** Tras oir a un clerigo. Un templo de otra fe la hace mas dificil de convencer. */
+    City preached(int player) {
+        boolean wary = industry.has(Project.TEMPLE) && religion() >= 0 && religion() != player;
+        return with(faith.converting(player, wary ? Faith.SERMON / 2 : Faith.SERMON, population));
     }
 
     // --- Defensa ---
@@ -78,30 +101,30 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     City hurt(int damage) {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.max(0, health - damage), walls, improvements, fatigue);
+                Math.max(0, health - damage), walls, improvements, fatigue, faith);
     }
 
     City repaired() {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR), improvements, fatigue);
+                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR), improvements, fatigue, faith);
     }
 
     /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
     City capturedBy(int player) {
         int left = Math.max(1, population - 1);
         return new City(player, name, tile, left, Math.min(food, foodToGrow(left) - 1), territory,
-                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls, improvements, 0);
+                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls, improvements, 0, faith);
     }
 
     City walled() {
-        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS, improvements, fatigue);
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS, improvements, fatigue, faith);
     }
 
     /** Dano en la muralla. Al caer desaparece, y para volver a tenerla hay que construirla otra vez. */
     City battered(int damage) {
         int left = Math.max(0, walls - damage);
         return new City(owner, name, tile, population, food, territory,
-                left == 0 ? industry.demolish(Project.WALLS) : industry, founder, health, left, improvements, fatigue);
+                left == 0 ? industry.demolish(Project.WALLS) : industry, founder, health, left, improvements, fatigue, faith);
     }
 
     /** Nota otra vez todo el peso de la fatiga minera. */
@@ -115,7 +138,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     private City withFatigue(int turns) {
-        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, improvements, turns);
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, improvements, turns, faith);
     }
 
     /** Aspecto de la muralla, de {@link #WALL_STAGES} (entera) a 1; 0 si no hay. */
@@ -140,7 +163,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         List<Improvement> next = new ArrayList<>(improvements);
         next.removeIf(i -> i.tile() == improvement.tile());
         next.add(improvement);
-        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, next, fatigue);
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, walls, next, fatigue, faith);
     }
 
     /** Comida que saca quien trabaje una casilla del territorio, con su mejora. */

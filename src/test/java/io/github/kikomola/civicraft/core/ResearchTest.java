@@ -49,7 +49,7 @@ class ResearchTest {
         for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
             land.add(GRID.neighbor(tile, d));
         }
-        return new City(owner, 0, tile, population, 0, land, industry, owner, City.MAX_HEALTH, 0, List.of(improvements), 0);
+        return new City(owner, 0, tile, population, 0, land, industry, owner, City.MAX_HEALTH, 0, List.of(improvements), 0, Faith.NONE);
     }
 
     private static Research knowing(Technology... technologies) {

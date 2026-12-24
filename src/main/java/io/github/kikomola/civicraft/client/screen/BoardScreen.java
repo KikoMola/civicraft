@@ -559,7 +559,8 @@ public class BoardScreen extends Screen {
             int box = Math.max(PLATE_HEIGHT, font.width(population) + 8);
             boolean capital = game.race().isCapital(city.tile());
             int crown = capital ? Ui.CROWN_WIDTH + 4 : 0;
-            int w = box + crown + font.width(name) + 10;
+            int faith = city.religion() < 0 ? 0 : FaithIcons.SMALL + 3;
+            int w = box + crown + font.width(name) + faith + 10;
             int px = (int) (at.x * width) - w / 2;
             int py = (int) (at.y * height) - PLATE_HEIGHT;
             if (px > width || px + w < 0 || py > height || py + PLATE_HEIGHT < 0) {
@@ -574,6 +575,9 @@ public class BoardScreen extends Screen {
                 Ui.crown(g, px + box + 5, py + 3, Ui.GOLD);
             }
             g.drawString(font, name, px + box + 5 + crown, py + 3, Ui.PARCHMENT, true);
+            if (faith > 0) {
+                FaithIcons.small(g, city.religion(), px + w - 5 - FaithIcons.SMALL, py + 2);
+            }
             int track = w - box - 2;
             g.fill(px + box + 1, py + PLATE_HEIGHT - 3, px + box + 1 + track * city.food() / city.foodToGrow(),
                     py + PLATE_HEIGHT - 1, GREEN);
@@ -673,6 +677,7 @@ public class BoardScreen extends Screen {
                         unit.movesLeft(), unit.type().movement)
                 : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
         Component detail = unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
+                : unit.type() == UnitType.CLERIC ? Component.translatable("civicraft.unit.sermons", unit.charges())
                 : unit.type().isTransport() ? unit.cargo() == null ? Component.translatable("civicraft.unit.empty")
                 : Component.translatable("civicraft.unit.cargo", ClientGame.unitName(unit.cargo()))
                 : unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
@@ -687,6 +692,7 @@ public class BoardScreen extends Screen {
             action.setMessage(task.problem() == Task.Problem.MISSING_TECHNOLOGY
                     ? Component.translatable("civicraft.problem.missing_technology", ClientGame.technologyName(Technology.of(task.kind())))
                     : task.problem() != null ? Component.translatable("civicraft.task." + task.problem().id())
+                    : task.action() == Task.Action.PREACH ? Component.translatable("civicraft.task.preach")
                     : Component.translatable("civicraft.task." + task.action().id(),
                             ClientGame.improvementName(task.kind())));
         } else if (action.visible) {

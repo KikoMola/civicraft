@@ -20,7 +20,7 @@ public enum Technology {
 
     /** Ademas, las unidades ven mas lejos y las barcas se atreven con el oceano. */
     CARTOGRAPHY(2, 36, List.of(Project.GUARDIAN), List.of(), FISHING),
-    WRITING(2, 24, List.of(Project.LIBRARY), List.of(), POTTERY),
+    WRITING(2, 24, List.of(Project.LIBRARY, Project.TEMPLE, Project.CLERIC), List.of(), POTTERY),
     /** Las granjas dan mas comida. */
     IRRIGATION(2, 30, List.of(), List.of(), POTTERY, HUSBANDRY),
     MASONRY(2, 30, List.of(Project.WALLS), List.of(), MINING),

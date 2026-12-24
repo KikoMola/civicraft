@@ -63,7 +63,8 @@ public class VictoryScreen extends Screen {
             int y = Ui.paragraph(g, Component.translatable("civicraft.victory." + victory.id() + ".desc"), x + 9, TOP + 29, w - 18, Ui.PARCHMENT) + 6;
             switch (victory) {
                 case MILITARY -> renderCapitals(g, game, x + 9, y, w - 18);
-                case SCIENTIFIC -> renderExpedition(g, game, x + 9, y, w - 18);
+                case SCIENTIFIC -> renderExpedition(g, game, x + 9, y, w - 18, TOP + h - 6);
+                case RELIGIOUS -> renderFaiths(g, game, x + 9, y, w - 18);
             }
             x += w + MARGIN;
         }
@@ -77,7 +78,7 @@ public class VictoryScreen extends Screen {
         for (int player = 0; player < standings.size(); player++) {
             Race.Standing standing = standings.get(player);
             City capital = game.state().cityAt(standing.capital());
-            playerName(g, game, player, x, y, standing.alive());
+            playerName(g, game, player, x, y, w, standing.alive());
             Component status;
             int color = Ui.MUTED;
             if (capital == null) {
@@ -104,7 +105,7 @@ public class VictoryScreen extends Screen {
     }
 
     /** Pasos de la expedicion: los propios con su nombre y, debajo, los de todos. */
-    private void renderExpedition(GuiGraphics g, ClientGame game, int x, int y, int w) {
+    private void renderExpedition(GuiGraphics g, ClientGame game, int x, int y, int w, int bottom) {
         List<Race.Standing> standings = game.race().standings();
         int own = game.viewer() < 0 ? 0 : standings.get(game.viewer()).steps();
         for (int step = 0; step < Victory.STEPS; step++) {
@@ -123,21 +124,56 @@ public class VictoryScreen extends Screen {
         }
         g.fill(x, y + 1, x + w, y + 2, Ui.BRONZE_DARK);
         y += 8;
+        boolean tight = y + standings.size() * ROW > bottom; // no caben en una columna: van en dos y sin nombre
         for (int player = 0; player < standings.size(); player++) {
             Race.Standing standing = standings.get(player);
-            playerName(g, game, player, x, y, standing.alive());
+            int left = tight ? x + player % 2 * (w / 2 + 3) : x;
+            int size = tight ? 9 : 12;
+            if (tight) {
+                g.fill(left, y, left + 8, y + 8, 0xFF000000 | GameSetup.playerColor(player));
+            } else {
+                playerName(g, game, player, x, y, w, standing.alive());
+            }
             for (int step = 0; step < Victory.STEPS; step++) {
-                int px = x + w - (Victory.STEPS - step) * 12 + 2;
-                g.fill(px, y, px + 10, y + 8, step < standing.steps() ? Ui.TEAL : 0xFF0A101C);
-                Ui.frame(g, px, y, 10, 8, step < standing.steps() ? Ui.TEAL : Ui.BRONZE_DARK);
+                int px = tight ? left + 13 + step * size : x + w - (Victory.STEPS - step) * size + 2;
+                g.fill(px, y, px + size - 2, y + 8, step < standing.steps() ? Ui.TEAL : 0xFF0A101C);
+                Ui.frame(g, px, y, size - 2, 8, step < standing.steps() ? Ui.TEAL : Ui.BRONZE_DARK);
+            }
+            y += tight && player % 2 == 0 ? 0 : ROW;
+        }
+    }
+
+    /** La fe de quien mira y la que sigue cada pueblo. */
+    private void renderFaiths(GuiGraphics g, ClientGame game, int x, int y, int w) {
+        if (game.viewer() >= 0) {
+            Component own = ClientGame.religionName(game.viewer());
+            FaithIcons.small(g, game.viewer(), x, y - 1);
+            g.drawString(font, own, x + 14, y, Ui.GOLD, true);
+            g.fill(x, y + 12, x + w, y + 13, Ui.BRONZE_DARK);
+            y += 19;
+        }
+        List<Race.Standing> standings = game.race().standings();
+        for (int player = 0; player < standings.size(); player++) {
+            Race.Standing standing = standings.get(player);
+            playerName(g, game, player, x, y, w, standing.alive());
+            int religion = standing.religion();
+            Component status = !standing.alive() ? Component.translatable("civicraft.victory.fallen")
+                    : religion < 0 ? Component.translatable("civicraft.city.faithless") : ClientGame.religionName(religion);
+            int color = !standing.alive() || religion >= 0 && religion == game.viewer() ? GREEN : religion < 0 ? Ui.MUTED : Ui.PARCHMENT;
+            int left = x + w - font.width(status);
+            g.drawString(font, status, left, y, color, true);
+            if (standing.alive() && religion >= 0) {
+                FaithIcons.small(g, religion, left - FaithIcons.SMALL - 3, y - 1);
             }
             y += ROW;
         }
     }
 
-    private void playerName(GuiGraphics g, ClientGame game, int player, int x, int y, boolean alive) {
+    /** @param w ancho de la fila: si es poco, los rivales van solo con su numero */
+    private void playerName(GuiGraphics g, ClientGame game, int player, int x, int y, int w, boolean alive) {
         g.fill(x, y, x + 8, y + 8, 0xFF000000 | GameSetup.playerColor(player));
         Component name = player == game.viewer() ? Component.translatable("civicraft.victory.you")
+                : w < 170 ? Component.translatable("civicraft.victory.rival", player + 1)
                 : Component.translatable("civicraft.faction.rival", player + 1,
                         Component.translatable("civicraft.faction." + game.faction(player).id() + ".short"));
         g.drawString(font, alive ? name : name.copy().withStyle(style -> style.withStrikethrough(true)), x + 12, y,
@@ -152,6 +188,7 @@ public class VictoryScreen extends Screen {
         return switch (victory) {
             case MILITARY -> Items.IRON_SWORD;
             case SCIENTIFIC -> Items.ENDER_EYE;
+            case RELIGIOUS -> Items.NETHER_STAR;
         };
     }
 

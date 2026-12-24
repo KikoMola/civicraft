@@ -14,6 +14,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.Faith;
 import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
@@ -101,7 +102,8 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("health", City.MAX_HEALTH).forGetter(City::health),
             Codec.INT.optionalFieldOf("walls", 0).forGetter(City::walls),
             IMPROVEMENT.listOf().optionalFieldOf("improvements", List.of()).forGetter(City::improvements),
-            Codec.INT.optionalFieldOf("fatigue", 0).forGetter(City::fatigue)
+            Codec.INT.optionalFieldOf("fatigue", 0).forGetter(City::fatigue),
+            Codec.INT.listOf().xmap(Faith::new, Faith::followers).optionalFieldOf("faith", Faith.NONE).forGetter(City::faith)
     ).apply(i, City::new));
 
     public static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
@@ -162,7 +164,8 @@ public final class GameCodecs {
     private static final Codec<Race.Standing> STANDING = RecordCodecBuilder.create(i -> i.group(
             Codec.BOOL.fieldOf("alive").forGetter(Race.Standing::alive),
             Codec.INT.fieldOf("capital").forGetter(Race.Standing::capital),
-            Codec.INT.fieldOf("steps").forGetter(Race.Standing::steps)
+            Codec.INT.fieldOf("steps").forGetter(Race.Standing::steps),
+            Codec.INT.fieldOf("religion").forGetter(Race.Standing::religion)
     ).apply(i, Race.Standing::new));
 
     public static final Codec<Race> RACE = RecordCodecBuilder.create(i -> i.group(

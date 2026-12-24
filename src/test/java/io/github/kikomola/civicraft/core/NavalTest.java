@@ -51,7 +51,7 @@ class NavalTest {
             land.add(GRID.neighbor(tile, d));
         }
         return new City(owner, 0, tile, population, 0, land, new Industry(List.of(), built, Map.of()), owner, City.MAX_HEALTH, 0,
-                List.of(improvements), 0);
+                List.of(improvements), 0, Faith.NONE);
     }
 
     private static GameState state(Research research, List<City> cities, Unit... units) {

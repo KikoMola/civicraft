@@ -119,6 +119,11 @@ public class EndScreen extends Screen {
 
     private Component story() {
         Component winner = Component.translatable("civicraft.faction." + game.faction(star).id());
+        if (outcome != null && outcome.victory() == Victory.RELIGIOUS) {
+            Component faith = ClientGame.religionName(outcome.winner());
+            return won ? Component.translatable("civicraft.end.religious.won", faith)
+                    : Component.translatable("civicraft.end.religious.lost", faith, outcome.winner() + 1);
+        }
         return outcome == null ? Component.translatable("civicraft.end.eliminated")
                 : won ? Component.translatable("civicraft.end." + outcome.victory().id() + ".won", winner)
                 : Component.translatable("civicraft.end." + outcome.victory().id() + ".lost", outcome.winner() + 1, winner);
@@ -169,13 +174,14 @@ public class EndScreen extends Screen {
         }
         Diorama.leader(g, faction, footX, footY, scale, seconds());
         if (outcome != null && !end) {
-            // La tropa que ha tomado las capitales, delante.
+            // Quienes lo han conseguido, delante: la tropa que ha tomado las capitales o los clerigos.
+            boolean holy = outcome.victory() == Victory.RELIGIOUS;
             float ground = y + h * 0.94F;
             g.pose().pushPose();
             g.pose().translate(0, 0, 300); // por delante de todo el decorado
-            Diorama.unit(g, UnitType.IRON_GOLEM, null, faction, star, x + w * 0.2F, ground, scale * 0.62F, seconds());
-            Diorama.unit(g, UnitType.WARDEN, null, faction, star, x + w * 0.8F, ground, scale * 0.62F, seconds() + 3);
-            Diorama.unit(g, UnitType.MILITIA, null, faction, star, x + w * 0.5F, ground, scale * 0.7F, seconds() + 5);
+            Diorama.unit(g, holy ? UnitType.CLERIC : UnitType.IRON_GOLEM, null, faction, star, x + w * 0.2F, ground, scale * (holy ? 0.7F : 0.62F), seconds());
+            Diorama.unit(g, holy ? UnitType.CLERIC : UnitType.WARDEN, null, faction, star, x + w * 0.8F, ground, scale * (holy ? 0.7F : 0.62F), seconds() + 3);
+            Diorama.unit(g, holy ? UnitType.CLERIC : UnitType.MILITIA, null, faction, star, x + w * 0.5F, ground, scale * 0.7F, seconds() + 5);
             g.pose().popPose();
         }
         g.disableScissor();

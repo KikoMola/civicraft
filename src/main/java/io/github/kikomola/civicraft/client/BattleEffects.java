@@ -44,6 +44,14 @@ final class BattleEffects {
         burst(game, tile, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SCULK.defaultBlockState()), 80, 1.5);
     }
 
+    /** Un clerigo predica en una ciudad. */
+    static void sermon(ClientGame game, int tile) {
+        play(SoundEvents.BELL_BLOCK, 0.9F);
+        play(SoundEvents.BEACON_POWER_SELECT, 1.3F);
+        burst(game, tile, ParticleTypes.END_ROD, 50, 3);
+        burst(game, tile, ParticleTypes.ENCHANT, 90, 4);
+    }
+
     /** La expedicion cruza el portal. */
     static void departure(ClientGame game, int tile) {
         play(SoundEvents.END_PORTAL_SPAWN, 1);

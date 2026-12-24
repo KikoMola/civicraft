@@ -43,6 +43,7 @@ public final class UnitModels {
     private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final ItemStack SWORD = new ItemStack(Items.IRON_SWORD);
     private static final ItemStack PICKAXE = new ItemStack(Items.IRON_PICKAXE);
+    private static final ItemStack BOOK = new ItemStack(Items.ENCHANTED_BOOK);
     private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
 
     private static final ItemStack FIREBALL = new ItemStack(Items.FIRE_CHARGE);
@@ -124,6 +125,7 @@ public final class UnitModels {
         switch (type) {
             case SETTLER -> villager(pose, buffers, faction, null, yaw, time, walk);
             case BUILDER -> armed(pose, buffers, faction, "mason", PICKAXE, yaw, time, walk, 0);
+            case CLERIC -> armed(pose, buffers, faction, "cleric", BOOK, yaw, time, walk, 0);
             case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
             case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk, stance.swing());
             case MILITIA -> armed(pose, buffers, faction, "weaponsmith", SWORD, yaw, time, walk, stance.swing());
