@@ -10,9 +10,9 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
 producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra,
-tecnologías y barcos.
+tecnologías, barcos y victorias militar y científica.
 
-Pendiente: condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no juegan; ver [Probar
+Pendiente: religión y su victoria, multijugador e IA (los rivales aparecen en el mapa, pero no juegan; ver [Probar
 contra alguien](#probar-contra-alguien)).
 
 ## Turnos
@@ -67,6 +67,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Doma de ghasts | 90 | Regadío y fundición | Ghasts |
 | Redstone | 80 | Cantería | Taller, y las minas dan +1 de producción |
 | Resonancia | 90 | Cantería y fundición | Wardens |
+| El End | 160 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
 
 - Al elegir una lejana se planean también las que hacen falta. Con Mayús + clic se añade al final del plan.
 - Lo dedicado a una tecnología se guarda al cambiar de plan, y lo que sobra al terminarla pasa a la siguiente. Sin plan,
@@ -138,6 +139,9 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 | Granero | 18 | 6 | | +2 de comida |
 | Biblioteca | 20 | 7 | | +3 de ciencia |
 | Taller | 24 | 8 | | +2 de producción |
+| Portal del End | 60 | 20 | Una casilla propia | Segundo paso de la victoria científica |
+| Ojos de ender | 60 | 20 | Portal del End | Abren el portal |
+| Expedición al End | 100 | 34 | Ojos de ender | Gana la partida |
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
@@ -193,6 +197,22 @@ jugador y un aldeano encima.
 - Los guardianes disparan un rayo que tarda en cargarse. No toman ciudades.
 - El del anciano deja a la ciudad con **fatiga minera**: produce la mitad durante 3 turnos.
 
+## Victoria
+
+Gana quien antes cumpla una de estas condiciones. La corona junto a las tecnologías (V) abre cómo va cada jugador.
+
+- **Militar:** controlar la capital de todos los jugadores, incluida la propia. La capital es la primera ciudad que
+  fundó cada uno, lleva una corona y lo sigue siendo aunque cambie de manos. Un rival que no fundó ninguna cuenta como
+  vencido cuando no le queda nada.
+- **Científica:** descubrir El End, levantar un portal, llenarlo de ojos de ender y enviar la expedición. Los tres
+  proyectos van en la misma ciudad y el portal ocupa una casilla de su territorio.
+
+De la carrera al End se entera todo el mundo: hay un aviso cada vez que un rival da un paso. Quien toma la ciudad se
+queda con el portal, pero no puede seguir hasta descubrir El End. Las capitales rivales no aparecen hasta que se exploran.
+
+Al acabar se puede seguir jugando, pero el resultado ya no cambia. Quien se queda sin ciudades ni unidades ha perdido y
+puede seguir mirando. Las reglas están en `core/Victory.java`.
+
 ## Probar contra alguien
 
 Mientras no haya IA, `/meridiano jugador 2` (T abre el chat; requiere trucos u operador) te sienta en el lugar de otro
@@ -213,6 +233,7 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Explorar en automático, o dejar de hacerlo | E |
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Abrir el árbol de tecnologías | I |
+| Ver cómo va la victoria | V |
 | Pasar turno | Intro |
 | Mostrar u ocultar la rejilla / los recursos | G / R |
 | Abrir el chat | T |

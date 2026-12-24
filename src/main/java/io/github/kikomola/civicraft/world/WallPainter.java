@@ -9,6 +9,7 @@ import java.util.Random;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -118,7 +119,7 @@ final class WallPainter {
         TerrainShape.Column ground = board.shape().column(x, z);
         HexGrid grid = board.grid();
         boolean camp = grid.validRow(ground.row()) && ground.edge() >= 1
-                && grid.index(ground.col(), ground.row()) == site.city().industry().campSite();
+                && grid.index(ground.col(), ground.row()) == site.city().industry().siteOf(Project.CAMP);
         if (camp || !ground.tile().terrain().water && !ground.tile().isPassable()) {
             return 0; // ahi ya cierran la empalizada o la montana
         }

@@ -145,6 +145,11 @@ final class BoardRenderer {
 
     // --- Animales de los recursos ---
 
+    /** Si hay un campamento o un portal, hecho o en obras. */
+    private static boolean isZone(ClientGame game, int tile) {
+        return game.state().cities().stream().anyMatch(city -> city.industry().isZone(tile));
+    }
+
     /** Cerdos sueltos o en sus pastos y peces que saltan: viven en su casilla y no cuentan para nada. */
     static void wildlife(ClientGame game, Vec3 eye) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
@@ -155,7 +160,7 @@ final class BoardRenderer {
         for (int tile = 0; tile < board.grid().tileCount(); tile++) {
             Resource resource = board.map().tile(tile).resource();
             if (resource != Resource.PIGS && resource != Resource.FISH || !game.fog().isUncovered(tile)
-                    || game.state().cityAt(tile) != null) {
+                    || game.state().cityAt(tile) != null || isZone(game, tile)) {
                 continue;
             }
             Vec3 center = tileCenter(board, tile);

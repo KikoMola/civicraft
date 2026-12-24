@@ -9,6 +9,7 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
@@ -27,16 +28,16 @@ public final class Payloads {
      * la semilla.
      *
      * @param known  estado sin lo que el jugador no ve
-     * @param alive  jugadores que siguen en pie, un bit por cada uno: no se puede deducir de lo que se ve
+     * @param race   como va cada jugador: no se puede deducir de lo que se ve
      * @param events como se ha llegado a este estado
      */
-    public record Sync(GameSetup setup, GameState known, Fog fog, int alive, int viewer, Events events) implements CustomPacketPayload {
+    public record Sync(GameSetup setup, GameState known, Fog fog, Race race, int viewer, Events events) implements CustomPacketPayload {
         public static final Type<Sync> TYPE = new Type<>(CiviCraft.id("sync"));
         public static final StreamCodec<ByteBuf, Sync> CODEC = StreamCodec.composite(
                 ByteBufCodecs.fromCodec(GameCodecs.SETUP), Sync::setup,
                 ByteBufCodecs.fromCodec(GameCodecs.STATE), Sync::known,
                 ByteBufCodecs.fromCodec(GameCodecs.FOG), Sync::fog,
-                ByteBufCodecs.VAR_INT, Sync::alive,
+                ByteBufCodecs.fromCodec(GameCodecs.RACE), Sync::race,
                 ByteBufCodecs.VAR_INT, Sync::viewer,
                 Events.CODEC, Sync::events,
                 Sync::new);

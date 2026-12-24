@@ -228,7 +228,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Casillas del territorio en las que cabe una zona: las que no tienen ni recursos ni obras. */
     public List<Integer> zoneSites(BoardMap map) {
         return territory.stream()
-                .filter(t -> t != tile && map.tile(t).isPassable() && !industry.built().containsValue(t)
+                .filter(t -> t != tile && map.tile(t).isPassable() && !industry.isZone(t)
                         && map.tile(t).resource() == Resource.NONE && improvementAt(t) == null)
                 .toList();
     }
@@ -236,7 +236,8 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Si se ve igual que otra: misma bandera, muralla, casas, zonas, edificios y mejoras. */
     public boolean looksLike(City other) {
         return owner == other.owner && wallStage() == other.wallStage() && population == other.population && territory.equals(other.territory)
-                && industry.built().equals(other.industry.built()) && industry.campSite() == other.industry.campSite()
+                && industry.built().equals(other.industry.built()) && industry.siteOf(Project.CAMP) == other.industry.siteOf(Project.CAMP)
+                && industry.siteOf(Project.END_PORTAL) == other.industry.siteOf(Project.END_PORTAL)
                 && improvements.equals(other.improvements);
     }
 

@@ -44,6 +44,14 @@ final class BattleEffects {
         burst(game, tile, new BlockParticleOption(ParticleTypes.BLOCK, Blocks.SCULK.defaultBlockState()), 80, 1.5);
     }
 
+    /** La expedicion cruza el portal. */
+    static void departure(ClientGame game, int tile) {
+        play(SoundEvents.END_PORTAL_SPAWN, 1);
+        burst(game, tile, ParticleTypes.REVERSE_PORTAL, 260, 3.5);
+        burst(game, tile, ParticleTypes.END_ROD, 90, 2.5);
+        burst(game, tile, ParticleTypes.DRAGON_BREATH, 120, 3);
+    }
+
     static void impact(ClientGame game, Battle battle) {
         UnitType type = battle.attacker.type();
         if (battle.isPeaceful()) {

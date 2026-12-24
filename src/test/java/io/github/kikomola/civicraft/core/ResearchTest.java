@@ -220,7 +220,7 @@ class ResearchTest {
     void rivalsDoNotSeeWhatOthersKnow() {
         GameState state = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, HOME), unit(1, UnitType.MILITIA, 1, EAST)), List.of(), 0,
                 List.of(knowing(Technology.MINING), knowing(Technology.POTTERY)));
-        Match match = Match.resume(new Board(SETUP, MAP, new TerrainShape(MAP)), state, List.of());
+        Match match = Match.resume(new Board(SETUP, MAP, new TerrainShape(MAP)), state, List.of(), null);
         assertTrue(match.view(0).research(0).has(Technology.MINING));
         assertEquals(Research.NONE, match.view(0).research(1));
         assertEquals(Research.NONE, match.view(1).research(0));

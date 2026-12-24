@@ -48,6 +48,9 @@ import net.minecraft.world.phys.Vec3;
 /** Manejo de la partida: transparente, con el tablero detras. */
 public class BoardScreen extends Screen {
     private static final int MARGIN = 6;
+    private static final int STOCKS_WIDTH = 4 * 30 + 6;
+    /** Lo que suele ocupar el panel de la casilla senalada. */
+    private static final int TILE_WIDTH = 180;
     private static final int PANEL_WIDTH = 150;
     private static final int PLATE_HEIGHT = 15;
     private static final int RESEARCH_Y = MARGIN + 23;
@@ -185,6 +188,7 @@ public class BoardScreen extends Screen {
         boolean governing = CityPanel.own(game) != null;
         if (!governing) {
             renderResearch(g, game, mouseX, mouseY);
+            renderVictory(g, game, mouseX, mouseY);
             renderPending(g, game);
         }
         endTurn.setMessage(Component.translatable(game.endingAlone() ? "civicraft.board.ending" : "civicraft.board.end_turn"));
@@ -211,6 +215,11 @@ public class BoardScreen extends Screen {
         Component who = game.viewer() < 0 ? Component.translatable("civicraft.board.observer")
                 : Component.translatable("civicraft.faction." + game.faction(game.viewer()).id());
         int w = font.width(turn) + font.width(who) + 34;
+        if (game.viewer() >= 0 && MARGIN + w + 4 + STOCKS_WIDTH > width - MARGIN - TILE_WIDTH) {
+            // No cabria al lado de los datos de la casilla.
+            who = Component.translatable("civicraft.faction." + game.faction(game.viewer()).id() + ".short");
+            w = font.width(turn) + font.width(who) + 34;
+        }
         Ui.panel(g, MARGIN, MARGIN, w, 20);
         if (game.viewer() >= 0) {
             g.fill(MARGIN + 7, MARGIN + 6, MARGIN + 15, MARGIN + 14, 0xFF000000 | GameSetup.playerColor(game.viewer()));
@@ -225,7 +234,7 @@ public class BoardScreen extends Screen {
     /** Yacimientos que explota el jugador de cada recurso estrategico. */
     private void renderStocks(GuiGraphics g, ClientGame game, int x) {
         List<Resource> resources = Arrays.stream(Resource.values()).filter(r -> r.strategic).toList();
-        Ui.panel(g, x, MARGIN, resources.size() * 30 + 6, 20);
+        Ui.panel(g, x, MARGIN, STOCKS_WIDTH, 20);
         for (Resource resource : resources) {
             int count = game.state().sources(game.viewer(), resource, game.board().map());
             g.renderItem(ResourceIcons.of(resource), x + 5, MARGIN + 2);
@@ -290,6 +299,27 @@ public class BoardScreen extends Screen {
 
     private static boolean overResearch(@Nullable ClientGame game, double mouseX, double mouseY) {
         return game != null && game.viewer() >= 0 && CityPanel.own(game) == null && mouseX >= MARGIN && mouseX < MARGIN + PANEL_WIDTH
+                && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
+    }
+
+    /** Boton de la corona, al lado del de tecnologias. */
+    private void renderVictory(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        boolean lit = overVictory(game, mouseX, mouseY);
+        int x = victoryX(game);
+        g.fill(x, RESEARCH_Y, x + RESEARCH_HEIGHT + 2, RESEARCH_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
+        Ui.frame(g, x, RESEARCH_Y, RESEARCH_HEIGHT + 2, RESEARCH_HEIGHT, lit ? Ui.GOLD : Ui.BRONZE);
+        Ui.crown(g, x + 5, RESEARCH_Y + 5, lit ? 0xFFFFFFFF : Ui.GOLD);
+        if (lit) {
+            g.renderTooltip(font, Component.translatable("civicraft.victory.open"), mouseX, mouseY);
+        }
+    }
+
+    private static int victoryX(ClientGame game) {
+        return MARGIN + (game.viewer() < 0 ? 0 : PANEL_WIDTH + 4); // quien observa no tiene panel de tecnologias
+    }
+
+    private static boolean overVictory(@Nullable ClientGame game, double mouseX, double mouseY) {
+        return game != null && CityPanel.own(game) == null && mouseX >= victoryX(game) && mouseX < victoryX(game) + RESEARCH_HEIGHT + 2
                 && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
     }
 
@@ -527,7 +557,9 @@ public class BoardScreen extends Screen {
             Component name = game.cityName(city);
             String population = String.valueOf(city.population());
             int box = Math.max(PLATE_HEIGHT, font.width(population) + 8);
-            int w = box + font.width(name) + 10;
+            boolean capital = game.race().isCapital(city.tile());
+            int crown = capital ? Ui.CROWN_WIDTH + 4 : 0;
+            int w = box + crown + font.width(name) + 10;
             int px = (int) (at.x * width) - w / 2;
             int py = (int) (at.y * height) - PLATE_HEIGHT;
             if (px > width || px + w < 0 || py > height || py + PLATE_HEIGHT < 0) {
@@ -538,7 +570,10 @@ public class BoardScreen extends Screen {
             g.fill(px, py, px + w, py + PLATE_HEIGHT, Ui.INK);
             g.fill(px, py, px + box, py + PLATE_HEIGHT, color);
             g.drawString(font, population, px + (box - font.width(population) + 1) / 2, py + 4, 0xFFFFFFFF, true);
-            g.drawString(font, name, px + box + 5, py + 3, Ui.PARCHMENT, true);
+            if (capital) {
+                Ui.crown(g, px + box + 5, py + 3, Ui.GOLD);
+            }
+            g.drawString(font, name, px + box + 5 + crown, py + 3, Ui.PARCHMENT, true);
             int track = w - box - 2;
             g.fill(px + box + 1, py + PLATE_HEIGHT - 3, px + box + 1 + track * city.food() / city.foodToGrow(),
                     py + PLATE_HEIGHT - 1, GREEN);
@@ -669,7 +704,7 @@ public class BoardScreen extends Screen {
         return overMinimap(mouseX, mouseY)
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null
-                || overResearch(game, mouseX, mouseY)
+                || overResearch(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
                 || game != null && pendingAt(game, mouseX, mouseY) != null
                 || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
@@ -733,6 +768,8 @@ public class BoardScreen extends Screen {
         panned = false;
         if (button == 0 && overResearch(game, mouseX, mouseY)) {
             game.openResearch();
+        } else if (button == 0 && overVictory(game, mouseX, mouseY)) {
+            game.openVictory();
         } else if (button == 0 && cityPanel.click(game, mouseX, mouseY)) {
             panned = true; // al soltar el boton no hay que elegir la casilla de detras
         } else if (button == 1 && game.placing() != null) {
@@ -831,6 +868,7 @@ public class BoardScreen extends Screen {
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> endTurn();
             case GLFW.GLFW_KEY_TAB -> game.selectNext();
             case GLFW.GLFW_KEY_I -> game.openResearch();
+            case GLFW.GLFW_KEY_V -> game.openVictory();
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
             case GLFW.GLFW_KEY_B -> act(game);
             case GLFW.GLFW_KEY_R -> game.toggleResources();

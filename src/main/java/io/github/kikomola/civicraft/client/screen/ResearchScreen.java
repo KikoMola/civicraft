@@ -25,15 +25,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Arbol de tecnologias: una columna por edad y lineas entre cada una y lo que pide. */
+/** Arbol de tecnologias: una columna por edad y lineas entre cada una y lo que pide. La ultima ocupa toda la suya. */
 public class ResearchScreen extends Screen {
     private static final int TOP = 40;
     private static final int BOTTOM = 18;
+    private static final int LAST_WIDTH = 60;
     private static final int GREEN = 0xFF9BD05A;
     private static final int LOCKED = 0xFF8A8474;
     private static final int WIRE = 0xFF4A4432;
 
-    private record Node(int x, int y) {
+    private record Node(int x, int y, int w, int h) {
     }
 
     /** Esquina de cada tecnologia. En cada columna, por el orden en que estan escritas. */
@@ -51,9 +52,10 @@ public class ResearchScreen extends Screen {
     @Override
     protected void init() {
         nodes.clear();
-        int gap = Math.max(16, width / 16);
-        nodeWidth = Math.min(150, (width - 16 - gap * (Technology.ERAS - 1)) / Technology.ERAS);
-        int left = (width - nodeWidth * Technology.ERAS - gap * (Technology.ERAS - 1)) / 2;
+        int gap = Math.max(12, width / 30);
+        int columns = Technology.ERAS - 1;
+        nodeWidth = Math.min(150, (width - 16 - LAST_WIDTH - gap * columns) / columns);
+        int left = (width - (nodeWidth + gap) * columns - LAST_WIDTH) / 2;
         rows = 0;
         for (Technology technology : Technology.values()) {
             rows = Math.max(rows, countAfter(technology) + 1);
@@ -61,10 +63,14 @@ public class ResearchScreen extends Screen {
         pitch = Math.min(52, (height - TOP - BOTTOM) / rows);
         nodeHeight = Math.min(38, pitch - 5);
         for (Technology technology : Technology.values()) {
-            int column = technology.era - 1;
+            int x = left + (technology.era - 1) * (nodeWidth + gap);
+            if (technology.era == Technology.ERAS) {
+                nodes.put(technology, new Node(x, TOP, LAST_WIDTH, pitch * (rows - 1) + nodeHeight));
+                continue;
+            }
             // Una columna mas corta se alinea por abajo: arriba queda sitio para lo que venga del mar.
             int row = rows - 1 - countAfter(technology);
-            nodes.put(technology, new Node(left + column * (nodeWidth + gap), TOP + row * pitch));
+            nodes.put(technology, new Node(x, TOP + row * pitch, nodeWidth, nodeHeight));
         }
     }
 
@@ -103,7 +109,7 @@ public class ResearchScreen extends Screen {
         g.drawString(font, income, width - 10 - font.width(income), 6, Ui.TEAL, true);
         for (int era = 1; era <= Technology.ERAS; era++) {
             int x = columnX(era);
-            Ui.heading(g, Component.translatable("civicraft.research.era." + era), x, 27, nodeWidth);
+            Ui.heading(g, Component.translatable("civicraft.research.era." + era), x, 27, era == Technology.ERAS ? LAST_WIDTH : nodeWidth);
         }
         Technology hovered = at(mouseX, mouseY);
         List<Technology> path = hovered == null || research.has(hovered) ? List.of() : game.pathTo(hovered);
@@ -119,7 +125,11 @@ public class ResearchScreen extends Screen {
             }
         }
         for (Technology technology : Technology.values()) {
-            renderNode(g, game, research, science, technology, technology == hovered, path.contains(technology));
+            if (technology.era == Technology.ERAS) {
+                renderLast(g, game, research, science, technology, technology == hovered, path.contains(technology));
+            } else {
+                renderNode(g, game, research, science, technology, technology == hovered, path.contains(technology));
+            }
         }
         Component hint = Component.translatable("civicraft.research.hint");
         g.drawString(font, hint, (width - font.width(hint)) / 2, height - 13, Ui.MUTED, true);
@@ -141,11 +151,15 @@ public class ResearchScreen extends Screen {
     private void wire(GuiGraphics g, Technology from, Technology to, int color) {
         Node a = nodes.get(from);
         Node b = nodes.get(to);
-        int start = a.x() + nodeWidth;
+        int start = a.x() + a.w();
+        int y1 = a.y() + a.h() / 2;
+        if (to.era == Technology.ERAS) {
+            g.fill(start, y1, b.x(), y1 + 1, color); // ocupa toda su columna: se llega en linea recta
+            return;
+        }
         // Cada una dobla en su propia vertical: si no, no se sabria a cual sigue cada linea.
         int row = (a.y() - TOP) / pitch;
         int middle = b.x() - (b.x() - start) * (row + 1) / (rows + 1);
-        int y1 = a.y() + nodeHeight / 2;
         // Quien pide varias recibe cada linea a su altura.
         int entry = to.requires.indexOf(from);
         int y2 = b.y() + nodeHeight * (entry + 1) / (to.requires.size() + 1);
@@ -190,6 +204,48 @@ public class ResearchScreen extends Screen {
             g.renderItem(unlock, 0, 0);
             g.pose().popPose();
         }
+        renderPlace(g, research, technology, x, y);
+    }
+
+    /** La del final: el vacio del End detras y todo centrado. */
+    private void renderLast(GuiGraphics g, ClientGame game, Research research, int science, Technology technology, boolean lit, boolean onPath) {
+        Node node = nodes.get(technology);
+        int x = node.x();
+        int y = node.y();
+        int middle = x + node.w() / 2;
+        int center = y + node.h() / 2;
+        boolean known = research.has(technology);
+        boolean current = research.current() == technology;
+        boolean ready = research.canStart(technology);
+        Ui.stars(g, x, y, node.w(), node.h(), known ? 1 : lit ? 0.8F : ready || current ? 0.6F : 0.3F);
+        int spent = research.progress().getOrDefault(technology, 0) + (current ? research.spare() : 0);
+        if (!known && spent > 0) {
+            int bar = node.h() * Math.min(spent, technology.cost) / technology.cost;
+            g.fill(x + node.w() - 3, y + node.h() - bar, x + node.w(), y + node.h(), Ui.TEAL);
+        }
+        Ui.frame(g, x, y, node.w(), node.h(), known ? GREEN : current || onPath ? Ui.GOLD
+                : research.plan().contains(technology) ? Ui.TEAL : ready ? Ui.BRONZE : Ui.BRONZE_DARK);
+        g.pose().pushPose();
+        g.pose().translate(middle - 16, center - 46, 0);
+        g.pose().scale(2, 2, 1);
+        g.renderItem(icon(technology), 0, 0);
+        g.pose().popPose();
+        Component name = name(technology);
+        g.drawString(font, name, middle - font.width(name) / 2, center - 6, known ? GREEN : ready || current ? Ui.PARCHMENT : LOCKED, true);
+        int turns = research.turnsFor(technology, science);
+        Component when = known ? Component.literal("✔") : turns < 0 ? Component.translatable("civicraft.research.cost", technology.cost)
+                : Component.translatable("civicraft.city.turns", turns);
+        g.drawString(font, when, middle - font.width(when) / 2, center + 6, known ? GREEN : current ? Ui.GOLD : ready ? Ui.TEAL : LOCKED, true);
+        List<ItemStack> unlocks = unlocks(technology, game.faction(Math.max(0, game.viewer())));
+        for (int i = 0; i < unlocks.size(); i++) {
+            g.renderItem(unlocks.get(i), middle + 17 * i - 17 * unlocks.size() / 2, center + 24);
+        }
+        renderPlace(g, research, technology, x, y);
+    }
+
+    /** Numero de orden en el plan. */
+    private void renderPlace(GuiGraphics g, Research research, Technology technology, int x, int y) {
+        int place = research.plan().indexOf(technology);
         if (place >= 0 && research.plan().size() > 1) {
             String number = String.valueOf(place + 1);
             int badge = font.width(number) + 5;
@@ -252,6 +308,7 @@ public class ResearchScreen extends Screen {
             case TAMING -> Items.SADDLE;
             case REDSTONE -> Items.REDSTONE;
             case RESONANCE -> Items.ECHO_SHARD;
+            case THE_END -> Items.ENDER_EYE;
         };
         return new ItemStack(item);
     }
@@ -278,7 +335,7 @@ public class ResearchScreen extends Screen {
     private Technology at(double x, double y) {
         for (var entry : nodes.entrySet()) {
             Node node = entry.getValue();
-            if (x >= node.x() && x < node.x() + nodeWidth && y >= node.y() && y < node.y() + nodeHeight) {
+            if (x >= node.x() && x < node.x() + node.w() && y >= node.y() && y < node.y() + node.h()) {
                 return entry.getKey();
             }
         }

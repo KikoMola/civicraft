@@ -8,10 +8,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 
 /** Paleta y piezas de dibujo comunes a todas las pantallas. */
 final class Ui {
+    private static final ResourceLocation STARS = ResourceLocation.withDefaultNamespace("textures/entity/end_portal.png");
     static final int INK = 0xF0111A2B;
     static final int INK_LIGHT = 0xFF22304A;
     static final int BRONZE = 0xFFB08A4E;
@@ -45,6 +47,41 @@ final class Ui {
                 g.fill(cx, cy, cx + 3, cy + 3, GOLD);
             }
         }
+    }
+
+    static final int CROWN_WIDTH = 9;
+    private static final String[] CROWN = {"#   #   #", "#   #   #", "## ### ##", "#########", "#########", "         ", "#########"};
+
+    /** Corona de las capitales, de 9 por 7. */
+    static void crown(GuiGraphics g, int x, int y, int color) {
+        for (int row = 0; row < CROWN.length; row++) {
+            for (int col = 0; col < CROWN_WIDTH; col++) {
+                if (CROWN[row].charAt(col) == '#') {
+                    g.fill(x + col + 1, y + row + 1, x + col + 2, y + row + 2, 0xFF10131A);
+                }
+            }
+        }
+        for (int row = 0; row < CROWN.length; row++) {
+            for (int col = 0; col < CROWN_WIDTH; col++) {
+                if (CROWN[row].charAt(col) == '#') {
+                    g.fill(x + col, y + row, x + col + 1, y + row + 1, color);
+                }
+            }
+        }
+    }
+
+    /** El vacio estrellado de los portales del End, que se mueve despacio. */
+    static void stars(GuiGraphics g, int x, int y, int w, int h, float light) {
+        int drift = (int) (Util.getMillis() / 90 % 256);
+        g.setColor(light * 0.55F, light * 0.75F, light, 1);
+        g.enableScissor(x, y, x + w, y + h);
+        for (int tx = x - drift; tx < x + w; tx += 256) {
+            for (int ty = y; ty < y + h; ty += 256) {
+                g.blit(STARS, tx, ty, 0, 0, 256, 256, 256, 256);
+            }
+        }
+        g.disableScissor();
+        g.setColor(1, 1, 1, 1);
     }
 
     /** Escala de texto un paso menor que la de la interfaz, para que siga cayendo en pixeles enteros. */

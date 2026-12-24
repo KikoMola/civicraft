@@ -124,7 +124,8 @@ class NavalTest {
     @Test
     void theMatchBoardsAndLandsToo() {
         Board board = new Board(SETUP, MAP, new TerrainShape(MAP));
-        Match match = Match.resume(board, state(NAVIGATOR, unit(0, UnitType.MILITIA, 0, at(3)), unit(1, UnitType.BOAT, 0, at(5))), List.of());
+        Match match = Match.resume(board,
+                state(NAVIGATOR, unit(0, UnitType.MILITIA, 0, at(3)), unit(1, UnitType.BOAT, 0, at(5))), List.of(), null);
         match = match.move(0, at(5), 0);
         assertEquals(0, match.state().unit(1).cargo().id());
         match = match.endTurn().match();
@@ -261,7 +262,7 @@ class NavalTest {
     @Test
     void boatsExploreTheCoast() {
         Board board = new Board(SETUP, MAP, new TerrainShape(MAP));
-        Match match = Match.resume(board, state(SAILOR, unit(0, UnitType.BOAT, 0, at(5))), List.of());
+        Match match = Match.resume(board, state(SAILOR, unit(0, UnitType.BOAT, 0, at(5))), List.of(), null);
         Match.Roaming roaming = match.explore(0, 0);
         assertEquals(1, roaming.trails().size());
         assertTrue(roaming.trails().getFirst().path().stream().allMatch(tile -> MAP.tile(tile).terrain() == Terrain.COAST));

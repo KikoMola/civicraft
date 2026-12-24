@@ -7,23 +7,25 @@ import java.util.List;
  * La partida entera: el estado real y lo que cada jugador sabe de el. Las ordenes se deciden con lo que sabe
  * quien las da y se resuelven con lo que hay de verdad. Inmutable: cada accion devuelve una partida nueva, o
  * esta misma si no era legal.
+ *
+ * @param outcome como ha acabado, o {@code null}. Se puede seguir jugando, pero el resultado ya no cambia
  */
-public record Match(Board board, GameState state, List<Knowledge> knowledge) {
+public record Match(Board board, GameState state, List<Knowledge> knowledge, Victory.Outcome outcome) {
     public Match {
         knowledge = List.copyOf(knowledge);
     }
 
     public static Match start(Board board) {
-        return resume(board, GameState.start(board.setup(), board.map()), List.of());
+        return resume(board, GameState.start(board.setup(), board.map()), List.of(), null);
     }
 
     /** @param knowledge lo que sabia cada jugador; a quien falte se le supone recien llegado */
-    public static Match resume(Board board, GameState state, List<Knowledge> knowledge) {
+    public static Match resume(Board board, GameState state, List<Knowledge> knowledge, Victory.Outcome outcome) {
         List<Knowledge> all = new ArrayList<>(knowledge);
         while (all.size() < board.setup().players().size()) {
             all.add(Knowledge.NONE);
         }
-        return new Match(board, state, all).observed();
+        return new Match(board, state, all, outcome).observed();
     }
 
     private Match observed() {
@@ -31,12 +33,23 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge) {
         for (int player = 0; player < knowledge.size(); player++) {
             next.add(knowledge.get(player).observing(player, state, board.map()));
         }
-        return new Match(board, state, next);
+        return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size()));
+    }
+
+    /** Lo que un jugador sabe de como va la partida. */
+    public Race race(int player) {
+        List<Race.Standing> standings = new ArrayList<>();
+        for (int other = 0; other < knowledge.size(); other++) {
+            City capital = state.capital(other);
+            boolean known = capital != null && knowledge.get(player).memoryOf(capital.tile()) != null;
+            standings.add(new Race.Standing(state.isAlive(other), known ? capital.tile() : -1, Victory.steps(other, state)));
+        }
+        return new Race(standings, outcome);
     }
 
     /** Esta partida en otro estado, una vez que todos lo han mirado. */
     public Match with(GameState next) {
-        return next == state ? this : new Match(board, next, knowledge).observed();
+        return next == state ? this : new Match(board, next, knowledge, outcome).observed();
     }
 
     /** El estado tal y como lo conoce un jugador. */
@@ -176,7 +189,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge) {
             if (all.get(player).memoryOf(city.tile()) == null
                     && board.grid().distance(city.tile(), settler.tile()) < GameState.CITY_SPACING) {
                 all.set(player, all.get(player).learning(city));
-                return new Match(board, state, all);
+                return new Match(board, state, all, outcome);
             }
         }
         return this;

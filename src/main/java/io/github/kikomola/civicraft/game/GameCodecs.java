@@ -24,12 +24,14 @@ import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.core.Victory;
 
 /** Serializacion de las clases del nucleo, para guardar la partida y enviarla por red. */
 public final class GameCodecs {
@@ -150,4 +152,21 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit),
             RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research)
     ).apply(i, GameState::new));
+
+    public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),
+            enumCodec(Victory.class).fieldOf("victory").forGetter(Victory.Outcome::victory),
+            Codec.INT.fieldOf("turn").forGetter(Victory.Outcome::turn)
+    ).apply(i, Victory.Outcome::new));
+
+    private static final Codec<Race.Standing> STANDING = RecordCodecBuilder.create(i -> i.group(
+            Codec.BOOL.fieldOf("alive").forGetter(Race.Standing::alive),
+            Codec.INT.fieldOf("capital").forGetter(Race.Standing::capital),
+            Codec.INT.fieldOf("steps").forGetter(Race.Standing::steps)
+    ).apply(i, Race.Standing::new));
+
+    public static final Codec<Race> RACE = RecordCodecBuilder.create(i -> i.group(
+            STANDING.listOf().fieldOf("standings").forGetter(Race::standings),
+            OUTCOME.optionalFieldOf("outcome").forGetter(race -> Optional.ofNullable(race.outcome()))
+    ).apply(i, (standings, outcome) -> new Race(standings, outcome.orElse(null))));
 }

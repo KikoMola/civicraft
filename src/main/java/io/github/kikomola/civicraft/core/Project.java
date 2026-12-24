@@ -24,7 +24,12 @@ public enum Project {
     WALLS(Kind.BUILDING, 30, null),
     GRANARY(Kind.BUILDING, 18, null),
     LIBRARY(Kind.BUILDING, 20, null),
-    WORKSHOP(Kind.BUILDING, 24, null);
+    WORKSHOP(Kind.BUILDING, 24, null),
+    /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
+    END_PORTAL(Kind.ZONE, 60, null),
+    ENDER_EYES(Kind.BUILDING, 60, END_PORTAL),
+    /** Terminarla gana la partida. */
+    EXPEDITION(Kind.BUILDING, 100, ENDER_EYES);
 
     public enum Kind {
         /** Se puede repetir. */
@@ -68,6 +73,11 @@ public enum Project {
             case ELDER_GUARDIAN -> UnitType.ELDER_GUARDIAN;
             default -> null;
         };
+    }
+
+    /** Zona dentro de la que se levanta, o {@code null} si va en la propia ciudad. */
+    Project zone() {
+        return kind == Kind.ZONE ? this : requires == null ? null : requires.zone();
     }
 
     /** Si es un barco. */
