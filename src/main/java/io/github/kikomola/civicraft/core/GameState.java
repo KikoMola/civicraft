@@ -108,8 +108,16 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Casilla tal y como esta ahora: donde hay una ciudad o una zona ya no queda vegetacion. */
     public Tile tile(int index, BoardMap map) {
-        boolean cleared = cities.stream().anyMatch(c -> c.tile() == index || c.industry().built().containsValue(index));
-        return cleared ? map.tile(index).cleared() : map.tile(index);
+        Tile tile = map.tile(index);
+        if (tile.feature() == Feature.NONE) {
+            return tile;
+        }
+        for (City city : cities) {
+            if (city.tile() == index || city.industry().built().containsValue(index)) {
+                return tile.cleared();
+            }
+        }
+        return tile;
     }
 
     /** Ciudad a la que pertenece una casilla, o {@code null} si es tierra de nadie. */

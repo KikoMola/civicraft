@@ -15,9 +15,8 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities) {
         cities = List.copyOf(cities);
     }
 
-    /** Lo que sabe tras mirar el tablero tal y como esta. */
-    Knowledge observing(int player, GameState state, BoardMap map) {
-        BitSet seen = Sight.of(player, state, map);
+    /** Lo que sabe tras mirar el tablero tal y como esta. @param seen lo que ve ahora */
+    Knowledge observing(int player, GameState state, BitSet seen) {
         BitSet all = (BitSet) explored.clone();
         all.or(seen);
         List<City> known = new ArrayList<>();

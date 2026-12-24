@@ -2,13 +2,14 @@ package io.github.kikomola.civicraft.game;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 import javax.annotation.Nullable;
 
-import io.github.kikomola.civicraft.core.Assault;
+import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.Bot;
+import io.github.kikomola.civicraft.core.Deed;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Knowledge;
 import io.github.kikomola.civicraft.core.Match;
@@ -17,8 +18,6 @@ import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
-import io.github.kikomola.civicraft.core.Trail;
-import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
@@ -30,7 +29,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 /**
  * Partida en curso en el servidor, con quienes la juegan. Se guarda junto al mundo. Cada accion dice si era legal; lo
- * que se ha visto de la ultima se le pide despues para cada jugador.
+ * que ha pasado con la ultima se le pide despues para contarselo a cada jugador.
  */
 public final class BoardGame extends SavedData {
     private static final String FILE = "civicraft_game";
@@ -39,15 +38,11 @@ public final class BoardGame extends SavedData {
     private Table table;
     /** Si se acaba de crear el mundo. */
     private boolean fresh;
-    /** Recorridos de la ultima accion: de quienes exploran solos y de quien ha recibido la orden de moverse. */
-    private final List<Trail> roams = new ArrayList<>();
-    private final List<Trail> marches = new ArrayList<>();
-    /** El ultimo ataque, con la partida como estaba antes, o {@code null}. */
+    /** Lo que ha pasado con la ultima accion, por orden: la propia accion y, si ha pasado el turno, lo que haya traido. */
+    private final List<Deed> deeds = new ArrayList<>();
+    /** La mesa con el turno terminado, mientras se cuenta lo que ha hecho la maquina, o {@code null} si no ha pasado. */
     @Nullable
-    private Blow blow;
-
-    private record Blow(Match before, Strike strike) {
-    }
+    private Table closing;
 
     private BoardGame(Match match, Table table) {
         this.match = match;
@@ -187,18 +182,34 @@ public final class BoardGame extends SavedData {
     /** @param turn turno al que se refiere: si ya ha pasado, el mensaje llega tarde y se ignora */
     public boolean endTurn(int player, int turn, boolean ready) {
         begin();
-        if (player == Table.OBSERVER || turn != state().turn() || !state().isAlive(player) || !seat(table.ready(player, ready))) {
+        if (player == Table.OBSERVER || turn != state().turn() || !seat(table.ready(player, ready))) {
             return false;
         }
         settle();
         return true;
     }
 
-    /** Pasa turno si todos han terminado. */
+    /** Si todos han terminado, juegan los sitios libres y pasa el turno. */
     private void settle() {
-        if (table.isDone(state()::isAlive)) {
-            seat(table.newTurn());
-            replace(match.endTurn(), roams);
+        if (!table.isDone(state()::isAlive)) {
+            return;
+        }
+        closing = table;
+        for (int player = 0; player < table.seats().size(); player++) {
+            if (table.seats().get(player).isFree() && state().isAlive(player)) {
+                playAlone(player);
+            }
+        }
+        seat(table.newTurn());
+        replace(new Deed(match, match.endTurn(), Table.OBSERVER));
+    }
+
+    private void playAlone(int player) {
+        try {
+            Bot.play(match, player).forEach(this::replace);
+        } catch (RuntimeException e) {
+            // Sin azar, fallaria igual cada vez que se cargase la partida: mejor que pierda un turno que dejarla inservible.
+            CiviCraft.LOGGER.error("La maquina no ha podido jugar el turno {} del jugador {}", state().turn(), player + 1, e);
         }
     }
 
@@ -207,7 +218,7 @@ public final class BoardGame extends SavedData {
     /** @return si el movimiento era legal */
     public boolean move(int player, int unitId, int destination) {
         begin();
-        return player != Table.OBSERVER && replace(match.march(unitId, destination, player), marches);
+        return player != Table.OBSERVER && replace(new Deed(match, match.march(unitId, destination, player), player));
     }
 
     /** @return si ha cambiado algo: la ciudad se ha fundado o se ha descubierto por que no se puede */
@@ -223,18 +234,16 @@ public final class BoardGame extends SavedData {
             return false;
         }
         Strike strike = match.strike(unitId, target, player);
-        Blow next = strike == null ? null : new Blow(match, strike);
-        if (!replace(match.attack(unitId, target, player))) {
+        if (!replace(new Deed(match, match.attack(unitId, target, player), strike, List.of(), player))) {
             return false;
         }
-        blow = next;
         settle(); // puede haber eliminado al unico que faltaba por terminar
         return true;
     }
 
     public boolean order(int player, int unitId, Order order) {
         begin();
-        return order == Order.EXPLORE ? replace(match.explore(unitId, player), roams) : replace(state().order(unitId, order, player));
+        return order == Order.EXPLORE ? replace(new Deed(match, match.explore(unitId, player), Table.OBSERVER)) : replace(state().order(unitId, order, player));
     }
 
     /** La unidad trabaja en la casilla que pisa: construye, repara o saquea. */
@@ -260,47 +269,21 @@ public final class BoardGame extends SavedData {
         return replace(state().study(technology, append, player));
     }
 
-    // --- Lo que se ve de la ultima accion ---
+    // --- Lo que se cuenta de la ultima accion ---
 
-    /**
-     * Recorridos que debe representar un jugador: enteros los de sus unidades que se han movido solas, y de las
-     * ajenas lo que alcanza a ver. Los que ha ordenado el mismo ya los conoce.
-     */
-    List<Trail> trailsFor(int player) {
-        List<Trail> trails = new ArrayList<>();
-        for (Trail trail : roams) {
-            trails.add(ownerOf(trail) == player ? trail : trail.seenBy(tile -> match.sees(player, tile)));
-        }
-        for (Trail trail : marches) {
-            if (ownerOf(trail) != player) {
-                trails.add(trail.seenBy(tile -> match.sees(player, tile)));
-            }
-        }
-        return trails.stream().filter(Objects::nonNull).toList();
+    List<Deed> deeds() {
+        return deeds;
     }
 
-    private int ownerOf(Trail trail) {
-        Unit unit = state().unit(trail.unit());
-        Unit ferry = state().carrier(trail.unit()); // puede haber subido a una barca
-        return unit != null ? unit.owner() : ferry != null ? ferry.owner() : Table.OBSERVER;
-    }
-
-    /** El ataque como lo ve un jugador, o {@code null} si no lo ha habido o no se entera. */
-    @Nullable
-    Assault assaultFor(int player) {
-        return blow == null ? null : blow.before.assault(blow.strike, player);
+    /** La mesa que se ensena mientras se cuenta lo que ha hecho la maquina: aun no se puede empezar el turno siguiente. */
+    Table closingTable() {
+        return closing != null ? closing : table;
     }
 
     /** Empieza otra accion: la anterior ya se ha contado. */
     private void begin() {
-        roams.clear();
-        marches.clear();
-        blow = null;
-    }
-
-    private boolean replace(Match.Roaming next, List<Trail> trails) {
-        trails.addAll(next.trails());
-        return replace(next.match());
+        deeds.clear();
+        closing = null;
     }
 
     private boolean replace(GameState next) {
@@ -308,10 +291,15 @@ public final class BoardGame extends SavedData {
     }
 
     private boolean replace(Match next) {
-        if (next == match) {
+        return replace(new Deed(match, next));
+    }
+
+    private boolean replace(Deed deed) {
+        if (deed.after() == match) {
             return false;
         }
-        match = next;
+        deeds.add(deed);
+        match = deed.after();
         setDirty();
         return true;
     }

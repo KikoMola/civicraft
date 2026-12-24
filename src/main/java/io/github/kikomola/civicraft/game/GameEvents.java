@@ -1,11 +1,14 @@
 package io.github.kikomola.civicraft.game;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.Deed;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Match;
@@ -85,7 +88,7 @@ public final class GameEvents {
             boolean seated = game.join(player.getUUID(), player.getGameProfile().getName(),
                     player.server.isSingleplayerOwner(player.getGameProfile()));
             publish(game, player.server, match, table, player);
-            sync(game, player, Payloads.Events.NONE);
+            sync(game, player, game.match(), game.table(), Payloads.Events.NONE);
             if (player.server.isPublished()) {
                 announce(game, player, seated);
             }
@@ -195,22 +198,33 @@ public final class GameEvents {
         return done;
     }
 
-    /** Envia lo que sabe a cada uno, salvo a quien no note ningun cambio. */
+    /** Cuenta a cada uno lo que ha visto, paso a paso, salvo a quien no note ningun cambio. */
     private static void publish(BoardGame game, MinecraftServer server, Match match, Table table, ServerPlayer except) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player == except) {
+                continue;
+            }
             int seat = game.playerOf(player.getUUID());
-            var events = new Payloads.Events(Optional.ofNullable(game.assaultFor(seat)), game.trailsFor(seat));
-            boolean news = !table.equals(game.table()) || !events.equals(Payloads.Events.NONE)
-                    || !match.view(seat).equals(game.match().view(seat)) || !match.race(seat).equals(game.match().race(seat));
-            if (player != except && news) {
-                sync(game, player, events);
+            Match known = match;
+            List<Deed.Telling> tellings = new ArrayList<>(Deed.told(game.deeds(), seat));
+            if (tellings.isEmpty()) {
+                tellings.add(new Deed.Telling(game.match(), null, List.of())); // solo ha cambiado la mesa
+            }
+            for (Deed.Telling telling : tellings) {
+                boolean last = telling == tellings.getLast();
+                var events = new Payloads.Events(Optional.ofNullable(telling.assault()), telling.trails());
+                if (last && !table.equals(game.table()) || !events.equals(Payloads.Events.NONE)
+                        || !known.view(seat).equals(telling.after().view(seat)) || !known.race(seat).equals(telling.after().race(seat))) {
+                    sync(game, player, telling.after(), last ? game.table() : game.closingTable(), events);
+                    known = telling.after();
+                }
             }
         }
     }
 
-    private static void sync(BoardGame game, ServerPlayer player, Payloads.Events events) {
+    private static void sync(BoardGame game, ServerPlayer player, Match match, Table table, Payloads.Events events) {
         int seat = game.playerOf(player.getUUID());
-        PacketDistributor.sendToPlayer(player, new Payloads.Sync(game.board().setup(), game.match().view(seat), game.match().race(seat),
-                game.table().anonymous(), seat, events));
+        PacketDistributor.sendToPlayer(player,
+                new Payloads.Sync(game.board().setup(), match.view(seat), match.race(seat), table.anonymous(), seat, events));
     }
 }

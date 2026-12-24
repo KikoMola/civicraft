@@ -16,6 +16,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class BoardCamera {
     public static final double FOV = 40;
+    /** Lo que se considera borde, en tanto por uno del ancho y del alto. */
+    private static final double EDGE = 0.1;
     private static final double PITCH = 62;
     private static final double MIN_DISTANCE = 45;
 
@@ -118,6 +120,15 @@ public final class BoardCamera {
         double depth = -d.y * Math.sin(pitch) - d.z * Math.cos(pitch);
         double up = d.y * Math.cos(pitch) - d.z * Math.sin(pitch);
         return new Vec2((float) ((d.x / depth / (tan * aspect) + 1) / 2), (float) ((1 - up / depth / tan) / 2));
+    }
+
+    /** Si una casilla se ve, sin contar los bordes de la pantalla. */
+    boolean shows(int tile) {
+        var window = Minecraft.getInstance().getWindow();
+        int row = board.grid().row(tile);
+        Vec2 at = project(new Vec3(board.grid().nearestCopyX(HexGrid.centerX(board.grid().col(tile), row), x), TerrainShape.LAND_Y,
+                HexGrid.centerZ(row)), (double) window.getWidth() / window.getHeight());
+        return at.x > EDGE && at.x < 1 - EDGE && at.y > EDGE && at.y < 1 - EDGE;
     }
 
     /** Punto del plano del suelo bajo un punto de la pantalla. */

@@ -6,6 +6,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 
 /** Decide hacia donde va una unidad que explora sola. Solo usa lo que sabe su jugador: no espia el mapa. */
@@ -31,6 +32,7 @@ public final class Explorer {
         queue.add(new int[] {unit.tile(), 0});
         int reach = Sight.reach(unit, view);
         int most = 3 * reach * (reach + 1); // todas las casillas que alcanza la vista
+        IntUnaryOperator heights = Sight.heights(view, map);
         int best = -1;
         double bestScore = 0;
         while (!queue.isEmpty()) {
@@ -43,7 +45,7 @@ public final class Explorer {
                 if ((double) most / cost[tile] <= bestScore) {
                     break; // mas lejos ya no puede haber nada mejor
                 }
-                double score = (double) Sight.unveiled(tile, unit, view, map) / cost[tile];
+                double score = (double) Sight.unveiled(tile, unit, view, map, heights) / cost[tile];
                 if (score > bestScore) {
                     bestScore = score;
                     best = tile;
