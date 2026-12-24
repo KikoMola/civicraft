@@ -10,21 +10,41 @@ import java.util.List;
  * @param food      comida guardada para el proximo habitante
  * @param territory casillas propias, incluida la del centro
  */
-public record City(int owner, int name, int tile, int population, int food, List<Integer> territory) {
+public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry) {
     /** Comida que consume cada habitante por turno. */
     public static final int UPKEEP = 2;
-    /** Comida minima de la casilla central, sea cual sea su terreno. */
+    /** Comida y produccion que da la casilla central, sea cual sea su terreno. */
     private static final int CENTER_FOOD = 2;
+    private static final int CENTER_PRODUCTION = 3;
+    private static final int GRANARY_FOOD = 2;
+    private static final int WORKSHOP_PRODUCTION = 2;
 
     public City {
         territory = List.copyOf(territory);
     }
 
-    /** Casillas en las que trabajan los habitantes: una por cabeza, siempre las que mas comida dan. */
+    public City(int owner, int name, int tile, int population, int food, List<Integer> territory) {
+        this(owner, name, tile, population, food, territory, Industry.EMPTY);
+    }
+
+    City with(Industry newIndustry) {
+        return new City(owner, name, tile, population, food, territory, newIndustry);
+    }
+
+    City grown(int newPopulation, int newFood, List<Integer> newTerritory) {
+        return new City(owner, name, tile, newPopulation, newFood, newTerritory, industry);
+    }
+
+    /**
+     * Casillas en las que trabajan los habitantes: una por cabeza, las que mas comida dan y, a igualdad, las
+     * que mas producen. En una zona no trabaja nadie.
+     */
     public List<Integer> worked(BoardMap map, Faction faction) {
         return territory.stream()
-                .filter(t -> t != tile && faction.food(map.tile(t)) > 0)
-                .sorted(Comparator.<Integer>comparingInt(t -> -faction.food(map.tile(t))).thenComparingInt(t -> t))
+                .filter(t -> t != tile && !industry.built().containsValue(t))
+                .filter(t -> faction.food(map.tile(t)) + map.tile(t).production() > 0)
+                .sorted(Comparator.<Integer>comparingInt(t -> -faction.food(map.tile(t)))
+                        .thenComparingInt(t -> -map.tile(t).production()).thenComparingInt(t -> t))
                 .limit(population)
                 .toList();
     }
@@ -35,11 +55,57 @@ public record City(int owner, int name, int tile, int population, int food, List
         for (int t : worked(map, faction)) {
             income += faction.food(map.tile(t));
         }
+        income += industry.has(Project.GRANARY) ? GRANARY_FOOD : 0;
         return Math.max(0, income - UPKEEP * population);
+    }
+
+    /** Lo que avanza cada turno el primer trabajo de la cola. */
+    public int production(BoardMap map, Faction faction) {
+        int points = CENTER_PRODUCTION + map.tile(tile).cleared().production();
+        for (int t : worked(map, faction)) {
+            points += map.tile(t).production();
+        }
+        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0);
+    }
+
+    /** Turnos que faltan para terminar algo a lo que le quedan {@code points}. Nunca menos de uno. */
+    public int turnsFor(int points, BoardMap map, Faction faction) {
+        return Math.max(1, Math.ceilDiv(points, production(map, faction)));
+    }
+
+    /** Que impide encargar este proyecto, o {@code null} si se puede. */
+    public ProjectProblem problem(Project project) {
+        if (project.kind != Project.Kind.UNIT && (industry.has(project) || industry.isQueued(project))) {
+            return ProjectProblem.ALREADY_THERE;
+        }
+        if (project.requires != null && !industry.has(project.requires)) {
+            return ProjectProblem.MISSING_REQUIREMENT;
+        }
+        if (project == Project.SETTLER && population < 2) {
+            return ProjectProblem.TOO_SMALL;
+        }
+        return industry.queue().size() >= Industry.QUEUE_LIMIT ? ProjectProblem.QUEUE_FULL : null;
+    }
+
+    /** Casillas del territorio en las que cabe una zona. */
+    public List<Integer> zoneSites(BoardMap map) {
+        return territory.stream()
+                .filter(t -> t != tile && map.tile(t).isPassable() && !industry.built().containsValue(t))
+                .toList();
+    }
+
+    /** Si se ve igual que otra: mismas casas, zonas y edificios. */
+    public boolean looksLike(City other) {
+        return population == other.population && territory.equals(other.territory)
+                && industry.built().equals(other.industry.built()) && industry.campSite() == other.industry.campSite();
     }
 
     /** Comida necesaria para que nazca el siguiente habitante. */
     public int foodToGrow() {
+        return foodToGrow(population);
+    }
+
+    static int foodToGrow(int population) {
         return 6 + 4 * population;
     }
 

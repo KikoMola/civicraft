@@ -147,6 +147,7 @@ final class BoardRenderer {
         City inspected = game.selectedCity();
         List<Integer> worked = inspected == null ? List.of()
                 : inspected.worked(game.board().map(), game.faction(inspected.owner()));
+        List<Integer> sites = game.placementSites();
         var reachable = game.reachable();
         Unit selected = game.selected();
         for (int row = firstRow; row <= lastRow; row++) {
@@ -162,7 +163,9 @@ final class BoardRenderer {
                 if (owner != null) {
                     borders(ribbon, grid, owners, col, row, owner.owner());
                 }
-                if (worked.contains(tile)) {
+                if (sites.contains(tile)) {
+                    ribbon.hexagon(col, row, 0.70, 0.92, 6, tile == game.hovered() ? 0xF0F2CF7A : 0x90F2CF7A);
+                } else if (worked.contains(tile)) {
                     ribbon.hexagon(col, row, 0.10, 0.22, 6, 0xE09BD05A);
                 }
                 if (reachable.containsKey(tile)) {

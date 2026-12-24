@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.game;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 import io.github.kikomola.civicraft.CiviCraft;
@@ -92,6 +93,24 @@ public final class GameEvents {
         }
     }
 
+    public static void handleEnqueue(Payloads.Enqueue message, IPayloadContext context) {
+        Player player = context.player();
+        BoardGame game = BoardGame.get(player.getServer());
+        if (game != null) {
+            updateCities(game, player.getServer(), () -> game.enqueue(game.playerOf(player.getUUID()),
+                    message.city(), message.project(), message.site()));
+        }
+    }
+
+    public static void handleEditQueue(Payloads.EditQueue message, IPayloadContext context) {
+        Player player = context.player();
+        BoardGame game = BoardGame.get(player.getServer());
+        if (game != null) {
+            updateCities(game, player.getServer(), () -> game.editQueue(game.playerOf(player.getUUID()),
+                    message.city(), message.index(), message.promote()));
+        }
+    }
+
     public static void handleEndTurn(Payloads.EndTurn message, IPayloadContext context) {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());
@@ -109,8 +128,8 @@ public final class GameEvents {
         syncAll(game, server);
         for (City city : game.state().cities()) {
             City old = before.cityAt(city.tile());
-            if (old == null || old.population() != city.population() || !old.territory().equals(city.territory())) {
-                CityWorks.refresh(server.overworld(), game.board(), city);
+            if (old == null || !old.looksLike(city)) {
+                CityWorks.refresh(server.overworld(), game.board(), old == null ? List.of(city) : List.of(old, city));
             }
         }
     }

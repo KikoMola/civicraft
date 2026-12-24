@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.client;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -28,6 +30,7 @@ public final class ClientGame {
     private static final double SECONDS_PER_TILE = 0.35;
     /** Pausa antes de pasar turno solo: deja ver que ha ocurrido y arrepentirse. */
     private static final long AUTO_TURN_MILLIS = 1200;
+    private static final long NOTICE_MILLIS = 4000;
     /** Nombres de ciudad por faccion en los archivos de idioma. */
     private static final int CITY_NAMES = 12;
 
@@ -49,6 +52,13 @@ public final class ClientGame {
     public record Notice(Component text, long time) {
     }
 
+    /** Algo que espera una decision: una unidad sin ordenes o una ciudad sin trabajo. Una de las dos es nula. */
+    public record Pending(@Nullable Unit unit, @Nullable City city) {
+        int tile() {
+            return unit != null ? unit.tile() : city.tile();
+        }
+    }
+
     private final Board board;
     private final BoardCamera camera;
     private final SurfaceCache surface;
@@ -59,15 +69,19 @@ public final class ClientGame {
     private int selected = -1;
     /** Casilla de la ciudad seleccionada, o -1. Nunca hay unidad y ciudad seleccionadas a la vez. */
     private int selectedCity = -1;
+    private final List<Notice> notices = new ArrayList<>();
+    /** Zona cuya casilla esta eligiendo el jugador. */
     @Nullable
-    private Notice notice;
+    private Project placing;
+    /** Cerrar la ciudad en cuanto el servidor confirme que ya tiene trabajo. */
+    private boolean closeWhenBusy;
     /** Casilla bajo el raton, o -1. */
     private int hovered = -1;
     private boolean showGrid = true;
     /** Ultima vez que paso algo o que el jugador toco algo. */
     private long lastActivity = Util.getMillis();
     /** La seleccion debe saltar a lo siguiente pendiente en cuanto acaben las animaciones. */
-    private boolean advance;
+    private boolean advance = true;
     /** Turno cuyo final ya se ha pedido al servidor. */
     private int endedTurn = -1;
 
@@ -147,15 +161,36 @@ public final class ClientGame {
                 continue;
             }
             if (before == null) {
-                notice = new Notice(Component.translatable("civicraft.notice.founded", cityName(city)), Util.getMillis());
+                notify(Component.translatable("civicraft.notice.founded", cityName(city)));
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BELL_BLOCK, 1));
                 selectCity(city);
                 advance = false;
-            } else if (before.population() < city.population()) {
-                notice = new Notice(Component.translatable("civicraft.notice.grown", cityName(city), city.population()),
-                        Util.getMillis());
+                continue;
+            }
+            if (before.population() < city.population()) {
+                notify(Component.translatable("civicraft.notice.grown", cityName(city), city.population()));
+            }
+            for (Project project : city.industry().built().keySet()) {
+                if (!before.industry().has(project)) {
+                    notify(Component.translatable("civicraft.notice.finished", cityName(city),
+                            projectName(project, faction(viewer))));
+                }
+            }
+            if (closeWhenBusy && city.tile() == selectedCity && !city.industry().queue().isEmpty()) {
+                closeWhenBusy = false;
+                select(null);
+                advance = true;
             }
         }
+        for (Unit unit : next.units()) {
+            if (unit.owner() == viewer && previous.unit(unit.id()) == null) {
+                notify(Component.translatable("civicraft.notice.unit", Component.translatable("civicraft.unit." + unit.type().id())));
+            }
+        }
+    }
+
+    private void notify(Component text) {
+        notices.add(new Notice(text, Util.getMillis()));
     }
 
     // --- Ritmo del turno ---
@@ -166,8 +201,26 @@ public final class ClientGame {
     }
 
     /** Lo que aun reclama la atencion del jugador este turno. */
-    public List<Unit> pending() {
-        return viewer < 0 ? List.of() : state.idleUnits(viewer);
+    public List<Pending> pending() {
+        List<Pending> pending = new ArrayList<>();
+        if (viewer >= 0) {
+            state.idleUnits(viewer).forEach(unit -> pending.add(new Pending(unit, null)));
+            state.idleCities(viewer).forEach(city -> pending.add(new Pending(null, city)));
+        }
+        return pending;
+    }
+
+    public boolean isSelected(Pending pending) {
+        return pending.unit() != null ? pending.unit().id() == selected : pending.city().tile() == selectedCity;
+    }
+
+    public void goTo(Pending pending) {
+        if (pending.unit() != null) {
+            select(pending.unit());
+        } else {
+            selectCity(pending.city());
+        }
+        camera.lookAt(pending.tile());
     }
 
     /** Si el turno va a pasar solo en un momento. */
@@ -183,7 +236,8 @@ public final class ClientGame {
         }
         if (advance) {
             advance = false;
-            if (!pending().isEmpty()) {
+            List<Pending> pending = pending();
+            if (!pending.isEmpty() && pending.stream().noneMatch(this::isSelected)) {
                 selectNext();
             }
         }
@@ -199,9 +253,64 @@ public final class ClientGame {
         }
     }
 
+    /** Avisos aun visibles, del mas antiguo al mas nuevo. */
+    public List<Notice> notices() {
+        notices.removeIf(notice -> Util.getMillis() - notice.time() > NOTICE_MILLIS);
+        return notices;
+    }
+
+    public Component projectName(Project project, Faction faction) {
+        UnitType unit = project.unit(faction);
+        return Component.translatable(unit != null ? "civicraft.unit." + unit.id() : "civicraft.project." + project.id());
+    }
+
+    // --- Produccion ---
+
+    /**
+     * Encarga un proyecto a la ciudad abierta. Las zonas piden antes su casilla.
+     *
+     * @param keepOpen seguir en la ciudad para encargar mas cosas
+     */
+    public void choose(Project project, boolean keepOpen) {
+        City city = selectedCity();
+        if (city == null || city.problem(project) != null) {
+            return;
+        }
+        // Quien abre una ciudad con trabajo es porque quiere mirarla: esa no se cierra sola.
+        closeWhenBusy = !keepOpen && city.industry().queue().isEmpty();
+        if (project.kind == Project.Kind.ZONE) {
+            placing = placing == project ? null : project;
+        } else {
+            placing = null;
+            PacketDistributor.sendToServer(new Payloads.Enqueue(city.tile(), project, 0));
+        }
+    }
+
     @Nullable
-    public Notice notice() {
-        return notice;
+    public Project placing() {
+        return placing;
+    }
+
+    public void cancelPlacing() {
+        placing = null;
+    }
+
+    /** Casillas donde se puede colocar la zona elegida. */
+    public List<Integer> placementSites() {
+        City city = selectedCity();
+        return placing == null || city == null ? List.of() : city.zoneSites(board.map());
+    }
+
+    public void placeAt(int tile) {
+        if (placementSites().contains(tile)) {
+            PacketDistributor.sendToServer(new Payloads.Enqueue(selectedCity, placing, tile));
+            placing = null;
+        }
+    }
+
+    /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
+    public void editQueue(int index, boolean promote) {
+        PacketDistributor.sendToServer(new Payloads.EditQueue(selectedCity, index, promote));
     }
 
     /** Nombre de la ciudad. Si la faccion agota su lista, vuelve a empezar con un numero detras. */
@@ -271,6 +380,7 @@ public final class ClientGame {
     public void select(@Nullable Unit unit) {
         selected = unit == null ? -1 : unit.id();
         selectedCity = -1;
+        placing = null;
     }
 
     @Nullable
@@ -281,6 +391,8 @@ public final class ClientGame {
     public void selectCity(City city) {
         selected = -1;
         selectedCity = city.tile();
+        placing = null;
+        closeWhenBusy = false;
     }
 
     /** Clic en una casilla: si hay unidad y ciudad, los clics sucesivos alternan entre ambas. */
@@ -311,15 +423,22 @@ public final class ClientGame {
         }
     }
 
-    /** Pasa a la siguiente unidad que espera ordenes o, si no hay, a la siguiente propia. */
+    /** Pasa a lo siguiente pendiente o, si no hay nada, a la siguiente unidad propia. */
     public void selectNext() {
+        List<Pending> pending = pending();
+        if (!pending.isEmpty()) {
+            int current = -1;
+            for (int i = 0; i < pending.size(); i++) {
+                current = isSelected(pending.get(i)) ? i : current;
+            }
+            goTo(pending.get((current + 1) % pending.size()));
+            return;
+        }
         List<Unit> own = state.units().stream().filter(u -> u.owner() == viewer).toList();
         if (own.isEmpty()) {
             return;
         }
-        List<Unit> ready = pending();
-        List<Unit> candidates = ready.isEmpty() ? own : ready;
-        Unit next = candidates.stream().filter(u -> u.id() > selected).findFirst().orElse(candidates.getFirst());
+        Unit next = own.stream().filter(u -> u.id() > selected).findFirst().orElse(own.getFirst());
         select(next);
         camera.lookAt(next.tile());
     }

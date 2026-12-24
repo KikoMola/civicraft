@@ -10,11 +10,14 @@ import java.util.Random;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
@@ -26,14 +29,18 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
  * alrededor y, al crecer, barrios en las casillas vecinas. Solo depende del mapa y de la ciudad.
  */
 final class CityPainter {
-    /** Cuanto puede alejarse un bloque de una ciudad del centro de su casilla. */
-    static final int RADIUS = 32;
+    /** Cuanto puede alejarse un bloque de una ciudad, zonas incluidas, del centro de su casilla. */
+    static final int RADIUS = (GameState.CITY_REACH + 1) * HexGrid.TILE_WIDTH;
+    private static final int TOWN_RADIUS = 32;
+    private static final int ZONE_RADIUS = 14;
     /** Bloques entre el centro de una casilla y la fachada de sus casas: deja sitio a las unidades. */
     private static final int PLAZA = 3;
     private static final int CLEARANCE = 12;
     private static final Direction[] TOWN = {Direction.NORTH, Direction.EAST, Direction.WEST, Direction.SOUTH};
 
     private static final List<String> DESERT_TOWN = houses("desert", 1, 3, 4, 5, 8);
+    private static final String DESERT_BARRACKS = "village/desert/houses/desert_armorer_1";
+    private static final String SNOWY_BARRACKS = "village/snowy/houses/snowy_armorer_house_1";
     private static final List<String> SNOWY_TOWN = houses("snowy", 2, 3, 6, 7);
     private static final List<String> SNOWY_SUBURBS = houses("snowy", 1, 3, 5, 6, 7, 8);
     /** En el orden de los colores de jugador. */
@@ -65,11 +72,32 @@ final class CityPainter {
         }
     }
 
-    /** Copia de una ciudad en una vuelta concreta del tablero. */
-    record Site(City city, int centerX, int centerZ, List<Building> buildings) {
+    /**
+     * Copia de una ciudad en una vuelta concreta del tablero.
+     *
+     * @param campX centro del campamento, si lo hay
+     */
+    record Site(City city, int centerX, int centerZ, int campX, int campZ, List<Building> buildings) {
+        boolean clears(int tile) {
+            return tile == city.tile() || tile == city.industry().campSite();
+        }
+
         boolean covers(int x, int z, int margin) {
             return buildings.stream().anyMatch(b -> b.covers(x, z, margin));
         }
+    }
+
+    /** Si algun bloque de la ciudad puede caer en ese chunk o en una de sus copias. */
+    static boolean touches(HexGrid grid, City city, ChunkPos pos) {
+        int camp = city.industry().campSite();
+        return near(grid, city.tile(), pos, TOWN_RADIUS) || camp >= 0 && near(grid, camp, pos, ZONE_RADIUS);
+    }
+
+    private static boolean near(HexGrid grid, int tile, ChunkPos pos, int radius) {
+        double midX = pos.getMinBlockX() + 8;
+        double x = grid.nearestCopyX(HexGrid.centerX(grid.col(tile), grid.row(tile)), midX);
+        return Math.abs(x - midX) <= radius + 8
+                && Math.abs(HexGrid.centerZ(grid.row(tile)) - pos.getMinBlockZ() - 8) <= radius + 8;
     }
 
     /** La ciudad vista desde un punto del mundo: se elige la copia mas cercana a {@code nearX}. */
@@ -85,6 +113,7 @@ final class CityPainter {
         List<String> suburbs = shuffled(faction == Faction.SIROCCO ? DESERT_TOWN : SNOWY_SUBURBS, random);
 
         List<Building> buildings = new ArrayList<>();
+        int camp = city.industry().campSite();
         int houses = city.population() + 1;
         for (int i = 0; i < Math.min(houses, TOWN.length); i++) {
             buildings.add(place(town.get(i), cx, cz, TOWN[i]));
@@ -92,14 +121,19 @@ final class CityPainter {
         // Barrios: una casa por casilla vecina propia, al norte de su centro para que no tape a las unidades.
         for (int d = 0; d < HexGrid.DIRECTIONS && buildings.size() < houses; d++) {
             int nb = grid.neighbor(city.tile(), d);
-            if (nb >= 0 && city.territory().contains(nb) && board.map().tile(nb).isPassable()) {
+            if (nb >= 0 && nb != camp && city.territory().contains(nb) && board.map().tile(nb).isPassable()) {
                 int nc = grid.col(nb);
                 int nr = grid.row(nb);
                 buildings.add(place(suburbs.get(d % suburbs.size()), (int) grid.nearestCopyX(HexGrid.centerX(nc, nr), cx),
                         (int) HexGrid.centerZ(nr), Direction.NORTH));
             }
         }
-        return new Site(city, cx, cz, buildings);
+        int campX = camp < 0 ? 0 : (int) grid.nearestCopyX(HexGrid.centerX(grid.col(camp), grid.row(camp)), cx);
+        int campZ = camp < 0 ? 0 : (int) HexGrid.centerZ(grid.row(camp));
+        if (city.industry().has(Project.BARRACKS)) {
+            buildings.add(place(faction == Faction.SIROCCO ? DESERT_BARRACKS : SNOWY_BARRACKS, campX, campZ, Direction.NORTH));
+        }
+        return new Site(city, cx, cz, campX, campZ, buildings);
     }
 
     private static List<String> shuffled(List<String> ids, Random random) {
@@ -139,6 +173,9 @@ final class CityPainter {
     void paint(Canvas canvas, Site site) {
         boolean desert = board.setup().players().get(site.city.owner()) == Faction.SIROCCO;
         pave(canvas, site, desert);
+        if (site.city.industry().campSite() >= 0) {
+            camp(canvas, site, desert);
+        }
         for (Building building : site.buildings) {
             for (int x = building.x; x < building.x + building.blueprint.width(); x++) {
                 for (int z = building.z; z < building.z + building.blueprint.depth(); z++) {
@@ -172,7 +209,18 @@ final class CityPainter {
         BlockState fence = (desert ? Blocks.JUNGLE_FENCE : Blocks.SPRUCE_FENCE).defaultBlockState();
         flag(canvas, site.centerX + 4, site.centerZ - 5, fence, FLAGS[site.city.owner() % FLAGS.length].defaultBlockState());
         lamp(canvas, site.centerX - 5, site.centerZ + 4, fence);
-        lamp(canvas, site.centerX + 4, site.centerZ + 4, fence);
+        if (site.city.industry().has(Project.WORKSHOP)) {
+            stack(canvas, site.centerX + 4, site.centerZ + 4, Blocks.SMITHING_TABLE, Blocks.ANVIL);
+            stack(canvas, site.centerX + 5, site.centerZ + 4, Blocks.BLAST_FURNACE, Blocks.STONE_BRICK_WALL);
+            stack(canvas, site.centerX + 4, site.centerZ + 5, Blocks.BARREL);
+        } else {
+            lamp(canvas, site.centerX + 4, site.centerZ + 4, fence);
+        }
+        if (site.city.industry().has(Project.GRANARY)) {
+            stack(canvas, site.centerX - 5, site.centerZ - 5, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
+            stack(canvas, site.centerX - 6, site.centerZ - 5, Blocks.HAY_BLOCK);
+            stack(canvas, site.centerX - 5, site.centerZ - 6, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
+        }
     }
 
     /** Calles: toda la casilla de la ciudad y un reborde alrededor de las casas de los barrios. */
@@ -201,6 +249,68 @@ final class CityPainter {
             return (worn ? Blocks.RED_SAND : Blocks.SMOOTH_RED_SANDSTONE).defaultBlockState();
         }
         return (worn ? Blocks.COARSE_DIRT : Blocks.DIRT_PATH).defaultBlockState();
+    }
+
+    /** Campamento militar: empalizada con la puerta al sur. Mientras se construye, solo el replanteo. */
+    private void camp(Canvas canvas, Site site, boolean desert) {
+        int cx = site.campX;
+        int cz = site.campZ;
+        int tile = site.city.industry().campSite();
+        boolean finished = site.city.industry().has(Project.CAMP);
+        for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
+            for (int z = canvas.pos.getMinBlockZ(); z <= canvas.pos.getMaxBlockZ(); z++) {
+                TerrainShape.Column column = board.shape().column(x, z);
+                if (!board.grid().validRow(column.row()) || board.grid().index(column.col(), column.row()) != tile
+                        || column.edge() < 1) {
+                    continue;
+                }
+                int y = column.topY() + 1;
+                boolean gate = z > cz && Math.abs(x - cx) <= 1;
+                boolean wall = column.edge() < 2.1 && !gate;
+                canvas.write(x, y, z, Blocks.AIR.defaultBlockState()); // matojos
+                if (finished) {
+                    canvas.write(x, y - 1, z, street(desert, x, z));
+                    if (wall) {
+                        BlockState stake = (desert ? Blocks.STRIPPED_ACACIA_LOG : Blocks.SPRUCE_LOG).defaultBlockState();
+                        for (int i = 0; i < 2 + Math.floorMod(x + z, 2); i++) {
+                            canvas.write(x, y + i, z, stake);
+                        }
+                    }
+                } else if (wall) {
+                    canvas.write(x, y - 1, z, Blocks.COARSE_DIRT.defaultBlockState());
+                    if (Math.floorMod(x + z, 3) == 0) {
+                        canvas.write(x, y, z, (desert ? Blocks.ACACIA_FENCE : Blocks.SPRUCE_FENCE).defaultBlockState());
+                    }
+                }
+            }
+        }
+        if (!finished) {
+            Block planks = desert ? Blocks.ACACIA_PLANKS : Blocks.SPRUCE_PLANKS;
+            stack(canvas, cx - 3, cz - 3, planks, planks);
+            stack(canvas, cx - 2, cz - 3, planks);
+            stack(canvas, cx + 3, cz - 3, Blocks.CRAFTING_TABLE);
+            return;
+        }
+        Block cloth = FLAGS[site.city.owner() % FLAGS.length];
+        for (int side : new int[] {-1, 1}) {
+            for (int z = cz + 1; z <= cz + 3; z++) {
+                int middle = side < 0 ? cx - 5 : cx + 4;
+                stack(canvas, middle - 1, z, cloth);
+                stack(canvas, middle + 1, z, cloth);
+                stack(canvas, middle, z, Blocks.AIR, cloth);
+            }
+        }
+        stack(canvas, cx - 5, cz - 3, Blocks.HAY_BLOCK, Blocks.TARGET);
+        stack(canvas, cx + 4, cz - 3, Blocks.HAY_BLOCK, Blocks.TARGET);
+        stack(canvas, cx - 1, cz + 5, Blocks.CAMPFIRE);
+    }
+
+    /** Pila de bloques sobre el terreno. */
+    private void stack(Canvas canvas, int x, int z, Block... blocks) {
+        int y = board.shape().column(x, z).surfaceY() + 1;
+        for (Block block : blocks) {
+            canvas.set(x, y++, z, block.defaultBlockState());
+        }
     }
 
     /** El suelo de las plantillas se sustituye por el del tablero. */

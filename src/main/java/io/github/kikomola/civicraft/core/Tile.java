@@ -36,6 +36,12 @@ public record Tile(Terrain terrain, Relief relief, Feature feature) {
         };
     }
 
+    /** Produccion que da por turno a la ciudad que la trabaja. */
+    public int production() {
+        return !isPassable() ? 0 : (terrain == Terrain.PLAINS ? 1 : 0) + (relief == Relief.HILLS ? 1 : 0)
+                + (feature == Feature.FOREST ? 1 : 0);
+    }
+
     /** Color de minimapa con el relieve y la vegetacion aplicados. */
     public int mapColor() {
         if (relief == Relief.MOUNTAIN) {

@@ -8,15 +8,15 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 ## Estado
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
-tablero, minimapa, movimiento de unidades, turnos, guardado y ciudades que crecen.
+tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen y producción con colas, zonas y tropas.
 
-Pendiente: producción, recursos, combate, niebla de guerra, tecnologías, multijugador e IA (los rivales aparecen en el
+Pendiente: combate (las tropas ya se mueven, pero no luchan), recursos, niebla de guerra, tecnologías, multijugador e IA (los rivales aparecen en el
 mapa, pero no juegan).
 
 ## Turnos
 
-Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes. Una
-unidad deja de esperarlas al gastar sus movimientos, al esperar (hasta el turno siguiente) o al dormir (hasta que se la
+Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes y todas
+las ciudades tienen trabajo. Una unidad deja de esperarlas al gastar sus movimientos, al esperar (hasta el turno siguiente) o al dormir (hasta que se la
 despierta o se la mueve). Con una ciudad abierta, el paso automático se detiene.
 
 ## Ciudades
@@ -25,6 +25,25 @@ despierta o se la mueve). Con una ciudad abierta, el paso automático se detiene
 - Empiezan con su casilla y las vecinas. Cada habitante trabaja la casilla que más comida da y consume 2 por turno.
 - Con la comida que sobra nacen habitantes. Cada uno añade una casilla de territorio (hasta 3 de distancia) y, hasta
   llegar a diez, una casa de aldea del bioma de la facción.
+
+## Producción
+
+Cada ciudad avanza por turno el primer trabajo de su cola (hasta cinco) con su producción: 3 de base más lo que den su
+casilla y las que trabaja. Colina, bosque y llanura dan 1 cada uno. Los turnos son los de una ciudad recién fundada en
+el desierto; con más producción bajan.
+
+| Proyecto | Coste | Turnos | Requiere | Efecto |
+| --- | --- | --- | --- | --- |
+| Colono | 9 | 3 | 2 habitantes | Se lleva un habitante y funda otra ciudad |
+| Unidad propia de la facción | 8 | 3 | | Exploradora |
+| Campamento | 30 | 10 | Una casilla propia | Zona militar: permite tropas y cuartel |
+| Miliciano | 12 | 4 | Campamento | Tropa básica |
+| Cuartel | 24 | 8 | Campamento | Permite gólems de hierro |
+| Gólem de hierro | 24 | 8 | Cuartel | Tropa pesada |
+| Granero | 18 | 6 | | +2 de comida |
+| Taller | 24 | 8 | | +2 de producción |
+
+Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
 ## Controles
 
@@ -36,6 +55,7 @@ despierta o se la mueve). Con una ciudad abierta, el paso automático se detiene
 | Fundar ciudad | B, o el botón del colono |
 | Siguiente pendiente / centrar en la selección | Tab / C |
 | Esperar / dormir o despertar | Espacio / F |
+| Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Pasar turno | Intro |
 | Mostrar u ocultar la rejilla | G |
 

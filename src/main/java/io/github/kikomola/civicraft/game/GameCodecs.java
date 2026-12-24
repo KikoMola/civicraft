@@ -11,9 +11,11 @@ import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Industry;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 
@@ -48,19 +50,35 @@ public final class GameCodecs {
             enumCodec(Order.class).optionalFieldOf("order", Order.NONE).forGetter(Unit::order)
     ).apply(i, Unit::new));
 
+    private static final Codec<Project> PROJECT = enumCodec(Project.class);
+
+    private static final Codec<Industry.Job> JOB = RecordCodecBuilder.create(i -> i.group(
+            PROJECT.fieldOf("project").forGetter(Industry.Job::project),
+            Codec.INT.fieldOf("tile").forGetter(Industry.Job::tile),
+            Codec.INT.fieldOf("progress").forGetter(Industry.Job::progress)
+    ).apply(i, Industry.Job::new));
+
+    private static final Codec<Industry> INDUSTRY = RecordCodecBuilder.create(i -> i.group(
+            JOB.listOf().fieldOf("queue").forGetter(Industry::queue),
+            Codec.unboundedMap(PROJECT, Codec.INT).fieldOf("built").forGetter(Industry::built),
+            Codec.unboundedMap(PROJECT, Codec.INT).fieldOf("shelved").forGetter(Industry::shelved)
+    ).apply(i, Industry::new));
+
+    // Los campos opcionales no estan en partidas guardadas con versiones anteriores.
     public static final Codec<City> CITY = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("owner").forGetter(City::owner),
             Codec.INT.fieldOf("name").forGetter(City::name),
             Codec.INT.fieldOf("tile").forGetter(City::tile),
             Codec.INT.fieldOf("population").forGetter(City::population),
             Codec.INT.fieldOf("food").forGetter(City::food),
-            Codec.INT.listOf().fieldOf("territory").forGetter(City::territory)
+            Codec.INT.listOf().fieldOf("territory").forGetter(City::territory),
+            INDUSTRY.optionalFieldOf("industry", Industry.EMPTY).forGetter(City::industry)
     ).apply(i, City::new));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),
             UNIT.listOf().fieldOf("units").forGetter(GameState::units),
-            // Opcional: las partidas guardadas antes de que hubiera ciudades no lo tienen.
-            CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities)
+            CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities),
+            Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit)
     ).apply(i, GameState::new));
 }

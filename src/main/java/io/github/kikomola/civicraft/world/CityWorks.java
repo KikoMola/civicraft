@@ -1,9 +1,8 @@
 package io.github.kikomola.civicraft.world;
 
-import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nullable;
@@ -36,15 +35,21 @@ public final class CityWorks {
     private static final int CHUNKS_PER_TICK = 4;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
-    private static final Set<Long> PENDING = ConcurrentHashMap.newKeySet();
+    /** Chunks por revisar. El valor dice si hay que hacerlo aunque ya no los toque ninguna ciudad. */
+    private static final Map<Long, Boolean> PENDING = new ConcurrentHashMap<>();
     @Nullable
     private static CityPainter painter;
 
     private CityWorks() {
     }
 
-    /** Revisa las copias cargadas de los chunks que toca una ciudad. */
-    public static void refresh(ServerLevel level, Board board, City city) {
+    /**
+     * Rehace las copias cargadas de los chunks que toca una ciudad.
+     *
+     * @param versions la ciudad antes y despues del cambio: hay que borrar lo que ya no esta
+     */
+    public static void refresh(ServerLevel level, Board board, List<City> versions) {
+        City city = versions.getLast();
         int lap = board.grid().cols();
         int row = board.grid().row(city.tile());
         double x = HexGrid.centerX(board.grid().col(city.tile()), row);
@@ -54,8 +59,10 @@ public final class CityWorks {
             for (int copy = -1; copy <= 1; copy++) {
                 for (int cx = chunk(near - CityPainter.RADIUS); cx <= chunk(near + CityPainter.RADIUS); cx++) {
                     for (int cz = chunk(z - CityPainter.RADIUS); cz <= chunk(z + CityPainter.RADIUS); cz++) {
-                        if (level.hasChunk(cx + copy * lap, cz)) {
-                            PENDING.add(ChunkPos.asLong(cx + copy * lap, cz));
+                        ChunkPos pos = new ChunkPos(cx + copy * lap, cz);
+                        if (level.hasChunk(pos.x, pos.z)
+                                && versions.stream().anyMatch(c -> CityPainter.touches(board.grid(), c, pos))) {
+                            PENDING.put(pos.toLong(), true);
                         }
                     }
                 }
@@ -70,7 +77,7 @@ public final class CityWorks {
     @SubscribeEvent
     static void onChunkLoad(ChunkEvent.Load event) {
         if (isBoard(event)) {
-            PENDING.add(event.getChunk().getPos().toLong()); // aqui aun no se puede tocar el nivel
+            PENDING.putIfAbsent(event.getChunk().getPos().toLong(), false); // aqui aun no se puede tocar el nivel
         }
     }
 
@@ -107,10 +114,12 @@ public final class CityWorks {
             painter = new CityPainter(game.board(), event.getServer().getStructureManager());
         }
         int budget = CHUNKS_PER_TICK;
-        for (Iterator<Long> it = PENDING.iterator(); it.hasNext() && budget > 0;) {
-            ChunkPos pos = new ChunkPos(it.next());
-            List<City> cities = citiesAround(game, pos);
-            if (!cities.isEmpty()) {
+        for (Iterator<Map.Entry<Long, Boolean>> it = PENDING.entrySet().iterator(); it.hasNext() && budget > 0;) {
+            Map.Entry<Long, Boolean> entry = it.next();
+            ChunkPos pos = new ChunkPos(entry.getKey());
+            List<City> cities = game.state().cities().stream()
+                    .filter(c -> CityPainter.touches(game.board().grid(), c, pos)).toList();
+            if (!cities.isEmpty() || entry.getValue()) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
                 if (chunk == null) {
                     continue; // aun no ha terminado de cargar
@@ -120,22 +129,6 @@ public final class CityWorks {
             }
             it.remove();
         }
-    }
-
-    private static List<City> citiesAround(BoardGame game, ChunkPos pos) {
-        HexGrid grid = game.board().grid();
-        double midX = pos.getMinBlockX() + 8;
-        double midZ = pos.getMinBlockZ() + 8;
-        int reach = CityPainter.RADIUS + 8;
-        List<City> found = new ArrayList<>();
-        for (City city : game.state().cities()) {
-            int row = grid.row(city.tile());
-            double x = grid.nearestCopyX(HexGrid.centerX(grid.col(city.tile()), row), midX);
-            if (Math.abs(x - midX) <= reach && Math.abs(HexGrid.centerZ(row) - midZ) <= reach) {
-                found.add(city);
-            }
-        }
-        return found;
     }
 
     private static void repaint(ServerLevel level, LevelChunk chunk, List<City> cities) {
