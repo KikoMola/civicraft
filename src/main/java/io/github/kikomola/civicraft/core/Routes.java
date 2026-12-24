@@ -2,11 +2,10 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.BitSet;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.PriorityQueue;
-import java.util.Set;
+import java.util.function.IntUnaryOperator;
 
 /** Caminos de una unidad a varios turnos vista, por el terreno que conoce su jugador. */
 final class Routes {
@@ -32,31 +31,36 @@ final class Routes {
      */
     static Routes of(GameState view, Unit unit, BoardMap map, Faction faction, int limit) {
         HexGrid grid = map.grid();
-        Set<Integer> blocked = new HashSet<>();
-        Set<Integer> rivals = new HashSet<>();
+        BitSet blocked = new BitSet(grid.tileCount());
+        BitSet rivals = new BitSet(grid.tileCount());
         // Una tropa cuenta con abrirse paso, y un clerigo, con colarse; los demas dan el rodeo que haga falta.
         view.units().stream().filter(other -> other.owner() != unit.owner()).map(Unit::tile)
-                .forEach(unit.type().isCivilian() && unit.type() != UnitType.CLERIC || unit.type().isScout() ? blocked::add : rivals::add);
-        view.cities().stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(blocked::add);
+                .forEach(unit.type().isCivilian() && unit.type() != UnitType.CLERIC || unit.type().isScout() ? blocked::set : rivals::set);
+        view.cities().stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(blocked::set);
         Routes routes = new Routes(unit.tile(), grid.tileCount());
-        PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> a[1] != b[1] ? a[1] - b[1] : a[0] - b[0]);
-        queue.add(new int[] {unit.tile(), 0});
-        while (!queue.isEmpty()) {
-            int[] entry = queue.poll();
-            int tile = entry[0];
-            if (entry[1] > routes.cost[tile]) {
-                continue;
-            }
-            for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
-                int nb = grid.neighbor(tile, d);
-                if (nb < 0 || !view.fog().isExplored(nb) || blocked.contains(nb) || !view.canEnter(unit, nb, map)) {
+        IntUnaryOperator costs = view.movementCosts(unit, map, faction);
+        BitSet[] waiting = new BitSet[limit + 1]; // las casillas a las que se llega con cada gasto
+        waiting[0] = new BitSet();
+        waiting[0].set(unit.tile());
+        for (int spent = 0; spent <= limit; spent++) {
+            for (int tile = waiting[spent] == null ? -1 : waiting[spent].nextSetBit(0); tile >= 0; tile = waiting[spent].nextSetBit(tile + 1)) {
+                if (spent > routes.cost[tile]) {
                     continue;
                 }
-                int total = entry[1] + view.movementCost(unit, nb, map, faction) + (rivals.contains(nb) ? RESISTANCE : 0);
-                if (total < routes.cost[nb] && total <= limit) {
-                    routes.cost[nb] = total;
-                    routes.from[nb] = tile;
-                    queue.add(new int[] {nb, total});
+                for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+                    int nb = grid.neighbor(tile, d);
+                    if (nb < 0 || routes.cost[nb] <= spent || !view.fog().isExplored(nb) || blocked.get(nb) || !view.canEnter(unit, nb, map)) {
+                        continue;
+                    }
+                    int total = spent + costs.applyAsInt(nb) + (rivals.get(nb) ? RESISTANCE : 0);
+                    if (total < routes.cost[nb] && total <= limit) {
+                        routes.cost[nb] = total;
+                        routes.from[nb] = tile;
+                        if (waiting[total] == null) {
+                            waiting[total] = new BitSet();
+                        }
+                        waiting[total].set(nb);
+                    }
                 }
             }
         }

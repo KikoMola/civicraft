@@ -616,6 +616,11 @@ public final class ClientGame {
         return battle;
     }
 
+    /** Si se esta viendo atacar a otro. */
+    public boolean isRaided() {
+        return isWatchingRivals() || battle != null && battle.attacker.owner() != viewer;
+    }
+
     public boolean isFighting() {
         return battle != null;
     }

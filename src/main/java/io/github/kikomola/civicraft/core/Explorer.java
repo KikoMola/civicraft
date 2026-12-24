@@ -2,6 +2,7 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -32,7 +33,9 @@ public final class Explorer {
         queue.add(new int[] {unit.tile(), 0});
         int reach = Sight.reach(unit, view);
         int most = 3 * reach * (reach + 1); // todas las casillas que alcanza la vista
+        IntUnaryOperator costs = view.movementCosts(unit, map, faction);
         IntUnaryOperator heights = Sight.heights(view, map);
+        BitSet lookouts = lookouts(view, grid, reach);
         int best = -1;
         double bestScore = 0;
         while (!queue.isEmpty()) {
@@ -45,7 +48,7 @@ public final class Explorer {
                 if ((double) most / cost[tile] <= bestScore) {
                     break; // mas lejos ya no puede haber nada mejor
                 }
-                double score = (double) Sight.unveiled(tile, unit, view, map, heights) / cost[tile];
+                double score = lookouts.get(tile) ? (double) Sight.unveiled(tile, unit, view, map, heights) / cost[tile] : 0;
                 if (score > bestScore) {
                     bestScore = score;
                     best = tile;
@@ -56,7 +59,7 @@ public final class Explorer {
                 if (nb < 0 || !view.fog().isExplored(nb) || !view.canEnter(unit, nb, map) || occupied.contains(nb)) {
                     continue;
                 }
-                int total = cost[tile] + view.movementCost(unit, nb, map, faction);
+                int total = cost[tile] + costs.applyAsInt(nb);
                 if (total < cost[nb]) {
                     cost[nb] = total;
                     from[nb] = tile;
@@ -73,5 +76,31 @@ public final class Explorer {
         }
         path.addFirst(unit.tile());
         return new ArrayList<>(path);
+    }
+
+    /** Las casillas que tienen algo sin explorar a esa distancia o menos: desde las demas no se descubre nada. */
+    private static BitSet lookouts(GameState view, HexGrid grid, int reach) {
+        BitSet near = new BitSet(grid.tileCount());
+        for (int tile = 0; tile < grid.tileCount(); tile++) {
+            near.set(tile, !view.fog().isExplored(tile));
+        }
+        BitSet edge = near;
+        for (int distance = 0; distance < reach; distance++) {
+            BitSet next = new BitSet(grid.tileCount());
+            for (int tile = edge.nextSetBit(0); tile >= 0; tile = edge.nextSetBit(tile + 1)) {
+                for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+                    int nb = grid.neighbor(tile, d);
+                    if (nb >= 0 && !near.get(nb)) {
+                        next.set(nb);
+                    }
+                }
+            }
+            if (edge == near) {
+                near = (BitSet) near.clone();
+            }
+            near.or(next);
+            edge = next;
+        }
+        return near;
     }
 }

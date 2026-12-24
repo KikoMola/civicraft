@@ -81,6 +81,18 @@ class FogTest {
         }
     }
 
+    /** Lo que se ve desde cada casilla se guarda entre un estado y otro: solo vale mientras no se construya. */
+    @Test
+    void buildingOpensTheView() {
+        BoardMap map = map(Map.of(5, FOREST));
+        List<Unit> watcher = List.of(unit(0, UnitType.MILITIA, 0, at(4)));
+        GameState wild = new GameState(1, watcher, List.of());
+        GameState built = new GameState(1, watcher, List.of(city(1, at(5), 1)));
+        assertFalse(Sight.of(0, wild, map).get(at(6)));
+        assertTrue(Sight.of(0, built, map).get(at(6)));
+        assertFalse(Sight.of(0, wild, map).get(at(6)), "ni vale para otro estado");
+    }
+
     @Test
     void highGroundLooksOverLowObstacles() {
         assertTrue(look(Map.of(4, HILL, 5, FOREST), UnitType.MILITIA).get(at(6)));
