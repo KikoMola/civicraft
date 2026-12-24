@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /** Decide a que ciudad ajena ir y si hay fuerzas para tomarla, con lo que sabe un jugador que lleva la maquina. */
@@ -203,11 +204,16 @@ final class General {
         int[] steps = new int[grid.tileCount()];
         Arrays.fill(steps, Integer.MAX_VALUE);
         steps[target.tile()] = 0;
+        int[] pearls = Ways.pearls(view, player, factions.get(player));
         ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(target.tile()));
         while (!queue.isEmpty()) {
             int tile = queue.poll();
-            for (int d = 0; d < HexGrid.DIRECTIONS && steps[tile] <= THEATRE; d++) {
-                int nb = grid.neighbor(tile, d);
+            if (steps[tile] > THEATRE) {
+                continue;
+            }
+            // Por los portales y las perlas se pasa en los dos sentidos.
+            for (int nb : IntStream.concat(IntStream.range(0, HexGrid.DIRECTIONS).map(d -> grid.neighbor(tile, d)),
+                    IntStream.of(Ways.links(tile, map, pearls))).toArray()) {
                 if (nb >= 0 && steps[nb] == Integer.MAX_VALUE && view.fog().isExplored(nb) && map.tile(nb).isPassable()) {
                     City city = view.cityAt(nb);
                     if (city == null || city.owner() == player) {

@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.client.screen;
 import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.City;
@@ -126,8 +127,8 @@ public class EndScreen extends Screen {
                     : Component.translatable("civicraft.end.religious.lost", faith, game.playerName(outcome.winner()));
         }
         return outcome == null ? Component.translatable("civicraft.end.eliminated")
-                : won ? Component.translatable("civicraft.end." + outcome.victory().id() + ".won", winner)
-                : Component.translatable("civicraft.end." + outcome.victory().id() + ".lost", game.playerName(outcome.winner()), winner);
+                : won ? Guise.text("civicraft.end." + outcome.victory().id() + ".won", winner)
+                : Guise.text("civicraft.end." + outcome.victory().id() + ".lost", game.playerName(outcome.winner()), winner);
     }
 
     /** Lo que deja el imperio de quien mira. */
@@ -158,7 +159,10 @@ public class EndScreen extends Screen {
     private void renderScene(GuiGraphics g, int x, int y, int w, int h) {
         Faction faction = game.faction(star);
         boolean end = outcome != null && outcome.victory() == Victory.SCIENTIFIC;
-        if (end) {
+        boolean dawn = end && Guise.isEnd(); // quien ya vivia en el End ha salido a ver el sol
+        if (dawn) {
+            g.fillGradient(x, y, x + w, y + h, 0xFF4F93D8, 0xFFFFD79A);
+        } else if (end) {
             Ui.stars(g, x, y, w, h, 1);
         } else {
             Look.of(faction).sky(g, x, y, w, h);
@@ -168,7 +172,7 @@ public class EndScreen extends Screen {
         float footY = y + h * 0.7F;
         float scale = Math.min(w / 6.2F, h / 7.5F);
         if (won) {
-            rays(g, footX, footY - scale * 1.8F, w + h, end ? 0x70B48CFF : 0x70FFF0B0);
+            rays(g, footX, footY - scale * 1.8F, w + h, end && !dawn ? 0x70B48CFF : 0x70FFF0B0);
         } else if (outcome == null) {
             g.fill(x, y, x + w, y + h, 0xA0200808);
         }

@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.client.screen;
 import java.util.EnumMap;
 import java.util.Map;
 
+import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.MapTexture;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapGenerator;
@@ -173,10 +174,10 @@ public class SetupScreen extends Screen {
 
     private void renderExample(GuiGraphics g, int x, int y, int w, int h) {
         Ui.panel(g, x, y, w, h);
-        Component description = Component.translatable("civicraft.shape." + draft.shape.id() + ".desc");
+        Component description = Guise.text(draft.world, "civicraft.shape." + draft.shape.id() + ".desc");
         Component rules = Component.translatable("civicraft.world." + draft.world.id() + ".desc");
         Component note = Component.translatable("civicraft.setup.example_note");
-        Ui.heading(g, Component.translatable("civicraft.setup.example", Component.translatable("civicraft.shape." + draft.shape.id())),
+        Ui.heading(g, Component.translatable("civicraft.setup.example", Guise.text(draft.world, "civicraft.shape." + draft.shape.id())),
                 x + 8, y + 8, w - 16);
         int textLines = font.split(description, w - 16).size() + font.split(rules, w - 16).size() + font.split(note, w - 16).size();
         int footer = textLines * 10 + 20;
@@ -238,6 +239,7 @@ public class SetupScreen extends Screen {
             g.renderItem(new ItemStack(switch (world) {
                 case OVERWORLD -> Items.GRASS_BLOCK;
                 case NETHER -> Items.CRIMSON_NYLIUM;
+                case END -> Items.END_STONE;
             }), x + 3, y + 2);
             float scale = font.width(getMessage()) <= width - 26 ? 1 : Ui.smallTextScale();
             Ui.scaled(g, getMessage(), x + 23, y + (height - 8 * scale) / 2, scale, chosen ? Ui.GOLD : Ui.PARCHMENT);
@@ -258,6 +260,7 @@ public class SetupScreen extends Screen {
 
         @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            setMessage(Guise.text(draft.world, "civicraft.shape." + shape.id()));
             boolean chosen = draft.shape == shape;
             int x = getX();
             int y = getY();

@@ -93,6 +93,9 @@ final class ResourcePlacer {
         if (world == World.NETHER) {
             return Resource.PIGS; // alli solo hay hoglins
         }
+        if (world == World.END) {
+            return Resource.COWS; // y aqui, vacas seta
+        }
         List<Resource> herds = tiles[tile].relief() == Relief.HILLS ? List.of(Resource.SHEEP, Resource.PIGS)
                 : tiles[tile].terrain() == Terrain.GRASSLAND ? List.of(Resource.COWS, Resource.PIGS, Resource.CHICKENS)
                 : List.of(Resource.COWS, Resource.SHEEP, Resource.CHICKENS);

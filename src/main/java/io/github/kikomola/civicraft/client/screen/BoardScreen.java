@@ -475,7 +475,7 @@ public class BoardScreen extends Screen {
     private static Component pendingText(ClientGame game, ClientGame.Pending pending) {
         return pending.unit() != null
                 ? Component.translatable("civicraft.pending.unit",
-                        Guise.text("civicraft.unit." + pending.unit().type().id()))
+                        ClientGame.unitName(pending.unit()))
                 : Component.translatable("civicraft.pending.city", game.cityName(pending.city()));
     }
 
@@ -508,7 +508,7 @@ public class BoardScreen extends Screen {
         if (tile.relief() != Relief.FLAT) {
             name.append(" · ").append(Component.translatable("civicraft.relief." + tile.relief().id()));
         }
-        if (tile.feature() != Feature.NONE) {
+        if (tile.feature() != Feature.NONE && tile.feature() != Feature.VOID) {
             name.append(" · ").append(Guise.text("civicraft.feature." + tile.feature().id()));
         }
         Improvement improvement = game.state().improvementAt(game.hovered());
@@ -526,7 +526,11 @@ public class BoardScreen extends Screen {
         if (camp) {
             extra.append(Component.translatable("civicraft.board.camp"));
         }
-        boolean special = camp || tile.resource() != Resource.NONE || improvement != null;
+        boolean gateway = tile.feature() == Feature.GATEWAY;
+        if (gateway) {
+            extra.append(Component.translatable("civicraft.board.gateway"));
+        }
+        boolean special = camp || gateway || tile.resource() != Resource.NONE || improvement != null;
         int player = Math.max(0, game.viewer());
         City land = game.state().territoryOf(game.hovered());
         boolean burns = tile.isPassable() && game.board().map().isScorching(game.hovered()) && (land == null || land.owner() != player);
@@ -606,6 +610,7 @@ public class BoardScreen extends Screen {
         double lap = game.board().grid().widthInBlocks();
         double pan = game.camera().x() / lap - 0.5;
         pan -= Math.floor(pan);
+        g.fill(mapX, mapY, mapX + mapWidth, mapY + mapHeight, 0xFF0B0813);
         game.minimap().draw(g, mapX, mapY, mapWidth, mapHeight, pan);
         g.enableScissor(mapX, mapY, mapX + mapWidth, mapY + mapHeight);
         for (City city : game.state().cities()) {

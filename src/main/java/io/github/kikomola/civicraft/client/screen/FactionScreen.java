@@ -8,6 +8,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.client.Diorama;
+import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
@@ -115,7 +116,7 @@ public class FactionScreen extends Screen {
     private void startGame() {
         GameSetup setup = draft.finish();
         String name = Component.translatable("civicraft.world_name",
-                Component.translatable("civicraft.shape." + setup.shape().id())).getString();
+                Guise.text(setup.world(), "civicraft.shape." + setup.shape().id())).getString();
         String folder;
         try {
             // Carpeta en ASCII: una tilde en la ruta falla en sistemas sin locale UTF-8.
@@ -205,7 +206,8 @@ public class FactionScreen extends Screen {
         }
         y = write(g, Component.translatable(key + ".ability"), 0, y + 5, w, Ui.GOLD);
         y = write(g, Component.translatable(key + ".ability.desc"), 0, y, w, Ui.PARCHMENT);
-        y = write(g, Component.translatable("civicraft.faction.homeland", Component.translatable(key + ".homeland")), 0, y, w, Ui.MUTED) + 5;
+        y = write(g, faction.hasHomeland()
+                ? Component.translatable("civicraft.faction.homeland", Component.translatable(key + ".homeland")) : Component.translatable(key + ".homeland"), 0, y, w, Ui.MUTED) + 5;
         for (UnitType type : List.of(faction.scout, faction.vanguard, faction.heavy)) {
             if (g != null) {
                 g.fill(0, y, 32, y + UNIT_HEIGHT - 3, Ui.INK_LIGHT);

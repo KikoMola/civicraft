@@ -3,8 +3,10 @@ package io.github.kikomola.civicraft.core;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.IntStream;
 
 /**
  * Genera tableros. El ruido se muestrea sobre la superficie de un cilindro, por lo que el borde este
@@ -13,6 +15,10 @@ import java.util.Random;
 public final class MapGenerator {
     /** Lagos: masas de agua de este tamano o menos. */
     private static final int MAX_LAKE_TILES = 5;
+    /** Casillas de la isla mas pequena con portal, las de la primera que tiene dos y cada cuantas hay otro mas. */
+    private static final int SMALLEST_LINKED = 8;
+    private static final int BIG_ISLAND = 25;
+    private static final int LAND_PER_GATEWAY = 250;
 
     private final World world;
     private final MapShape shape;
@@ -48,6 +54,14 @@ public final class MapGenerator {
         classifyWater(land, terrain);
         raiseRelief(land, relief);
         applyClimate(land, terrain, relief, feature);
+        if (!world.hasSeas()) {
+            for (int i = 0; i < n; i++) {
+                feature[i] = terrain[i].water ? Feature.VOID : feature[i];
+            }
+        }
+        if (world.hasGateways()) {
+            openGateways(land, relief, feature);
+        }
 
         Tile[] tiles = new Tile[n];
         for (int i = 0; i < n; i++) {
@@ -299,6 +313,32 @@ public final class MapGenerator {
             }
             default -> Feature.NONE;
         };
+    }
+
+    // --- Portales ---
+
+    /** Deja en cada isla en la que quepa alguien al menos un portal, y en las grandes varios bien separados. */
+    private void openGateways(boolean[] land, Relief[] relief, Feature[] feature) {
+        boolean[] ground = new boolean[land.length];
+        for (int i = 0; i < land.length; i++) {
+            ground[i] = land[i] && relief[i] != Relief.MOUNTAIN;
+        }
+        boolean[] seen = new boolean[land.length];
+        for (int i = 0; i < land.length; i++) {
+            List<Integer> island = ground[i] && !seen[i] ? flood(i, ground, seen) : List.of();
+            if (island.size() < SMALLEST_LINKED) {
+                continue;
+            }
+            List<Integer> inner = island.stream().filter(tile -> relief[tile] == Relief.FLAT && IntStream.range(0, HexGrid.DIRECTIONS)
+                    .map(d -> grid.neighbor(tile, d)).allMatch(nb -> nb >= 0 && ground[nb])).toList();
+            List<Integer> open = new ArrayList<>();
+            for (int left = island.size() < BIG_ISLAND ? 1 : 2 + island.size() / LAND_PER_GATEWAY; left > 0; left--) {
+                (inner.size() > open.size() ? inner : island).stream().filter(tile -> !open.contains(tile))
+                        .max(Comparator.<Integer>comparingInt(tile -> open.stream().mapToInt(other -> grid.distance(other, tile)).min().orElse(0))
+                                .thenComparingLong(tile -> Noise.hash(seed, tile, 11, 53))).ifPresent(open::add);
+            }
+            open.forEach(tile -> feature[tile] = Feature.GATEWAY);
+        }
     }
 
     private boolean surroundedByDesert(int index, Terrain[] terrain) {

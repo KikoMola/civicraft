@@ -21,6 +21,8 @@ public enum UnitType {
     PATROL(3, 10, 2, 3),
     /** Camina sobre la lava, y tambien sobre el agua, menos en alta mar. */
     STRIDER(3, 10, 1, 3, 0.2, Medium.AMPHIBIOUS, Trait.NONE),
+    /** Se teletransporta: salta por encima de lo que sea, tambien del vacio, pero tiene que caer en tierra. */
+    ENDERMAN(3, 10, 1, 3, Trait.TELEPORT),
     /** Explora los mares, en todas las facciones. */
     DOLPHIN(6, 8, 1, 3, 0.1, Medium.SEA, Trait.NONE),
 
@@ -36,6 +38,7 @@ public enum UnitType {
     VINDICATOR(2, 18, 1, 2, Trait.FRENZY),
 
     HOGLIN(2, 19, 1, 2, Trait.RAMPAGE),
+    ENDERMITES(3, 16, 1, 2, Trait.LEECH),
 
     // Tropas pesadas, una por faccion.
     SNIFFER(2, 34, 1, 2, 0.4, Medium.LAND, Trait.FORAGER),
@@ -47,6 +50,8 @@ public enum UnitType {
     /** Embiste las murallas con todo su peso. */
     RAVAGER(2, 30, 1, 2, 1, Medium.LAND, Trait.NONE),
     PIGLIN_BRUTE(2, 34, 1, 2, 0.4, Medium.LAND, Trait.RELENTLESS),
+    /** Dispara desde su caja, que apenas se mueve. */
+    SHULKER(1, 28, 2, 2, 0.4, Medium.LAND, Trait.LEVITATION),
 
     IRON_GOLEM(2, 42, 1, 2, 0.3, Medium.LAND, Trait.NONE),
     /** Rompemurallas: su estampido sonico las derriba. */
@@ -68,6 +73,8 @@ public enum UnitType {
     SIEGE_BEAST(2, 26, 2, 2, 0.8, Medium.LAND, Trait.NONE),
     /** La carga mas fuerte que hay. */
     BRUTE_RIDER(3, 36, 1, 2, 0.4, Medium.LAND, Trait.CHARGE),
+    /** Un enderman que se lleva la caja a donde haga falta. */
+    PORTER(3, 26, 2, 2, 0.4, Medium.LAND, Trait.TELEPORT),
 
     // Los de los campamentos.
     /** A quien captura lo convierte en otro como el. */
@@ -82,6 +89,9 @@ public enum UnitType {
     SPIDER_JOCKEY(3, 15, 2, 2, 0.1, Medium.LAND, Trait.CLIMBER),
     /** Lo que toca se marchita. Solo los hay en el Nether. */
     WITHER_SKELETON(2, 27, 1, 2, 0.2, Medium.LAND, Trait.VENOM),
+
+    /** Cruza el vacio. Solo los hay en el End. */
+    PHANTOM(3, 15, 1, 2, 0.1, Medium.AIR, Trait.NONE),
 
     /** Barca con cofre: lleva a una unidad de tierra. Tan indefensa como un civil. */
     BOAT(4, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
@@ -128,6 +138,12 @@ public enum UnitType {
         RAMPAGE,
         /** Las heridas no le quitan fuerza. */
         RELENTLESS,
+        /** Se cura con la mitad del dano que hace. */
+        LEECH,
+        /** Deja flotando a quien sobrevive a su golpe: en su siguiente turno solo podra dar un paso. */
+        LEVITATION,
+        /** Va de un salto a cualquier casilla de tierra a su alcance, haya lo que haya en medio. */
+        TELEPORT,
         /** Cruza montanas. */
         CLIMBER,
         /** Muere al atacar. */
@@ -187,7 +203,7 @@ public enum UnitType {
     /** Si sabe explorar sola. */
     public boolean isScout() {
         return switch (this) {
-            case CAMEL_SCOUT, SNOW_GOLEM, HORSE_RIDER, PARROT, FOX, PATROL, STRIDER, DOLPHIN, BOAT -> true;
+            case CAMEL_SCOUT, SNOW_GOLEM, HORSE_RIDER, PARROT, FOX, PATROL, STRIDER, ENDERMAN, DOLPHIN, BOAT -> true;
             default -> false;
         };
     }
@@ -214,7 +230,7 @@ public enum UnitType {
     /** Si es una montura: dos unidades que ya no se separan. */
     public boolean isMount() {
         return switch (this) {
-            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER, SIEGE_BEAST, BRUTE_RIDER, SPIDER_JOCKEY -> true;
+            case DUNE_LANCER, BEAR_GUNNER, CAVALRY, FALCONER, TRACKER, SIEGE_BEAST, BRUTE_RIDER, PORTER, SPIDER_JOCKEY -> true;
             default -> false;
         };
     }

@@ -30,9 +30,11 @@ public record Look(People people, String villager, String leader, Boat.Type boat
     /** Sus barcas, cuando no hay lava por la que ir, son de mangle: la madera mas roja. */
     private static final Look PIGLINS = new Look(People.PIGLINS, "", "leader", Boat.Type.MANGROVE, Items.MANGROVE_CHEST_BOAT, 0xFF3A0D12, 0xFFC4502B);
 
+    private static final Look ENDERMEN = new Look(People.ENDERMEN, "", "leader", Boat.Type.CHERRY, Items.CHERRY_CHEST_BOAT, 0xFF0D0716, 0xFF6E4B8F);
+
     /** Los modelos con los que se dibuja a los civiles, a la milicia y a quien va montado. */
     enum People {
-        VILLAGERS, ILLAGERS, PIGLINS
+        VILLAGERS, ILLAGERS, PIGLINS, ENDERMEN
     }
 
     private Look(String villager, String leader, Boat.Type boat, Item boatItem, int skyTop, int skyBottom) {
@@ -47,6 +49,7 @@ public record Look(People people, String villager, String leader, Boat.Type boat
             case SAVANNA -> SAVANNA;
             case TAIGA -> TAIGA;
             case PIGLINS -> PIGLINS;
+            case ENDERMEN -> ENDERMEN;
             case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }

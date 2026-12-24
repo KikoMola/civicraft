@@ -263,7 +263,7 @@ public class ResearchScreen extends Screen {
         lines.add(name(technology).copy().withColor(Ui.GOLD & 0xFFFFFF).getVisualOrderText());
         lines.addAll(font.split(Guise.text("civicraft.technology." + technology.id() + ".desc"), 190));
         Faction faction = game.faction(Math.max(0, game.viewer()));
-        for (Project project : technology.projects) {
+        for (Project project : available(technology)) {
             lines.addAll(font.split(Component.translatable("civicraft.research.project", game.projectName(project, faction))
                     .withColor(GREEN & 0xFFFFFF), 190));
         }
@@ -314,9 +314,14 @@ public class ResearchScreen extends Screen {
         return new ItemStack(item);
     }
 
+    /** Los proyectos de una tecnologia que sirven de algo en el mundo de la partida. */
+    private static List<Project> available(Technology technology) {
+        return technology.projects.stream().filter(project -> !project.isNaval() || Guise.world().hasSeas()).toList();
+    }
+
     private static List<ItemStack> unlocks(Technology technology, Faction faction) {
         List<ItemStack> icons = new ArrayList<>();
-        for (Project project : technology.projects) {
+        for (Project project : available(technology)) {
             icons.add(new ItemStack(CityPanel.icon(project, faction)));
         }
         for (Improvement.Kind kind : technology.improvements) {

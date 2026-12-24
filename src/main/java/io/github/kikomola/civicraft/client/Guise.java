@@ -1,5 +1,7 @@
 package io.github.kikomola.civicraft.client;
 
+import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.core.World;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -23,9 +25,22 @@ public final class Guise {
         return world() == World.NETHER;
     }
 
+    public static boolean isEnd() {
+        return world() == World.END;
+    }
+
+    /** Como se llama una tropa. Los ghasts de los endermen son dragones. */
+    public static MutableComponent unit(UnitType type, Faction faction) {
+        return text("civicraft.unit." + (type == UnitType.GHAST && faction == Faction.ENDERMEN ? "dragon" : type.id()));
+    }
+
     /** Un texto o, si lo hay, el que le corresponde en el mundo de la partida. */
     public static MutableComponent text(String key, Object... args) {
-        String own = key + "." + world().id();
+        return text(world(), key, args);
+    }
+
+    public static MutableComponent text(World world, String key, Object... args) {
+        String own = key + "." + world.id();
         return Component.translatable(I18n.exists(own) ? own : key, args);
     }
 }

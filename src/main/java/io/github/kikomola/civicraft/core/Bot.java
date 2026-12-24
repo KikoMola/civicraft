@@ -50,6 +50,8 @@ public final class Bot {
     private static final double SHOVE = 6;
     /** Lo que vale dejar a alguien envenenado. */
     private static final double SICKNESS = 12;
+    /** Y lo que vale dejarlo flotando. */
+    private static final double FLOATING = 6;
     /** Lo que pesa para un allay cada punto de vida que le falta a una tropa, frente a tener otra mas al lado. */
     private static final double WOUND = 0.04;
     /** Cuantas casillas mas lejos se va a buscar para una guardia a quien rinde mas en casa. */
@@ -775,7 +777,12 @@ public final class Bot {
         City left = view.cityAt(unit.tile());
         boolean exposed = left != null && (strike.advances() || strike.from() != unit.tile());
         return gain - loss - (exposed ? 25 : 0) + (strike.pushedTo() >= 0 ? SHOVE : 0)
-                + (unit.type().trait == UnitType.Trait.VENOM && !strike.targetFalls() && rival.poison() == 0 ? SICKNESS : 0);
+                + switch (unit.type().trait) {
+                    case VENOM -> !strike.targetFalls() && rival.poison() == 0 ? SICKNESS : 0;
+                    case LEVITATION -> !strike.targetFalls() && !rival.adrift() && rival.type().movement > 1 ? FLOATING : 0;
+                    case LEECH -> Math.min(strike.dealt() / GameState.LEECHED, Unit.MAX_HEALTH - unit.health());
+                    default -> 0;
+                };
     }
 
     /** Lo mismo contra una ciudad: tomarla siempre compensa, y desgastarla, solo si se ha decidido asediarla. */

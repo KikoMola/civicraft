@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.client;
 
+import java.util.BitSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.mojang.blaze3d.platform.NativeImage;
@@ -7,6 +8,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.BoardMap;
 import io.github.kikomola.civicraft.core.Fog;
+import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.MapColors;
 import io.github.kikomola.civicraft.core.Tile;
@@ -29,6 +31,8 @@ public final class MapTexture implements AutoCloseable {
     /** Casilla de cada pixel y su color sin niebla. */
     private final int[] tiles;
     private final int[] colors;
+    /** Pixeles del vacio del End. */
+    private final BitSet hollow = new BitSet();
     private final DynamicTexture texture;
 
     public MapTexture(BoardMap map) {
@@ -51,6 +55,7 @@ public final class MapTexture implements AutoCloseable {
                 }
                 tiles[py * width + px] = map.grid().index(cell.col(), Math.clamp(cell.row(), 0, map.grid().rows() - 1));
                 colors[py * width + px] = scaled(MapColors.of(map.world(), tile), shade);
+                hollow.set(py * width + px, tile.feature() == Feature.VOID);
                 image.setPixelRGBA(px, py, abgr(colors[py * width + px]));
             }
         }
@@ -58,11 +63,19 @@ public final class MapTexture implements AutoCloseable {
         Minecraft.getInstance().getTextureManager().register(location, texture);
     }
 
-    /** Tapa lo que un jugador no conoce y apaga lo que no ve. */
+    /** Deja el vacio transparente. */
+    void pierce() {
+        NativeImage image = texture.getPixels();
+        hollow.stream().forEach(i -> image.setPixelRGBA(i % width, i / width, 0));
+        texture.upload();
+    }
+
+    /** Tapa lo que un jugador no conoce y apaga lo que no ve. Por el vacio conocido se ve lo que haya detras. */
     void veil(Fog fog) {
         NativeImage image = texture.getPixels();
         for (int i = 0; i < tiles.length; i++) {
-            image.setPixelRGBA(i % width, i / width, abgr(switch (FogLayer.level(fog, tiles[i])) {
+            int level = FogLayer.level(fog, tiles[i]);
+            image.setPixelRGBA(i % width, i / width, level > 0 && hollow.get(i) ? 0 : abgr(switch (level) {
                 case 0 -> PAPER;
                 case 1 -> faded(colors[i]);
                 default -> colors[i];

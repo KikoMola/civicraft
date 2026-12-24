@@ -20,12 +20,12 @@ public record Tile(Terrain terrain, Relief relief, Feature feature, Resource res
 
     /** Agua abierta, por la que pasan los barcos. */
     public boolean isNavigable() {
-        return terrain.water && feature != Feature.SEA_ICE;
+        return terrain.water && feature != Feature.SEA_ICE && feature != Feature.VOID;
     }
 
     /** La misma casilla con la vegetacion despejada, como queda al fundar una ciudad en ella. */
     public Tile cleared() {
-        return new Tile(terrain, relief, Feature.NONE, resource);
+        return feature == Feature.GATEWAY ? this : new Tile(terrain, relief, Feature.NONE, resource);
     }
 
     public int movementCost() {

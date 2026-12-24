@@ -276,7 +276,7 @@ final class CityPanel {
     /** Los proyectos, con los que aun no se saben hacer al final. */
     private static List<Project> projects(ClientGame game, City city) {
         Research research = game.state().research(city.owner());
-        return Arrays.stream(Project.values()).sorted(Comparator.comparing(project -> !research.allows(project))).toList();
+        return Arrays.stream(Project.values()).filter(project -> !project.isNaval() || game.board().map().world().hasSeas()).sorted(Comparator.comparing(project -> !research.allows(project))).toList();
     }
 
     private static List<FormattedCharSequence> tooltip(Font font, ClientGame game, City city, Project project) {
@@ -329,7 +329,7 @@ final class CityPanel {
             case BARRACKS -> Items.ANVIL;
             case IRON_GOLEM -> Items.IRON_BLOCK;
             case WARDEN -> Items.SCULK_SHRIEKER;
-            case GHAST -> Items.FIRE_CHARGE;
+            case GHAST -> faction == Faction.ENDERMEN ? Items.DRAGON_BREATH : Items.FIRE_CHARGE;
             case BOAT -> Guise.isNether() ? Items.SADDLE : Look.of(faction).boatItem();
             case DOLPHIN -> Guise.isNether() ? Items.WARPED_FUNGUS : Items.HEART_OF_THE_SEA;
             case ALLAY -> Items.GOLDEN_APPLE;
@@ -343,7 +343,7 @@ final class CityPanel {
             case CLERIC -> Items.ENCHANTED_BOOK;
             case END_PORTAL -> Items.END_PORTAL_FRAME;
             case ENDER_EYES -> Items.ENDER_EYE;
-            case EXPEDITION -> Items.DRAGON_HEAD;
+            case EXPEDITION -> Guise.isEnd() ? Items.SUNFLOWER : Items.DRAGON_HEAD;
         };
     }
 
@@ -364,6 +364,9 @@ final class CityPanel {
             case ARMADILLO -> Items.ARMADILLO_SCUTE;
             case FOX -> Items.SWEET_BERRIES;
             case STRIDER -> Items.WARPED_FUNGUS_ON_A_STICK;
+            case ENDERMAN -> Items.ENDER_PEARL;
+            case ENDERMITES -> Items.ENDERMITE_SPAWN_EGG;
+            case SHULKER -> Items.SHULKER_SHELL;
             case HOGLIN -> Items.CRIMSON_FUNGUS;
             case PIGLIN_BRUTE -> Items.GOLDEN_AXE;
             case PATROL -> Items.CROSSBOW;
@@ -388,7 +391,7 @@ final class CityPanel {
             return false;
         }
         if (own(game) != null && x < margin + WIDTH) {
-            first = Math.clamp(first - (int) Math.signum(amount), 0, Project.values().length - rows);
+            first = Math.clamp(first - (int) Math.signum(amount), 0, Math.max(0, projects(game, own(game)).size() - rows));
         }
         return true;
     }

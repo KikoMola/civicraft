@@ -54,7 +54,7 @@ final class Homestead {
 
     private double value(int tile) {
         HexGrid grid = map.grid();
-        if (!map.tile(tile).isPassable() || !view.fog().isExplored(tile) || landlords[tile] != NOBODY && landlords[tile] != player
+        if (!map.tile(tile).isPassable() || map.isGateway(tile) || !view.fog().isExplored(tile) || landlords[tile] != NOBODY && landlords[tile] != player
                 || view.cities().stream().anyMatch(city -> grid.distance(city.tile(), tile) < GameState.CITY_SPACING)) {
             return 0;
         }

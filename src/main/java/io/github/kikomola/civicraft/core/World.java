@@ -9,7 +9,9 @@ import java.util.Locale;
 public enum World {
     OVERWORLD,
     /** En lugar de agua hay lava, que quema a quien duerme a su lado. Sin sol, el clima no depende de la latitud. */
-    NETHER;
+    NETHER,
+    /** Islas sobre el vacio: no hay mares ni barcos, y de una a otra se cruza volando o por los portales. */
+    END;
 
     /** Vida que pierde quien acaba el turno junto a la lava, y la que siempre le deja. */
     static final int SCORCH = 10;
@@ -24,6 +26,16 @@ public enum World {
     /** Si los terrenos se reparten en franjas, del frio de los polos al calor del ecuador. */
     boolean hasClimate() {
         return this == OVERWORLD;
+    }
+
+    /** Si entre sus tierras hay agua, o lava, por la que navegar. */
+    public boolean hasSeas() {
+        return this != END;
+    }
+
+    /** Si hay portales que llevan de unos a otros. */
+    public boolean hasGateways() {
+        return this == END;
     }
 
     public String id() {

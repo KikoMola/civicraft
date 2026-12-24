@@ -54,7 +54,7 @@ public final class BoardBiomeSource extends BiomeSource {
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
         return Stream.of(Biomes.FROZEN_OCEAN, Biomes.OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.PLAINS, Biomes.SAVANNA,
                 Biomes.JUNGLE, Biomes.SWAMP, Biomes.DESERT, Biomes.TAIGA, Biomes.SNOWY_PLAINS, Biomes.CRIMSON_FOREST, Biomes.WARPED_FOREST,
-                Biomes.SOUL_SAND_VALLEY, Biomes.BASALT_DELTAS, Biomes.NETHER_WASTES).map(biomes::getOrThrow);
+                Biomes.SOUL_SAND_VALLEY, Biomes.BASALT_DELTAS, Biomes.NETHER_WASTES, Biomes.END_HIGHLANDS).map(biomes::getOrThrow);
     }
 
     @Override
@@ -67,6 +67,7 @@ public final class BoardBiomeSource extends BiomeSource {
         return switch (world) {
             case OVERWORLD -> overworld(tile);
             case NETHER -> nether(tile);
+            case END -> Biomes.END_HIGHLANDS;
         };
     }
 

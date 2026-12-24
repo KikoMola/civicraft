@@ -5,7 +5,6 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.function.IntUnaryOperator;
 
 /** Caminos de una unidad a varios turnos vista, por el terreno que conoce su jugador. */
 final class Routes {
@@ -46,7 +45,7 @@ final class Routes {
         }
         view.cities().stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(blocked::set);
         Routes routes = new Routes(unit.tile(), grid.tileCount());
-        IntUnaryOperator costs = view.movementCosts(unit, map, faction);
+        Ways ways = new Ways(view, unit, map, faction);
         BitSet[] waiting = new BitSet[limit + 1]; // las casillas a las que se llega con cada gasto
         waiting[0] = new BitSet();
         waiting[0].set(unit.tile());
@@ -55,21 +54,22 @@ final class Routes {
                 if (spent > routes.cost[tile]) {
                     continue;
                 }
-                for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
-                    int nb = grid.neighbor(tile, d);
-                    if (nb < 0 || routes.cost[nb] <= spent || !view.fog().isExplored(nb) || blocked.get(nb) || !view.canEnter(unit, nb, map)) {
-                        continue;
+                int here = tile;
+                int soFar = spent;
+                ways.from(tile, (nb, toll) -> {
+                    if (routes.cost[nb] <= soFar || !view.fog().isExplored(nb) || blocked.get(nb) || !view.canEnter(unit, nb, map)) {
+                        return;
                     }
-                    int total = spent + costs.applyAsInt(nb) + (rivals.get(nb) ? RESISTANCE : 0) + (view.isScorched(unit, nb, map) ? World.DETOUR : 0);
+                    int total = soFar + toll + (rivals.get(nb) ? RESISTANCE : 0) + (view.isScorched(unit, nb, map) ? World.DETOUR : 0);
                     if (total < routes.cost[nb] && total <= limit) {
                         routes.cost[nb] = total;
-                        routes.from[nb] = tile;
+                        routes.from[nb] = here;
                         if (waiting[total] == null) {
                             waiting[total] = new BitSet();
                         }
                         waiting[total].set(nb);
                     }
-                }
+                });
             }
         }
         return routes;

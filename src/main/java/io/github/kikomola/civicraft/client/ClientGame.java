@@ -171,6 +171,7 @@ public final class ClientGame {
         this.camera = new BoardCamera(board, surface, fog);
         this.flatMap = new MapTexture(board.map());
         this.minimap = new MapTexture(board.map());
+        flatMap.pierce();
         minimap.veil(state.fog());
         this.works = new CityWorks(this);
         works.rebuild(new GameState(0, List.of(), List.of()), state, Util.getMillis()); // por si algun chunk ha llegado antes
@@ -301,6 +302,7 @@ public final class ClientGame {
                 if (path != null) {
                     Walk walk = new Walk(path, now);
                     walks.put(unit.id(), walk);
+                    leaps(path);
                     if (unit.owner() == viewer) {
                         scouts.put(walk, unit);
                     }
@@ -414,7 +416,7 @@ public final class ClientGame {
                 }
             }
             if (created && unit.owner() == viewer) {
-                notify(Component.translatable("civicraft.notice.unit", Guise.text("civicraft.unit." + unit.type().id())));
+                notify(Component.translatable("civicraft.notice.unit", unitName(unit)));
             }
         }
         callIfAwaited();
@@ -456,7 +458,7 @@ public final class ClientGame {
             }
             int steps = next.standings().get(player).steps();
             if (player != viewer && steps > race.standings().get(player).steps() && steps < Victory.STEPS) {
-                notify(Component.translatable("civicraft.notice.race." + steps, playerName(player)), when);
+                notify(Guise.text("civicraft.notice.race." + steps, playerName(player)), when);
                 BattleEffects.play(SoundEvents.END_PORTAL_FRAME_FILL, 0.7F);
             }
         }
@@ -623,7 +625,7 @@ public final class ClientGame {
             return;
         }
         if (battle.justAimed()) {
-            BattleEffects.aim(battle);
+            BattleEffects.aim(this, battle);
         }
         if (battle.justLanded()) {
             BattleEffects.impact(this, battle);
@@ -769,7 +771,8 @@ public final class ClientGame {
     }
 
     public static Component unitName(Unit unit) {
-        Component name = Guise.text("civicraft.unit." + unit.type().id());
+        ClientGame game = current();
+        Component name = Guise.unit(unit.type(), game == null ? Faction.BARBARIANS : game.faction(unit.owner()));
         return unit.herd() ? Component.translatable("civicraft.unit.herd", name) : name;
     }
 
@@ -881,6 +884,7 @@ public final class ClientGame {
         }
         if (++ticks % 12 == 0) {
             state().units().stream().filter(unit -> unit.poison() > 0).forEach(unit -> BattleEffects.sicken(this, unit.tile()));
+            state().units().stream().filter(Unit::adrift).forEach(unit -> BattleEffects.lift(this, unit.tile()));
         }
         if (battle != null || Util.getMillis() - workedAt < WORK_MILLIS || walks.values().stream().anyMatch(walk -> !walk.finished())) {
             touch();
@@ -933,9 +937,18 @@ public final class ClientGame {
         return notices.stream().filter(notice -> notice.time() <= now).toList();
     }
 
+    /** El destello de quien va por un portal, con una perla o de un salto. */
+    private void leaps(List<Integer> path) {
+        for (int step = 1; step < path.size(); step++) {
+            if (board.grid().distance(path.get(step - 1), path.get(step)) > 1) {
+                BattleEffects.vanish(this, path.get(step - 1), path.get(step));
+            }
+        }
+    }
+
     public Component projectName(Project project, Faction faction) {
         UnitType unit = project.unit(faction);
-        return Guise.text(unit != null ? "civicraft.unit." + unit.id() : "civicraft.project." + project.id());
+        return unit != null ? Guise.unit(unit, faction) : Guise.text("civicraft.project." + project.id());
     }
 
     /** Lo que hace una unidad: lo mismo que se lee al encargarla. */
@@ -946,6 +959,9 @@ public final class ClientGame {
                 .orElseGet(() -> Guise.text("civicraft.unit." + unit.type().id() + ".desc")));
         if (unit.herd()) {
             text.append("\n").append(Component.translatable("civicraft.unit.herd.desc", Strike.HERD).withStyle(ChatFormatting.GOLD));
+        }
+        if (unit.adrift()) {
+            text.append("\n").append(Component.translatable("civicraft.unit.adrift").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
         if (unit.poison() > 0) {
             text.append("\n").append(Component.translatable("civicraft.unit.poisoned", Unit.POISON_DAMAGE, unit.poison())
