@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.client.screen;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -18,12 +19,16 @@ import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Relief;
+import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Task;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
 import io.github.kikomola.civicraft.core.Unit;
+import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
@@ -58,7 +63,7 @@ public class BoardScreen extends Screen {
     private int mapHeight;
     private UiButton endTurn;
     private CityPanel cityPanel;
-    private UiButton found;
+    private UiButton action;
     private UiButton skip;
     private UiButton sleep;
     private UiButton auto;
@@ -101,9 +106,9 @@ public class BoardScreen extends Screen {
                 Component.empty(), UiButton.Style.NORMAL, this::toggleSleep));
         sleep.setTooltip(Tooltip.create(Component.translatable("civicraft.order.sleep.hint")));
         skip.visible = sleep.visible = false;
-        found = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 46, PANEL_WIDTH, 20,
-                Component.translatable("civicraft.board.found_city"), UiButton.Style.NORMAL, game::foundCity));
-        found.visible = false;
+        action = addRenderableWidget(new UiButton(width - MARGIN - PANEL_WIDTH, panelY(46) - 46, PANEL_WIDTH, 20,
+                Component.empty(), UiButton.Style.NORMAL, () -> act(game)));
+        action.visible = false;
     }
 
     @Override
@@ -112,6 +117,19 @@ public class BoardScreen extends Screen {
         if (game != null) {
             game.tick();
         }
+    }
+
+    /** Fundar, construir, reparar o saquear: cada unidad tiene como mucho una accion en su casilla. */
+    private static void act(ClientGame game) {
+        if (game.canTryFounding()) {
+            game.foundCity();
+        } else {
+            game.work();
+        }
+    }
+
+    private static boolean canAct(ClientGame game) {
+        return game.canTryFounding() || game.task() != null;
     }
 
     private void toggleAuto() {
@@ -148,6 +166,7 @@ public class BoardScreen extends Screen {
 
         g.pose().pushPose();
         g.pose().translate(0, 0, -50); // detras de los paneles: si no, su texto los atraviesa
+        renderResources(g, game);
         renderHealth(g, game);
         renderPlates(g, game);
         g.pose().popPose();
@@ -186,6 +205,50 @@ public class BoardScreen extends Screen {
         }
         g.drawString(font, who, MARGIN + 19, MARGIN + 6, Ui.PARCHMENT, true);
         g.drawString(font, turn, MARGIN + w - 7 - font.width(turn), MARGIN + 6, Ui.GOLD, true);
+        if (game.viewer() >= 0) {
+            renderStocks(g, game, MARGIN + w + 4);
+        }
+    }
+
+    /** Yacimientos que explota el jugador de cada recurso estrategico. */
+    private void renderStocks(GuiGraphics g, ClientGame game, int x) {
+        List<Resource> resources = Arrays.stream(Resource.values()).filter(r -> r.strategic).toList();
+        Ui.panel(g, x, MARGIN, resources.size() * 30 + 6, 20);
+        for (Resource resource : resources) {
+            int count = game.state().sources(game.viewer(), resource, game.board().map());
+            g.renderItem(ResourceIcons.of(resource), x + 5, MARGIN + 2);
+            g.drawString(font, String.valueOf(count), x + 23, MARGIN + 6, count > 0 ? Ui.PARCHMENT : Ui.MUTED, true);
+            x += 30;
+        }
+    }
+
+    /** Icono de cada recurso descubierto, al pie de su casilla. Los estrategicos llevan marco dorado. */
+    private void renderResources(GuiGraphics g, ClientGame game) {
+        if (!game.showResources()) {
+            return;
+        }
+        g.pose().pushPose();
+        g.pose().translate(0, 0, -30); // detras de los carteles
+        for (int tile = 0; tile < game.board().grid().tileCount(); tile++) {
+            Resource resource = game.board().map().tile(tile).resource();
+            if (resource == Resource.NONE || !game.isUncovered(tile) || game.state().cityAt(tile) != null) {
+                continue;
+            }
+            Vec2 at = onScreen(game, tile, 0.5, 6.2);
+            int x = (int) at.x - 5;
+            int y = (int) at.y - 5;
+            if (x < -10 || x > width || y < -10 || y > height) {
+                continue;
+            }
+            g.fill(x - 1, y - 1, x + 11, y + 11, Ui.INK);
+            Ui.frame(g, x - 2, y - 2, 14, 14, resource.strategic ? Ui.GOLD : Ui.BRONZE_DARK);
+            g.pose().pushPose();
+            g.pose().translate(x, y, -148); // los objetos se dibujan 150 por delante
+            g.pose().scale(0.625F, 0.625F, 1);
+            g.renderItem(ResourceIcons.of(resource), 0, 0);
+            g.pose().popPose();
+        }
+        g.pose().popPose();
     }
 
     /** Lista de lo que falta por hacer este turno. Cada linea lleva a su unidad o ciudad. */
@@ -243,20 +306,35 @@ public class BoardScreen extends Screen {
         if (tile.feature() != Feature.NONE) {
             name.append(" · ").append(Component.translatable("civicraft.feature." + tile.feature().id()));
         }
+        Improvement improvement = game.state().improvementAt(game.hovered());
+        MutableComponent extra = Component.empty();
+        if (tile.resource() != Resource.NONE) {
+            extra.append(ClientGame.resourceName(tile.resource()));
+        }
+        if (improvement != null) {
+            extra.append(tile.resource() == Resource.NONE ? "" : " · ").append(ClientGame.improvementName(improvement.kind()));
+            if (improvement.pillaged()) {
+                extra.append(" ").append(Component.translatable("civicraft.improvement.pillaged"));
+            }
+        }
+        boolean special = tile.resource() != Resource.NONE || improvement != null;
         int player = Math.max(0, game.viewer());
         Component cost = tile.isPassable()
                 ? Component.translatable("civicraft.board.cost", game.faction(player).movementCost(tile))
                 : Component.translatable("civicraft.board.impassable");
-        Component food = Component.translatable("civicraft.board.food", game.faction(player).food(tile));
-        Component production = Component.translatable("civicraft.board.production", tile.production());
+        Component food = Component.translatable("civicraft.board.food", game.state().food(game.hovered(), game.board().map(), game.faction(player)));
+        Component production = Component.translatable("civicraft.board.production",
+                game.state().production(game.hovered(), game.board().map()));
         int yields = font.width(food) + 8 + font.width(production);
-        int w = Math.max(font.width(name), font.width(cost) + 10 + yields) + 16;
+        int w = Math.max(Math.max(font.width(name), font.width(extra)), font.width(cost) + 10 + yields) + 16;
         int x = width - MARGIN - w;
-        Ui.panel(g, x, MARGIN, w, 32);
+        int last = MARGIN + (special ? 29 : 18);
+        Ui.panel(g, x, MARGIN, w, last + 14 - MARGIN);
         g.drawString(font, name, x + 8, MARGIN + 7, Ui.PARCHMENT, true);
-        g.drawString(font, cost, x + 8, MARGIN + 18, tile.isPassable() ? Ui.TEAL : RED, true);
-        g.drawString(font, food, x + w - 8 - yields, MARGIN + 18, GREEN, true);
-        g.drawString(font, production, x + w - 8 - font.width(production), MARGIN + 18, 0xFFE39A5B, true);
+        g.drawString(font, extra, x + 8, MARGIN + 18, improvement != null && improvement.pillaged() ? RED : Ui.GOLD, true);
+        g.drawString(font, cost, x + 8, last, tile.isPassable() ? Ui.TEAL : RED, true);
+        g.drawString(font, food, x + w - 8 - yields, last, GREEN, true);
+        g.drawString(font, production, x + w - 8 - font.width(production), last, 0xFFE39A5B, true);
     }
 
     /** Lo que pasara si la unidad seleccionada ataca la casilla que hay bajo el raton. */
@@ -282,7 +360,7 @@ public class BoardScreen extends Screen {
                 strike.taken(), game.selected().health());
         int w = Math.max(font.width(title), Math.max(font.width(outcome), font.width(cost))) + 16;
         int x = width - MARGIN - w;
-        int y = MARGIN + 34;
+        int y = MARGIN + 45;
         Ui.panel(g, x, y, w, 43);
         g.drawString(font, title, x + 8, y + 7, Ui.GOLD, true);
         g.drawString(font, outcome, x + 8, y + 18, GREEN, true);
@@ -460,7 +538,7 @@ public class BoardScreen extends Screen {
 
     private void renderUnit(GuiGraphics g, ClientGame game) {
         Unit unit = game.selected() == null ? null : game.shown(game.selected());
-        found.visible = game.canTryFounding();
+        action.visible = canAct(game);
         skip.visible = sleep.visible = unit != null && unit.owner() == game.viewer();
         if (unit == null) {
             return;
@@ -485,15 +563,22 @@ public class BoardScreen extends Screen {
                 ? Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.asleep" : "civicraft.board.moves",
                         unit.movesLeft(), unit.type().movement)
                 : Component.translatable("civicraft.board.rival", unit.owner() + 1), x + 42, ty + 1, w - 48, Ui.PARCHMENT);
-        g.drawString(font, unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
+        g.drawString(font, unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
+                : unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
                 : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), Strike.strength(unit)),
                 x + 42, y + 31, Ui.MUTED, true);
         skip.active = unit.needsOrders();
         sleep.setMessage(Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.wake" : "civicraft.order.sleep"));
-        if (found.visible) {
+        Task task = game.task();
+        if (task != null) {
+            action.active = task.problem() == null;
+            action.setMessage(task.problem() != null ? Component.translatable("civicraft.task." + task.problem().id())
+                    : Component.translatable("civicraft.task." + task.action().id(),
+                            ClientGame.improvementName(task.kind())));
+        } else if (action.visible) {
             FoundingProblem problem = game.foundingProblem();
-            found.active = problem == null;
-            found.setMessage(Component.translatable(problem == null ? "civicraft.board.found_city"
+            action.active = problem == null;
+            action.setMessage(Component.translatable(problem == null ? "civicraft.board.found_city"
                     : "civicraft.founding." + problem.id()));
         }
     }
@@ -513,7 +598,7 @@ public class BoardScreen extends Screen {
     /** Borde superior de lo que haya sobre el boton de pasar turno. */
     private int panelTop(ClientGame game) {
         Unit unit = game.selected();
-        return unit == null ? height : panelY(46) - (game.canTryFounding() ? 46 : unit.owner() == game.viewer() ? 22 : 0);
+        return unit == null ? height : panelY(46) - (canAct(game) ? 46 : unit.owner() == game.viewer() ? 22 : 0);
     }
 
     @Nullable
@@ -659,7 +744,8 @@ public class BoardScreen extends Screen {
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> endTurn();
             case GLFW.GLFW_KEY_TAB -> game.selectNext();
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
-            case GLFW.GLFW_KEY_B -> game.foundCity();
+            case GLFW.GLFW_KEY_B -> act(game);
+            case GLFW.GLFW_KEY_R -> game.toggleResources();
             case GLFW.GLFW_KEY_C -> {
                 if (game.selected() != null) {
                     game.camera().lookAt(game.selected().tile());

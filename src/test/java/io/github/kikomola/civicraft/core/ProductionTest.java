@@ -62,7 +62,7 @@ class ProductionTest {
     @Test
     void settlersNeedAndTakeAnInhabitant() {
         GameState state = city(DESERT);
-        assertEquals(ProjectProblem.TOO_SMALL, state.cityAt(HOME).problem(Project.SETTLER));
+        assertEquals(ProjectProblem.TOO_SMALL, state.problem(state.cityAt(HOME), Project.SETTLER, DESERT));
         assertSame(state, state.enqueue(HOME, Project.SETTLER, -1, 0, DESERT));
         state = order(pass(state, DESERT, 5), Project.SETTLER);
         assertEquals(2, state.cityAt(HOME).population());
@@ -92,13 +92,13 @@ class ProductionTest {
     void theCampUnlocksTroopsAndBarracksUnlockGolems() {
         GameState state = city(DESERT);
         for (Project project : List.of(Project.MILITIA, Project.BARRACKS, Project.IRON_GOLEM)) {
-            assertEquals(ProjectProblem.MISSING_REQUIREMENT, state.cityAt(HOME).problem(project));
+            assertEquals(ProjectProblem.MISSING_REQUIREMENT, state.problem(state.cityAt(HOME), project, DESERT));
         }
         assertSame(state, state.enqueue(HOME, Project.CAMP, HOME, 0, DESERT), "no cabe en el centro");
         assertSame(state, state.enqueue(HOME, Project.CAMP, GRID.index(9, 5), 0, DESERT), "fuera del territorio");
         assertSame(state, state.enqueue(HOME, Project.CAMP, NEXT, 1, DESERT), "ciudad ajena");
         state = order(state, Project.CAMP);
-        assertEquals(ProjectProblem.ALREADY_THERE, state.cityAt(HOME).problem(Project.CAMP));
+        assertEquals(ProjectProblem.ALREADY_THERE, state.problem(state.cityAt(HOME), Project.CAMP, DESERT));
         assertEquals(NEXT, state.cityAt(HOME).industry().campSite());
         assertFalse(pass(state, DESERT, 9).cityAt(HOME).industry().has(Project.CAMP));
 
@@ -107,7 +107,8 @@ class ProductionTest {
         state = pass(state, DESERT, 12);
         assertEquals(UnitType.MILITIA, state.units().getFirst().type());
         assertEquals(NEXT, state.cityAt(HOME).industry().built().get(Project.BARRACKS));
-        assertNull(state.cityAt(HOME).problem(Project.IRON_GOLEM));
+        assertEquals(ProjectProblem.MISSING_RESOURCE, state.problem(state.cityAt(HOME), Project.IRON_GOLEM, DESERT),
+                "con cuartel ya solo falta el hierro");
     }
 
     @Test
@@ -137,7 +138,7 @@ class ProductionTest {
         assertEquals(plain.surplus(DESERT, Faction.SIROCCO) + 2, built.surplus(DESERT, Faction.SIROCCO));
         assertEquals(plain.production(DESERT, Faction.SIROCCO) + 2, built.production(DESERT, Faction.SIROCCO));
         GameState full = order(city(DESERT), Project.SCOUT, Project.SCOUT, Project.SCOUT, Project.SCOUT, Project.SCOUT);
-        assertEquals(ProjectProblem.QUEUE_FULL, full.cityAt(HOME).problem(Project.SCOUT));
+        assertEquals(ProjectProblem.QUEUE_FULL, full.problem(full.cityAt(HOME), Project.SCOUT, DESERT));
     }
 
     @Test

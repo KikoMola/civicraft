@@ -1,10 +1,12 @@
 package io.github.kikomola.civicraft.world;
 
 import java.util.List;
+import java.util.Objects;
 
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.Terrain;
 import io.github.kikomola.civicraft.core.TerrainShape;
@@ -23,10 +25,12 @@ final class BoardPainter {
 
     private final Board board;
     private final int lap;
+    private final LandPainter land;
 
     BoardPainter(Board board) {
         this.board = board;
         this.lap = board.grid().widthInBlocks();
+        this.land = new LandPainter(board);
     }
 
     /** @param sites ciudades cercanas: su casilla se desbroza y sus casas quitan los arboles que estorban */
@@ -43,7 +47,26 @@ final class BoardPainter {
         for (int row = firstRow; row <= lastRow; row++) {
             for (int col = pos.x - 2; col <= pos.x + 1; col++) {
                 plantTrees(canvas, col, row, sites);
+                paintLand(canvas, col, row, sites);
             }
+        }
+    }
+
+    /** El recurso de una casilla, o la mejora que lo explota. Una ciudad o una zona lo tapan. */
+    private void paintLand(Canvas canvas, int col, int row, List<CityPainter.Site> sites) {
+        if (!board.grid().validRow(row)) {
+            return;
+        }
+        int index = board.grid().index(col, row);
+        if (sites.stream().anyMatch(s -> s.clears(index))) {
+            return;
+        }
+        RandomSource random = randomAt(col * HexGrid.TILE_WIDTH + 3, row * 1009 + 29);
+        Improvement improvement = sites.stream().map(s -> s.city().improvementAt(index)).filter(Objects::nonNull).findFirst().orElse(null);
+        if (improvement != null) {
+            land.improvement(canvas, col, row, improvement, random);
+        } else {
+            land.resource(canvas, col, row, board.map().tile(col, row).resource(), random);
         }
     }
 

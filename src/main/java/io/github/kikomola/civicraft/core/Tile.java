@@ -1,6 +1,14 @@
 package io.github.kikomola.civicraft.core;
 
-public record Tile(Terrain terrain, Relief relief, Feature feature) {
+public record Tile(Terrain terrain, Relief relief, Feature feature, Resource resource) {
+    public Tile(Terrain terrain, Relief relief, Feature feature) {
+        this(terrain, relief, feature, Resource.NONE);
+    }
+
+    Tile with(Resource newResource) {
+        return new Tile(terrain, relief, feature, newResource);
+    }
+
     public boolean isLand() {
         return !terrain.water && terrain != Terrain.POLAR_ICE;
     }
@@ -12,7 +20,7 @@ public record Tile(Terrain terrain, Relief relief, Feature feature) {
 
     /** La misma casilla con la vegetacion despejada, como queda al fundar una ciudad en ella. */
     public Tile cleared() {
-        return new Tile(terrain, relief, Feature.NONE);
+        return new Tile(terrain, relief, Feature.NONE, resource);
     }
 
     public int movementCost() {
@@ -21,6 +29,11 @@ public record Tile(Terrain terrain, Relief relief, Feature feature) {
 
     /** Comida que da por turno a la ciudad que la trabaja. */
     public int food() {
+        return soil() + resource.food;
+    }
+
+    /** Comida que da la tierra, sin contar el recurso. */
+    int soil() {
         if (relief == Relief.MOUNTAIN || feature == Feature.SEA_ICE) {
             return 0;
         }
@@ -39,7 +52,7 @@ public record Tile(Terrain terrain, Relief relief, Feature feature) {
     /** Produccion que da por turno a la ciudad que la trabaja. */
     public int production() {
         return !isPassable() ? 0 : (terrain == Terrain.PLAINS ? 1 : 0) + (relief == Relief.HILLS ? 1 : 0)
-                + (feature == Feature.FOREST ? 1 : 0);
+                + (feature == Feature.FOREST ? 1 : 0) + resource.production;
     }
 
     /** Color de minimapa con el relieve y la vegetacion aplicados. */

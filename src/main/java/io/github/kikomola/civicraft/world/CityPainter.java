@@ -15,6 +15,7 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
@@ -89,7 +90,8 @@ final class CityPainter {
     /** Si algun bloque de la ciudad puede caer en ese chunk o en una de sus copias. */
     static boolean touches(HexGrid grid, City city, ChunkPos pos) {
         int camp = city.industry().campSite();
-        return near(grid, city.tile(), pos, TOWN_RADIUS) || camp >= 0 && near(grid, camp, pos, ZONE_RADIUS);
+        return near(grid, city.tile(), pos, TOWN_RADIUS) || camp >= 0 && near(grid, camp, pos, ZONE_RADIUS)
+                || city.improvements().stream().anyMatch(i -> near(grid, i.tile(), pos, ZONE_RADIUS));
     }
 
     private static boolean near(HexGrid grid, int tile, ChunkPos pos, int radius) {
@@ -117,10 +119,11 @@ final class CityPainter {
         for (int i = 0; i < Math.min(houses, TOWN.length); i++) {
             buildings.add(place(town.get(i), cx, cz, TOWN[i]));
         }
-        // Barrios: una casa por casilla vecina propia, al norte de su centro para que no tape a las unidades.
+        // Barrios: una casa por casilla vecina propia sin otro uso, al norte de su centro para que no tape a las unidades.
         for (int d = 0; d < HexGrid.DIRECTIONS && buildings.size() < houses; d++) {
             int nb = grid.neighbor(city.tile(), d);
-            if (nb >= 0 && nb != camp && city.territory().contains(nb) && board.map().tile(nb).isPassable()) {
+            if (nb >= 0 && nb != camp && city.territory().contains(nb) && board.map().tile(nb).isPassable()
+                    && board.map().tile(nb).resource() == Resource.NONE && city.improvementAt(nb) == null) {
                 int nc = grid.col(nb);
                 int nr = grid.row(nb);
                 buildings.add(place(suburbs.get(d % suburbs.size()), (int) grid.nearestCopyX(HexGrid.centerX(nc, nr), cx),

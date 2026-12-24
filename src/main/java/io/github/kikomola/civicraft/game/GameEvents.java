@@ -117,6 +117,14 @@ public final class GameEvents {
         }
     }
 
+    public static void handleWork(Payloads.Work message, IPayloadContext context) {
+        Player player = context.player();
+        BoardGame game = BoardGame.get(player.getServer());
+        if (game != null) {
+            update(game, player.getServer(), () -> game.work(game.playerOf(player.getUUID()), message.unit()));
+        }
+    }
+
     public static void handleEnqueue(Payloads.Enqueue message, IPayloadContext context) {
         Player player = context.player();
         BoardGame game = BoardGame.get(player.getServer());

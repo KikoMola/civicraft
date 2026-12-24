@@ -2,10 +2,15 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
-/** Reparte las salidas: lejos unas de otras, con sitio alrededor y en el terreno de cada faccion. */
+/** Reparte las salidas: lejos unas de otras, con sitio y recursos alrededor y en el terreno de cada faccion. */
 public final class StartPositions {
+    /** Recursos basicos que se procura dejar cerca de cada salida. */
+    static final int START_BONUSES = 2;
+
     private StartPositions() {
     }
 
@@ -62,7 +67,21 @@ public final class StartPositions {
             score += tile.isPassable() ? 1.5 : 0;
             score += tile.terrain() == Terrain.COAST || tile.terrain() == Terrain.LAKE ? 0.5 : 0;
         }
-        return score;
+        return score + 15 * Math.min(START_BONUSES, bonusesNear(map, index));
+    }
+
+    /** Recursos basicos a dos casillas o menos: los que tendra al alcance la primera ciudad. */
+    static int bonusesNear(BoardMap map, int index) {
+        Set<Integer> near = new HashSet<>(Set.of(index));
+        for (int ring = 0; ring < 2; ring++) {
+            for (int tile : List.copyOf(near)) {
+                for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+                    near.add(map.grid().neighbor(tile, d));
+                }
+            }
+            near.remove(-1);
+        }
+        return (int) near.stream().map(t -> map.tile(t).resource()).filter(r -> r != Resource.NONE && !r.strategic).count();
     }
 
     private static int homeland(Tile tile, Faction faction) {

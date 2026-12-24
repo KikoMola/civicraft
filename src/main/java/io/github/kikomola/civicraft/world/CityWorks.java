@@ -141,7 +141,7 @@ public final class CityWorks {
                     .filter(c -> CityPainter.touches(game.board().grid(), c, pos)).toList();
             // El chunk pudo guardarse con una ciudad que conocia otro jugador.
             boolean stale = game.state().cities().stream().anyMatch(c -> CityPainter.touches(game.board().grid(), c, pos));
-            if (!cities.isEmpty() || stale || entry.getValue()) {
+            if (!cities.isEmpty() || stale || game.hasBareLand() || entry.getValue()) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
                 if (chunk == null) {
                     continue; // aun no ha terminado de cargar

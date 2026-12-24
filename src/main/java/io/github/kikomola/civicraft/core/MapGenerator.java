@@ -47,7 +47,7 @@ public final class MapGenerator {
         for (int i = 0; i < n; i++) {
             tiles[i] = new Tile(terrain[i], relief[i], feature[i]);
         }
-        return new BoardMap(grid, tiles, seed);
+        return new BoardMap(grid, ResourcePlacer.place(grid, tiles, seed), seed);
     }
 
     private boolean isPole(int index) {
