@@ -107,7 +107,7 @@ final class CityPainter {
         int row = grid.row(city.tile());
         int cx = (int) grid.nearestCopyX(HexGrid.centerX(col, row), nearX);
         int cz = (int) HexGrid.centerZ(row);
-        Faction faction = board.setup().players().get(city.owner());
+        Faction faction = board.setup().players().get(city.founder());
         Random random = new Random(board.map().seed() ^ city.tile() * 7919L);
         List<String> town = shuffled(faction == Faction.SIROCCO ? DESERT_TOWN : SNOWY_TOWN, random);
         List<String> suburbs = shuffled(faction == Faction.SIROCCO ? DESERT_TOWN : SNOWY_SUBURBS, random);
@@ -171,7 +171,7 @@ final class CityPainter {
     // --- Pintado ---
 
     void paint(Canvas canvas, Site site) {
-        boolean desert = board.setup().players().get(site.city.owner()) == Faction.SIROCCO;
+        boolean desert = board.setup().players().get(site.city.founder()) == Faction.SIROCCO;
         pave(canvas, site, desert);
         if (site.city.industry().campSite() >= 0) {
             camp(canvas, site, desert);

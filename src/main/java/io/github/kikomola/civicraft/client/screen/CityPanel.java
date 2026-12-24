@@ -82,6 +82,9 @@ final class CityPanel {
         Ui.panel(g, right, y, WIDTH, own ? HEIGHT : RIVAL_HEIGHT);
         g.fill(right + 8, y + 8, right + 16, y + 16, 0xFF000000 | GameSetup.playerColor(city.owner()));
         g.drawString(font, game.cityName(city), right + 20, y + 8, Ui.GOLD, true);
+        Component defense = Component.translatable("civicraft.city.defense",
+                city.strength(game.state().unitAt(city.tile())));
+        g.drawString(font, defense, right + WIDTH - 8 - font.width(defense), y + 8, Ui.MUTED, true);
         Component land = Component.translatable("civicraft.city.territory", city.territory().size());
         g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
                 : Component.translatable("civicraft.board.rival", city.owner() + 1), right + 8, y + 21, Ui.PARCHMENT, true);

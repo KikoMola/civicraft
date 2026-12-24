@@ -16,6 +16,7 @@ import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 
@@ -47,7 +48,8 @@ public final class GameCodecs {
             Codec.INT.fieldOf("owner").forGetter(Unit::owner),
             Codec.INT.fieldOf("tile").forGetter(Unit::tile),
             Codec.INT.fieldOf("moves_left").forGetter(Unit::movesLeft),
-            enumCodec(Order.class).optionalFieldOf("order", Order.NONE).forGetter(Unit::order)
+            enumCodec(Order.class).optionalFieldOf("order", Order.NONE).forGetter(Unit::order),
+            Codec.INT.optionalFieldOf("health", Unit.MAX_HEALTH).forGetter(Unit::health)
     ).apply(i, Unit::new));
 
     private static final Codec<Project> PROJECT = enumCodec(Project.class);
@@ -72,8 +74,21 @@ public final class GameCodecs {
             Codec.INT.fieldOf("population").forGetter(City::population),
             Codec.INT.fieldOf("food").forGetter(City::food),
             Codec.INT.listOf().fieldOf("territory").forGetter(City::territory),
-            INDUSTRY.optionalFieldOf("industry", Industry.EMPTY).forGetter(City::industry)
+            INDUSTRY.optionalFieldOf("industry", Industry.EMPTY).forGetter(City::industry),
+            Codec.INT.optionalFieldOf("founder", -1).forGetter(City::founder),
+            Codec.INT.optionalFieldOf("health", City.MAX_HEALTH).forGetter(City::health)
     ).apply(i, City::new));
+
+    public static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("attacker").forGetter(Strike::attacker),
+            Codec.INT.fieldOf("from").forGetter(Strike::from),
+            Codec.INT.fieldOf("target").forGetter(Strike::target),
+            Codec.INT.fieldOf("dealt").forGetter(Strike::dealt),
+            Codec.INT.fieldOf("taken").forGetter(Strike::taken),
+            Codec.BOOL.fieldOf("target_falls").forGetter(Strike::targetFalls),
+            Codec.BOOL.fieldOf("attacker_falls").forGetter(Strike::attackerFalls),
+            Codec.BOOL.fieldOf("captured").forGetter(Strike::captured)
+    ).apply(i, Strike::new));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),

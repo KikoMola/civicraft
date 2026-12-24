@@ -8,10 +8,10 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 ## Estado
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
-tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen y producción con colas, zonas y tropas.
+tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, producción con colas, zonas y tropas, combate y conquista de ciudades.
 
-Pendiente: combate (las tropas ya se mueven, pero no luchan), recursos, niebla de guerra, tecnologías, multijugador e IA (los rivales aparecen en el
-mapa, pero no juegan).
+Pendiente: murallas y asedio, recursos, niebla de guerra, tecnologías, condiciones de victoria, multijugador e IA (los
+rivales aparecen en el mapa, pero no juegan; ver [Probar contra alguien](#probar-contra-alguien)).
 
 ## Turnos
 
@@ -45,6 +45,31 @@ el desierto; con más producción bajan.
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
+## Combate
+
+Con una unidad seleccionada, sus objetivos se marcan en rojo. Al pasar el ratón se ve el resultado exacto (no hay azar) y
+con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
+
+| Unidad | Fuerza | Alcance |
+| --- | --- | --- |
+| Jinete de camello | 10 | Cuerpo a cuerpo |
+| Gólem de nieve | 10 | 2 casillas |
+| Miliciano | 20 | Cuerpo a cuerpo |
+| Gólem de hierro | 35 | Cuerpo a cuerpo |
+
+- El daño depende de la diferencia de fuerza: `30 · e^(diferencia / 25)`. Colina y bosque dan +3 cada uno a quien
+  defiende, y se pierde 1 de fuerza por cada 10 de vida perdida.
+- Quien ataca cuerpo a cuerpo recibe la respuesta; a distancia, no. No se tiene en cuenta la línea de visión.
+- Los civiles no luchan: quien los alcanza cuerpo a cuerpo se los queda.
+- Una unidad que no se mueve ni ataca recupera 10 de vida por turno, 15 en territorio propio y 20 en una ciudad propia.
+- Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden mejor con habitantes y guarnición. Solo una tropa
+  cuerpo a cuerpo puede tomarlas: cambian de dueño, pierden un habitante y la cola, y conservan edificios y casas.
+
+### Probar contra alguien
+
+Mientras no haya IA, `/meridiano jugador 2` (T abre el chat; requiere trucos u operador) te sienta en el lugar de otro
+jugador. El turno es común: al pasarlo, pasa para todos.
+
 ## Controles
 
 | Acción | Control |
@@ -52,12 +77,14 @@ Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `cor
 | Mover la cámara | WASD, flechas, arrastrar o clic en el minimapa |
 | Zoom | Rueda |
 | Seleccionar / mover unidad | Clic izquierdo / clic derecho |
+| Atacar | Clic derecho en una casilla marcada en rojo |
 | Fundar ciudad | B, o el botón del colono |
 | Siguiente pendiente / centrar en la selección | Tab / C |
 | Esperar / dormir o despertar | Espacio / F |
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Pasar turno | Intro |
 | Mostrar u ocultar la rejilla | G |
+| Abrir el chat | T |
 
 ## Código
 

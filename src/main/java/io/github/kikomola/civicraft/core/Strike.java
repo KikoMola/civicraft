@@ -1,0 +1,37 @@
+package io.github.kikomola.civicraft.core;
+
+/**
+ * Resultado de un ataque. El combate no tiene azar, asi que el mismo calculo sirve de prevision para el
+ * jugador, para aplicarlo en el servidor y para contarselo a los clientes.
+ *
+ * @param attacker     unidad que ataca
+ * @param from         casilla desde la que golpea, a la que antes se acerca si hace falta
+ * @param target       casilla atacada
+ * @param dealt        vida que pierde el objetivo
+ * @param taken        vida que pierde el atacante
+ * @param targetFalls  la unidad atacada muere o la ciudad se queda sin defensas
+ * @param attackerFalls el atacante muere
+ * @param captured     el civil o la ciudad cambia de manos
+ */
+public record Strike(int attacker, int from, int target, int dealt, int taken, boolean targetFalls,
+        boolean attackerFalls, boolean captured) {
+    /** Dano entre dos fuerzas iguales. */
+    private static final double EVEN_DAMAGE = 30;
+    /** Diferencia de fuerza que multiplica el dano por 2,7. */
+    private static final double SCALE = 25;
+    /** Lo que suma a quien se defiende cada ventaja del terreno: colina y bosque. */
+    private static final int COVER = 3;
+
+    static int damage(int attack, int defense) {
+        return Math.max(1, (int) Math.round(EVEN_DAMAGE * Math.exp((attack - defense) / SCALE)));
+    }
+
+    /** Fuerza de una unidad segun su estado: pierde un punto por cada diez de vida. */
+    public static int strength(Unit unit) {
+        return Math.max(1, unit.type().strength - (Unit.MAX_HEALTH - unit.health()) / 10);
+    }
+
+    static int cover(Tile tile) {
+        return (tile.relief() == Relief.HILLS ? COVER : 0) + (tile.feature() == Feature.FOREST ? COVER : 0);
+    }
+}

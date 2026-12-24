@@ -8,6 +8,8 @@ import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -21,12 +23,13 @@ public final class BoardGame extends SavedData {
     private static final String FILE = "civicraft_game";
     /** Espectador: ve el tablero pero no controla a nadie. */
     public static final int OBSERVER = -1;
-    private static final int HUMAN = 0;
 
     private final Board board;
     private GameState state;
     @Nullable
     private UUID human;
+    /** Jugador al que maneja la persona. */
+    private int seat;
 
     private BoardGame(Board board, GameState state, @Nullable UUID human) {
         this.board = board;
@@ -49,7 +52,9 @@ public final class BoardGame extends SavedData {
 
     private static BoardGame load(Board board, CompoundTag tag) {
         GameState state = GameCodecs.STATE.parse(NbtOps.INSTANCE, tag.get("state")).getOrThrow();
-        return new BoardGame(board, state, tag.hasUUID("human") ? tag.getUUID("human") : null);
+        BoardGame game = new BoardGame(board, state, tag.hasUUID("human") ? tag.getUUID("human") : null);
+        game.seat = tag.getInt("seat");
+        return game;
     }
 
     @Override
@@ -58,6 +63,7 @@ public final class BoardGame extends SavedData {
         if (human != null) {
             tag.putUUID("human", human);
         }
+        tag.putInt("seat", seat);
         return tag;
     }
 
@@ -79,7 +85,17 @@ public final class BoardGame extends SavedData {
     }
 
     public int playerOf(UUID player) {
-        return player.equals(human) ? HUMAN : OBSERVER;
+        return player.equals(human) ? seat : OBSERVER;
+    }
+
+    /** Pone a la persona a manejar a otro jugador. */
+    boolean sit(int player) {
+        if (player < 0 || player >= board.setup().players().size()) {
+            return false;
+        }
+        seat = player;
+        setDirty();
+        return true;
     }
 
     /** @return si el movimiento era legal */
@@ -90,6 +106,18 @@ public final class BoardGame extends SavedData {
     /** @return si el colono ha podido fundar */
     public boolean foundCity(int player, int unitId) {
         return replace(state.foundCity(unitId, player, board.setup(), board.map()));
+    }
+
+    /** @return el ataque realizado, o {@code null} si no era legal */
+    @Nullable
+    public Strike attack(int player, int unitId, int target) {
+        Unit unit = state.unit(unitId);
+        Strike strike = unit == null || unit.owner() != player ? null
+                : state.strike(unit, target, board.setup(), board.map());
+        if (strike != null) {
+            replace(state.apply(strike));
+        }
+        return strike;
     }
 
     public boolean order(int player, int unitId, Order order) {
@@ -107,7 +135,7 @@ public final class BoardGame extends SavedData {
 
     /** @param turn turno que el jugador da por terminado: si ya ha pasado, el mensaje llega tarde y se ignora */
     public boolean endTurn(int player, int turn) {
-        return player == HUMAN && turn == state.turn() && replace(state.endTurn(board.setup(), board.map()));
+        return player != OBSERVER && turn == state.turn() && replace(state.endTurn(board.setup(), board.map()));
     }
 
     private boolean replace(GameState next) {

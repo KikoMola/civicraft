@@ -27,6 +27,10 @@ import net.minecraft.world.level.block.Blocks;
 public final class UnitModels {
     private static final int LIGHT = LightTexture.FULL_BRIGHT;
     private static final ItemStack SWORD = new ItemStack(Items.IRON_SWORD);
+    private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
+
+    /** Capa que se superpone a lo que se esta dibujando: el rojo de los golpes. */
+    private static int overlay = OverlayTexture.NO_OVERLAY;
 
     private static ModelPart villager;
     private static ModelPart camel;
@@ -46,20 +50,38 @@ public final class UnitModels {
     }
 
     /**
-     * Dibuja una unidad con los pies en el origen, Y hacia arriba y mirando hacia +Z.
+     * Postura de una unidad.
      *
-     * @param time segundos, para la animacion de reposo
-     * @param walk intensidad del paso, de 0 (quieta) a 1
+     * @param time   segundos, para la animacion de reposo
+     * @param walk   intensidad del paso, de 0 (quieta) a 1
+     * @param strike avance del gesto de ataque, de 0 (ninguno) a 1
+     * @param hurt   si acaba de recibir un golpe: se tine de rojo
      */
-    public static void unit(PoseStack pose, MultiBufferSource buffers, UnitType type, Faction faction, float yaw,
-            float time, float walk) {
+    public record Stance(float yaw, float time, float walk, float strike, boolean hurt) {
+        public static Stance idle(float yaw, float time) {
+            return new Stance(yaw, time, 0, 0, false);
+        }
+
+        /** El gesto como golpe: sube hasta 1 a mitad y vuelve a 0. */
+        private float swing() {
+            return Mth.sin(strike * Mth.PI);
+        }
+    }
+
+    /** Dibuja una unidad con los pies en el origen, Y hacia arriba y mirando hacia +Z. */
+    public static void unit(PoseStack pose, MultiBufferSource buffers, UnitType type, Faction faction, Stance stance) {
+        float yaw = stance.yaw;
+        float time = stance.time;
+        float walk = stance.walk;
+        overlay = OverlayTexture.pack(0, stance.hurt);
         switch (type) {
             case SETTLER -> villager(pose, buffers, faction, null, yaw, time, walk);
             case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
-            case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk);
-            case MILITIA -> militia(pose, buffers, faction, yaw, time, walk);
-            case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk);
+            case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk, stance.swing());
+            case MILITIA -> militia(pose, buffers, faction, yaw, time, walk, stance.swing());
+            case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk, stance.swing());
         }
+        overlay = OverlayTexture.NO_OVERLAY;
     }
 
     /** El lider de la faccion: aldeano con oficio e insignia de maestro. */
@@ -116,11 +138,12 @@ public final class UnitModels {
 
     /** Aldeano con oficio de armero y una espada en la mano. */
     private static void militia(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time,
-            float walk) {
+            float walk, float swing) {
         villager(pose, buffers, faction, "weaponsmith", yaw, time, walk);
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(0.12F, 1.15F, 0.5F);
+        pose.mulPose(Axis.XP.rotationDegrees(80 * swing)); // la espada cae hacia delante
         pose.scale(0.95F, 0.95F, 0.95F);
         Minecraft mc = Minecraft.getInstance();
         mc.getItemRenderer().renderStatic(SWORD, ItemDisplayContext.FIXED, LIGHT, OverlayTexture.NO_OVERLAY, pose, buffers,
@@ -128,20 +151,26 @@ public final class UnitModels {
         pose.popPose();
     }
 
-    private static void ironGolem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk) {
+    private static void ironGolem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk,
+            float swing) {
         ironGolem.getAllParts().forEach(ModelPart::resetPose);
         ironGolem.getChild("head").yRot = Mth.sin(time * 0.6F) * 0.2F * (1 - walk);
         swingLegs(ironGolem.getChild("right_leg"), ironGolem.getChild("left_leg"), time * 0.7F, walk);
         swingLegs(ironGolem.getChild("left_arm"), ironGolem.getChild("right_arm"), time * 0.7F, walk);
+        // Su golpe de siempre: los dos brazos arriba.
+        ironGolem.getChild("right_arm").xRot -= 2 * swing;
+        ironGolem.getChild("left_arm").xRot -= 2 * swing;
         beginModel(pose, yaw, 0.85F);
         layer(pose, buffers, ironGolem, "iron_golem/iron_golem");
         pose.popPose();
     }
 
-    private static void golem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk) {
+    private static void golem(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk,
+            float swing) {
         snowGolem.getAllParts().forEach(ModelPart::resetPose);
         ModelPart head = snowGolem.getChild("head");
         head.yRot = Mth.sin(time * 0.8F) * 0.25F * (1 - walk);
+        head.xRot = -0.5F * swing;
         snowGolem.getChild("left_arm").zRot += Mth.sin(time * 3) * 0.08F;
         snowGolem.getChild("right_arm").zRot -= Mth.sin(time * 3) * 0.08F;
 
@@ -160,6 +189,14 @@ public final class UnitModels {
         pose.popPose();
     }
 
+    /** Lo que lanza una unidad a distancia, centrado en el origen y de cara a +Z. */
+    static void projectile(PoseStack pose, MultiBufferSource buffers, UnitType type) {
+        pose.scale(8, 8, 8);
+        Minecraft mc = Minecraft.getInstance();
+        mc.getItemRenderer().renderStatic(SNOWBALL, ItemDisplayContext.GROUND, LIGHT, OverlayTexture.NO_OVERLAY, pose,
+                buffers, mc.level, 0);
+    }
+
     private static void swingLegs(ModelPart right, ModelPart left, float time, float walk) {
         float swing = Mth.sin(time * 9) * 0.6F * walk;
         right.xRot = swing;
@@ -176,6 +213,6 @@ public final class UnitModels {
 
     private static void layer(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture) {
         ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
-        model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, OverlayTexture.NO_OVERLAY);
+        model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay);
     }
 }

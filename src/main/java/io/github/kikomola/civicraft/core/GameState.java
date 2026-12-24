@@ -210,7 +210,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             }
         }
         Faction faction = setup.players().get(player);
-        int name = (int) cities.stream().filter(c -> setup.players().get(c.owner()) == faction).count();
+        int name = (int) cities.stream().filter(c -> setup.players().get(c.founder()) == faction).count();
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
@@ -222,13 +222,113 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(Unit::refreshed).toList(), cities, nextUnit);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u))).toList(), cities, nextUnit);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
-            next = next.withCity(next.fed(city, setup, map));
+            next = next.withCity(next.fed(city, setup, map).repaired());
             next = next.produce(next.cityAt(city.tile()), setup.players().get(city.owner()), map);
         }
         return next;
+    }
+
+    /** Vida que recupera al pasar turno: solo si ha descansado, y mas cuanto mejor este a cubierto. */
+    private int healing(Unit unit) {
+        if (!unit.isRested()) {
+            return 0;
+        }
+        City land = territoryOf(unit.tile());
+        boolean home = land != null && land.owner() == unit.owner();
+        return !home ? 10 : land.tile() == unit.tile() ? 20 : 15;
+    }
+
+    // --- Combate ---
+
+    /** Si al jugador le queda alguna unidad o ciudad. */
+    public boolean isAlive(int player) {
+        return units.stream().anyMatch(u -> u.owner() == player) || cities.stream().anyMatch(c -> c.owner() == player);
+    }
+
+    /**
+     * Que pasaria si la unidad atacase una casilla, o {@code null} si no puede. Si el objetivo no esta a su
+     * alcance pero puede acercarse y aun le queda movimiento, se acerca.
+     */
+    public Strike strike(Unit unit, int target, GameSetup setup, BoardMap map) {
+        City city = cityAt(target);
+        Unit victim = unitAt(target);
+        int rival = city != null ? city.owner() : victim != null ? victim.owner() : unit.owner();
+        if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0) {
+            return null;
+        }
+        boolean civilian = city == null && victim.type().isCivilian();
+        boolean ranged = unit.type().isRanged() && !civilian;
+        if (ranged && city != null && city.health() == 0) {
+            return null; // ya no quedan defensas que derribar: hay que entrar
+        }
+        int from = approach(unit, target, ranged ? unit.type().range : 1, map, setup.players().get(unit.owner()));
+        if (from < 0) {
+            return null;
+        }
+        if (civilian) {
+            return new Strike(unit.id(), from, target, 0, 0, false, false, true);
+        }
+        int attack = Strike.strength(unit);
+        int defense = city != null ? city.strength(victim) : Strike.strength(victim) + Strike.cover(tile(target, map));
+        int health = city != null ? city.health() : victim.health();
+        int dealt = Math.min(health, Strike.damage(attack, defense));
+        boolean falls = dealt >= health;
+        int taken = ranged ? 0 : Math.min(unit.health(), Strike.damage(defense, attack));
+        if (falls && taken >= unit.health()) {
+            taken = unit.health() - 1; // quien gana el combate sale vivo de el
+        }
+        return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(),
+                falls && city != null && !ranged);
+    }
+
+    /** Casilla desde la que atacar: la propia o, si no llega, la que deja mas movimiento de las que alcanza. */
+    private int approach(Unit unit, int target, int range, BoardMap map, Faction faction) {
+        if (map.grid().distance(unit.tile(), target) <= range) {
+            return unit.tile();
+        }
+        int best = -1;
+        int bestLeft = 0;
+        for (Map.Entry<Integer, Step> entry : reachable(unit, map, faction).entrySet()) {
+            int tile = entry.getKey();
+            int left = entry.getValue().movesLeft();
+            if (map.grid().distance(tile, target) <= range && (left > bestLeft || left == bestLeft && left > 0 && tile < best)) {
+                best = tile;
+                bestLeft = left;
+            }
+        }
+        return best;
+    }
+
+    /** Ejecuta un ataque ya calculado por {@link #strike}. Atacar gasta todo el movimiento. */
+    public GameState apply(Strike strike) {
+        Unit attacker = unit(strike.attacker());
+        City city = cityAt(strike.target());
+        Unit victim = unitAt(strike.target());
+        boolean enters = !attacker.type().isRanged() && strike.targetFalls();
+        List<Unit> after = new ArrayList<>();
+        for (Unit unit : units) {
+            if (unit == attacker) {
+                if (!strike.attackerFalls()) {
+                    after.add(unit.hurt(strike.taken()).movedTo(enters ? strike.target() : strike.from(), 0));
+                }
+            } else if (unit != victim) {
+                after.add(unit);
+            } else if (city != null) {
+                if (!strike.captured()) {
+                    after.add(unit); // la guarnicion resiste mientras resista la ciudad
+                }
+            } else if (strike.captured()) {
+                after.add(unit.capturedBy(attacker.owner()));
+            } else if (!strike.targetFalls()) {
+                after.add(unit.hurt(strike.dealt()));
+            }
+        }
+        GameState next = withUnits(after);
+        return city == null ? next
+                : next.withCity(strike.captured() ? city.capturedBy(attacker.owner()) : city.hurt(strike.dealt()));
     }
 
     // --- Produccion ---
