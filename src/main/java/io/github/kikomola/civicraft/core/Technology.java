@@ -16,7 +16,7 @@ public enum Technology {
     POTTERY(1, 10, List.of(Project.GRANARY), List.of()),
     HUSBANDRY(1, 10, List.of(), List.of(Improvement.Kind.PASTURE)),
     MINING(1, 10, List.of(), List.of(Improvement.Kind.MINE)),
-    DRILL(1, 12, List.of(Project.CAMP, Project.MILITIA), List.of()),
+    DRILL(1, 12, List.of(Project.CAMP, Project.MILITIA, Project.VANGUARD), List.of()),
 
     /** Ademas, las unidades ven mas lejos y las barcas se atreven con el oceano. */
     CARTOGRAPHY(2, 36, List.of(Project.GUARDIAN), List.of(), FISHING),
@@ -24,14 +24,14 @@ public enum Technology {
     /** Las granjas dan mas comida. */
     IRRIGATION(2, 30, List.of(), List.of(), POTTERY, HUSBANDRY),
     MASONRY(2, 30, List.of(Project.WALLS), List.of(), MINING),
-    SMELTING(2, 36, List.of(Project.BARRACKS, Project.IRON_GOLEM), List.of(), MINING, DRILL),
+    SMELTING(2, 36, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MINING, DRILL),
 
     MONUMENTS(3, 100, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
     /** Las unidades se curan antes. */
     BREWING(3, 80, List.of(), List.of(), WRITING),
     TAMING(3, 90, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),
-    /** Ademas del taller, las minas dan mas produccion. */
-    REDSTONE(3, 80, List.of(Project.WORKSHOP), List.of(), MASONRY),
+    /** Ademas, las minas dan mas produccion. */
+    REDSTONE(3, 80, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), MASONRY, SMELTING),
     RESONANCE(3, 90, List.of(Project.WARDEN), List.of(), MASONRY, SMELTING),
 
     /** El final del arbol: abre el camino a la victoria cientifica. */

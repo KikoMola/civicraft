@@ -8,6 +8,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.BoardMap;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
@@ -18,6 +19,7 @@ import io.github.kikomola.civicraft.core.ProjectProblem;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Technology;
+import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -103,7 +105,7 @@ final class CityPanel {
         }
         g.drawString(font, game.cityName(city), right + 20 + (capital ? Ui.CROWN_WIDTH + 4 : 0), y + 8, Ui.GOLD, true);
         Component defense = Component.translatable("civicraft.city.defense",
-                city.strength(game.state().unitAt(city.tile())));
+                city.strength(game.state().unitAt(city.tile()), game.faction(city.owner())));
         g.drawString(font, defense, right + WIDTH - 8 - font.width(defense), y + 8, Ui.MUTED, true);
         Component land = Component.translatable("civicraft.city.territory", city.territory().size());
         g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
@@ -161,11 +163,12 @@ final class CityPanel {
         BoardMap map = game.board().map();
         Faction faction = game.faction(city.owner());
         Research research = game.state().research(city.owner());
-        int turns = city.turnsToGrow(map, faction, research);
+        int surplus = game.state().surplus(city, map, faction);
+        int turns = city.turnsToGrow(surplus);
         int inner = WIDTH - 16;
         g.renderItem(FOOD, right + 6, y + 31);
         g.drawString(font, turns < 0 ? Component.translatable("civicraft.city.stagnant")
-                : Component.translatable("civicraft.city.food", city.surplus(map, faction, research), turns), right + 25, y + 35,
+                : Component.translatable("civicraft.city.food", surplus, turns), right + 25, y + 35,
                 turns < 0 ? Ui.MUTED : GREEN, true);
         g.fill(right + 8, y + 48, right + 8 + inner, y + 51, Ui.INK_LIGHT);
         g.fill(right + 8, y + 48, right + 8 + inner * city.food() / city.foodToGrow(), y + 51, GREEN);
@@ -258,8 +261,9 @@ final class CityPanel {
 
     private static List<FormattedCharSequence> tooltip(Font font, ClientGame game, City city, Project project) {
         List<FormattedCharSequence> lines = new ArrayList<>();
-        lines.add(name(game, city, project).copy().withColor(Ui.GOLD & 0xFFFFFF).getVisualOrderText());
-        lines.addAll(font.split(Component.translatable("civicraft.project." + project.id() + ".desc"), 170));
+        Component title = project.isPeculiar() ? unitFigures(project.unit(game.faction(city.owner()))) : name(game, city, project);
+        lines.add(title.copy().withColor(Ui.GOLD & 0xFFFFFF).getVisualOrderText());
+        lines.addAll(font.split(ClientGame.projectDescription(project, game.faction(city.owner())), 170));
         lines.add(Component.translatable("civicraft.city.cost", project.cost).withColor(COPPER & 0xFFFFFF).getVisualOrderText());
         if (project.resource != Resource.NONE) {
             lines.add(Component.translatable("civicraft.city.resource", ClientGame.resourceName(project.resource),
@@ -280,6 +284,12 @@ final class CityPanel {
         };
     }
 
+    /** Nombre de una tropa con su fuerza y su movimiento. */
+    static Component unitFigures(UnitType type) {
+        return Component.translatable(type.isRanged() ? "civicraft.unit.figures_ranged" : "civicraft.unit.figures",
+                Component.translatable("civicraft.unit." + type.id()), type.strength, type.movement);
+    }
+
     private static Component turns(ClientGame game, City city, int points) {
         return Component.translatable("civicraft.city.turns",
                 city.turnsFor(points, game.board().map(), game.faction(city.owner()), game.state().research(city.owner())));
@@ -293,14 +303,14 @@ final class CityPanel {
         return switch (project) {
             case SETTLER -> Items.BELL;
             case BUILDER -> Items.STONE_SHOVEL;
-            case SCOUT -> faction == Faction.SIROCCO ? Items.SADDLE : Items.CARVED_PUMPKIN;
+            case SCOUT, VANGUARD, HEAVY -> icon(project.unit(faction));
             case CAMP -> Items.TARGET;
             case MILITIA -> Items.IRON_SWORD;
             case BARRACKS -> Items.ANVIL;
             case IRON_GOLEM -> Items.IRON_BLOCK;
             case WARDEN -> Items.SCULK_SHRIEKER;
             case GHAST -> Items.FIRE_CHARGE;
-            case BOAT -> faction == Faction.SIROCCO ? Items.ACACIA_CHEST_BOAT : Items.SPRUCE_CHEST_BOAT;
+            case BOAT -> Look.of(faction).boatItem();
             case GUARDIAN -> Items.PRISMARINE_CRYSTALS;
             case ELDER_GUARDIAN -> Items.WET_SPONGE;
             case WALLS -> Items.STONE_BRICK_WALL;
@@ -312,6 +322,19 @@ final class CityPanel {
             case END_PORTAL -> Items.END_PORTAL_FRAME;
             case ENDER_EYES -> Items.ENDER_EYE;
             case EXPEDITION -> Items.DRAGON_HEAD;
+        };
+    }
+
+    /** Las tropas propias de cada faccion. */
+    private static Item icon(UnitType type) {
+        return switch (type) {
+            case CAMEL_SCOUT -> Items.SADDLE;
+            case SNOW_GOLEM -> Items.CARVED_PUMPKIN;
+            case CAT -> Items.STRING;
+            case GOAT -> Items.GOAT_HORN;
+            case SNIFFER -> Items.SNIFFER_EGG;
+            case POLAR_BEAR -> Items.SALMON;
+            default -> throw new IllegalArgumentException("No es propia de ninguna faccion: " + type);
         };
     }
 

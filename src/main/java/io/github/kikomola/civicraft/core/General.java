@@ -61,12 +61,15 @@ final class General {
 
     private final GameState view;
     private final Race race;
+    private final List<Faction> factions;
     private final int player;
     private final BoardMap map;
 
-    General(GameState view, Race race, int player, BoardMap map) {
+    /** @param factions la de cada jugador */
+    General(GameState view, Race race, List<Faction> factions, int player, BoardMap map) {
         this.view = view;
         this.race = race;
+        this.factions = factions;
         this.player = player;
         this.map = map;
     }
@@ -242,7 +245,7 @@ final class General {
                 && unit.tile() != city.tile() && map.grid().distance(unit.tile(), city.tile()) <= guarded).count();
         left.subList(0, (int) Math.min(left.size(), escort)).clear();
         for (int turn = 0; turn < PATIENCE && !left.isEmpty(); turn++) {
-            int defense = city.strength(garrison) - (walls == 0 && city.walls() > 0 ? City.WALL_STRENGTH : 0);
+            int defense = city.strength(garrison, factions.get(city.owner())) - (walls == 0 && city.walls() > 0 ? City.WALL_STRENGTH : 0);
             int room = HexGrid.DIRECTIONS;
             for (Unit unit : List.copyOf(left)) {
                 boolean ranged = unit.type().isRanged();

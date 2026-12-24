@@ -2,6 +2,7 @@ package io.github.kikomola.civicraft.client;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Deque;
 import java.util.HashMap;
@@ -896,6 +897,19 @@ public final class ClientGame {
     public Component projectName(Project project, Faction faction) {
         UnitType unit = project.unit(faction);
         return Component.translatable(unit != null ? "civicraft.unit." + unit.id() : "civicraft.project." + project.id());
+    }
+
+    /** Lo que hace una unidad: lo mismo que se lee al encargarla. */
+    public Component unitDescription(Unit unit) {
+        Faction faction = faction(unit.owner());
+        return Arrays.stream(Project.values()).filter(project -> project.unit(faction) == unit.type()).findFirst()
+                .map(project -> projectDescription(project, faction)).orElseThrow();
+    }
+
+    /** Las tropas propias de una faccion se describen por lo que son; lo demas, por lo que hace. */
+    public static Component projectDescription(Project project, Faction faction) {
+        return Component.translatable(project.isPeculiar() ? "civicraft.unit." + project.unit(faction).id() + ".desc"
+                : "civicraft.project." + project.id() + ".desc");
     }
 
     // --- Investigacion ---

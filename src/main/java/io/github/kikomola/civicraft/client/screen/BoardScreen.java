@@ -205,7 +205,7 @@ public class BoardScreen extends Screen {
         if (!governing) {
             renderMinimap(g, game); // la ciudad abierta ocupa su lado
         }
-        renderUnit(g, game);
+        renderUnit(g, game, mouseX, mouseY);
         renderNotices(g, game);
         cityPanel.render(g, font, game, mouseX, mouseY);
         super.render(g, mouseX, mouseY, partialTick);
@@ -517,6 +517,7 @@ public class BoardScreen extends Screen {
                 ? city != null ? "civicraft.strike.takes_city"
                 : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : "civicraft.strike.captures"
                 : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
+                : strike.pushedTo() >= 0 ? "civicraft.strike.pushes"
                 : "civicraft.strike.deals", strike.dealt(), health);
         Component cost = Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"
                 : strike.taken() == 0 ? "civicraft.strike.unharmed" : "civicraft.strike.takes",
@@ -725,7 +726,7 @@ public class BoardScreen extends Screen {
         return height - MARGIN - 22 - 4 - panelHeight;
     }
 
-    private void renderUnit(GuiGraphics g, ClientGame game) {
+    private void renderUnit(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
         boolean raided = game.isRaided(); // que no tape el ataque
         Unit unit = raided || game.selected() == null ? null : game.shown(game.selected());
         action.visible = !raided && canAct(game);
@@ -747,19 +748,8 @@ public class BoardScreen extends Screen {
         g.fill(x + 5, y + 5, x + 37, y + 41, Ui.INK_LIGHT);
         Ui.frame(g, x + 5, y + 5, 32, 36, 0xFF000000 | GameSetup.playerColor(unit.owner()));
         g.enableScissor(x + 6, y + 6, x + 36, y + 40);
-        float scale = switch (unit.type()) {
-            case CAMEL_SCOUT -> 8.5F;
-            case IRON_GOLEM, WARDEN -> 11;
-            case GHAST -> 6.5F;
-            case BOAT -> 9;
-            case GUARDIAN -> 10;
-            case ELDER_GUARDIAN -> 7.5F;
-            default -> 14;
-        };
-        // Los guardianes cuelgan por debajo de su punto de apoyo.
-        boolean guardian = unit.type().sails && !unit.type().isTransport();
-        Diorama.unit(g, unit.type(), unit.cargo() == null ? null : unit.cargo().type(), game.faction(unit.owner()),
-                unit.owner(), x + 21, y + (guardian ? 33 : 37), scale, Util.getMillis() % 3_600_000L / 1000F);
+        Diorama.portrait(g, unit.type(), unit.cargo() == null ? null : unit.cargo().type(), game.faction(unit.owner()),
+                unit.owner(), x + 6, y + 6, Util.getMillis() % 3_600_000L / 1000F);
         g.disableScissor();
         int ty = Ui.paragraph(g, Component.translatable("civicraft.unit." + unit.type().id()), x + 42, y + 8, w - 48, Ui.GOLD);
         Ui.paragraph(g, unit.owner() == game.viewer()
@@ -775,9 +765,12 @@ public class BoardScreen extends Screen {
                 : unit.type().isTransport() ? unit.cargo() == null ? Component.translatable("civicraft.unit.empty")
                 : Component.translatable("civicraft.unit.cargo", ClientGame.unitName(unit.cargo()))
                 : unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
-                : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), Strike.strength(unit));
+                : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), game.state().strength(unit, unit.tile()));
         boolean fits = font.width(detail) <= w - 48;
         Ui.scaled(g, detail, x + 42, y + (fits ? 31 : 33), fits ? 1 : Ui.smallTextScale(), Ui.MUTED);
+        if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 46) {
+            g.renderTooltip(font, font.split(game.unitDescription(unit), 170), mouseX, mouseY);
+        }
         skip.active = unit.needsOrders();
         sleep.setMessage(Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.wake" : "civicraft.order.sleep"));
         Task task = game.task();

@@ -97,9 +97,10 @@ public record City(int owner, int name, int tile, int population, int food, List
      * Fuerza con la que se defiende.
      *
      * @param garrison unidad que hay dentro, o {@code null}
+     * @param faction  la de quien la gobierna
      */
-    public int strength(Unit garrison) {
-        return BASE_STRENGTH + Math.min(population / 2, 10) + (walls > 0 ? WALL_STRENGTH : 0)
+    public int strength(Unit garrison, Faction faction) {
+        return BASE_STRENGTH + faction.cityStrength() + Math.min(population / 2, 10) + (walls > 0 ? WALL_STRENGTH : 0)
                 + (garrison == null ? 0 : garrison.type().strength / 2);
     }
 
@@ -108,9 +109,9 @@ public record City(int owner, int name, int tile, int population, int food, List
                 Math.max(0, health - damage), walls, improvements, fatigue, faith);
     }
 
-    City repaired() {
+    City repaired(Faction faction) {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.min(MAX_HEALTH, health + REPAIR), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR), improvements, fatigue, faith);
+                Math.min(MAX_HEALTH, health + REPAIR * faction.repair()), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR * faction.repair()), improvements, fatigue, faith);
     }
 
     /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
@@ -202,9 +203,13 @@ public record City(int owner, int name, int tile, int population, int food, List
                 .toList();
     }
 
-    /** Comida que sobra cada turno tras alimentar a los habitantes. Sin excedente, la ciudad deja de crecer. */
-    public int surplus(BoardMap map, Faction faction, Research research) {
-        int income = Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
+    /**
+     * Comida que sobra cada turno tras alimentar a los habitantes. Sin excedente, la ciudad deja de crecer.
+     *
+     * @param extra comida que llega sin salir de sus casillas
+     */
+    int surplus(BoardMap map, Faction faction, Research research, int extra) {
+        int income = extra + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
         for (int t : worked(map, faction, research)) {
             income += food(t, map, faction, research);
         }
@@ -223,7 +228,13 @@ public record City(int owner, int name, int tile, int population, int food, List
         for (int t : worked(map, faction, research)) {
             points += production(t, map, research);
         }
-        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0);
+        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0) + faction.trade(goods(map));
+    }
+
+    /** Cuantos recursos distintos explota. */
+    public int goods(BoardMap map) {
+        return (int) territory.stream().filter(this::exploits).map(t -> map.tile(t).resource())
+                .filter(resource -> resource != Resource.NONE).distinct().count();
     }
 
     /** Lo que aporta cada turno a la investigacion de su dueno. */
@@ -277,9 +288,8 @@ public record City(int owner, int name, int tile, int population, int food, List
         return 6 + 4 * population;
     }
 
-    /** Turnos que faltan para crecer, o -1 si esta estancada. */
-    public int turnsToGrow(BoardMap map, Faction faction, Research research) {
-        int surplus = surplus(map, faction, research);
+    /** Turnos que faltan para crecer con ese excedente de comida, o -1 si esta estancada. */
+    public int turnsToGrow(int surplus) {
         return surplus == 0 ? -1 : Math.max(1, Math.ceilDiv(foodToGrow() - food, surplus));
     }
 }

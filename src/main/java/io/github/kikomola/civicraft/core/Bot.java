@@ -46,6 +46,10 @@ public final class Bot {
     private static final int MOST_FRONTS = 4;
     /** A partir de cuantos sitios libres da igual que haya mas. */
     private static final int MANY_SITES = 8;
+    /** Lo que vale quitar a alguien de donde estaba. */
+    private static final double SHOVE = 6;
+    /** Cuantas casillas mas lejos se va a buscar para una guardia a quien rinde mas en casa. */
+    private static final int HOMEBODY = 4;
 
     private final int player;
     private final Faction faction;
@@ -666,7 +670,7 @@ public final class Bot {
         double loss = strike.attackerFalls() ? 100 : strike.taken() * (unit.health() - strike.taken() < WOUNDED / 2 ? 1.6 : caution);
         City left = view.cityAt(unit.tile());
         boolean exposed = left != null && (strike.advances() || strike.from() != unit.tile());
-        return gain - loss - (exposed ? 25 : 0);
+        return gain - loss - (exposed ? 25 : 0) + (strike.pushedTo() >= 0 ? SHOVE : 0);
     }
 
     /** Lo mismo contra una ciudad: tomarla siempre compensa, y desgastarla, solo si se ha decidido asediarla. */
@@ -726,7 +730,7 @@ public final class Bot {
         List<Front> fronts = new ArrayList<>();
         List<Unit> rest = new ArrayList<>(free);
         if (isAtWar()) {
-            General general = new General(view, match.race(player), player, map);
+            General general = new General(view, match.race(player), match.board().setup().players(), player, map);
             Set<Integer> targets = new HashSet<>();
             while (fronts.size() < MOST_FRONTS) {
                 General.Campaign next = general.march(healthy(rest), targets);
@@ -816,7 +820,8 @@ public final class Bot {
                 continue;
             }
             free.stream().filter(unit -> unit.type().medium == UnitType.Medium.LAND && unit.type() != UnitType.WARDEN)
-                    .min(Comparator.<Unit>comparingInt(unit -> grid.distance(unit.tile(), city.tile())).thenComparingInt(Unit::id))
+                    .min(Comparator.<Unit>comparingInt(unit -> grid.distance(unit.tile(), city.tile()) - (unit.type().trait.isDomestic() ? HOMEBODY : 0))
+                            .thenComparingInt(Unit::id))
                     .ifPresent(unit -> {
                         free.remove(unit);
                         guards.add(unit.id());

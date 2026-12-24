@@ -66,7 +66,7 @@ class ResourceTest {
         assertEquals(2, after.unit(0).charges());
         assertEquals(0, after.unit(0).movesLeft());
         assertEquals(before.food(field, MAP, Faction.SIROCCO) + 1, after.food(field, MAP, Faction.SIROCCO));
-        assertEquals(before.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH) + 1, after.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH));
+        assertEquals(before.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH, 0) + 1, after.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH, 0));
         assertEquals(List.of(field), after.cityAt(HOME).worked(MAP, Faction.SIROCCO, SMITH), "la ciudad prefiere la casilla mejorada");
         assertSame(after, after.work(0, 0, SETUP, MAP));
         assertEquals(Task.Problem.ALREADY_THERE, after.endTurn(SETUP, MAP).task(after.endTurn(SETUP, MAP).unit(0), MAP, Faction.SIROCCO).problem());
@@ -117,16 +117,16 @@ class ResourceTest {
     }
 
     @Test
-    void ironGolemsNeedAWorkingMine() {
+    void heavyTroopsNeedAWorkingMine() {
         GameState state = state(city(4, ARMY), unit(0, UnitType.BUILDER, 0, EAST), unit(1, UnitType.MILITIA, 1, FAR));
-        assertEquals(ProjectProblem.MISSING_RESOURCE, state.problem(state.cityAt(HOME), Project.IRON_GOLEM, MAP));
-        assertSame(state, state.enqueue(HOME, Project.IRON_GOLEM, -1, 0, MAP));
+        assertEquals(ProjectProblem.MISSING_RESOURCE, state.problem(state.cityAt(HOME), Project.HEAVY, MAP));
+        assertSame(state, state.enqueue(HOME, Project.HEAVY, -1, 0, MAP));
         assertNull(state.problem(state.cityAt(HOME), Project.MILITIA, MAP), "las milicias no piden nada");
 
         GameState mined = state.work(0, 0, SETUP, MAP);
         assertEquals(1, mined.sources(0, Resource.IRON, MAP));
         assertEquals(0, mined.sources(1, Resource.IRON, MAP));
-        GameState forging = mined.enqueue(HOME, Project.IRON_GOLEM, -1, 0, MAP).enqueue(HOME, Project.MILITIA, -1, 0, MAP).endTurn(SETUP, MAP);
+        GameState forging = mined.enqueue(HOME, Project.HEAVY, -1, 0, MAP).enqueue(HOME, Project.MILITIA, -1, 0, MAP).endTurn(SETUP, MAP);
         int progress = forging.cityAt(HOME).industry().queue().getFirst().progress();
         assertTrue(progress > 0);
 
@@ -142,7 +142,7 @@ class ResourceTest {
         Industry industry = raided.cityAt(HOME).industry();
         assertEquals(Project.MILITIA, industry.queue().getFirst().project());
         assertTrue(industry.queue().getFirst().progress() > 0);
-        assertEquals(progress, industry.shelved().get(Project.IRON_GOLEM));
+        assertEquals(progress, industry.shelved().get(Project.HEAVY));
 
         // Repararla no gasta al constructor.
         GameState repaired = raided.placing(1, FAR, 2).placing(0, EAST, 2);

@@ -27,6 +27,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public static final int CITY_REACH = 3;
     /** Vida que recupera una unidad al saquear. */
     private static final int PILLAGE_HEALING = 25;
+    /** Fuerza que gana en casa quien defiende su territorio. */
+    private static final int TERRITORIAL_STRENGTH = 8;
+    /** Comida que desentierra una unidad cada turno. */
+    private static final int FORAGED = 3;
 
     public GameState {
         units = List.copyOf(units);
@@ -69,7 +73,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = map.grid().neighbor(home, d);
                 if (nb >= 0 && map.tile(nb).isPassable() && units.stream().noneMatch(u -> u.tile() == nb)) {
-                    units.add(new Unit(units.size(), faction.uniqueUnit, player, nb, faction.uniqueUnit.movement));
+                    units.add(new Unit(units.size(), faction.scout, player, nb, faction.scout.movement));
                     break;
                 }
             }
@@ -402,7 +406,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u))).toList(), cities, nextUnit, research);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
-            next = next.withCity(next.fed(city, setup, map).repaired());
+            next = next.withCity(next.fed(city, setup, map).repaired(setup.players().get(city.owner())));
             next = next.produce(next.cityAt(city.tile()), setup.players().get(city.owner()), map);
             next = next.withCity(next.cityAt(city.tile()).recovering());
         }
@@ -523,10 +527,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return null;
         }
         if (civilian) {
-            return new Strike(unit.id(), from, target, 0, 0, false, false, true, false);
+            return new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1);
         }
-        int attack = Strike.strength(unit);
-        int defense = city != null ? city.strength(victim) : Strike.strength(victim) + Strike.cover(tile(target, map));
+        int attack = strength(unit, from);
+        int defense = city != null ? city.strength(victim, setup.players().get(city.owner())) : strength(victim, target) + Strike.cover(tile(target, map));
         int health = walled ? city.walls() : city != null ? city.health() : victim.health();
         double weight = walled ? unit.type().siege : 1;
         int dealt = Math.min(health, Math.max(1, (int) Math.round(Strike.damage(attack, defense) * weight)));
@@ -537,7 +541,29 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         boolean captured = falls && city != null && !ranged;
         return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
-                falls && !ranged && canEnter(unit, target, map));
+                falls && !ranged && canEnter(unit, target, map),
+                unit.type().trait == UnitType.Trait.RAM && city == null && !falls && taken < unit.health() ? shove(from, victim, map) : -1);
+    }
+
+    /** Fuerza de una unidad que lucha desde una casilla. */
+    public int strength(Unit unit, int tile) {
+        return Strike.strength(unit) + (unit.type().trait == UnitType.Trait.TERRITORIAL && isHome(unit.owner(), tile) ? TERRITORIAL_STRENGTH : 0);
+    }
+
+    private boolean isHome(int player, int tile) {
+        City land = territoryOf(tile);
+        return land != null && land.owner() == player;
+    }
+
+    /** Casilla a la que va a parar una unidad a la que empujan desde una vecina, o -1 si algo se lo impide. */
+    private int shove(int from, Unit victim, BoardMap map) {
+        for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+            if (map.grid().neighbor(from, d) == victim.tile()) {
+                int beyond = map.grid().neighbor(victim.tile(), d);
+                return beyond >= 0 && canEnter(victim, beyond, map) && !isTaken(beyond, victim.owner()) ? beyond : -1;
+            }
+        }
+        return -1;
     }
 
     /** Casilla desde la que atacar: la propia o, si no llega, la que deja mas movimiento de las que alcanza. */
@@ -580,7 +606,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             } else if (strike.captured()) {
                 after.add(unit.capturedBy(attacker.owner()));
             } else if (!strike.targetFalls()) {
-                after.add(unit.hurt(strike.dealt()));
+                // Quien ataca puede no haber visto que detras habia alguien.
+                boolean pushed = strike.pushedTo() >= 0 && !isTaken(strike.pushedTo(), unit.owner());
+                after.add(pushed ? unit.hurt(strike.dealt()).movedTo(strike.pushedTo(), unit.movesLeft()) : unit.hurt(strike.dealt()));
             }
         }
         GameState next = withUnits(after);
@@ -867,7 +895,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** La ciudad tras comer un turno. Al crecer suma un habitante y una casilla. */
     private City fed(City city, GameSetup setup, BoardMap map) {
         Faction faction = setup.players().get(city.owner());
-        int food = city.food() + city.surplus(map, faction, research(city.owner()));
+        int food = city.food() + surplus(city, map, faction);
         if (food < city.foodToGrow()) {
             return city.grown(city.population(), food, city.territory());
         }
@@ -877,6 +905,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             territory.add(claim);
         }
         return city.grown(city.population() + 1, food - city.foodToGrow(), territory);
+    }
+
+    /** Comida que le sobra a una ciudad cada turno, con la que desentierre una unidad en su territorio. Dos no encuentran mas que una. */
+    public int surplus(City city, BoardMap map, Faction faction) {
+        boolean foraged = units.stream().anyMatch(unit -> unit.type().trait == UnitType.Trait.FORAGER && unit.owner() == city.owner()
+                && city.territory().contains(unit.tile()));
+        return city.surplus(map, faction, research(city.owner()), foraged ? FORAGED : 0);
     }
 
     /** Mejor casilla libre pegada al territorio: antes las cercanas y, entre ellas, las que tienen recursos o mas comida. */

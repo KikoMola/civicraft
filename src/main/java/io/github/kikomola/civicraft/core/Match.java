@@ -61,7 +61,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
 
     /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo. */
     public GameState view(int player) {
-        return player == Table.OBSERVER ? state : knowledge.get(player).view(player, state);
+        return player == Table.OBSERVER ? state : knowledge.get(player).view(player, state, board.grid());
     }
 
     /** Si alguien ve ahora mismo una casilla. */

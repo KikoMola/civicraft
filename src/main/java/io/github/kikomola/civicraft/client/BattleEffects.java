@@ -1,7 +1,7 @@
 package io.github.kikomola.civicraft.client;
 
-import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.world.Style;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
@@ -31,6 +31,7 @@ final class BattleEffects {
         switch (battle.attacker.type()) {
             case WARDEN -> play(SoundEvents.WARDEN_SONIC_CHARGE, 1);
             case GHAST -> play(SoundEvents.GHAST_WARN, 1);
+            case GOAT -> play(SoundEvents.GOAT_PREPARE_RAM, 1);
             case GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 1.2F);
             case ELDER_GUARDIAN -> play(SoundEvents.GUARDIAN_ATTACK, 0.8F);
             default -> {
@@ -70,6 +71,10 @@ final class BattleEffects {
         play(switch (type) {
             case IRON_GOLEM -> SoundEvents.IRON_GOLEM_ATTACK;
             case SNOW_GOLEM -> SoundEvents.SNOW_BREAK;
+            case CAT -> SoundEvents.CAT_HISS;
+            case GOAT -> SoundEvents.GOAT_RAM_IMPACT;
+            case SNIFFER -> SoundEvents.SNIFFER_DROP_SEED;
+            case POLAR_BEAR -> SoundEvents.POLAR_BEAR_WARNING;
             case WARDEN -> SoundEvents.WARDEN_SONIC_BOOM;
             case GHAST -> SoundEvents.GENERIC_EXPLODE.value();
             case GUARDIAN, ELDER_GUARDIAN -> SoundEvents.TRIDENT_HIT;
@@ -96,8 +101,7 @@ final class BattleEffects {
         }
         if (battle.city != null && battle.city.walls() > 0) {
             boolean falls = battle.strike.dealt() >= battle.city.walls();
-            BlockState stone = (game.faction(battle.city.founder()) == Faction.SIROCCO ? Blocks.RED_SANDSTONE : Blocks.STONE_BRICKS)
-                    .defaultBlockState();
+            BlockState stone = Style.of(game.faction(battle.city.founder())).wall().defaultBlockState();
             // Cascotes a lo largo de toda la muralla y no solo en la plaza.
             burst(game, target, new BlockParticleOption(ParticleTypes.BLOCK, stone), falls ? 500 : 60 + 3 * battle.strike.dealt(), 7);
             play(falls ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.STONE_BREAK, 0.7F);

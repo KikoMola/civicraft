@@ -83,7 +83,7 @@ class SiegeTest {
     @Test
     void standingWallsAreRepairedAndBuiltAtFullStrength() {
         GameState state = siege(UnitType.WARDEN, 40);
-        assertEquals(50, state.endTurn(SETUP, MAP).cityAt(NEXT).walls());
+        assertEquals(60, state.endTurn(SETUP, MAP).cityAt(NEXT).walls());
         assertEquals(0, siege(UnitType.WARDEN, 0).endTurn(SETUP, MAP).cityAt(NEXT).walls());
 
         GameState building = siege(UnitType.WARDEN, 0).enqueue(NEXT, Project.WALLS, -1, 1, MAP);

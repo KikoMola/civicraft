@@ -12,7 +12,6 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
-import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Project;
@@ -43,14 +42,6 @@ final class CityPainter {
     private static final int CLEARANCE = 12;
     private static final Direction[] TOWN = {Direction.NORTH, Direction.EAST, Direction.WEST, Direction.SOUTH};
 
-    private static final List<String> DESERT_TOWN = houses("desert", 1, 3, 4, 5, 8);
-    private static final String DESERT_BARRACKS = "village/desert/houses/desert_armorer_1";
-    private static final String SNOWY_BARRACKS = "village/snowy/houses/snowy_armorer_house_1";
-    private static final String DESERT_TEMPLE = "village/desert/houses/desert_temple_1";
-    private static final String SNOWY_TEMPLE = "village/snowy/houses/snowy_temple_1";
-    private static final List<String> SNOWY_TOWN = houses("snowy", 2, 3, 6, 7);
-    private static final List<String> SNOWY_SUBURBS = houses("snowy", 1, 3, 5, 6, 7, 8);
-
     private final Board board;
     private final Function<ResourceLocation, StructureTemplate> templates;
     private final Map<String, Blueprint> blueprints = new HashMap<>();
@@ -58,14 +49,6 @@ final class CityPainter {
     CityPainter(Board board, Function<ResourceLocation, StructureTemplate> templates) {
         this.board = board;
         this.templates = templates;
-    }
-
-    private static List<String> houses(String biome, int... numbers) {
-        List<String> ids = new ArrayList<>();
-        for (int number : numbers) {
-            ids.add("village/" + biome + "/houses/" + biome + "_small_house_" + number);
-        }
-        return ids;
     }
 
     /** Edificio colocado. {@code x} y {@code z} son su esquina noroeste y {@code y} la altura del suelo pisable. */
@@ -114,10 +97,10 @@ final class CityPainter {
         int row = grid.row(city.tile());
         int cx = (int) grid.nearestCopyX(HexGrid.centerX(col, row), nearX);
         int cz = (int) HexGrid.centerZ(row);
-        Faction faction = board.setup().players().get(city.founder());
+        Style style = style(city);
         Random random = new Random(board.map().seed() ^ city.tile() * 7919L);
-        List<String> town = shuffled(faction == Faction.SIROCCO ? DESERT_TOWN : SNOWY_TOWN, random);
-        List<String> suburbs = shuffled(faction == Faction.SIROCCO ? DESERT_TOWN : SNOWY_SUBURBS, random);
+        List<String> town = shuffled(style.town(), random);
+        List<String> suburbs = shuffled(style.suburbs(), random);
 
         List<Building> buildings = new ArrayList<>();
         int camp = city.industry().siteOf(Project.CAMP);
@@ -126,7 +109,7 @@ final class CityPainter {
         for (int i = 0; i < Math.min(houses, TOWN.length); i++) {
             // El templo ocupa el mejor sitio: al norte de la plaza, donde se le ve la fachada.
             boolean temple = TOWN[i] == Direction.NORTH && city.industry().has(Project.TEMPLE);
-            buildings.add(place(!temple ? town.get(i) : faction == Faction.SIROCCO ? DESERT_TEMPLE : SNOWY_TEMPLE, cx, cz, TOWN[i]));
+            buildings.add(place(temple ? style.temple() : town.get(i % town.size()), cx, cz, TOWN[i]));
         }
         // Barrios: una casa por casilla vecina propia sin otro uso, al norte de su centro para que no tape a las unidades.
         for (int d = 0; d < HexGrid.DIRECTIONS && buildings.size() < houses; d++) {
@@ -142,9 +125,14 @@ final class CityPainter {
         int campX = zoneX(camp, cx);
         int campZ = zoneZ(camp);
         if (city.industry().has(Project.BARRACKS)) {
-            buildings.add(place(faction == Faction.SIROCCO ? DESERT_BARRACKS : SNOWY_BARRACKS, campX, campZ, Direction.NORTH));
+            buildings.add(place(style.barracks(), campX, campZ, Direction.NORTH));
         }
         return new Site(city, cx, cz, campX, campZ, zoneX(portal, cx), zoneZ(portal), buildings);
+    }
+
+    /** El de quien fundo la ciudad, la gobierne quien la gobierne. */
+    private Style style(City city) {
+        return Style.of(board.setup().players().get(city.founder()));
     }
 
     /** Centro de la casilla de una zona, en la copia mas cercana a {@code nearX}. */
@@ -192,15 +180,15 @@ final class CityPainter {
     // --- Pintado ---
 
     void paint(Canvas canvas, Site site) {
-        boolean desert = board.setup().players().get(site.city.founder()) == Faction.SIROCCO;
+        Style style = style(site.city);
         WallPainter wall = site.city.walls() == 0 ? null
-                : new WallPainter(board, canvas, site, desert, Math.min(site.city.population() + 1, TOWN.length));
-        pave(canvas, site, desert, wall);
+                : new WallPainter(board, canvas, site, style, Math.min(site.city.population() + 1, TOWN.length));
+        pave(canvas, site, style, wall);
         if (site.city.industry().siteOf(Project.CAMP) >= 0) {
-            camp(canvas, site, desert);
+            camp(canvas, site, style);
         }
         if (site.city.industry().siteOf(Project.END_PORTAL) >= 0) {
-            portal(canvas, site, desert);
+            portal(canvas, site, style);
         }
         if (wall != null) {
             wall.paint(BoardWorld.wool(site.city.owner()));
@@ -208,7 +196,7 @@ final class CityPainter {
         for (Building building : site.buildings) {
             for (int x = building.x; x < building.x + building.blueprint.width(); x++) {
                 for (int z = building.z; z < building.z + building.blueprint.depth(); z++) {
-                    level(canvas, x, building.y, z, desert);
+                    level(canvas, x, building.y, z, style);
                 }
             }
         }
@@ -217,10 +205,10 @@ final class CityPainter {
             for (int dz = -PLAZA; dz < PLAZA; dz++) {
                 double radius = Math.hypot(dx + 0.5, dz + 0.5);
                 if (radius < 3.3) {
-                    level(canvas, site.centerX + dx, plazaY, site.centerZ + dz, desert);
+                    level(canvas, site.centerX + dx, plazaY, site.centerZ + dz, style);
                     if (radius < 1.6) {
                         canvas.set(site.centerX + dx, plazaY - 1, site.centerZ + dz,
-                                (desert ? Blocks.ORANGE_TERRACOTTA : Blocks.STRIPPED_SPRUCE_WOOD).defaultBlockState());
+                                style.plaza().defaultBlockState());
                     }
                 }
             }
@@ -235,7 +223,7 @@ final class CityPainter {
                 }
             }
         }
-        BlockState fence = (desert ? Blocks.JUNGLE_FENCE : Blocks.SPRUCE_FENCE).defaultBlockState();
+        BlockState fence = style.fence().defaultBlockState();
         int aside = site.city.industry().has(Project.TEMPLE) ? 3 : 0; // el templo es mas ancho que las casas
         flag(canvas, site.centerX + 4 + aside, site.centerZ - 5, fence, BoardWorld.wool(site.city.owner()).defaultBlockState());
         lamp(canvas, site.centerX - 5, site.centerZ + 4, fence);
@@ -260,7 +248,7 @@ final class CityPainter {
     }
 
     /** Calles: toda la casilla de la ciudad, un reborde alrededor de las casas de los barrios y todo lo amurallado. */
-    private void pave(Canvas canvas, Site site, boolean desert, @Nullable WallPainter wall) {
+    private void pave(Canvas canvas, Site site, Style style, @Nullable WallPainter wall) {
         int home = site.city.tile();
         for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
             for (int z = canvas.pos.getMinBlockZ(); z <= canvas.pos.getMaxBlockZ(); z++) {
@@ -268,7 +256,7 @@ final class CityPainter {
                 boolean land = !column.tile().terrain().water && board.grid().validRow(column.row());
                 boolean town = land && column.edge() > 0.7 && board.grid().index(column.col(), column.row()) == home;
                 if (town || land && column.tile().isPassable() && (site.covers(x, z, 1) || wall != null && wall.encloses(x, z))) {
-                    canvas.write(x, column.topY(), z, street(desert, x, z));
+                    canvas.write(x, column.topY(), z, street(style, x, z));
                     BlockState plant = canvas.read(x, column.topY() + 1, z);
                     if (plant.canBeReplaced() || plant.is(Blocks.CACTUS) || plant.is(BlockTags.FLOWERS)) {
                         canvas.write(x, column.topY() + 1, z, Blocks.AIR.defaultBlockState());
@@ -279,16 +267,13 @@ final class CityPainter {
     }
 
     /** Dos tonos mezclados, con el mismo dibujo en todas las vueltas del tablero. */
-    private BlockState street(boolean desert, int x, int z) {
+    private BlockState street(Style style, int x, int z) {
         boolean worn = new Random(Math.floorMod(x, board.grid().widthInBlocks()) * 31L + z * 1009L).nextInt(100) < 30;
-        if (desert) {
-            return (worn ? Blocks.RED_SAND : Blocks.SMOOTH_RED_SANDSTONE).defaultBlockState();
-        }
-        return (worn ? Blocks.COARSE_DIRT : Blocks.DIRT_PATH).defaultBlockState();
+        return (worn ? style.worn() : style.street()).defaultBlockState();
     }
 
     /** Campamento militar: empalizada con la puerta al sur. Mientras se construye, solo el replanteo. */
-    private void camp(Canvas canvas, Site site, boolean desert) {
+    private void camp(Canvas canvas, Site site, Style style) {
         int cx = site.campX;
         int cz = site.campZ;
         int tile = site.city.industry().siteOf(Project.CAMP);
@@ -305,9 +290,9 @@ final class CityPainter {
                 boolean wall = column.edge() < 2.1 && !gate;
                 canvas.write(x, y, z, Blocks.AIR.defaultBlockState()); // matojos
                 if (finished) {
-                    canvas.write(x, y - 1, z, street(desert, x, z));
+                    canvas.write(x, y - 1, z, street(style, x, z));
                     if (wall) {
-                        BlockState stake = (desert ? Blocks.STRIPPED_ACACIA_LOG : Blocks.SPRUCE_LOG).defaultBlockState();
+                        BlockState stake = style.stake().defaultBlockState();
                         for (int i = 0; i < 2 + Math.floorMod(x + z, 2); i++) {
                             canvas.write(x, y + i, z, stake);
                         }
@@ -315,13 +300,13 @@ final class CityPainter {
                 } else if (wall) {
                     canvas.write(x, y - 1, z, Blocks.COARSE_DIRT.defaultBlockState());
                     if (Math.floorMod(x + z, 3) == 0) {
-                        canvas.write(x, y, z, (desert ? Blocks.ACACIA_FENCE : Blocks.SPRUCE_FENCE).defaultBlockState());
+                        canvas.write(x, y, z, style.marker().defaultBlockState());
                     }
                 }
             }
         }
         if (!finished) {
-            Block planks = desert ? Blocks.ACACIA_PLANKS : Blocks.SPRUCE_PLANKS;
+            Block planks = style.planks();
             stack(canvas, cx - 3, cz - 3, planks, planks);
             stack(canvas, cx - 2, cz - 3, planks);
             stack(canvas, cx + 3, cz - 3, Blocks.CRAFTING_TABLE);
@@ -345,7 +330,7 @@ final class CityPainter {
      * Portal del End al norte de su casilla, para que las unidades quepan delante. Mientras se construye faltan
      * marcos; con los ojos puestos se abre, y al volver la expedicion queda el huevo del dragon.
      */
-    private void portal(Canvas canvas, Site site, boolean desert) {
+    private void portal(Canvas canvas, Site site, Style style) {
         int cx = site.portalX;
         int cz = site.portalZ;
         int pz = cz - 4;
@@ -370,7 +355,7 @@ final class CityPainter {
             for (int dz = -3; dz <= 3; dz++) {
                 int side = Math.max(Math.abs(dx), Math.abs(dz));
                 boolean corner = Math.abs(dx) == Math.abs(dz);
-                level(canvas, cx + dx, y, pz + dz, desert);
+                level(canvas, cx + dx, y, pz + dz, style);
                 canvas.set(cx + dx, y - 1, pz + dz, side < 2 ? Blocks.OBSIDIAN.defaultBlockState() : masonry(cx + dx, pz + dz, false));
                 if (side < 2 && open) {
                     canvas.set(cx + dx, y, pz + dz, Blocks.END_PORTAL.defaultBlockState());
@@ -420,13 +405,13 @@ final class CityPainter {
     }
 
     /** Deja una columna libre a partir de {@code y} y maciza por debajo, conservando el tipo de suelo. */
-    private void level(Canvas canvas, int x, int y, int z, boolean desert) {
+    private void level(Canvas canvas, int x, int y, int z, Style style) {
         if (!canvas.contains(x, z)) {
             return;
         }
         TerrainShape.Column column = board.shape().column(x, z);
         BlockState soil = column.tile().terrain().water
-                ? (desert ? Blocks.SANDSTONE : Blocks.COBBLESTONE).defaultBlockState()
+                ? style.foundation().defaultBlockState()
                 : canvas.read(x, column.topY(), z);
         for (int by = Math.min(column.topY(), y - 1); by < y; by++) {
             canvas.write(x, by, z, soil);

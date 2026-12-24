@@ -191,7 +191,7 @@ class CampaignTest {
         BoardMap map = map(0, 1, 2, 3, 9, 10, 11, 20, 21, 22, 23);
         List<Unit> golems = IntStream.range(0, 5).mapToObj(i -> unit(1 + i, UnitType.IRON_GOLEM, 0, at(7, 3 + i))).toList();
         List<Unit> boats = golems.subList(0, aboard).stream().map(golem -> unit(20 + golem.id(), UnitType.BOAT, 0, at(9, 5)).carrying(golem)).toList();
-        return new General(match.view(0), match.race(0), 0, map).invasion(golems.subList(aboard, golems.size()), boats, Set.of());
+        return new General(match.view(0), match.race(0), match.board().setup().players(), 0, map).invasion(golems.subList(aboard, golems.size()), boats, Set.of());
     }
 
     @Test
@@ -275,7 +275,7 @@ class CampaignTest {
         Set<Victory> victories = new HashSet<>();
         for (long seed = 1; seed <= 3; seed++) {
             Match match = Match.start(Board.of(new GameSetup(MapSize.TINY, MapShape.PANGAEA, seed, List.of(Faction.SIROCCO, Faction.BLIZZARD))));
-            for (int turn = 0; turn < 200 && match.outcome() == null; turn++) {
+            for (int turn = 0; turn < 250 && match.outcome() == null; turn++) {
                 for (int player = 0; player < 2 && match.outcome() == null; player++) {
                     for (Deed deed : match.state().isAlive(player) ? Bot.play(match, player) : List.<Deed>of()) {
                         match = deed.after();

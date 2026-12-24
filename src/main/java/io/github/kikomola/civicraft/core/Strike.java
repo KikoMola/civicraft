@@ -13,9 +13,10 @@ package io.github.kikomola.civicraft.core;
  * @param attackerFalls el atacante muere
  * @param captured     el civil o la ciudad cambia de manos
  * @param advances     el atacante ocupa la casilla atacada
+ * @param pushedTo     casilla a la que sale empujada la unidad atacada, o -1
  */
 public record Strike(int attacker, int from, int target, int dealt, int taken, boolean targetFalls,
-        boolean attackerFalls, boolean captured, boolean advances) {
+        boolean attackerFalls, boolean captured, boolean advances, int pushedTo) {
     /** Dano entre dos fuerzas iguales. */
     private static final double EVEN_DAMAGE = 30;
     /** Diferencia de fuerza que multiplica el dano por 2,7. */
@@ -27,8 +28,8 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
         return Math.max(1, (int) Math.round(EVEN_DAMAGE * Math.exp((attack - defense) / SCALE)));
     }
 
-    /** Fuerza de una unidad segun su estado: pierde un punto por cada diez de vida. */
-    public static int strength(Unit unit) {
+    /** Fuerza de una unidad segun su estado: pierde un punto por cada diez de vida. {@link GameState#strength} cuenta ademas donde esta. */
+    static int strength(Unit unit) {
         return Math.max(1, unit.type().strength - (Unit.MAX_HEALTH - unit.health()) / 10);
     }
 

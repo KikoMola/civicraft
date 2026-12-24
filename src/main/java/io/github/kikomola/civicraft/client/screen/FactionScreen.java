@@ -4,11 +4,15 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.annotation.Nullable;
+
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.client.Diorama;
+import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.Skill;
+import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.world.BoardWorld;
 import net.minecraft.FileUtil;
 import net.minecraft.Util;
@@ -28,6 +32,8 @@ public class FactionScreen extends Screen {
     private static final int MARGIN = 10;
     private static final int TOP = 36;
     private static final int SKILL_WIDTH = 68;
+    private static final int TAB_WIDTH = 84;
+    private static final int TAB_HEIGHT = 22;
 
     private final SetupScreen parent;
     private final GameDraft draft;
@@ -46,10 +52,10 @@ public class FactionScreen extends Screen {
         int perRow = Math.min(4, Math.max(1, rivals));
         int rows = (rivals + perRow - 1) / perRow;
         rivalsTop = height - 34 - (22 + rows * 17);
-        int cardWidth = (width - MARGIN * 3) / 2;
+        int count = Faction.values().length;
+        int row = Math.min(TAB_HEIGHT, (rivalsTop - TOP - 6 + 2) / count);
         for (Faction faction : Faction.values()) {
-            addRenderableWidget(new FactionCard(MARGIN + faction.ordinal() * (cardWidth + MARGIN), TOP, cardWidth,
-                    rivalsTop - TOP - 6, faction));
+            addRenderableWidget(new FactionTab(MARGIN, TOP + faction.ordinal() * row, TAB_WIDTH, row - 2, faction));
         }
         int inner = width - MARGIN * 2 - 16;
         int chipWidth = (inner - (perRow - 1) * 4) / perRow;
@@ -84,6 +90,8 @@ public class FactionScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         Ui.worldBackdrop(g, parent.example(), width, height);
         Ui.header(g, width, title, 2);
+        int left = MARGIN + TAB_WIDTH + 6;
+        renderFaction(g, draft.factions.getFirst(), left, TOP, width - MARGIN - left, rivalsTop - TOP - 6);
         Ui.panel(g, MARGIN, rivalsTop, width - MARGIN * 2, height - 32 - rivalsTop);
         Ui.heading(g, Component.translatable("civicraft.faction.rivals"), MARGIN + 8, rivalsTop + 7, skillsLeft() - MARGIN - 14);
     }
@@ -118,12 +126,12 @@ public class FactionScreen extends Screen {
         return Util.getMillis() % 3_600_000L / 1000F;
     }
 
-    /** Tarjeta de faccion: el lider en su tierra a la izquierda, sus datos a la derecha. */
-    private final class FactionCard extends UiButton {
+    /** Una faccion de la lista. */
+    private final class FactionTab extends UiButton {
         private final Faction faction;
 
-        FactionCard(int x, int y, int width, int height, Faction faction) {
-            super(x, y, width, height, Component.translatable("civicraft.faction." + faction.id()), Style.NORMAL,
+        FactionTab(int x, int y, int width, int height, Faction faction) {
+            super(x, y, width, height, Component.translatable("civicraft.faction." + faction.id() + ".short"), Style.NORMAL,
                     () -> draft.factions.set(0, faction));
             this.faction = faction;
         }
@@ -133,78 +141,75 @@ public class FactionScreen extends Screen {
             int x = getX();
             int y = getY();
             boolean chosen = draft.factions.getFirst() == faction;
-            int accent = 0xFF000000 | faction.accentColor;
-            Ui.panel(g, x, y, width, height);
-            if (chosen) {
-                Ui.frame(g, x - 1, y - 1, width + 2, height + 2, Ui.GOLD);
-                Ui.frame(g, x, y, width, height, Ui.GOLD);
-            } else if (isHoveredOrFocused()) {
-                Ui.frame(g, x, y, width, height, Ui.PARCHMENT);
-            }
-
-            int sceneWidth = (int) (width * 0.42);
-            int sx = x + 5;
-            int sy = y + 5;
-            int sh = height - 10;
-            boolean desert = faction == Faction.SIROCCO;
-            g.fillGradient(sx, sy, sx + sceneWidth, sy + sh, desert ? 0xFF6FB2DA : 0xFF39506F, desert ? 0xFFF6D9A0 : 0xFFB9CFE0);
-            g.enableScissor(sx, sy, sx + sceneWidth, sy + sh);
-            Diorama.leader(g, faction, sx + sceneWidth * 0.52F, sy + sh * 0.76F,
-                    Math.min(sceneWidth / 4.6F, sh / 5.6F), seconds());
-            g.disableScissor();
-            Ui.frame(g, sx, sy, sceneWidth, sh, accent);
-
-            int tx = sx + sceneWidth + 7;
-            int tw = x + width - 7 - tx;
-            float scale = textHeight(tw) <= height - 14 ? 1 : Ui.smallTextScale();
-            g.pose().pushPose();
-            g.pose().translate(tx, y + 8, 0);
-            g.pose().scale(scale, scale, 1);
-            renderText(g, (int) (tw / scale), accent);
-            g.pose().popPose();
+            g.fill(x, y, x + width, y + height, chosen || isHoveredOrFocused() ? 0xFF33466A : Ui.INK);
+            g.fill(x, y, x + 4, y + height, 0xFF000000 | faction.accentColor);
+            Ui.frame(g, x, y, width, height, chosen ? Ui.GOLD : isHoveredOrFocused() ? Ui.PARCHMENT : Ui.BRONZE_DARK);
+            g.drawString(font, getMessage(), x + 9, y + (height - 8) / 2, chosen ? Ui.GOLD : Ui.PARCHMENT, true);
         }
+    }
 
-        private static final int UNIT_WIDTH = 32;
+    // --- La faccion elegida: su lider en su tierra a la izquierda; su habilidad y sus tropas, a la derecha ---
 
-        private void renderText(GuiGraphics g, int w, int accent) {
-            int y = 0;
-            for (var line : font.split(getMessage(), w)) {
-                g.drawString(font, line, 0, y, accent, true);
-                y += 10;
-            }
-            y = Ui.paragraph(g, text("leader"), 0, y, w, Ui.MUTED) + 3;
+    private static final int UNIT_WIDTH = 36;
+    private static final int UNIT_HEIGHT = 36;
+
+    private void renderFaction(GuiGraphics g, Faction faction, int x, int y, int w, int h) {
+        Ui.panel(g, x, y, w, h);
+        int sceneWidth = (int) (w * 0.3);
+        int sx = x + 5;
+        int sy = y + 5;
+        int sh = h - 10;
+        Look.of(faction).sky(g, sx, sy, sceneWidth, sh);
+        g.enableScissor(sx, sy, sx + sceneWidth, sy + sh);
+        Diorama.leader(g, faction, sx + sceneWidth * 0.52F, sy + sh * 0.76F, Math.min(sceneWidth / 4.6F, sh / 5.6F), seconds());
+        g.disableScissor();
+        int accent = 0xFF000000 | faction.accentColor;
+        Ui.frame(g, sx, sy, sceneWidth, sh, accent);
+
+        int tx = sx + sceneWidth + 8;
+        int tw = x + w - 8 - tx;
+        int th = h - 14;
+        float scale = 1;
+        while (scale > 0.5F && write(null, faction, (int) (tw / scale), accent) * scale > th) {
+            scale -= 0.02F;
+        }
+        // A pixeles enteros se lee mejor: si hay un tamano asi que quepa, ese.
+        if (scale < 1 && scale > Ui.smallTextScale()) {
+            scale = Ui.smallTextScale();
+        }
+        g.pose().pushPose();
+        g.pose().translate(tx, y + 8, 0);
+        g.pose().scale(scale, scale, 1);
+        write(g, faction, (int) (tw / scale), accent);
+        g.pose().popPose();
+    }
+
+    /** Escribe los datos de una faccion a partir del origen. @param g {@code null} para solo medir @return el alto */
+    private int write(@Nullable GuiGraphics g, Faction faction, int w, int accent) {
+        String key = "civicraft.faction." + faction.id();
+        int y = write(g, Component.translatable(key), 0, 0, w, accent);
+        y = write(g, Component.translatable(key + ".leader"), 0, y, w, Ui.MUTED) + 3;
+        if (g != null) {
             g.fill(0, y, w, y + 1, Ui.BRONZE_DARK);
-            y += 5;
-            y = Ui.paragraph(g, text("ability"), 0, y, w, Ui.GOLD);
-            y = Ui.paragraph(g, text("ability.desc"), 0, y, w, Ui.PARCHMENT) + 4;
-            Diorama.unit(g, faction.uniqueUnit, null, faction, 0, 14, y + 27, faction == Faction.SIROCCO ? 7.5F : 12, seconds());
-            y = Ui.paragraph(g, unitName(), UNIT_WIDTH, y + 3, w - UNIT_WIDTH, Ui.GOLD);
-            Ui.paragraph(g, unitMovement(), UNIT_WIDTH, y, w - UNIT_WIDTH, Ui.PARCHMENT);
         }
+        y = write(g, Component.translatable(key + ".ability"), 0, y + 5, w, Ui.GOLD);
+        y = write(g, Component.translatable(key + ".ability.desc"), 0, y, w, Ui.PARCHMENT);
+        y = write(g, Component.translatable("civicraft.faction.homeland", Component.translatable(key + ".homeland")), 0, y, w, Ui.MUTED) + 5;
+        for (UnitType type : List.of(faction.scout, faction.vanguard, faction.heavy)) {
+            if (g != null) {
+                g.fill(0, y, 32, y + UNIT_HEIGHT - 3, Ui.INK_LIGHT);
+                Diorama.portrait(g, type, null, faction, 0, 1, y - 0.5F, seconds());
+            }
+            String unit = "civicraft.unit." + type.id();
+            int ty = write(g, CityPanel.unitFigures(type), UNIT_WIDTH, y + 1, w - UNIT_WIDTH, Ui.GOLD);
+            ty = write(g, Component.translatable(unit + ".desc"), UNIT_WIDTH, ty, w - UNIT_WIDTH, Ui.PARCHMENT);
+            y = Math.max(y + UNIT_HEIGHT, ty + 3);
+        }
+        return y - 3;
+    }
 
-        /** Alto que ocupa {@link #renderText} a tamano normal. */
-        private int textHeight(int w) {
-            int lines = lines(getMessage(), w) + lines(text("leader"), w) + lines(text("ability"), w)
-                    + lines(text("ability.desc"), w);
-            int unit = 3 + 10 * (lines(unitName(), w - UNIT_WIDTH) + lines(unitMovement(), w - UNIT_WIDTH));
-            return lines * 10 + 12 + Math.max(29, unit);
-        }
-
-        private int lines(Component text, int w) {
-            return font.split(text, w).size();
-        }
-
-        private Component unitName() {
-            return Component.translatable("civicraft.unit." + faction.uniqueUnit.id());
-        }
-
-        private Component unitMovement() {
-            return Component.translatable("civicraft.unit.movement", faction.uniqueUnit.movement);
-        }
-
-        private Component text(String key) {
-            return Component.translatable("civicraft.faction." + faction.id() + "." + key);
-        }
+    private int write(@Nullable GuiGraphics g, Component text, int x, int y, int w, int color) {
+        return g != null ? Ui.paragraph(g, text, x, y, w, color) : y + 10 * font.split(text, w).size();
     }
 
     /** Un rival: color y faccion. Cada clic pasa a la siguiente. */

@@ -10,11 +10,34 @@ explicadas para jugar, están en la [wiki](https://civicraft-wiki.vercel.app/).
 
 ## Estado
 
-Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
-tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
-producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra,
-tecnologías, barcos, religión, victorias militar, científica y religiosa, [multijugador](#multijugador) y
-[rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la victoria.
+Hecho: creación de partida (forma, tamaño, jugadores, semilla), [facciones](#facciones) con tropas y habilidades
+propias, mapa cilíndrico con polos, cámara de tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que
+crecen, recursos y constructores, producción con colas, zonas y tropas, combate, conquista de ciudades, murallas,
+unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar, científica y religiosa,
+[multijugador](#multijugador) y [rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la victoria.
+
+## Facciones
+
+Todas comparten el árbol de tecnologías y tienen una **tierra de origen**, donde moverse cuesta siempre 1 y cada casilla
+da al menos 2 de comida. Las distinguen una habilidad y tres tropas propias: un explorador, una tropa temprana y una
+pesada. Cada tropa tiene como mucho una rareza.
+
+| Facción | Tierra | Habilidad |
+| --- | --- | --- |
+| Liga del Siroco | Desierto | Cada ciudad gana 1 de producción por cada recurso distinto que explote |
+| Hermandad de la Ventisca | Tundra y nieve | Ciudades con 5 de fuerza más, que reparan el doble (también murallas) |
+
+| Facción | Explorador | Tropa temprana | Tropa pesada |
+| --- | --- | --- | --- |
+| Siroco | Jinete de camello: rápido | Gatos callejeros: sigilosos | Sniffer: desentierra comida |
+| Ventisca | Gólem de nieve: ataca a 2 casillas | Cabra montesa: empuja | Oso polar: más fuerte en casa |
+
+- **Sigilo** (gatos): los rivales solo los ven desde la casilla de al lado, también junto a sus ciudades.
+- **Embestida** (cabra): si la tropa atacada aguanta el golpe y detrás hay sitio, retrocede una casilla.
+- **Olfato** (sniffer): en el territorio de una ciudad propia, le da 3 de comida por turno. Dos no encuentran más.
+- **Territorial** (oso polar): 8 de fuerza más dentro del territorio propio, ataque o defienda.
+
+Al pasar el ratón por la ficha de una unidad se lee lo que hace.
 
 ## Turnos
 
@@ -105,16 +128,16 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Alfarería | 10 | | Granero |
 | Ganadería | 10 | | Pastos |
 | Minería | 10 | | Minas |
-| Adiestramiento | 12 | | Campamento y milicianos |
+| Adiestramiento | 12 | | Campamento, milicianos y la tropa temprana de la facción |
 | Cartografía | 36 | Pesca | Guardianes, cruzar el océano y ver una casilla más lejos |
 | Escritura | 24 | Alfarería | Biblioteca, templo y clérigos |
 | Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
 | Cantería | 30 | Minería | Murallas |
-| Fundición | 36 | Minería y adiestramiento | Cuartel y gólems de hierro |
+| Fundición | 36 | Minería y adiestramiento | Cuartel y la tropa pesada de la facción |
 | Monumentos | 100 | Cartografía | Guardianes ancianos |
 | Alquimia | 80 | Escritura | Las unidades que descansan recuperan 10 de vida más |
 | Doma de ghasts | 90 | Regadío y fundición | Ghasts |
-| Redstone | 80 | Cantería | Taller, y las minas dan +1 de producción |
+| Redstone | 80 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
 | Resonancia | 90 | Cantería y fundición | Wardens |
 | El End | 1500 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
 
@@ -167,18 +190,20 @@ Donde hay bosque, selva, pantano u oasis no se construye. Las plataformas se lev
 
 Cada ciudad avanza por turno el primer trabajo de su cola (hasta cinco) con su producción: 3 de base más lo que den su
 casilla y las que trabaja. Colina, bosque y llanura dan 1 cada uno. Los turnos son los de una ciudad recién fundada en
-el desierto; con más producción bajan. Todo menos el colono, el constructor y la unidad de la facción pide además su
+el desierto; con más producción bajan. Todo menos el colono, el constructor y el explorador pide además su
 [tecnología](#tecnologías).
 
 | Proyecto | Coste | Turnos | Requiere | Efecto |
 | --- | --- | --- | --- | --- |
 | Colono | 9 | 3 | 2 habitantes | Se lleva un habitante y funda otra ciudad |
 | Constructor | 10 | 4 | | Mejora casillas |
-| Unidad propia de la facción | 8 | 3 | | Exploradora |
+| Explorador de la facción | 8 | 3 | | Explora solo |
 | Campamento | 30 | 10 | Una casilla propia | Zona militar: permite tropas y cuartel |
 | Miliciano | 12 | 4 | Campamento | Tropa básica |
-| Cuartel | 24 | 8 | Campamento | Permite gólems de hierro, wardens y ghasts |
-| Gólem de hierro | 24 | 8 | Cuartel y hierro | Tropa pesada |
+| Tropa temprana de la facción | 13 | 5 | Campamento | [Según la facción](#facciones) |
+| Cuartel | 24 | 8 | Campamento | Permite tropas pesadas, gólems de hierro, wardens y ghasts |
+| Tropa pesada de la facción | 24 | 8 | Cuartel y hierro | [Según la facción](#facciones) |
+| Gólem de hierro | 36 | 12 | Cuartel y hierro | La tropa más fuerte |
 | Warden | 36 | 12 | Cuartel y sculk | Rompemurallas |
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
 | Barca con cofre | 14 | 5 | Agua navegable al lado | Lleva a una unidad de tierra |
@@ -201,16 +226,20 @@ Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `cor
 Con una unidad seleccionada, sus objetivos se marcan en rojo. Al pasar el ratón se ve el resultado exacto (no hay azar)
 y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 
-| Unidad | Fuerza | Alcance |
-| --- | --- | --- |
-| Jinete de camello | 10 | Cuerpo a cuerpo |
-| Gólem de nieve | 10 | 2 casillas |
-| Miliciano | 20 | Cuerpo a cuerpo |
-| Warden | 30 | Cuerpo a cuerpo |
-| Ghast domado | 25 | 2 casillas |
-| Gólem de hierro | 35 | Cuerpo a cuerpo |
-| Guardián | 22 | 2 casillas |
-| Guardián anciano | 35 | 3 casillas |
+| Unidad | Fuerza | Alcance | Movimiento |
+| --- | --- | --- | --- |
+| Jinete de camello | 10 | Cuerpo a cuerpo | 4 |
+| Gólem de nieve | 10 | 2 casillas | 3 |
+| Miliciano | 20 | Cuerpo a cuerpo | 2 |
+| Gatos callejeros | 18 | Cuerpo a cuerpo | 3 |
+| Cabra montesa | 19 | Cuerpo a cuerpo | 2 |
+| Sniffer | 34 | Cuerpo a cuerpo | 2 |
+| Oso polar | 32 | Cuerpo a cuerpo | 2 |
+| Gólem de hierro | 42 | Cuerpo a cuerpo | 2 |
+| Warden | 30 | Cuerpo a cuerpo | 2 |
+| Ghast domado | 25 | 2 casillas | 4 |
+| Guardián | 22 | 2 casillas | 5 |
+| Guardián anciano | 35 | 3 casillas | 3 |
 
 - El daño depende de la diferencia de fuerza: `30 · e^(diferencia / 25)`. Colina y bosque dan +3 cada uno a quien
   defiende, y se pierde 1 de fuerza por cada 10 de vida perdida.
@@ -226,8 +255,8 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 ### Asedio
 
 - Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
-- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, el gólem de hierro 0,4, el
-  guardián 0,3 y las demás unidades 0,2.
+- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, las tropas pesadas 0,4, el gólem
+  de hierro y el guardián 0,3 y las demás unidades 0,2.
 - Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
 - El ghast vuela: cruza mares y montañas a 1 de movimiento por casilla. No toma ciudades ni captura civiles.
 
