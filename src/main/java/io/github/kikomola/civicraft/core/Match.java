@@ -34,7 +34,9 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         for (int player = 0; player < knowledge.size(); player++) {
             Knowledge known = knowledge.get(player);
             boolean same = before != null && Sight.isUnchanged(player, before, state);
-            next.add(known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map())));
+            // Si tampoco ha cambiado ninguna ciudad, no hay nada nuevo que saber.
+            next.add(same && before.cities() == state.cities() ? known
+                    : known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map())));
         }
         return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size()));
     }

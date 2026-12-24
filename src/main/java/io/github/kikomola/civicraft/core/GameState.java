@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -181,6 +183,25 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return unit.type().medium == UnitType.Medium.LAND ? faction.movementCost(tile(index, map)) : 1;
     }
 
+    /** {@link #movementCost} para mirar muchas casillas seguidas sin repasar en cada una todas las ciudades. */
+    IntUnaryOperator movementCosts(Unit unit, BoardMap map, Faction faction) {
+        if (unit.type().medium != UnitType.Medium.LAND) {
+            return tile -> 1;
+        }
+        BitSet cleared = cleared();
+        return tile -> faction.movementCost(cleared.get(tile) ? map.tile(tile).cleared() : map.tile(tile));
+    }
+
+    /** Las casillas que se han despejado para construir. */
+    BitSet cleared() {
+        BitSet cleared = new BitSet();
+        for (City city : cities) {
+            cleared.set(city.tile());
+            city.industry().built().values().forEach(cleared::set);
+        }
+        return cleared;
+    }
+
     /**
      * Llegada a una casilla.
      *
@@ -210,6 +231,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         units.forEach(other -> (other.owner() == unit.owner() ? friends : occupied).add(other.tile()));
         cities.stream().filter(c -> c.owner() != unit.owner()).map(City::tile).forEach(occupied::add);
         Set<Integer> boats = units.stream().filter(boat -> canBoard(unit, boat)).map(Unit::tile).collect(Collectors.toSet());
+        IntUnaryOperator costs = movementCosts(unit, map, faction);
         Map<Integer, Step> aboard = new HashMap<>();
         Map<Integer, Step> best = new HashMap<>();
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> b[1] - a[1]);
@@ -232,7 +254,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 if (nb < 0 || !fog.isExplored(nb) || !canEnter(unit, nb, map) || occupied.contains(nb)) {
                     continue;
                 }
-                int cost = movementCost(unit, nb, map, faction);
+                int cost = costs.applyAsInt(nb);
                 if (cost > left && !fresh) {
                     continue;
                 }

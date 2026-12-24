@@ -1,5 +1,7 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.BitSet;
+
 /** Mapa ya generado: inmutable y compartido por generacion de mundo, reglas, camara y minimapas. */
 public final class BoardMap {
     private static final Tile BEYOND_POLES = new Tile(Terrain.POLAR_ICE, Relief.FLAT, Feature.NONE);
@@ -7,6 +9,8 @@ public final class BoardMap {
     private final HexGrid grid;
     private final Tile[] tiles;
     private final long seed;
+    /** Lo ultimo que se ha calculado de lo que se ve desde cada casilla. */
+    private volatile Sight.Panorama panorama = new Sight.Panorama(new BitSet());
 
     BoardMap(HexGrid grid, Tile[] tiles, long seed) {
         this.grid = grid;
@@ -20,6 +24,16 @@ public final class BoardMap {
 
     public long seed() {
         return seed;
+    }
+
+    /** @param cleared las casillas en las que se ha construido */
+    Sight.Panorama panorama(BitSet cleared) {
+        Sight.Panorama last = panorama;
+        if (!last.isOf(cleared)) {
+            last = new Sight.Panorama(cleared);
+            panorama = last;
+        }
+        return last;
     }
 
     public Tile tile(int index) {

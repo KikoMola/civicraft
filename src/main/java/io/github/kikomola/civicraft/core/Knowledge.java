@@ -41,11 +41,21 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities) {
     }
 
     City memoryOf(int tile) {
-        return cities.stream().filter(c -> c.tile() == tile).findFirst().orElse(null);
+        for (City city : cities) {
+            if (city.tile() == tile) {
+                return city;
+            }
+        }
+        return null;
     }
 
     private static boolean inSight(City city, BitSet seen) {
-        return city.territory().stream().anyMatch(seen::get);
+        for (int tile : city.territory()) {
+            if (seen.get(tile)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** El estado tal y como lo conoce el jugador: sin las unidades que no ve ni lo que saben los demas, y con las ciudades que recuerda. */
