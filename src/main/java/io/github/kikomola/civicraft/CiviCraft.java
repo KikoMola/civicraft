@@ -1,0 +1,47 @@
+package io.github.kikomola.civicraft;
+
+import org.slf4j.Logger;
+
+import com.mojang.logging.LogUtils;
+
+import io.github.kikomola.civicraft.game.GameEvents;
+import io.github.kikomola.civicraft.network.Payloads;
+import io.github.kikomola.civicraft.world.BoardWorld;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+// Punto de entrada comun: se carga tanto en cliente como en servidor dedicado.
+// No importar aqui nada de net.minecraft.client: haria crashear el servidor.
+@Mod(CiviCraft.MOD_ID)
+public class CiviCraft {
+    // Debe coincidir con mod_id en gradle.properties
+    public static final String MOD_ID = "civicraft";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public CiviCraft(IEventBus modEventBus) {
+        BoardWorld.register(modEventBus);
+        modEventBus.addListener(this::registerPayloads);
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }
+
+    private void registerPayloads(RegisterPayloadHandlersEvent event) {
+        var registrar = event.registrar("1");
+        registrar.playToClient(Payloads.Sync.TYPE, Payloads.Sync.CODEC,
+                (message, context) -> SyncReceiver.current.accept(message));
+        registrar.playToServer(Payloads.MoveUnit.TYPE, Payloads.MoveUnit.CODEC, GameEvents::handleMove);
+        registrar.playToServer(Payloads.EndTurn.TYPE, Payloads.EndTurn.CODEC, GameEvents::handleEndTurn);
+    }
+
+    /** El cliente se engancha aqui; asi el codigo comun no referencia clases de cliente. */
+    public static final class SyncReceiver {
+        public static java.util.function.Consumer<Payloads.Sync> current = message -> { };
+
+        private SyncReceiver() {
+        }
+    }
+}

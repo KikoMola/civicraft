@@ -1,0 +1,209 @@
+package io.github.kikomola.civicraft.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+
+import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Terrain;
+import io.github.kikomola.civicraft.core.TerrainShape;
+import io.github.kikomola.civicraft.core.Unit;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+
+/** Dibuja sobre el mundo lo que no son bloques: rejilla, resaltados y unidades. */
+final class BoardRenderer {
+    private static final float UNIT_SCALE = 3.4F;
+    /** Por debajo del bloque mas profundo que coloca el generador. */
+    private static final double UNDERGROUND_Y = 43;
+    /** Trozos en que se parte cada lado para que las lineas se adapten al relieve. */
+    private static final int EDGE_PARTS = 4;
+
+    private BoardRenderer() {
+    }
+
+    // --- Suelo provisional ---
+
+    /**
+     * El mapa plano, para las zonas cuyos chunks aun no han llegado. Se dibuja por debajo de todos los bloques,
+     * pero ampliado desde la camara de forma que coincide en pantalla con el nivel del suelo.
+     */
+    static void ground(ClientGame game, Vec3 eye) {
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        RenderType type = RenderType.text(game.minimap().location());
+        VertexConsumer out = buffers.getBuffer(type);
+        HexGrid grid = game.board().grid();
+        double groundY = TerrainShape.LAND_Y + 1 - eye.y;
+        double scale = (UNDERGROUND_Y - eye.y) / groundY;
+        double reach = game.camera().distance() * 3;
+        double west = eye.x - reach;
+        double east = eye.x + reach;
+        for (double[] corner : new double[][] {{west, 0}, {west, 1}, {east, 1}, {east, 0}}) {
+            out.addVertex((float) ((corner[0] - eye.x) * scale), (float) (groundY * scale),
+                            (float) ((corner[1] * grid.depthInBlocks() - eye.z) * scale))
+                    .setColor(0xFFB8B8B8)
+                    .setUv((float) (corner[0] / grid.widthInBlocks()), (float) corner[1])
+                    .setLight(LightTexture.FULL_BRIGHT);
+        }
+        // La niebla se calcula en los vertices y, al ser un solo cuadrado enorme, lo cubriria entero.
+        float fogStart = RenderSystem.getShaderFogStart();
+        RenderSystem.setShaderFogStart(Float.MAX_VALUE);
+        buffers.endBatch(type);
+        RenderSystem.setShaderFogStart(fogStart);
+    }
+
+    // --- Unidades ---
+
+    static void units(ClientGame game, Vec3 eye) {
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        PoseStack pose = new PoseStack();
+        double reach = game.camera().distance() * 1.6;
+        float now = Util.getMillis() % 3_600_000L / 1000F;
+        for (Unit unit : game.state().units()) {
+            Vec3 at = position(game, unit);
+            float yaw = heading(game, unit);
+            float walk = game.segment(unit).t() > 0 ? 1 : 0;
+            forEachCopy(game.board(), at.x, eye.x, reach, x -> {
+                pose.pushPose();
+                pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
+                pose.scale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
+                UnitModels.unit(pose, buffers, unit.type(), game.faction(unit.owner()), yaw, now + unit.id() * 1.7F, walk);
+                pose.popPose();
+            });
+        }
+        buffers.endBatch();
+    }
+
+    private interface CopyConsumer {
+        void accept(double x);
+    }
+
+    /** Llama una vez por cada repeticion del tablero en la que {@code x} queda a la vista. */
+    private static void forEachCopy(Board board, double x, double center, double reach, CopyConsumer consumer) {
+        double lap = board.grid().widthInBlocks();
+        for (double copy = x + Math.ceil((center - reach - x) / lap) * lap; copy <= center + reach; copy += lap) {
+            consumer.accept(copy);
+        }
+    }
+
+    private static Vec3 position(ClientGame game, Unit unit) {
+        ClientGame.Segment segment = game.segment(unit);
+        Board board = game.board();
+        Vec3 from = tileCenter(board, segment.from());
+        Vec3 to = tileCenter(board, segment.to());
+        double x = Mth.lerp(segment.t(), from.x, board.grid().nearestCopyX(to.x, from.x));
+        double z = Mth.lerp(segment.t(), from.z, to.z);
+        return new Vec3(x, game.surface().at(x, z), z);
+    }
+
+    private static float heading(ClientGame game, Unit unit) {
+        ClientGame.Segment segment = game.segment(unit);
+        if (segment.from() == segment.to()) {
+            return 25; // en reposo, de cara a la camara
+        }
+        Vec3 from = tileCenter(game.board(), segment.from());
+        Vec3 to = tileCenter(game.board(), segment.to());
+        double dx = game.board().grid().nearestCopyX(to.x, from.x) - from.x;
+        return (float) Math.toDegrees(Math.atan2(dx, to.z - from.z));
+    }
+
+    private static Vec3 tileCenter(Board board, int tile) {
+        int col = board.grid().col(tile);
+        int row = board.grid().row(tile);
+        return new Vec3(HexGrid.centerX(col, row), 0, HexGrid.centerZ(row));
+    }
+
+    // --- Rejilla y resaltados ---
+
+    static void overlays(ClientGame game, Vec3 eye) {
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
+        Matrix4f matrix = new Matrix4f();
+        Ribbon ribbon = new Ribbon(game.surface(), eye, out, matrix);
+
+        double reach = game.camera().distance() * 1.3;
+        HexGrid grid = game.board().grid();
+        int firstCol = Mth.floor((game.camera().x() - reach) / HexGrid.TILE_WIDTH) - 1;
+        int lastCol = Mth.floor((game.camera().x() + reach) / HexGrid.TILE_WIDTH) + 1;
+        int firstRow = Math.max(0, Mth.floor((game.camera().z() - reach) / HexGrid.ROW_SPACING));
+        int lastRow = Math.min(grid.rows() - 1, Mth.floor((game.camera().z() + reach) / HexGrid.ROW_SPACING));
+        var reachable = game.reachable();
+        Unit selected = game.selected();
+        for (int row = firstRow; row <= lastRow; row++) {
+            for (int col = firstCol; col <= lastCol; col++) {
+                int tile = grid.index(col, row);
+                if (game.board().map().tile(tile).terrain() == Terrain.POLAR_ICE) {
+                    continue;
+                }
+                if (game.showGrid()) {
+                    ribbon.hexagon(col, row, 0.985, 1.015, 3, 0x50101820);
+                }
+                if (reachable.containsKey(tile)) {
+                    ribbon.hexagon(col, row, 0.86, 0.95, 6, 0xC05CE0C8);
+                }
+                if (tile == game.hovered()) {
+                    ribbon.hexagon(col, row, 0.93, 1.0, 6, 0xE0FFFFFF);
+                }
+            }
+        }
+        for (Unit unit : game.state().units()) {
+            Vec3 at = position(game, unit);
+            int color = GameSetup.playerColor(unit.owner());
+            boolean active = selected != null && selected.id() == unit.id();
+            forEachCopy(game.board(), at.x, eye.x, reach, x -> {
+                ribbon.hexagon(x, at.z, 0.30, 0.40, 6, 0xFF000000 | color);
+                if (active) {
+                    double pulse = 0.46 + 0.03 * Math.sin(Util.getMillis() / 200.0);
+                    ribbon.hexagon(x, at.z, pulse, pulse + 0.05, 6, 0xFFFFF2C0);
+                }
+            });
+        }
+        buffers.endBatch(RenderType.debugQuads());
+    }
+
+    /** Banda con forma de hexagono pegada al terreno. */
+    private record Ribbon(SurfaceCache surface, Vec3 eye, VertexConsumer out, Matrix4f matrix) {
+        void hexagon(int col, int row, double inner, double outer, int sides, int argb) {
+            hexagon(HexGrid.centerX(col, row), HexGrid.centerZ(row), inner, outer, sides, argb);
+        }
+
+        /** @param inner radio interior, siendo 1 el borde de la casilla */
+        void hexagon(double cx, double cz, double inner, double outer, int sides, int argb) {
+            for (int side = 0; side < sides; side++) {
+                double[] a = HexGrid.CORNERS[side];
+                double[] b = HexGrid.CORNERS[(side + 1) % 6];
+                for (int part = 0; part < EDGE_PARTS; part++) {
+                    double t0 = (double) part / EDGE_PARTS;
+                    double t1 = (double) (part + 1) / EDGE_PARTS;
+                    double x0 = Mth.lerp(t0, a[0], b[0]);
+                    double z0 = Mth.lerp(t0, a[1], b[1]);
+                    double x1 = Mth.lerp(t1, a[0], b[0]);
+                    double z1 = Mth.lerp(t1, a[1], b[1]);
+                    double y = 0.06 + Math.max(highest(cx, cz, x0, z0, x1, z1, inner), highest(cx, cz, x0, z0, x1, z1, outer));
+                    vertex(cx + x0 * inner, y, cz + z0 * inner, argb);
+                    vertex(cx + x0 * outer, y, cz + z0 * outer, argb);
+                    vertex(cx + x1 * outer, y, cz + z1 * outer, argb);
+                    vertex(cx + x1 * inner, y, cz + z1 * inner, argb);
+                }
+            }
+        }
+
+        private double highest(double cx, double cz, double x0, double z0, double x1, double z1, double radius) {
+            return Math.max(surface.at(cx + x0 * radius, cz + z0 * radius),
+                    Math.max(surface.at(cx + x1 * radius, cz + z1 * radius),
+                            surface.at(cx + (x0 + x1) / 2 * radius, cz + (z0 + z1) / 2 * radius)));
+        }
+
+        private void vertex(double x, double y, double z, int argb) {
+            out.addVertex(matrix, (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z)).setColor(argb);
+        }
+    }
+}

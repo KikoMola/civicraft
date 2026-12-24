@@ -1,0 +1,133 @@
+package io.github.kikomola.civicraft.client;
+
+import javax.annotation.Nullable;
+
+import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.TerrainShape;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Camara cenital inclinada que mira al norte. Mueve al jugador (espectador) para que el servidor cargue
+ * los chunks que hacen falta. En X no tiene limites: el mundo se repite. En Z la frenan los polos.
+ */
+public final class BoardCamera {
+    public static final double FOV = 40;
+    private static final double PITCH = 62;
+    private static final double MIN_DISTANCE = 45;
+
+    private final Board board;
+    private final SurfaceCache surface;
+    private double x;
+    private double z;
+    private double distance = 110;
+    private double targetX;
+    private double targetZ;
+    private double targetDistance = distance;
+
+    BoardCamera(Board board, SurfaceCache surface) {
+        this.board = board;
+        this.surface = surface;
+    }
+
+    public double x() {
+        return x;
+    }
+
+    public double z() {
+        return z;
+    }
+
+    public double distance() {
+        return distance;
+    }
+
+    /** Coloca la camara de golpe sobre una casilla. */
+    void jumpTo(int tile) {
+        lookAt(tile);
+        x = targetX;
+        z = targetZ;
+    }
+
+    /** Desliza la camara hasta una casilla por el lado mas corto. */
+    public void lookAt(int tile) {
+        int col = board.grid().col(tile);
+        int row = board.grid().row(tile);
+        lookAt(HexGrid.centerX(col, row), HexGrid.centerZ(row));
+    }
+
+    public void lookAt(double worldX, double worldZ) {
+        targetX = board.grid().nearestCopyX(worldX, x);
+        targetZ = clampZ(worldZ);
+    }
+
+    public void pan(double dx, double dz) {
+        targetX += dx;
+        targetZ = clampZ(targetZ + dz);
+    }
+
+    public void zoom(double steps) {
+        targetDistance = Mth.clamp(targetDistance * Math.pow(0.88, steps), MIN_DISTANCE, maxDistance());
+    }
+
+    private double clampZ(double value) {
+        return Mth.clamp(value, HexGrid.ROW_SPACING * 2.5, board.grid().depthInBlocks() - HexGrid.ROW_SPACING * 1.5);
+    }
+
+    /** No alejarse mas de lo que alcanza la distancia de renderizado. */
+    private static double maxDistance() {
+        return Mth.clamp(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 / 1.35, 70, 190);
+    }
+
+    void update(double seconds) {
+        targetDistance = Math.min(targetDistance, maxDistance());
+        double t = 1 - Math.exp(-seconds * 10);
+        x += (targetX - x) * t;
+        z += (targetZ - z) * t;
+        distance += (targetDistance - distance) * t;
+    }
+
+    public Vec3 position() {
+        double pitch = Math.toRadians(PITCH);
+        return new Vec3(x, TerrainShape.LAND_Y + 1 + Math.sin(pitch) * distance, z + Math.cos(pitch) * distance);
+    }
+
+    public float pitch() {
+        return (float) PITCH;
+    }
+
+    /** Direccion del rayo que pasa por un punto de la pantalla (0 a 1 en cada eje). */
+    private static Vec3 ray(double screenX, double screenY, double aspect) {
+        double pitch = Math.toRadians(PITCH);
+        double tan = Math.tan(Math.toRadians(FOV) / 2);
+        double right = (screenX * 2 - 1) * tan * aspect;
+        double up = (1 - screenY * 2) * tan;
+        return new Vec3(right, -Math.sin(pitch) + up * Math.cos(pitch), -Math.cos(pitch) - up * Math.sin(pitch));
+    }
+
+    /** Punto del plano del suelo bajo un punto de la pantalla. */
+    public Vec3 groundAt(double screenX, double screenY, double aspect) {
+        Vec3 eye = position();
+        Vec3 ray = ray(screenX, screenY, aspect);
+        return eye.add(ray.scale((TerrainShape.LAND_Y + 1 - eye.y) / ray.y));
+    }
+
+    /** Casilla bajo un punto de la pantalla teniendo en cuenta el relieve, o {@code null} fuera del mapa. */
+    @Nullable
+    public HexGrid.Cell cellAt(double screenX, double screenY, double aspect) {
+        Vec3 eye = position();
+        Vec3 ray = ray(screenX, screenY, aspect);
+        Vec3 point = eye.add(ray.scale((TerrainShape.LAND_Y + 30 - eye.y) / ray.y));
+        Vec3 step = ray.scale(-0.4 / ray.y);
+        while (point.y > TerrainShape.WATER_Y) {
+            if (point.y <= surface.at(point.x, point.z)) {
+                HexGrid.Cell cell = HexGrid.cellAt(Math.floor(point.x) + 0.5, Math.floor(point.z) + 0.5);
+                return board.grid().validRow(cell.row()) ? cell : null;
+            }
+            point = point.add(step);
+        }
+        return null;
+    }
+}

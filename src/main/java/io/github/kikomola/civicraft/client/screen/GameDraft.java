@@ -1,0 +1,77 @@
+package io.github.kikomola.civicraft.client.screen;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import javax.annotation.Nullable;
+
+import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.MapShape;
+import io.github.kikomola.civicraft.core.MapSize;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.levelgen.WorldOptions;
+
+/** Partida a medio configurar, compartida por las dos pantallas de creacion. */
+final class GameDraft {
+    MapSize size = MapSize.SMALL;
+    MapShape shape = MapShape.CONTINENTS;
+    String seedText = randomSeedText();
+    /** Una entrada por jugador; {@code null} es faccion aleatoria. El humano es la 0. */
+    final List<Faction> factions = new ArrayList<>();
+
+    GameDraft() {
+        factions.add(Faction.SIROCCO);
+        setPlayers(size.defaultPlayers);
+    }
+
+    static String randomSeedText() {
+        return Integer.toString(new Random().nextInt(100_000_000));
+    }
+
+    long seed() {
+        return WorldOptions.parseSeed(seedText).orElse(0);
+    }
+
+    int players() {
+        return factions.size();
+    }
+
+    void setPlayers(int count) {
+        int target = Mth.clamp(count, MapSize.MIN_PLAYERS, size.maxPlayers);
+        while (factions.size() > target) {
+            factions.removeLast();
+        }
+        while (factions.size() < target) {
+            factions.add(null);
+        }
+    }
+
+    void setSize(MapSize newSize) {
+        size = newSize;
+        setPlayers(newSize.defaultPlayers);
+    }
+
+    /** Aleatoria, primera, segunda... y vuelta a empezar. */
+    void cycleFaction(int player) {
+        Faction now = factions.get(player);
+        Faction[] all = Faction.values();
+        factions.set(player, next(now, all));
+    }
+
+    @Nullable
+    private static Faction next(@Nullable Faction now, Faction[] all) {
+        if (now == null) {
+            return all[0];
+        }
+        return now.ordinal() + 1 < all.length ? all[now.ordinal() + 1] : null;
+    }
+
+    GameSetup finish() {
+        Random random = new Random();
+        List<Faction> resolved = factions.stream()
+                .map(f -> f != null ? f : Faction.values()[random.nextInt(Faction.values().length)]).toList();
+        return new GameSetup(size, shape, seed(), resolved);
+    }
+}
