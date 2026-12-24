@@ -4,6 +4,7 @@ import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Diorama;
+import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameState;
@@ -157,11 +158,10 @@ public class EndScreen extends Screen {
     private void renderScene(GuiGraphics g, int x, int y, int w, int h) {
         Faction faction = game.faction(star);
         boolean end = outcome != null && outcome.victory() == Victory.SCIENTIFIC;
-        boolean desert = faction == Faction.SIROCCO;
         if (end) {
             Ui.stars(g, x, y, w, h, 1);
         } else {
-            g.fillGradient(x, y, x + w, y + h, desert ? 0xFF6FB2DA : 0xFF39506F, desert ? 0xFFF6D9A0 : 0xFFB9CFE0);
+            Look.of(faction).sky(g, x, y, w, h);
         }
         g.enableScissor(x, y, x + w, y + h);
         float footX = x + w * 0.5F;
@@ -179,9 +179,9 @@ public class EndScreen extends Screen {
             float ground = y + h * 0.94F;
             g.pose().pushPose();
             g.pose().translate(0, 0, 300); // por delante de todo el decorado
-            Diorama.unit(g, holy ? UnitType.CLERIC : UnitType.IRON_GOLEM, null, faction, star, x + w * 0.2F, ground, scale * (holy ? 0.7F : 0.62F), seconds());
+            Diorama.unit(g, holy ? UnitType.CLERIC : faction.heavy, null, faction, star, x + w * 0.2F, ground, scale * (holy ? 0.7F : 0.62F), seconds());
             Diorama.unit(g, holy ? UnitType.CLERIC : UnitType.WARDEN, null, faction, star, x + w * 0.8F, ground, scale * (holy ? 0.7F : 0.62F), seconds() + 3);
-            Diorama.unit(g, holy ? UnitType.CLERIC : UnitType.MILITIA, null, faction, star, x + w * 0.5F, ground, scale * 0.7F, seconds() + 5);
+            Diorama.unit(g, holy ? UnitType.CLERIC : faction.vanguard, null, faction, star, x + w * 0.5F, ground, scale * 0.7F, seconds() + 5);
             g.pose().popPose();
         }
         g.disableScissor();

@@ -161,6 +161,10 @@ final class Battle {
         float after = aftermath();
         boolean falls = city != null ? strike.captured() : strike.targetFalls();
         boolean facing = Util.getMillis() >= inPosition();
+        if (strike.pushedTo() >= 0 && after > 0) {
+            // Retrocede sin dejar de mirar a quien le ha empujado.
+            return new Actor(defender, strike.pushedTo(), defender.tile(), 1 - Math.min(1, after * 2), false, 0, after < 0.3, 0);
+        }
         return new Actor(defender, defender.tile(), facing && city == null ? strike.from() : defender.tile(), 0, false, 0,
                 city == null && strike.dealt() > 0 && after > 0 && after < 0.3, falls ? after : 0);
     }

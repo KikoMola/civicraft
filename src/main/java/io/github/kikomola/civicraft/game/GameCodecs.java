@@ -121,7 +121,8 @@ public final class GameCodecs {
             Codec.BOOL.fieldOf("target_falls").forGetter(Strike::targetFalls),
             Codec.BOOL.fieldOf("attacker_falls").forGetter(Strike::attackerFalls),
             Codec.BOOL.fieldOf("captured").forGetter(Strike::captured),
-            Codec.BOOL.fieldOf("advances").forGetter(Strike::advances)
+            Codec.BOOL.fieldOf("advances").forGetter(Strike::advances),
+            Codec.INT.fieldOf("pushed_to").forGetter(Strike::pushedTo)
     ).apply(i, Strike::new));
 
     public static final Codec<Assault> ASSAULT = RecordCodecBuilder.create(i -> i.group(

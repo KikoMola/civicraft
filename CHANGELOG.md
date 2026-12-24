@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## Sin publicar
+
+- **Facciones con carácter**: cada una tiene una habilidad y tres tropas propias. El Siroco comercia con lo que explota
+  y lucha con gatos sigilosos y sniffers; la Ventisca defiende sus ciudades y tiene cabras que embisten y osos polares.
+- El **gólem de hierro** es ahora la tropa más fuerte, común a todas las facciones, y llega con la redstone.
+
 ## 0.1.0
 
 La primera versión de **Meridiano** para descargar: un juego de estrategia por turnos dentro de Minecraft, sobre un

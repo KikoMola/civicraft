@@ -242,8 +242,13 @@ class BotTest {
         City home = city(0, at(5, 5), 4).with(Industry.EMPTY.build(Project.CAMP, at(4, 5)));
         Match quiet = match(map(Map.of()), List.of(home), research);
         Match alarmed = match(map(Map.of()), List.of(home), research, unit(1, UnitType.WARDEN, 1, at(7, 5)));
-        assertFalse(after(quiet, Bot.play(quiet, 0)).state().cities().getFirst().industry().isQueued(Project.MILITIA));
-        assertTrue(after(alarmed, Bot.play(alarmed, 0)).state().cities().getFirst().industry().isQueued(Project.MILITIA));
+        assertFalse(arms(after(quiet, Bot.play(quiet, 0))));
+        assertTrue(arms(after(alarmed, Bot.play(alarmed, 0))));
+    }
+
+    private static boolean arms(Match match) {
+        Industry industry = match.state().cities().getFirst().industry();
+        return industry.isQueued(Project.MILITIA) || industry.isQueued(Project.VANGUARD);
     }
 
     @Test

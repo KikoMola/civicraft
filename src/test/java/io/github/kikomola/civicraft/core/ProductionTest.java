@@ -91,9 +91,9 @@ class ProductionTest {
     }
 
     @Test
-    void theCampUnlocksTroopsAndBarracksUnlockGolems() {
+    void theCampUnlocksTroopsAndBarracksUnlockHeavyTroops() {
         GameState state = city(DESERT);
-        for (Project project : List.of(Project.MILITIA, Project.BARRACKS, Project.IRON_GOLEM)) {
+        for (Project project : List.of(Project.MILITIA, Project.BARRACKS, Project.HEAVY)) {
             assertEquals(ProjectProblem.MISSING_REQUIREMENT, state.problem(state.cityAt(HOME), project, DESERT));
         }
         assertSame(state, state.enqueue(HOME, Project.CAMP, HOME, 0, DESERT), "no cabe en el centro");
@@ -109,7 +109,7 @@ class ProductionTest {
         state = pass(state, DESERT, 12);
         assertEquals(UnitType.MILITIA, state.units().getFirst().type());
         assertEquals(NEXT, state.cityAt(HOME).industry().built().get(Project.BARRACKS));
-        assertEquals(ProjectProblem.MISSING_RESOURCE, state.problem(state.cityAt(HOME), Project.IRON_GOLEM, DESERT),
+        assertEquals(ProjectProblem.MISSING_RESOURCE, state.problem(state.cityAt(HOME), Project.HEAVY, DESERT),
                 "con cuartel ya solo falta el hierro");
     }
 
@@ -137,7 +137,7 @@ class ProductionTest {
     void buildingsImproveTheCityAndTheQueueHasALimit() {
         City plain = city(DESERT).cityAt(HOME);
         City built = plain.with(new Industry(List.of(), Map.of(Project.GRANARY, HOME, Project.WORKSHOP, HOME), Map.of()));
-        assertEquals(plain.surplus(DESERT, Faction.SIROCCO, SMITH) + 2, built.surplus(DESERT, Faction.SIROCCO, SMITH));
+        assertEquals(plain.surplus(DESERT, Faction.SIROCCO, SMITH, 0) + 2, built.surplus(DESERT, Faction.SIROCCO, SMITH, 0));
         assertEquals(plain.production(DESERT, Faction.SIROCCO, SMITH) + 2, built.production(DESERT, Faction.SIROCCO, SMITH));
         GameState full = order(city(DESERT), Project.SCOUT, Project.SCOUT, Project.SCOUT, Project.SCOUT, Project.SCOUT);
         assertEquals(ProjectProblem.QUEUE_FULL, full.problem(full.cityAt(HOME), Project.SCOUT, DESERT));

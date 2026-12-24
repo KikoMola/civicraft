@@ -183,6 +183,7 @@ publishing {
 }
 
 tasks.named('test', Test) {
+    maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
     useJUnitPlatform()
 }
 

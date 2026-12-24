@@ -199,7 +199,7 @@ class ResearchTest {
         assertEquals(plain.food(field, MAP, Faction.SIROCCO) + 1, wise.food(field, MAP, Faction.SIROCCO));
         assertEquals(plain.food(EAST, MAP, Faction.SIROCCO), wise.food(EAST, MAP, Faction.SIROCCO));
         assertEquals(plain.production(EAST, MAP) + 1, wise.production(EAST, MAP));
-        assertEquals(city.surplus(MAP, Faction.SIROCCO, Research.NONE) + 2, city.surplus(MAP, Faction.SIROCCO, wise.research(0)));
+        assertEquals(city.surplus(MAP, Faction.SIROCCO, Research.NONE, 0) + 2, city.surplus(MAP, Faction.SIROCCO, wise.research(0), 0));
         assertEquals(city.production(MAP, Faction.SIROCCO, Research.NONE) + 1, city.production(MAP, Faction.SIROCCO, wise.research(0)));
         assertEquals(plain.food(FAR, MAP, Faction.SIROCCO), wise.food(FAR, MAP, Faction.SIROCCO), "fuera de su tierra no");
         City ruined = city(0, HOME, 6, Industry.EMPTY, new Improvement(field, Improvement.Kind.FARM, true));

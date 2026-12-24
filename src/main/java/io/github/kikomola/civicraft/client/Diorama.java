@@ -33,10 +33,17 @@ public final class Diorama {
     private Diorama() {
     }
 
+    private static List<Placed> scene(Faction faction) {
+        return switch (faction) {
+            case SIROCCO -> DESERT;
+            case BLIZZARD -> SNOW;
+        };
+    }
+
     /** El lider de una faccion en su tierra. {@code (x, y)} es el punto de la pantalla bajo sus pies. */
     public static void leader(GuiGraphics g, Faction faction, float x, float y, float scale, float time) {
         PoseStack pose = begin(g, x, y, scale, 22, -28);
-        for (Placed placed : faction == Faction.SIROCCO ? DESERT : SNOW) {
+        for (Placed placed : scene(faction)) {
             pose.pushPose();
             pose.translate(placed.pos.getX() - 0.5F, placed.pos.getY(), placed.pos.getZ() - 0.5F);
             Minecraft.getInstance().getBlockRenderer().renderSingleBlock(placed.state, pose, g.bufferSource(),
@@ -56,6 +63,13 @@ public final class Diorama {
         PoseStack pose = begin(g, x, y, scale, 15, 0);
         UnitModels.unit(pose, g.bufferSource(), type, faction, UnitModels.Stance.idle(35, time, player, cargo));
         end(g);
+    }
+
+    /** Una unidad en un recuadro de 30 por 34. {@code (x, y)} es su esquina de arriba a la izquierda. */
+    public static void portrait(GuiGraphics g, UnitType type, @Nullable UnitType cargo, Faction faction, int player, float x, float y, float time) {
+        // Los guardianes cuelgan por debajo de su punto de apoyo.
+        boolean hangs = type.sails && !type.isTransport();
+        unit(g, type, cargo, faction, player, x + 15, y + (hangs ? 27 : 31), UnitModels.portrait(type), time);
     }
 
     private static PoseStack begin(GuiGraphics g, float x, float y, float scale, float pitch, float yaw) {

@@ -131,7 +131,7 @@ final class Steward {
         List<Project> wishes = new ArrayList<>();
         int threats = threats(city).size();
         if (threats > 0 && guards(city) <= threats) {
-            wishes.addAll(List.of(Project.IRON_GOLEM, Project.MILITIA, Project.CAMP, Project.WALLS));
+            wishes.addAll(List.of(Project.HEAVY, Project.VANGUARD, Project.MILITIA, Project.CAMP, Project.WALLS));
         }
         if (settle) {
             wishes.add(Project.SETTLER);
@@ -139,7 +139,7 @@ final class Steward {
         if (count(UnitType.BUILDER) < Math.ceilDiv(cities.size(), 2) && worksites() > 2 * count(UnitType.BUILDER)) {
             wishes.add(Project.BUILDER);
         }
-        if (view.turn() < AGE_OF_DISCOVERY && count(faction.uniqueUnit) < SCOUTS) {
+        if (view.turn() < AGE_OF_DISCOVERY && count(faction.scout) < SCOUTS) {
             wishes.add(Project.SCOUT);
         }
         if (view.turn() > AGE_OF_DISCOVERY / 4 && count(UnitType.BOAT) < boats) {
@@ -205,8 +205,10 @@ final class Steward {
         if (fleet > 0 && count(UnitType.GUARDIAN) < ESCORTS) {
             wishes.add(Project.GUARDIAN);
         }
-        wishes.add(Project.IRON_GOLEM);
-        wishes.add(Project.MILITIA);
+        wishes.addAll(List.of(Project.IRON_GOLEM, Project.HEAVY));
+        // De las tempranas, mitad y mitad.
+        wishes.addAll(count(faction.vanguard) <= count(UnitType.MILITIA) ? List.of(Project.VANGUARD, Project.MILITIA)
+                : List.of(Project.MILITIA, Project.VANGUARD));
     }
 
     /** Unidades de un tipo que tiene o ha encargado. */
@@ -226,8 +228,8 @@ final class Steward {
 
     /** Tropas de verdad: los exploradores no cuentan. */
     private long troops() {
-        return count(UnitType.MILITIA) + count(UnitType.IRON_GOLEM) + count(UnitType.WARDEN) + count(UnitType.GHAST)
-                + count(UnitType.GUARDIAN) + count(UnitType.ELDER_GUARDIAN);
+        return ownUnits().filter(unit -> unit.type().isTroop()).count()
+                + jobs().map(project -> project.unit(faction)).filter(type -> type != null && type.isTroop()).count();
     }
 
     private long camps() {

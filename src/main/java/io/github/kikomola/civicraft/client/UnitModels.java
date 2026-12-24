@@ -10,6 +10,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.world.BoardWorld;
 import net.minecraft.client.Minecraft;
@@ -27,7 +28,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.monster.warden.Warden;
-import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -85,10 +85,11 @@ public final class UnitModels {
         cod = models.bakeLayer(ModelLayers.COD);
         guardian = models.bakeLayer(ModelLayers.GUARDIAN);
         for (Faction faction : Faction.values()) {
-            ModelPart boat = models.bakeLayer(ModelLayers.createChestBoatModelName(boatWood(faction)));
+            ModelPart boat = models.bakeLayer(ModelLayers.createChestBoatModelName(Look.of(faction).boat()));
             boat.getChild("water_patch").visible = false; // solo sirve para tapar el agua de dentro
             BOATS.put(faction, boat);
         }
+        BeastModels.bake(models);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
@@ -110,8 +111,18 @@ public final class UnitModels {
             return new Stance(yaw, time, 0, 0, false, player, -1, cargo);
         }
 
+        /** La misma postura mirando a otro lado. */
+        Stance facing(float yaw) {
+            return new Stance(yaw, time, walk, strike, hurt, player, emerge, cargo);
+        }
+
+        /** La misma postura en otro momento de la animacion de reposo. */
+        Stance later(float seconds) {
+            return new Stance(yaw, time + seconds, walk, strike, hurt, player, emerge, cargo);
+        }
+
         /** El gesto como golpe: sube hasta 1 a mitad y vuelve a 0. */
-        private float swing() {
+        float swing() {
             return Mth.sin(strike * Mth.PI);
         }
     }
@@ -129,6 +140,10 @@ public final class UnitModels {
             case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
             case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk, stance.swing());
             case MILITIA -> armed(pose, buffers, faction, "weaponsmith", SWORD, yaw, time, walk, stance.swing());
+            case CAT -> BeastModels.cats(pose, buffers, stance);
+            case GOAT -> BeastModels.goat(pose, buffers, stance);
+            case SNIFFER -> BeastModels.sniffer(pose, buffers, faction, stance);
+            case POLAR_BEAR -> BeastModels.polarBear(pose, buffers, faction, stance);
             case IRON_GOLEM -> ironGolem(pose, buffers, yaw, time, walk, stance.swing());
             case WARDEN -> warden(pose, buffers, stance);
             case GHAST -> ghastRider(pose, buffers, faction, stance);
@@ -139,22 +154,29 @@ public final class UnitModels {
         overlay = OverlayTexture.NO_OVERLAY;
     }
 
-    /** El lider de la faccion: aldeano con oficio e insignia de maestro. */
-    public static void leader(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time) {
-        villager(pose, buffers, faction, switch (faction) {
-            case SIROCCO -> "cartographer";
-            case BLIZZARD -> "weaponsmith";
-        }, yaw, time, 0);
-    }
-
-    private static String villagerType(Faction faction) {
-        return switch (faction) {
-            case SIROCCO -> "desert";
-            case BLIZZARD -> "snow";
+    /** Escala con la que una unidad cabe en un recuadro de 30 por 34 de la interfaz. */
+    static float portrait(UnitType type) {
+        return switch (type) {
+            case CAMEL_SCOUT -> 8.5F;
+            case IRON_GOLEM, WARDEN -> 11;
+            case GHAST -> 6.5F;
+            case BOAT -> 9;
+            case GUARDIAN -> 10;
+            case ELDER_GUARDIAN -> 7.5F;
+            case CAT -> 10.5F;
+            case GOAT -> 13;
+            case SNIFFER -> 8.5F;
+            case POLAR_BEAR -> 9.5F;
+            default -> 14;
         };
     }
 
-    private static void villager(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession,
+    /** El lider de la faccion: aldeano con oficio e insignia de maestro. */
+    public static void leader(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time) {
+        villager(pose, buffers, faction, Look.of(faction).leader(), yaw, time, 0);
+    }
+
+    static void villager(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession,
             float yaw, float time, float walk) {
         villager.getAllParts().forEach(ModelPart::resetPose);
         ModelPart head = villager.getChild("head");
@@ -164,7 +186,7 @@ public final class UnitModels {
 
         beginModel(pose, yaw, 0.9375F);
         layer(pose, buffers, villager, "villager/villager");
-        layer(pose, buffers, villager, "villager/type/" + villagerType(faction));
+        layer(pose, buffers, villager, "villager/type/" + Look.of(faction).villager());
         if (profession != null) {
             layer(pose, buffers, villager, "villager/profession/" + profession);
             layer(pose, buffers, villager, "villager/profession_level/diamond");
@@ -277,13 +299,6 @@ public final class UnitModels {
         pose.popPose();
     }
 
-    private static Boat.Type boatWood(Faction faction) {
-        return switch (faction) {
-            case SIROCCO -> Boat.Type.ACACIA;
-            case BLIZZARD -> Boat.Type.SPRUCE;
-        };
-    }
-
     /** Barca con cofre y bandera. El remero va sentado en el cofre y el pasajero, de pie en la proa. */
     private static void boat(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
         ModelPart boat = BOATS.get(faction);
@@ -305,7 +320,7 @@ public final class UnitModels {
         pose.mulPose(Axis.YP.rotationDegrees(180));
         pose.scale(-BOAT_SIZE, -BOAT_SIZE, BOAT_SIZE);
         pose.mulPose(Axis.YP.rotationDegrees(90));
-        layer(pose, buffers, boat, "chest_boat/" + boatWood(faction).getName());
+        layer(pose, buffers, boat, "chest_boat/" + Look.of(faction).boat().getName());
         pose.popPose();
 
         BlockState cloth = BoardWorld.wool(stance.player).defaultBlockState();
@@ -320,7 +335,7 @@ public final class UnitModels {
         if (stance.cargo != null) {
             pose.translate(0, 0.17F * BOAT_SIZE, 0.4F * BOAT_SIZE);
             float size = switch (stance.cargo) {
-                case IRON_GOLEM, WARDEN, CAMEL_SCOUT -> 0.55F;
+                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR -> 0.55F;
                 default -> 0.72F;
             };
             pose.scale(size, size, size);
@@ -422,7 +437,7 @@ public final class UnitModels {
     }
 
     /** Bloque estirado, centrado en un punto. */
-    private static void box(PoseStack pose, MultiBufferSource buffers, BlockState state, float x, float y, float z,
+    static void box(PoseStack pose, MultiBufferSource buffers, BlockState state, float x, float y, float z,
             float width, float height, float depth) {
         pose.pushPose();
         pose.translate(x - width / 2, y - height / 2, z - depth / 2);
@@ -486,22 +501,28 @@ public final class UnitModels {
                 buffers, mc.level, 0);
     }
 
-    private static void swingLegs(ModelPart right, ModelPart left, float time, float walk) {
+    static void swingLegs(ModelPart right, ModelPart left, float time, float walk) {
         float swing = Mth.sin(time * 9) * 0.6F * walk;
         right.xRot = swing;
         left.xRot = -swing;
     }
 
     /** Pasa de espacio de mundo a espacio de modelo de entidad (Y invertida, 16 unidades por bloque). */
-    private static void beginModel(PoseStack pose, float yaw, float scale) {
+    static void beginModel(PoseStack pose, float yaw, float scale) {
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180 + yaw));
         pose.scale(-scale, -scale, scale);
         pose.translate(0, -1.501F, 0);
     }
 
-    private static void layer(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture) {
+    static void layer(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture) {
         ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
         model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay);
+    }
+    /** Una capa gris tenida del color de un jugador. */
+    static void tinted(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture, int player) {
+        ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
+        model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay,
+                0xFF000000 | GameSetup.playerColor(player));
     }
 }

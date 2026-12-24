@@ -31,15 +31,15 @@ final class WallPainter {
     private final Board board;
     private final Canvas canvas;
     private final CityPainter.Site site;
-    private final boolean desert;
+    private final Style style;
     /** Casas que quedan dentro. Los barrios se apoyan en la muralla por fuera. */
     private final List<CityPainter.Building> inner;
 
-    WallPainter(Board board, Canvas canvas, CityPainter.Site site, boolean desert, int innerHouses) {
+    WallPainter(Board board, Canvas canvas, CityPainter.Site site, Style style, int innerHouses) {
         this.board = board;
         this.canvas = canvas;
         this.site = site;
-        this.desert = desert;
+        this.style = style;
         this.inner = site.buildings().subList(0, Math.min(innerHouses, site.buildings().size()));
     }
 
@@ -144,10 +144,6 @@ final class WallPainter {
 
     private BlockState stone(Random grain, int damage) {
         boolean worn = grain.nextInt(100) < 15 + 30 * damage;
-        if (desert) {
-            return (worn ? Blocks.RED_SANDSTONE : Blocks.CUT_RED_SANDSTONE).defaultBlockState();
-        }
-        return (!worn ? Blocks.STONE_BRICKS : damage > 0 ? Blocks.CRACKED_STONE_BRICKS : Blocks.MOSSY_STONE_BRICKS)
-                .defaultBlockState();
+        return (!worn ? style.wall() : damage > 0 ? style.brokenWall() : style.wornWall()).defaultBlockState();
     }
 }

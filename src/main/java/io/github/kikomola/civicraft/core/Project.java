@@ -7,13 +7,17 @@ public enum Project {
     SETTLER(Kind.UNIT, 9, null),
     /** Mejora casillas y se gasta al hacerlo. */
     BUILDER(Kind.UNIT, 10, null),
-    /** La unidad propia de cada faccion. */
+    /** El explorador de cada faccion. */
     SCOUT(Kind.UNIT, 8, null),
     /** Zona militar: ocupa una casilla y abre la puerta a tropas y edificios de guerra. */
     CAMP(Kind.ZONE, 30, null),
     MILITIA(Kind.UNIT, 12, CAMP),
+    /** La tropa temprana de cada faccion. */
+    VANGUARD(Kind.UNIT, 13, CAMP),
     BARRACKS(Kind.BUILDING, 24, CAMP),
-    IRON_GOLEM(Kind.UNIT, 24, BARRACKS, Resource.IRON),
+    /** La tropa pesada de cada faccion. El hierro es para su armadura. */
+    HEAVY(Kind.UNIT, 24, BARRACKS, Resource.IRON),
+    IRON_GOLEM(Kind.UNIT, 36, BARRACKS, Resource.IRON),
     WARDEN(Kind.UNIT, 36, BARRACKS, Resource.SCULK),
     GHAST(Kind.UNIT, 40, BARRACKS, Resource.GHAST_TEARS),
     /** Los barcos no piden edificios, pero solo salen de ciudades con agua al lado. */
@@ -68,7 +72,9 @@ public enum Project {
             case SETTLER -> UnitType.SETTLER;
             case BUILDER -> UnitType.BUILDER;
             case CLERIC -> UnitType.CLERIC;
-            case SCOUT -> faction.uniqueUnit;
+            case SCOUT -> faction.scout;
+            case VANGUARD -> faction.vanguard;
+            case HEAVY -> faction.heavy;
             case MILITIA -> UnitType.MILITIA;
             case IRON_GOLEM -> UnitType.IRON_GOLEM;
             case WARDEN -> UnitType.WARDEN;
@@ -93,6 +99,11 @@ public enum Project {
     /** Si es un barco de guerra: a esos no les vale un lago. */
     public boolean isWarship() {
         return this == GUARDIAN || this == ELDER_GUARDIAN;
+    }
+
+    /** Si es una unidad distinta en cada faccion. */
+    public boolean isPeculiar() {
+        return this == SCOUT || this == VANGUARD || this == HEAVY;
     }
 
     public String id() {
