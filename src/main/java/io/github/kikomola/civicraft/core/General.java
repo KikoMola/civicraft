@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** Decide a que ciudad ajena ir y si hay fuerzas para tomarla, con lo que sabe un jugador que lleva la maquina. */
@@ -18,6 +19,8 @@ final class General {
     static final int MUSTER = 3;
     /** Tropas que se cuenta con poder llevar en barca. */
     private static final int LANDING_FORCE = 6;
+    /** Tropas que caben en un frente: las demas solo se estorbarian. */
+    static final int HOST = 14;
     /** Turnos en los que tiene que caer una ciudad para que compense el asedio. */
     private static final int PATIENCE = 6;
     /** Fuerza que se le supone a la guarnicion que no se ve. */
@@ -47,6 +50,9 @@ final class General {
         }
     }
 
+    /** Lo que anima a seguir con un asedio cada tropa que ya esta alli, para no ir de una ciudad a otra sin tomar ninguna. */
+    private static final double MOMENTUM = 2;
+
     private final GameState view;
     private final Race race;
     private final int player;
@@ -66,16 +72,23 @@ final class General {
      * @param aboard tropas que ya van en barca
      */
     Campaign campaign(List<Unit> army, List<Unit> aboard) {
-        Campaign march = march(army);
+        Campaign march = march(army, Set.of());
         return march != null ? march : invasion(army, aboard);
     }
 
-    private Campaign march(List<Unit> army) {
+    /** Las tropas de un ejercito que bastan para una campana por tierra, las mas cercanas al objetivo. */
+    List<Unit> host(List<Unit> army, Campaign campaign) {
+        return army.stream().sorted(Comparator.<Unit>comparingInt(unit -> unit.type().medium == UnitType.Medium.LAND
+                ? campaign.steps()[unit.tile()] : map.grid().distance(unit.tile(), campaign.target().tile()))).limit(HOST).toList();
+    }
+
+    /** El objetivo por tierra que mas merece la pena, sin contar algunos, o {@code null}. */
+    Campaign march(List<Unit> army, Set<Integer> except) {
         List<City> homes = view.cities().stream().filter(city -> city.owner() == player).toList();
         Campaign best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (City target : army.isEmpty() ? List.<City>of() : view.cities()) {
-            if (target.owner() == player) {
+            if (target.owner() == player || except.contains(target.tile())) {
                 continue;
             }
             int[] steps = approaches(target);
@@ -85,7 +98,8 @@ final class General {
                 continue;
             }
             int losses = losses(target, within(army, target, steps, THEATRE));
-            double score = prize(target) - 4.0 * steps[base.tile()] - 5.0 * losses;
+            double score = prize(target) - 4.0 * steps[base.tile()] - 5.0 * losses + MOMENTUM * Math.min(HOST, within(army, target, steps, CAMP_FAR).size())
+                    + (City.MAX_HEALTH - target.health()) / 10.0;
             if (losses >= 0 && score > bestScore) {
                 bestScore = score;
                 best = new Campaign(target, base, steps, losses(target, within(army, target, steps, CAMP_FAR)) >= 0 ? Stage.STORM
@@ -154,7 +168,7 @@ final class General {
     /** Lo que se gana con una ciudad. Un portal en marcha es lo mas urgente: puede ser el final. */
     private double prize(City city) {
         boolean portal = city.industry().siteOf(Project.END_PORTAL) >= 0;
-        return city.population() / 2.0 + (race.isCapital(city.tile()) ? 15 : 0) + (portal ? 40 : 0);
+        return city.population() / 2.0 + (race.isCapital(city.tile()) ? 30 : 0) + (portal ? 40 : 0);
     }
 
     /** Las bajas que costaria tomar una ciudad, jugando el asedio turno a turno, o -1 si no caeria. */

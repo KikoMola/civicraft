@@ -553,6 +553,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 if (!strike.captured()) {
                     after.add(unit); // la guarnicion resiste mientras resista la ciudad
                 }
+            } else if (strike.captured() && unit.type() == UnitType.CLERIC) {
+                continue; // los clerigos no predican la fe de quien los captura: se acaban ahi
             } else if (strike.captured()) {
                 after.add(unit.capturedBy(attacker.owner()));
             } else if (!strike.targetFalls()) {
@@ -610,7 +612,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** La ciudad en la que predicaria un clerigo: de la suya y las que tiene pegadas, la que mas le queda por convertir. */
     public City audience(Unit cleric, BoardMap map) {
-        return cities.stream().filter(city -> map.grid().distance(city.tile(), cleric.tile()) <= 1)
+        return cities.stream().filter(city -> map.grid().distance(city.tile(), cleric.tile()) <= Faith.EARSHOT)
                 .max(Comparator.comparingInt(city -> city.population() - city.faith().of(cleric.owner()))).orElse(null);
     }
 

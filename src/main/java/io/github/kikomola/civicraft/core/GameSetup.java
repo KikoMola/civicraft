@@ -2,13 +2,21 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.List;
 
-/** Todo lo que define una partida nueva. Quien la crea empieza en el sitio 0; ver {@link Table}. */
-public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players) {
+/**
+ * Todo lo que define una partida nueva. Quien la crea empieza en el sitio 0; ver {@link Table}.
+ *
+ * @param rivals como juega la maquina a quienes no lleve nadie
+ */
+public record GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players, Skill rivals) {
     public GameSetup {
         players = List.copyOf(players);
         if (players.isEmpty() || players.size() > size.maxPlayers) {
             throw new IllegalArgumentException("Numero de jugadores no valido para " + size + ": " + players.size());
         }
+    }
+
+    public GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players) {
+        this(size, shape, seed, players, Skill.RUTHLESS);
     }
 
     /** Colores de jugador, en orden. */

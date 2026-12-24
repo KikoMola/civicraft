@@ -514,7 +514,8 @@ public class BoardScreen extends Screen {
         Component outcome = Component.translatable(walled
                 ? strike.dealt() >= health ? "civicraft.strike.breaches" : "civicraft.strike.batters"
                 : strike.captured()
-                ? city != null ? "civicraft.strike.takes_city" : "civicraft.strike.captures"
+                ? city != null ? "civicraft.strike.takes_city"
+                : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : "civicraft.strike.captures"
                 : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
                 : "civicraft.strike.deals", strike.dealt(), health);
         Component cost = Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"

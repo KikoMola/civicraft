@@ -81,9 +81,19 @@ class FaithTest {
     }
 
     @Test
-    void clericsPreachNextToCities() {
+    void capturedClericsPreachNoMore() {
+        Unit guard = new Unit(1, UnitType.MILITIA, 1, at(8), UnitType.MILITIA.movement);
+        GameState state = state(1, List.of(cleric(0, 0, at(9)), guard, new Unit(2, UnitType.BUILDER, 0, at(7), 2)), city(0, HOME, 3, Faith.NONE));
+        GameState taken = state.apply(state.strike(guard, at(9), SETUP, MAP));
+        assertNull(taken.unit(0));
+        GameState other = state.apply(state.strike(guard, at(7), SETUP, MAP));
+        assertEquals(1, other.unit(2).owner(), "a los demas se los queda");
+    }
+
+    @Test
+    void clericsPreachNearCities() {
         City rival = city(1, at(5), 4, Faith.NONE);
-        GameState state = state(1, List.of(cleric(0, 0, at(4)), cleric(1, 0, at(8))), rival);
+        GameState state = state(1, List.of(cleric(0, 0, at(3)), cleric(1, 0, at(8))), rival);
         assertEquals(new Task(Task.Action.PREACH, null, null), state.task(state.unit(0), MAP, Faction.SIROCCO));
         assertEquals(Task.Problem.NO_CITY, state.task(state.unit(1), MAP, Faction.SIROCCO).problem());
         assertSame(state, state.work(0, 1, SETUP, MAP), "no es suyo");

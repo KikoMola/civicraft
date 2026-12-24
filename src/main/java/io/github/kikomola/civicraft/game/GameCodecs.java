@@ -28,6 +28,7 @@ import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Research;
+import io.github.kikomola.civicraft.core.Skill;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
@@ -56,7 +57,9 @@ public final class GameCodecs {
             enumCodec(MapSize.class).fieldOf("size").forGetter(GameSetup::size),
             enumCodec(MapShape.class).fieldOf("shape").forGetter(GameSetup::shape),
             Codec.LONG.fieldOf("seed").forGetter(GameSetup::seed),
-            enumCodec(Faction.class).listOf(1, 8).fieldOf("players").forGetter(GameSetup::players)
+            enumCodec(Faction.class).listOf(1, 8).fieldOf("players").forGetter(GameSetup::players),
+            // Las partidas de antes de poder elegirlo eran asi.
+            enumCodec(Skill.class).optionalFieldOf("rivals", Skill.RUTHLESS).forGetter(GameSetup::rivals)
     ).apply(i, GameSetup::new));
 
     public static final Codec<Unit> UNIT = Codec.recursive("Unit", self -> RecordCodecBuilder.create(i -> i.group(

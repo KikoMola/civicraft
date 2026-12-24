@@ -140,7 +140,9 @@ public class PlayersScreen extends Screen {
                     0xFF000000 | game.faction(player).accentColor, true);
             if (!game.canTake(player)) {
                 String status = !alive ? "fallen" : seat.isFree() ? "free" : !seat.present() ? "away" : seat.ready() ? "ready" : "playing";
-                Component text = Component.translatable("civicraft.players." + status);
+                Component text = status.equals("free")
+                        ? Component.translatable("civicraft.players.free", Component.translatable("civicraft.skill." + game.board().setup().rivals().id()))
+                        : Component.translatable("civicraft.players." + status);
                 g.drawString(font, text, x + WIDTH - 10 - font.width(text), y,
                         status.equals("ready") ? GREEN : status.equals("playing") ? Ui.PARCHMENT : Ui.MUTED, true);
             }

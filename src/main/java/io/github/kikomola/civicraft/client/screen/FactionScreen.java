@@ -1,15 +1,19 @@
 package io.github.kikomola.civicraft.client.screen;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.Skill;
 import io.github.kikomola.civicraft.world.BoardWorld;
 import net.minecraft.FileUtil;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
@@ -23,9 +27,11 @@ import net.minecraft.world.level.levelgen.WorldOptions;
 public class FactionScreen extends Screen {
     private static final int MARGIN = 10;
     private static final int TOP = 36;
+    private static final int SKILL_WIDTH = 68;
 
     private final SetupScreen parent;
     private final GameDraft draft;
+    private final List<UiButton> skills = new ArrayList<>();
     private int rivalsTop;
 
     FactionScreen(SetupScreen parent, GameDraft draft) {
@@ -39,7 +45,7 @@ public class FactionScreen extends Screen {
         int rivals = draft.players() - 1;
         int perRow = Math.min(4, Math.max(1, rivals));
         int rows = (rivals + perRow - 1) / perRow;
-        rivalsTop = height - 34 - (18 + rows * 17);
+        rivalsTop = height - 34 - (22 + rows * 17);
         int cardWidth = (width - MARGIN * 3) / 2;
         for (Faction faction : Faction.values()) {
             addRenderableWidget(new FactionCard(MARGIN + faction.ordinal() * (cardWidth + MARGIN), TOP, cardWidth,
@@ -49,12 +55,29 @@ public class FactionScreen extends Screen {
         int chipWidth = (inner - (perRow - 1) * 4) / perRow;
         for (int i = 0; i < rivals; i++) {
             addRenderableWidget(new RivalChip(MARGIN + 8 + i % perRow * (chipWidth + 4),
-                    rivalsTop + 16 + i / perRow * 17, chipWidth, 15, i + 1));
+                    rivalsTop + 20 + i / perRow * 17, chipWidth, 15, i + 1));
         }
+        skills.clear();
+        for (Skill skill : Skill.values()) {
+            UiButton choice = addRenderableWidget(new UiButton(skillsLeft() + skill.ordinal() * (SKILL_WIDTH + 3), rivalsTop + 4,
+                    SKILL_WIDTH, 13, Component.translatable("civicraft.skill." + skill.id()), UiButton.Style.NORMAL, () -> choose(skill)));
+            choice.setTooltip(Tooltip.create(Component.translatable("civicraft.skill." + skill.id() + ".desc")));
+            skills.add(choice);
+        }
+        choose(draft.rivals);
         addRenderableWidget(new UiButton(MARGIN, height - 26, 80, 18, Component.translatable("gui.back"),
                 UiButton.Style.NORMAL, this::onClose));
         addRenderableWidget(new UiButton(width - MARGIN - 130, height - 26, 130, 18,
                 Component.translatable("civicraft.faction.start"), UiButton.Style.PRIMARY, this::startGame));
+    }
+
+    private int skillsLeft() {
+        return width - MARGIN - 8 - Skill.values().length * (SKILL_WIDTH + 3) + 3;
+    }
+
+    private void choose(Skill skill) {
+        draft.rivals = skill;
+        skills.forEach(choice -> choice.setSelected(skills.indexOf(choice) == skill.ordinal()));
     }
 
     @Override
@@ -62,7 +85,7 @@ public class FactionScreen extends Screen {
         Ui.worldBackdrop(g, parent.example(), width, height);
         Ui.header(g, width, title, 2);
         Ui.panel(g, MARGIN, rivalsTop, width - MARGIN * 2, height - 32 - rivalsTop);
-        Ui.heading(g, Component.translatable("civicraft.faction.rivals"), MARGIN + 8, rivalsTop + 5, width - MARGIN * 2 - 16);
+        Ui.heading(g, Component.translatable("civicraft.faction.rivals"), MARGIN + 8, rivalsTop + 7, skillsLeft() - MARGIN - 14);
     }
 
     @Override
