@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.network;
 import java.util.Optional;
 
 import io.github.kikomola.civicraft.CiviCraft;
+import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
@@ -19,18 +20,27 @@ public final class Payloads {
     }
 
     /**
-     * Servidor a cliente: estado completo. El mapa no viaja, el cliente lo regenera desde la semilla.
+     * Servidor a cliente: lo que el jugador sabe de la partida. El mapa no viaja, el cliente lo regenera desde
+     * la semilla.
      *
+     * @param known  estado sin lo que el jugador no ve
+     * @param alive  jugadores que siguen en pie, un bit por cada uno: no se puede deducir de lo que se ve
      * @param strike ataque que acaba de producir este estado, si lo ha habido
      */
-    public record Sync(GameSetup setup, GameState state, int viewer, Optional<Strike> strike) implements CustomPacketPayload {
+    public record Sync(GameSetup setup, GameState known, Fog fog, int alive, int viewer, Optional<Strike> strike) implements CustomPacketPayload {
         public static final Type<Sync> TYPE = new Type<>(CiviCraft.id("sync"));
         public static final StreamCodec<ByteBuf, Sync> CODEC = StreamCodec.composite(
                 ByteBufCodecs.fromCodec(GameCodecs.SETUP), Sync::setup,
-                ByteBufCodecs.fromCodec(GameCodecs.STATE), Sync::state,
+                ByteBufCodecs.fromCodec(GameCodecs.STATE), Sync::known,
+                ByteBufCodecs.fromCodec(GameCodecs.FOG), Sync::fog,
+                ByteBufCodecs.VAR_INT, Sync::alive,
                 ByteBufCodecs.VAR_INT, Sync::viewer,
                 ByteBufCodecs.optional(ByteBufCodecs.fromCodec(GameCodecs.STRIKE)), Sync::strike,
                 Sync::new);
+
+        public GameState state() {
+            return known.under(fog);
+        }
 
         @Override
         public Type<Sync> type() {

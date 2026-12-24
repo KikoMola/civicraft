@@ -29,11 +29,15 @@ public final class GameCommands {
 
     private static int sit(CommandSourceStack source, int number) {
         BoardGame game = BoardGame.get(source.getServer());
-        if (game == null || !game.sit(number - 1)) {
+        boolean[] seated = new boolean[1];
+        if (game != null) {
+            // Cada jugador sabe cosas distintas: hay que rehacer los bloques de las ciudades.
+            GameEvents.update(game, source.getServer(), () -> seated[0] = game.sit(number - 1));
+        }
+        if (!seated[0]) {
             source.sendFailure(Component.translatable("civicraft.command.no_player", number));
             return 0;
         }
-        GameEvents.syncAll(game, source.getServer());
         return number;
     }
 }

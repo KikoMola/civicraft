@@ -21,6 +21,7 @@ public final class BoardCamera {
 
     private final Board board;
     private final SurfaceCache surface;
+    private final FogLayer fog;
     private double x;
     private double z;
     private double distance = 110;
@@ -28,7 +29,8 @@ public final class BoardCamera {
     private double targetZ;
     private double targetDistance = distance;
 
-    BoardCamera(Board board, SurfaceCache surface) {
+    BoardCamera(Board board, SurfaceCache surface, FogLayer fog) {
+        this.fog = fog;
         this.board = board;
         this.surface = surface;
     }
@@ -133,8 +135,10 @@ public final class BoardCamera {
         Vec3 point = eye.add(ray.scale((TerrainShape.LAND_Y + 30 - eye.y) / ray.y));
         Vec3 step = ray.scale(-0.4 / ray.y);
         while (point.y > TerrainShape.WATER_Y) {
-            if (point.y <= surface.at(point.x, point.z)) {
-                HexGrid.Cell cell = HexGrid.cellAt(Math.floor(point.x) + 0.5, Math.floor(point.z) + 0.5);
+            HexGrid.Cell cell = HexGrid.cellAt(Math.floor(point.x) + 0.5, Math.floor(point.z) + 0.5);
+            // Lo inexplorado se ve como un papel liso, y el raton no debe notar lo que hay debajo.
+            boolean covered = board.grid().validRow(cell.row()) && !fog.isUncovered(board.grid().index(cell.col(), cell.row()));
+            if (point.y <= (covered ? TerrainShape.LAND_Y + 1 : surface.at(point.x, point.z))) {
                 return board.grid().validRow(cell.row()) ? cell : null;
             }
             point = point.add(step);

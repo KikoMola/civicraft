@@ -9,16 +9,29 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, producción con colas, zonas y tropas,
-combate, conquista de ciudades, murallas y unidades de asedio.
+combate, conquista de ciudades, murallas, unidades de asedio y niebla de guerra.
 
-Pendiente: recursos, niebla de guerra, tecnologías, condiciones de victoria, multijugador e IA (los rivales
-aparecen en el mapa, pero no juegan; ver [Probar contra alguien](#probar-contra-alguien)).
+Pendiente: recursos, tecnologías, condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no
+juegan; ver [Probar contra alguien](#probar-contra-alguien)).
 
 ## Turnos
 
 Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes y todas
-las ciudades tienen trabajo. Una unidad deja de esperarlas al gastar sus movimientos, al esperar (hasta el turno siguiente) o al dormir (hasta que se la
-despierta o se la mueve). Con una ciudad abierta, el paso automático se detiene.
+las ciudades tienen trabajo. Una unidad deja de esperarlas al gastar sus movimientos, al esperar (hasta el turno
+siguiente) o al dormir (hasta que se la despierta o se la mueve). Con una ciudad abierta, el paso automático se detiene.
+
+## Niebla de guerra
+
+- Lo que nadie ha explorado es papel en blanco. Lo explorado que ya no se ve queda en penumbra: se recuerdan el terreno
+  y las ciudades como estaban, pero no las unidades.
+- Las unidades ven a 2 casillas; el jinete de camello, el gólem de nieve y el ghast, a 3. Las ciudades ven su territorio
+  y lo que lo rodea.
+- Colinas, bosques, selvas y montañas tapan lo que tienen detrás. Desde una colina se ve por encima de colinas y bosques
+  llanos; las montañas asoman por encima de todo lo demás, y el ghast mira por encima de cualquier cosa.
+- Solo se puede ordenar ir a casillas exploradas y atacar lo que se ve. Si una unidad topa con alguien oculto, se detiene
+  delante. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
+
+El servidor solo envía a cada jugador lo que sabe. Los bloques también muestran las ciudades como las recuerda.
 
 ## Ciudades
 
@@ -65,7 +78,7 @@ con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 
 - El daño depende de la diferencia de fuerza: `30 · e^(diferencia / 25)`. Colina y bosque dan +3 cada uno a quien
   defiende, y se pierde 1 de fuerza por cada 10 de vida perdida.
-- Quien ataca cuerpo a cuerpo recibe la respuesta; a distancia, no. No se tiene en cuenta la línea de visión.
+- Quien ataca cuerpo a cuerpo recibe la respuesta; a distancia, no.
 - Los civiles no luchan: quien los alcanza cuerpo a cuerpo se los queda.
 - Una unidad que no se mueve ni ataca recupera 10 de vida por turno, 15 en territorio propio y 20 en una ciudad propia.
 - Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden mejor con habitantes y guarnición. Solo una tropa

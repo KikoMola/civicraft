@@ -1,7 +1,9 @@
 package io.github.kikomola.civicraft.game;
 
+import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.LongStream;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -9,9 +11,11 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Industry;
+import io.github.kikomola.civicraft.core.Knowledge;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.Order;
@@ -91,6 +95,20 @@ public final class GameCodecs {
             Codec.BOOL.fieldOf("captured").forGetter(Strike::captured),
             Codec.BOOL.fieldOf("advances").forGetter(Strike::advances)
     ).apply(i, Strike::new));
+
+    private static final Codec<BitSet> TILES =
+            Codec.LONG_STREAM.xmap(words -> BitSet.valueOf(words.toArray()), tiles -> LongStream.of(tiles.toLongArray()));
+
+    /** Lo que se ve en cada momento no se guarda: sale del estado. */
+    public static final Codec<Knowledge> KNOWLEDGE = RecordCodecBuilder.create(i -> i.group(
+            TILES.fieldOf("explored").forGetter(Knowledge::explored),
+            CITY.listOf().fieldOf("cities").forGetter(Knowledge::cities)
+    ).apply(i, (explored, cities) -> new Knowledge(explored, new BitSet(), cities)));
+
+    public static final Codec<Fog> FOG = RecordCodecBuilder.create(i -> i.group(
+            TILES.fieldOf("explored").forGetter(Fog::explored),
+            TILES.fieldOf("visible").forGetter(Fog::visible)
+    ).apply(i, Fog::new));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),

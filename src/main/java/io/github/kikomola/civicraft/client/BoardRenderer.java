@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.client;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleBinaryOperator;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -30,7 +31,7 @@ import org.joml.Matrix4f;
 final class BoardRenderer {
     private static final float UNIT_SCALE = 3.4F;
     /** Por debajo del bloque mas profundo que coloca el generador. */
-    private static final double UNDERGROUND_Y = 43;
+    static final double UNDERGROUND_Y = 43;
     /** Trozos en que se parte cada lado para que las lineas se adapten al relieve. */
     private static final int EDGE_PARTS = 4;
 
@@ -45,7 +46,7 @@ final class BoardRenderer {
      */
     static void ground(ClientGame game, Vec3 eye) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        RenderType type = RenderType.text(game.minimap().location());
+        RenderType type = RenderType.text(game.flatMap().location());
         VertexConsumer out = buffers.getBuffer(type);
         HexGrid grid = game.board().grid();
         double groundY = TerrainShape.LAND_Y + 1 - eye.y;
@@ -153,7 +154,8 @@ final class BoardRenderer {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
         Matrix4f matrix = new Matrix4f();
-        Ribbon ribbon = new Ribbon(game.surface(), eye, out, matrix);
+        Ribbon ribbon = new Ribbon(game.surface()::at, eye, out, matrix);
+        Ribbon onPaper = new Ribbon((x, z) -> TerrainShape.LAND_Y + 1, eye, out, matrix);
 
         double reach = game.camera().distance() * 1.3;
         HexGrid grid = game.board().grid();
@@ -175,6 +177,15 @@ final class BoardRenderer {
         for (int row = firstRow; row <= lastRow; row++) {
             for (int col = firstCol; col <= lastCol; col++) {
                 int tile = grid.index(col, row);
+                if (!game.fog().isUncovered(tile)) {
+                    if (game.showGrid()) {
+                        onPaper.hexagon(col, row, 0.985, 1.015, 3, 0x50503820);
+                    }
+                    if (tile == game.hovered()) {
+                        onPaper.hexagon(col, row, 0.93, 1.0, 6, 0xA0FFFFFF);
+                    }
+                    continue;
+                }
                 if (game.board().map().tile(tile).terrain() == Terrain.POLAR_ICE) {
                     continue;
                 }
@@ -231,7 +242,7 @@ final class BoardRenderer {
     }
 
     /** Banda con forma de hexagono pegada al terreno. */
-    private record Ribbon(SurfaceCache surface, Vec3 eye, VertexConsumer out, Matrix4f matrix) {
+    private record Ribbon(DoubleBinaryOperator surface, Vec3 eye, VertexConsumer out, Matrix4f matrix) {
         void hexagon(int col, int row, double inner, double outer, int sides, int argb) {
             hexagon(HexGrid.centerX(col, row), HexGrid.centerZ(row), inner, outer, sides, argb);
         }
@@ -262,9 +273,9 @@ final class BoardRenderer {
         }
 
         private double highest(double cx, double cz, double x0, double z0, double x1, double z1, double radius) {
-            return Math.max(surface.at(cx + x0 * radius, cz + z0 * radius),
-                    Math.max(surface.at(cx + x1 * radius, cz + z1 * radius),
-                            surface.at(cx + (x0 + x1) / 2 * radius, cz + (z0 + z1) / 2 * radius)));
+            return Math.max(surface.applyAsDouble(cx + x0 * radius, cz + z0 * radius),
+                    Math.max(surface.applyAsDouble(cx + x1 * radius, cz + z1 * radius),
+                            surface.applyAsDouble(cx + (x0 + x1) / 2 * radius, cz + (z0 + z1) / 2 * radius)));
         }
 
         private void vertex(double x, double y, double z, int argb) {

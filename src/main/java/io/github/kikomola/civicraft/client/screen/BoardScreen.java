@@ -192,16 +192,24 @@ public class BoardScreen extends Screen {
     private void renderPending(GuiGraphics g, ClientGame game) {
         int y = PENDING_Y;
         for (ClientGame.Pending pending : visiblePending(game)) {
-            Component text = pending.unit() != null
-                    ? Component.translatable("civicraft.pending.unit",
-                            Component.translatable("civicraft.unit." + pending.unit().type().id()))
-                    : Component.translatable("civicraft.pending.city", game.cityName(pending.city()));
+            Component text = pendingText(game, pending);
             boolean active = game.isSelected(pending);
             g.fill(MARGIN, y, MARGIN + font.width(text) + 14, y + PENDING_ROW - 1, Ui.INK);
             g.fill(MARGIN, y, MARGIN + 3, y + PENDING_ROW - 1, active ? Ui.GOLD : Ui.BRONZE_DARK);
             g.drawString(font, text, MARGIN + 8, y + 3, active ? Ui.GOLD : Ui.PARCHMENT, true);
             y += PENDING_ROW;
         }
+    }
+
+    private int pendingWidth(@Nullable ClientGame game) {
+        return game == null ? 0 : visiblePending(game).stream().mapToInt(p -> font.width(pendingText(game, p)) + 18).max().orElse(0);
+    }
+
+    private static Component pendingText(ClientGame game, ClientGame.Pending pending) {
+        return pending.unit() != null
+                ? Component.translatable("civicraft.pending.unit",
+                        Component.translatable("civicraft.unit." + pending.unit().type().id()))
+                : Component.translatable("civicraft.pending.city", game.cityName(pending.city()));
     }
 
     private static List<ClientGame.Pending> visiblePending(ClientGame game) {
@@ -218,6 +226,13 @@ public class BoardScreen extends Screen {
 
     private void renderTileInfo(GuiGraphics g, ClientGame game) {
         if (game.hovered() < 0) {
+            return;
+        }
+        if (!game.isUncovered(game.hovered())) {
+            Component unknown = Component.translatable("civicraft.board.unexplored");
+            int w = font.width(unknown) + 16;
+            Ui.panel(g, width - MARGIN - w, MARGIN, w, 20);
+            g.drawString(font, unknown, width - MARGIN - w + 8, MARGIN + 6, Ui.MUTED, true);
             return;
         }
         Tile tile = game.state().tile(game.hovered(), game.board().map());
@@ -285,7 +300,12 @@ public class BoardScreen extends Screen {
         for (City city : game.state().cities()) {
             int color = GameSetup.playerColor(city.owner());
             for (int tile : city.territory()) {
-                minimapMark(g, game, tile, pan, 1, 0xA0000000 | color);
+                if (game.isUncovered(tile)) {
+                    minimapMark(g, game, tile, pan, 1, 0xA0000000 | color);
+                }
+            }
+            if (!game.isUncovered(city.tile())) {
+                continue;
             }
             minimapMark(g, game, city.tile(), pan, 3, 0xFF10131A);
             minimapMark(g, game, city.tile(), pan, 2, 0xFF000000 | color);
@@ -361,6 +381,9 @@ public class BoardScreen extends Screen {
         plates.clear();
         HexGrid grid = game.board().grid();
         for (City city : game.shownCities()) {
+            if (!game.isUncovered(city.tile())) {
+                continue; // solo se conoce su frontera
+            }
             int row = grid.row(city.tile());
             double x = grid.nearestCopyX(HexGrid.centerX(grid.col(city.tile()), row), game.camera().x());
             // Sobre la casa del norte: ni tapa a la guarnicion ni a quien este en la casilla de detras.
@@ -411,13 +434,13 @@ public class BoardScreen extends Screen {
     }
 
     /**
-     * Cartel centrado. Con una ciudad abierta se parte en lineas para caber entre sus dos paneles.
+     * Cartel centrado. Se parte en lineas para no pisar los paneles de la ciudad abierta ni la lista de pendientes.
      *
      * @return la Y siguiente
      */
     private int banner(GuiGraphics g, Component text, int y, int color) {
         ClientGame game = ClientGame.current();
-        int side = MARGIN + (game != null && CityPanel.own(game) != null ? CityPanel.WIDTH + 4 : 0);
+        int side = MARGIN + (game != null && CityPanel.own(game) != null ? CityPanel.WIDTH + 4 : pendingWidth(game));
         List<FormattedCharSequence> lines = font.split(text, width - 2 * side - 16);
         int w = lines.stream().mapToInt(font::width).max().orElse(0) + 16;
         int h = lines.size() * 10 + 10;

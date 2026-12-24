@@ -137,9 +137,11 @@ public final class CityWorks {
         for (Iterator<Map.Entry<Long, Boolean>> it = PENDING.entrySet().iterator(); it.hasNext() && budget > 0;) {
             Map.Entry<Long, Boolean> entry = it.next();
             ChunkPos pos = new ChunkPos(entry.getKey());
-            List<City> cities = game.state().cities().stream()
+            List<City> cities = game.view().cities().stream()
                     .filter(c -> CityPainter.touches(game.board().grid(), c, pos)).toList();
-            if (!cities.isEmpty() || entry.getValue()) {
+            // El chunk pudo guardarse con una ciudad que conocia otro jugador.
+            boolean stale = game.state().cities().stream().anyMatch(c -> CityPainter.touches(game.board().grid(), c, pos));
+            if (!cities.isEmpty() || stale || entry.getValue()) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
                 if (chunk == null) {
                     continue; // aun no ha terminado de cargar
