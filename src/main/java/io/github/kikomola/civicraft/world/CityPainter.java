@@ -227,7 +227,7 @@ final class CityPainter {
         }
     }
 
-    /** Calles: toda la casilla de la ciudad un reborde alrededor de las casas de los barrios y todo lo amurallado. */
+    /** Calles: toda la casilla de la ciudad, un reborde alrededor de las casas de los barrios y todo lo amurallado. */
     private void pave(Canvas canvas, Site site, boolean desert, @Nullable WallPainter wall) {
         int home = site.city.tile();
         for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
