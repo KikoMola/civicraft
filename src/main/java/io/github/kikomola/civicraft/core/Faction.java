@@ -10,10 +10,19 @@ public enum Faction {
     /** Aldeanos del desierto. Comercian: cada ciudad produce mas cuantos mas recursos distintos explota. */
     SIROCCO(0xE8A33D, UnitType.CAMEL_SCOUT, UnitType.CAT, UnitType.SNIFFER),
     /** Aldeanos de la nieve. En casa son muy duros: sus ciudades se defienden mejor y se reparan antes. */
-    BLIZZARD(0x5FB8E8, UnitType.SNOW_GOLEM, UnitType.GOAT, UnitType.POLAR_BEAR);
+    BLIZZARD(0x5FB8E8, UnitType.SNOW_GOLEM, UnitType.GOAT, UnitType.POLAR_BEAR),
+    /** Aldeanos de las praderas. Sus ciudades crecen con menos comida. */
+    MEADOW(0xA8CF45, UnitType.HORSE_RIDER, UnitType.BEES, UnitType.COWS),
+    /** Aldeanos de las llanuras, un pueblo de caminantes: fundar una ciudad no les quita habitantes. */
+    SAVANNA(0xD8623C, UnitType.PARROT, UnitType.LLAMA, UnitType.ARMADILLO),
+    /** Aldeanos de los bosques, sean del clima que sean. Entre los arboles luchan mejor. */
+    TAIGA(0x3F9E6B, UnitType.FOX, UnitType.WOLVES, UnitType.PANDA);
 
     private static final int HOMELAND_FOOD = 2;
     private static final int STOUT_STRENGTH = 5;
+    /** Parte de la comida habitual que necesita para crecer quien crece antes. */
+    private static final double FERTILITY = 0.75;
+    private static final int WOODCRAFT = 5;
 
     public final int accentColor;
     /** Explora desde el primer turno. */
@@ -30,22 +39,25 @@ public enum Faction {
         this.heavy = heavy;
     }
 
-    /** Terrenos de origen: ahi empieza la faccion y ahi se mueve y cultiva mejor. */
-    public boolean isHomeland(Terrain terrain) {
+    /** Si es su tierra de origen: ahi empieza la faccion y ahi se mueve y cultiva mejor. */
+    public boolean isHomeland(Tile tile) {
         return switch (this) {
-            case SIROCCO -> terrain == Terrain.DESERT;
-            case BLIZZARD -> terrain == Terrain.TUNDRA || terrain == Terrain.SNOW;
+            case SIROCCO -> tile.terrain() == Terrain.DESERT;
+            case BLIZZARD -> tile.terrain() == Terrain.TUNDRA || tile.terrain() == Terrain.SNOW;
+            case MEADOW -> tile.terrain() == Terrain.GRASSLAND;
+            case SAVANNA -> tile.terrain() == Terrain.PLAINS;
+            case TAIGA -> tile.feature() == Feature.FOREST;
         };
     }
 
     /** Comida que saca la faccion de una casilla: sabe cultivar su terreno de origen aunque sea esteril. */
     public int food(Tile tile) {
-        return tile.isPassable() && isHomeland(tile.terrain()) ? Math.max(HOMELAND_FOOD, tile.soil()) + tile.resource().food : tile.food();
+        return tile.isPassable() && isHomeland(tile) ? Math.max(HOMELAND_FOOD, tile.soil()) + tile.resource().food : tile.food();
     }
 
     /** Todas las facciones: en su terreno de origen, entrar en una casilla cuesta siempre 1. */
     public int movementCost(Tile tile) {
-        return isHomeland(tile.terrain()) ? 1 : tile.movementCost();
+        return isHomeland(tile) ? 1 : tile.movementCost();
     }
 
     // --- Habilidades ---
@@ -63,6 +75,21 @@ public enum Faction {
     /** Por cuanto se multiplica lo que reparan cada turno las ciudades y sus murallas. */
     int repair() {
         return this == BLIZZARD ? 2 : 1;
+    }
+
+    /** Comida que le hace falta a una ciudad para crecer. @param usual la que necesitan los demas */
+    int foodToGrow(int usual) {
+        return this == MEADOW ? (int) Math.ceil(usual * FERTILITY) : usual;
+    }
+
+    /** Si los colonos salen de una ciudad sin que pierda un habitante. */
+    boolean isNomadic() {
+        return this == SAVANNA;
+    }
+
+    /** Fuerza que ganan sus unidades segun la casilla desde la que luchan, ataquen o se defiendan. */
+    int strength(Tile tile) {
+        return this == TAIGA && tile.feature() == Feature.FOREST ? WOODCRAFT : 0;
     }
 
     public String id() {

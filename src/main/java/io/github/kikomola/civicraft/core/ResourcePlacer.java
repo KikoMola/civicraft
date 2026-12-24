@@ -20,12 +20,14 @@ final class ResourcePlacer {
     private final Resource[] placed;
     /** Todas las casillas, barajadas. */
     private final int[] order;
+    private final long seed;
     private final Random random;
 
     private ResourcePlacer(HexGrid grid, Tile[] tiles, long seed) {
         this.grid = grid;
         this.tiles = tiles;
         this.placed = new Resource[tiles.length];
+        this.seed = seed;
         this.random = new Random(Noise.mix(seed + 7));
         this.order = new int[tiles.length];
         for (int i = 0; i < order.length; i++) {
@@ -75,13 +77,21 @@ final class ResourcePlacer {
         deposits(Resource.PRISMARINE, Math.max(2, coast / COAST_PER_PRISMARINE));
         Tile[] out = new Tile[tiles.length];
         for (int i = 0; i < out.length; i++) {
-            out[i] = tiles[i].with(placed[i]);
+            out[i] = tiles[i].with(placed[i] == Resource.PIGS ? livestock(i) : placed[i]);
         }
         return out;
     }
 
     private static boolean isFishable(Tile tile) {
         return (tile.terrain() == Terrain.COAST || tile.terrain() == Terrain.LAKE) && tile.feature() == Feature.NONE;
+    }
+
+    /** Que animales pastan en una casilla. Se decide aparte: los mapas de siempre conservan sus pastos donde estaban. */
+    private Resource livestock(int tile) {
+        List<Resource> herds = tiles[tile].relief() == Relief.HILLS ? List.of(Resource.SHEEP, Resource.PIGS)
+                : tiles[tile].terrain() == Terrain.GRASSLAND ? List.of(Resource.COWS, Resource.PIGS, Resource.CHICKENS)
+                : List.of(Resource.COWS, Resource.SHEEP, Resource.CHICKENS);
+        return herds.get(Math.floorMod(Noise.hash(seed, tile, 5, 91), herds.size()));
     }
 
     private static List<Resource> crops(Tile tile) {

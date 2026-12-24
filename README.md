@@ -26,16 +26,29 @@ pesada. Cada tropa tiene como mucho una rareza.
 | --- | --- | --- |
 | Liga del Siroco | Desierto | Cada ciudad gana 1 de producción por cada recurso distinto que explote |
 | Hermandad de la Ventisca | Tundra y nieve | Ciudades con 5 de fuerza más, que reparan el doble (también murallas) |
+| Comuna de la Pradera | Pradera | Sus ciudades necesitan una cuarta parte menos de comida para crecer |
+| Clanes de la Sabana | Llanura | Sus colonos no le quitan ningún habitante a la ciudad (que sigue necesitando dos) |
+| Custodios de la Taiga | Bosque, en cualquier clima | Sus tropas luchan con 5 de fuerza más dentro de un bosque |
 
 | Facción | Explorador | Tropa temprana | Tropa pesada |
 | --- | --- | --- | --- |
 | Siroco | Jinete de camello: rápido | Gatos callejeros: sigilosos | Sniffer: desentierra comida |
 | Ventisca | Gólem de nieve: ataca a 2 casillas | Cabra montesa: empuja | Oso polar: más fuerte en casa |
+| Pradera | Jinete: el más rápido | Abejas: vuelan y envenenan | Vacas: cargan |
+| Sabana | Guacamayo: vuela | Llama: ataca a 2 casillas | Armadillo: encaja los golpes |
+| Taiga | Zorro: ladrón | Lobos: cazan en grupo | Panda: lento y demoledor |
 
 - **Sigilo** (gatos): los rivales solo los ven desde la casilla de al lado, también junto a sus ciudades.
 - **Embestida** (cabra): si la tropa atacada aguanta el golpe y detrás hay sitio, retrocede una casilla.
 - **Olfato** (sniffer): en el territorio de una ciudad propia, le da 3 de comida por turno. Dos no encuentran más.
 - **Territorial** (oso polar): 8 de fuerza más dentro del territorio propio, ataque o defienda.
+- **Veneno** (abejas): la víctima pierde 10 de vida al empezar cada uno de sus 2 turnos siguientes, y no se cura
+  mientras tanto. No remata a nadie: siempre deja 1 de vida.
+- **Carga** (vacas): 4 de fuerza más por cada casilla que recorran antes de embestir, hasta 8.
+- **Manada** (lobos): 3 de fuerza más por cada otra tropa propia que esté junto a su presa, hasta 6.
+- **Coraza** (armadillo): cuando le atacan, recibe la mitad de daño.
+- **Ladrón** (zorro): al saquear una mejora, adelanta 8 de producción de lo que esté haciendo la ciudad propia más
+  cercana.
 
 Al pasar el ratón por la ficha de una unidad se lee lo que hace.
 
@@ -124,7 +137,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 
 | Tecnología | Coste | Antes | Efecto |
 | --- | --- | --- | --- |
-| Pesca | 10 | | Barcas con cofre, plataformas y +1 de comida en costa y lagos |
+| Pesca | 10 | | Barcas con cofre, delfines, plataformas y +1 de comida en costa y lagos |
 | Alfarería | 10 | | Granero |
 | Ganadería | 10 | | Pastos |
 | Minería | 10 | | Minas |
@@ -135,7 +148,7 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Cantería | 30 | Minería | Murallas |
 | Fundición | 36 | Minería y adiestramiento | Cuartel y la tropa pesada de la facción |
 | Monumentos | 100 | Cartografía | Guardianes ancianos |
-| Alquimia | 80 | Escritura | Las unidades que descansan recuperan 10 de vida más |
+| Alquimia | 80 | Escritura | Allays, y las unidades que descansan recuperan 10 de vida más |
 | Doma de ghasts | 90 | Regadío y fundición | Ghasts |
 | Redstone | 80 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
 | Resonancia | 90 | Cantería y fundición | Wardens |
@@ -162,7 +175,7 @@ Donde hay bosque, selva, pantano u oasis no se construye. Las plataformas se lev
 | Mejora | Efecto | Dónde |
 | --- | --- | --- |
 | Granja | +1 de comida | Trigo, calabazas y tierra fértil |
-| Pasto | +1 de comida y +1 de producción | Cerdos |
+| Pasto | +1 de comida y +1 de producción | Cerdos, vacas, ovejas y gallinas |
 | Mina | +1 de producción | Hierro, sculk, lágrimas de ghast y colinas |
 | Plataforma | +1 de comida | Pescado y prismarina |
 
@@ -170,7 +183,10 @@ Donde hay bosque, selva, pantano u oasis no se construye. Las plataformas se lev
 | --- | --- | --- |
 | Trigo | +1 de comida | Pradera, llanura y desierto |
 | Calabazas | +1 de comida | Llanura, tundra y nieve |
-| Cerdos | +1 de producción | Pradera y llanura |
+| Cerdos | +1 de producción | Pradera y sus colinas, y colinas de llanura |
+| Vacas | +1 de comida | Llanos de pradera y llanura |
+| Ovejas | +1 de producción | Llanura y colinas |
+| Gallinas | +1 de comida | Llanos de pradera y llanura |
 | Pescado | +2 de comida | Costa y lagos |
 | Hierro | +1 de producción | Colinas |
 | Sculk | +1 de producción | Al pie de las montañas |
@@ -206,7 +222,9 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 | Gólem de hierro | 36 | 12 | Cuartel y hierro | La tropa más fuerte |
 | Warden | 36 | 12 | Cuartel y sculk | Rompemurallas |
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
+| Allay | 18 | 6 | | Cura 10 de vida por turno a las tropas propias de al lado |
 | Barca con cofre | 14 | 5 | Agua navegable al lado | Lleva a una unidad de tierra |
+| Delfín | 9 | 3 | Agua navegable al lado | Explorador del mar |
 | Guardián | 28 | 10 | Mar al lado | Barco ligero |
 | Guardián anciano | 60 | 20 | Mar al lado y prismarina | Barco pesado |
 | Murallas | 30 | 10 | | Protegen la ciudad hasta que caen |
@@ -230,14 +248,24 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 | --- | --- | --- | --- |
 | Jinete de camello | 10 | Cuerpo a cuerpo | 4 |
 | Gólem de nieve | 10 | 2 casillas | 3 |
+| Jinete | 10 | Cuerpo a cuerpo | 5 |
+| Guacamayo | 8 | Cuerpo a cuerpo | 4 |
+| Zorro | 10 | Cuerpo a cuerpo | 4 |
 | Miliciano | 20 | Cuerpo a cuerpo | 2 |
 | Gatos callejeros | 18 | Cuerpo a cuerpo | 3 |
 | Cabra montesa | 19 | Cuerpo a cuerpo | 2 |
+| Abejas | 14 | Cuerpo a cuerpo | 3 |
+| Llama | 15 | 2 casillas | 2 |
+| Lobos | 17 | Cuerpo a cuerpo | 3 |
 | Sniffer | 34 | Cuerpo a cuerpo | 2 |
 | Oso polar | 32 | Cuerpo a cuerpo | 2 |
+| Vacas | 30 | Cuerpo a cuerpo | 3 |
+| Armadillo | 28 | Cuerpo a cuerpo | 2 |
+| Panda | 40 | Cuerpo a cuerpo | 1 |
 | Gólem de hierro | 42 | Cuerpo a cuerpo | 2 |
 | Warden | 30 | Cuerpo a cuerpo | 2 |
 | Ghast domado | 25 | 2 casillas | 4 |
+| Delfín | 8 | Cuerpo a cuerpo | 6 |
 | Guardián | 22 | 2 casillas | 5 |
 | Guardián anciano | 35 | 3 casillas | 3 |
 
@@ -255,10 +283,11 @@ y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 ### Asedio
 
 - Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
-- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, las tropas pesadas 0,4, el gólem
-  de hierro y el guardián 0,3 y las demás unidades 0,2.
+- El warden le hace 1,5 veces su daño, el ghast y el guardián anciano 0,8, el panda 0,5, las demás tropas
+  pesadas 0,4, el gólem de hierro y el guardián 0,3, las abejas, el guacamayo y el delfín 0,1 y el resto 0,2.
 - Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
-- El ghast vuela: cruza mares y montañas a 1 de movimiento por casilla. No toma ciudades ni captura civiles.
+- El ghast vuela, como las abejas, el guacamayo y el allay: cruzan mares y montañas a 1 de movimiento por casilla. No
+  toman ciudades ni capturan civiles.
 
 La 1.21.1 no tiene los ghasts domesticables de la 1.21.6, así que se dibuja el ghast clásico con un arnés del color del
 jugador y un aldeano encima.
@@ -268,6 +297,7 @@ jugador y un aldeano encima.
 | Barco | Movimiento | Tecnología |
 | --- | --- | --- |
 | Barca con cofre | 4 | Pesca |
+| Delfín | 6 | Pesca |
 | Guardián | 5 | Cartografía |
 | Guardián anciano | 3 | Monumentos |
 

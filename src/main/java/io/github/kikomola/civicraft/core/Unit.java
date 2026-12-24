@@ -5,12 +5,21 @@ package io.github.kikomola.civicraft.core;
  *
  * @param charges obras o sermones que le quedan a un constructor o a un clerigo
  * @param cargo   unidad que lleva a bordo, o {@code null}. Mientras navega no esta en el tablero
+ * @param poison  turnos de veneno que le quedan: mientras dure, pierde vida en vez de recuperarla
  */
-public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health, int charges, Unit cargo) {
+public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health, int charges, Unit cargo,
+        int poison) {
     public static final int MAX_HEALTH = 100;
+    /** Turnos que dura el veneno y vida que quita en cada uno. Como en Minecraft, nunca mata. */
+    static final int POISON_TURNS = 2;
+    public static final int POISON_DAMAGE = 10;
 
     public Unit(int id, UnitType type, int owner, int tile, int movesLeft) {
         this(id, type, owner, tile, movesLeft, Order.NONE, MAX_HEALTH);
+    }
+
+    Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health, int charges, Unit cargo) {
+        this(id, type, owner, tile, movesLeft, order, health, charges, cargo, 0);
     }
 
     Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health) {
@@ -19,37 +28,42 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
 
     public Unit movedTo(int newTile, int newMovesLeft) {
         return new Unit(id, type, owner, newTile, newMovesLeft, Order.NONE, health, charges,
-                cargo == null ? null : cargo.movedTo(newTile, cargo.movesLeft));
+                cargo == null ? null : cargo.movedTo(newTile, cargo.movesLeft), poison);
     }
 
     public Unit with(Order newOrder) {
-        return new Unit(id, type, owner, tile, movesLeft, newOrder, health, charges, cargo);
+        return new Unit(id, type, owner, tile, movesLeft, newOrder, health, charges, cargo, poison);
     }
 
     /** Recibe un golpe. Si dormia o exploraba, lo deja. */
     Unit hurt(int damage) {
-        return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health - damage, charges, cargo);
+        return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health - damage, charges, cargo, poison);
+    }
+
+    /** Le queda veneno en la herida. */
+    Unit poisoned() {
+        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, POISON_TURNS);
     }
 
     /** Pasa a manos de otro jugador con lo que lleve a bordo. No puede usarla hasta su proximo turno. */
     Unit capturedBy(int player) {
-        return new Unit(id, type, player, tile, 0, Order.NONE, health, charges, cargo == null ? null : cargo.capturedBy(player));
+        return new Unit(id, type, player, tile, 0, Order.NONE, health, charges, cargo == null ? null : cargo.capturedBy(player), poison);
     }
 
     /** Ha dedicado el turno a una obra o a predicar. */
     Unit worked(int newCharges) {
-        return new Unit(id, type, owner, tile, 0, Order.NONE, health, newCharges, cargo);
+        return new Unit(id, type, owner, tile, 0, Order.NONE, health, newCharges, cargo, poison);
     }
 
-    /** Ha dedicado el turno a saquear, y se repone con lo que ha encontrado. */
+    /** Ha dedicado el turno a saquear, y se repone con lo que ha encontrado, tambien del veneno. */
     Unit fed(int healing) {
-        return new Unit(id, type, owner, tile, 0, Order.NONE, Math.min(MAX_HEALTH, health + healing), charges, cargo);
+        return new Unit(id, type, owner, tile, 0, Order.NONE, Math.min(MAX_HEALTH, health + healing), charges, cargo, 0);
     }
 
     /** Sube a bordo a una unidad, que gasta su turno en ello, o deja la barca vacia. Vuelve a esperar ordenes. */
     public Unit carrying(Unit passenger) {
         return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health, charges,
-                passenger == null ? null : passenger.movedTo(tile, 0));
+                passenger == null ? null : passenger.movedTo(tile, 0), poison);
     }
 
     /** Si no se ha movido ni ha atacado este turno. */
@@ -59,11 +73,12 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
 
     /**
      * Empieza un turno: recupera los movimientos y algo de vida y, si no duerme ni explora, vuelve a esperar ordenes.
-     * A bordo no se cura nadie.
+     * A bordo no se cura nadie, y con veneno, tampoco.
      */
     public Unit refreshed(int healing) {
         return new Unit(id, type, owner, tile, type.movement, order == Order.SKIP ? Order.NONE : order,
-                Math.min(MAX_HEALTH, health + healing), charges, cargo == null ? null : cargo.refreshed(0));
+                poison > 0 ? Math.max(1, health - POISON_DAMAGE) : Math.min(MAX_HEALTH, health + healing), charges,
+                cargo == null ? null : cargo.refreshed(0), Math.max(0, poison - 1));
     }
 
     /** Si aun puede hacer algo este turno y el jugador no le ha dicho que no. */

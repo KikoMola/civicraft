@@ -22,6 +22,7 @@ public enum Project {
     GHAST(Kind.UNIT, 40, BARRACKS, Resource.GHAST_TEARS),
     /** Los barcos no piden edificios, pero solo salen de ciudades con agua al lado. */
     BOAT(Kind.UNIT, 14, null),
+    DOLPHIN(Kind.UNIT, 9, null),
     GUARDIAN(Kind.UNIT, 28, null),
     ELDER_GUARDIAN(Kind.UNIT, 60, null, Resource.PRISMARINE),
     /** Rodean la casilla de la ciudad. Si caen, hay que levantarlas de nuevo. */
@@ -33,6 +34,7 @@ public enum Project {
     TEMPLE(Kind.BUILDING, 22, null),
     /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
     CLERIC(Kind.UNIT, 16, TEMPLE),
+    ALLAY(Kind.UNIT, 18, null),
     /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
     END_PORTAL(Kind.ZONE, 225, null),
     ENDER_EYES(Kind.BUILDING, 375, END_PORTAL),
@@ -80,6 +82,8 @@ public enum Project {
             case WARDEN -> UnitType.WARDEN;
             case GHAST -> UnitType.GHAST;
             case BOAT -> UnitType.BOAT;
+            case DOLPHIN -> UnitType.DOLPHIN;
+            case ALLAY -> UnitType.ALLAY;
             case GUARDIAN -> UnitType.GUARDIAN;
             case ELDER_GUARDIAN -> UnitType.ELDER_GUARDIAN;
             default -> null;
@@ -91,14 +95,14 @@ public enum Project {
         return kind == Kind.ZONE ? this : requires == null ? null : requires.zone();
     }
 
-    /** Si es un barco. */
+    /** Si va por el agua. */
     public boolean isNaval() {
-        return this == BOAT || isWarship();
+        return this == BOAT || isSeagoing();
     }
 
-    /** Si es un barco de guerra: a esos no les vale un lago. */
-    public boolean isWarship() {
-        return this == GUARDIAN || this == ELDER_GUARDIAN;
+    /** Si necesita el mar: a esos no les vale un lago. */
+    public boolean isSeagoing() {
+        return this == DOLPHIN || this == GUARDIAN || this == ELDER_GUARDIAN;
     }
 
     /** Si es una unidad distinta en cada faccion. */

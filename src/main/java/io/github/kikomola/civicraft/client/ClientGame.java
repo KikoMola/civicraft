@@ -40,6 +40,7 @@ import io.github.kikomola.civicraft.client.screen.PlayersScreen;
 import io.github.kikomola.civicraft.client.screen.ResearchScreen;
 import io.github.kikomola.civicraft.client.screen.VictoryScreen;
 import io.github.kikomola.civicraft.network.Payloads;
+import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -142,6 +143,8 @@ public final class ClientGame {
     private long lastActivity = Util.getMillis();
     /** La seleccion debe saltar a lo siguiente pendiente en cuanto acaben las animaciones. */
     private boolean advance = true;
+    /** Los que lleva abierta la partida. */
+    private int ticks;
     private long workedAt = -WORK_MILLIS;
     /** Turno cuyo final ya se ha pedido al servidor. */
     private int endedTurn = -1;
@@ -843,6 +846,9 @@ public final class ClientGame {
             }
             return;
         }
+        if (++ticks % 12 == 0) {
+            state().units().stream().filter(unit -> unit.poison() > 0).forEach(unit -> BattleEffects.sicken(this, unit.tile()));
+        }
         if (battle != null || Util.getMillis() - workedAt < WORK_MILLIS || walks.values().stream().anyMatch(walk -> !walk.finished())) {
             touch();
             return;
@@ -903,7 +909,9 @@ public final class ClientGame {
     public Component unitDescription(Unit unit) {
         Faction faction = faction(unit.owner());
         return Arrays.stream(Project.values()).filter(project -> project.unit(faction) == unit.type()).findFirst()
-                .map(project -> projectDescription(project, faction)).orElseThrow();
+                .map(project -> projectDescription(project, faction)).map(text -> unit.poison() == 0 ? text : Component.empty().append(text)
+                        .append("\n").append(Component.translatable("civicraft.unit.poisoned", Unit.POISON_DAMAGE, unit.poison())
+                                .withStyle(ChatFormatting.GREEN))).orElseThrow();
     }
 
     /** Las tropas propias de una faccion se describen por lo que son; lo demas, por lo que hace. */

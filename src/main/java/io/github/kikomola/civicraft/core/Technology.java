@@ -12,7 +12,7 @@ import java.util.Map;
  */
 public enum Technology {
     /** Ademas, costas y lagos dan mas comida. */
-    FISHING(1, 10, List.of(Project.BOAT), List.of(Improvement.Kind.PLATFORM)),
+    FISHING(1, 10, List.of(Project.BOAT, Project.DOLPHIN), List.of(Improvement.Kind.PLATFORM)),
     POTTERY(1, 10, List.of(Project.GRANARY), List.of()),
     HUSBANDRY(1, 10, List.of(), List.of(Improvement.Kind.PASTURE)),
     MINING(1, 10, List.of(), List.of(Improvement.Kind.MINE)),
@@ -28,7 +28,7 @@ public enum Technology {
 
     MONUMENTS(3, 100, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
     /** Las unidades se curan antes. */
-    BREWING(3, 80, List.of(), List.of(), WRITING),
+    BREWING(3, 80, List.of(Project.ALLAY), List.of(), WRITING),
     TAMING(3, 90, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),
     /** Ademas, las minas dan mas produccion. */
     REDSTONE(3, 80, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), MASONRY, SMELTING),

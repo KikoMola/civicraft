@@ -53,6 +53,7 @@ public final class UnitModels {
     private static final float GHAST_SIZE = 1.8F;
     private static final float GUARDIAN_SIZE = 1.25F;
     private static final float ELDER_SIZE = 2;
+    private static final float DOLPHIN_SIZE = 2;
     private static final float BOAT_SIZE = 1.5F;
     private static final ResourceLocation BEAM = ResourceLocation.withDefaultNamespace("textures/entity/guardian_beam.png");
     private static final Vector3f KEYFRAME = new Vector3f();
@@ -65,9 +66,10 @@ public final class UnitModels {
     private static ModelPart snowGolem;
     private static ModelPart ironGolem;
     private static ModelPart ghast;
-    private static ModelPart pig;
     private static ModelPart cod;
     private static ModelPart guardian;
+    private static ModelPart dolphin;
+    private static ModelPart spit;
     private static final Map<Faction, ModelPart> BOATS = new EnumMap<>(Faction.class);
     private static WardenModel<Warden> warden;
 
@@ -81,15 +83,18 @@ public final class UnitModels {
         snowGolem = models.bakeLayer(ModelLayers.SNOW_GOLEM);
         ironGolem = models.bakeLayer(ModelLayers.IRON_GOLEM);
         ghast = models.bakeLayer(ModelLayers.GHAST);
-        pig = models.bakeLayer(ModelLayers.PIG);
         cod = models.bakeLayer(ModelLayers.COD);
         guardian = models.bakeLayer(ModelLayers.GUARDIAN);
+        dolphin = models.bakeLayer(ModelLayers.DOLPHIN);
+        spit = models.bakeLayer(ModelLayers.LLAMA_SPIT);
         for (Faction faction : Faction.values()) {
             ModelPart boat = models.bakeLayer(ModelLayers.createChestBoatModelName(Look.of(faction).boat()));
             boat.getChild("water_patch").visible = false; // solo sirve para tapar el agua de dentro
             BOATS.put(faction, boat);
         }
         BeastModels.bake(models);
+        FlyerModels.bake(models);
+        LivestockModels.bake(models);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
     }
@@ -150,6 +155,17 @@ public final class UnitModels {
             case BOAT -> boat(pose, buffers, faction, stance);
             case GUARDIAN -> guardianRider(pose, buffers, faction, stance, GUARDIAN_SIZE, "guardian");
             case ELDER_GUARDIAN -> guardianRider(pose, buffers, faction, stance, ELDER_SIZE, "guardian_elder");
+            case HORSE_RIDER -> BeastModels.horseRider(pose, buffers, faction, stance);
+            case BEES -> FlyerModels.bees(pose, buffers, stance);
+            case COWS -> BeastModels.cows(pose, buffers, stance);
+            case PARROT -> FlyerModels.parrot(pose, buffers, stance);
+            case LLAMA -> BeastModels.llama(pose, buffers, stance);
+            case ARMADILLO -> BeastModels.armadillo(pose, buffers, stance);
+            case FOX -> BeastModels.fox(pose, buffers, stance);
+            case WOLVES -> BeastModels.wolves(pose, buffers, stance);
+            case PANDA -> BeastModels.panda(pose, buffers, stance);
+            case ALLAY -> FlyerModels.allay(pose, buffers, stance);
+            case DOLPHIN -> dolphin(pose, buffers, stance);
         }
         overlay = OverlayTexture.NO_OVERLAY;
     }
@@ -167,6 +183,16 @@ public final class UnitModels {
             case GOAT -> 13;
             case SNIFFER -> 8.5F;
             case POLAR_BEAR -> 9.5F;
+            case HORSE_RIDER -> 10.5F;
+            case BEES -> 11.5F;
+            case COWS -> 9;
+            case PARROT -> 13;
+            case LLAMA -> 12;
+            case ARMADILLO -> 11.5F;
+            case WOLVES, FOX -> 10.5F;
+            case PANDA -> 11;
+            case ALLAY -> 13;
+            case DOLPHIN -> 10;
             default -> 14;
         };
     }
@@ -335,7 +361,7 @@ public final class UnitModels {
         if (stance.cargo != null) {
             pose.translate(0, 0.17F * BOAT_SIZE, 0.4F * BOAT_SIZE);
             float size = switch (stance.cargo) {
-                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR -> 0.55F;
+                case IRON_GOLEM, WARDEN, CAMEL_SCOUT, SNIFFER, POLAR_BEAR, HORSE_RIDER, COWS, PANDA -> 0.55F;
                 default -> 0.72F;
             };
             pose.scale(size, size, size);
@@ -380,6 +406,26 @@ public final class UnitModels {
         pose.translate(0, size / 2 - 0.1F, -size * 0.05F);
         pose.scale(0.75F, 0.75F, 0.75F);
         villager(pose, buffers, faction, null, 0, stance.time, 0);
+        pose.popPose();
+    }
+
+    /** Delfin con arnes: asoma el lomo cuando descansa y salta fuera del agua cuando navega. */
+    private static void dolphin(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        dolphin.getAllParts().forEach(ModelPart::resetPose);
+        float beat = Mth.cos(stance.time * (stance.walk > 0 ? 9 : 3));
+        ModelPart tail = dolphin.getChild("body").getChild("tail");
+        tail.xRot = -0.15F * beat;
+        tail.getChild("tail_fin").xRot = -0.3F * beat;
+        float leap = stance.time * 5;
+        pose.pushPose();
+        pose.translate(0, -0.25F + 0.08F * Mth.sin(stance.time * 1.7F) + stance.walk * 0.9F * Math.max(0, Mth.sin(leap)), 0);
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw));
+        pose.mulPose(Axis.XP.rotationDegrees(-35 * stance.walk * Mth.cos(leap) + 25 * stance.swing()));
+        beginModel(pose, 0, DOLPHIN_SIZE);
+        layer(pose, buffers, dolphin, "dolphin");
+        pose.popPose();
+        BlockState cloth = BoardWorld.wool(stance.player).defaultBlockState();
+        box(pose, buffers, cloth, 0, 0.345F * DOLPHIN_SIZE, 0.12F * DOLPHIN_SIZE, 0.54F * DOLPHIN_SIZE, 0.48F * DOLPHIN_SIZE, 0.16F * DOLPHIN_SIZE);
         pose.popPose();
     }
 
@@ -470,18 +516,6 @@ public final class UnitModels {
         pose.popPose();
     }
 
-    static void pig(PoseStack pose, MultiBufferSource buffers, float yaw, float time, float walk) {
-        pig.getAllParts().forEach(ModelPart::resetPose);
-        ModelPart head = pig.getChild("head");
-        head.yRot = Mth.sin(time * 0.9F) * 0.3F * (1 - walk);
-        head.xRot = (1 - walk) * Math.max(0, Mth.sin(time * 0.6F)) * 0.6F; // hoza cuando se para
-        swingLegs(pig.getChild("right_hind_leg"), pig.getChild("left_hind_leg"), time, walk);
-        swingLegs(pig.getChild("left_front_leg"), pig.getChild("right_front_leg"), time, walk);
-        beginModel(pose, yaw, 1);
-        layer(pose, buffers, pig, "pig/pig");
-        pose.popPose();
-    }
-
     /** @param pitch grados que apunta hacia arriba */
     static void fish(PoseStack pose, MultiBufferSource buffers, float yaw, float pitch, float time) {
         cod.getAllParts().forEach(ModelPart::resetPose);
@@ -495,6 +529,13 @@ public final class UnitModels {
 
     /** Lo que lanza una unidad a distancia, centrado en el origen y de cara a +Z. */
     static void projectile(PoseStack pose, MultiBufferSource buffers, UnitType type) {
+        if (type == UnitType.LLAMA) {
+            spit.resetPose();
+            beginModel(pose, 0, 2.6F);
+            layer(pose, buffers, spit, "llama/spit");
+            pose.popPose();
+            return;
+        }
         pose.scale(8, 8, 8);
         Minecraft mc = Minecraft.getInstance();
         mc.getItemRenderer().renderStatic(type == UnitType.GHAST ? FIREBALL : SNOWBALL, ItemDisplayContext.GROUND, LIGHT, OverlayTexture.NO_OVERLAY, pose,
@@ -519,6 +560,7 @@ public final class UnitModels {
         ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
         model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay);
     }
+
     /** Una capa gris tenida del color de un jugador. */
     static void tinted(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture, int player) {
         ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");

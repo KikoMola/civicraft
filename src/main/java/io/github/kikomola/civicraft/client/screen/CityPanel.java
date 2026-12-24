@@ -164,14 +164,14 @@ final class CityPanel {
         Faction faction = game.faction(city.owner());
         Research research = game.state().research(city.owner());
         int surplus = game.state().surplus(city, map, faction);
-        int turns = city.turnsToGrow(surplus);
+        int turns = city.turnsToGrow(surplus, game.faction(city.owner()));
         int inner = WIDTH - 16;
         g.renderItem(FOOD, right + 6, y + 31);
         g.drawString(font, turns < 0 ? Component.translatable("civicraft.city.stagnant")
                 : Component.translatable("civicraft.city.food", surplus, turns), right + 25, y + 35,
                 turns < 0 ? Ui.MUTED : GREEN, true);
         g.fill(right + 8, y + 48, right + 8 + inner, y + 51, Ui.INK_LIGHT);
-        g.fill(right + 8, y + 48, right + 8 + inner * city.food() / city.foodToGrow(), y + 51, GREEN);
+        g.fill(right + 8, y + 48, right + 8 + inner * city.food() / city.foodToGrow(game.faction(city.owner())), y + 51, GREEN);
         g.renderItem(TOOLS, right + 6, y + 54);
         int production = city.production(map, faction, research);
         g.drawString(font, city.fatigue() == 0 ? Component.translatable("civicraft.city.production", production)
@@ -311,6 +311,8 @@ final class CityPanel {
             case WARDEN -> Items.SCULK_SHRIEKER;
             case GHAST -> Items.FIRE_CHARGE;
             case BOAT -> Look.of(faction).boatItem();
+            case DOLPHIN -> Items.HEART_OF_THE_SEA;
+            case ALLAY -> Items.GOLDEN_APPLE;
             case GUARDIAN -> Items.PRISMARINE_CRYSTALS;
             case ELDER_GUARDIAN -> Items.WET_SPONGE;
             case WALLS -> Items.STONE_BRICK_WALL;
@@ -334,6 +336,15 @@ final class CityPanel {
             case GOAT -> Items.GOAT_HORN;
             case SNIFFER -> Items.SNIFFER_EGG;
             case POLAR_BEAR -> Items.SALMON;
+            case HORSE_RIDER -> Items.LEATHER_HORSE_ARMOR;
+            case BEES -> Items.BEE_NEST;
+            case COWS -> Items.LEATHER;
+            case PARROT -> Items.FEATHER;
+            case LLAMA -> Items.RED_CARPET;
+            case ARMADILLO -> Items.ARMADILLO_SCUTE;
+            case FOX -> Items.SWEET_BERRIES;
+            case WOLVES -> Items.BONE;
+            case PANDA -> Items.BAMBOO;
             default -> throw new IllegalArgumentException("No es propia de ninguna faccion: " + type);
         };
     }

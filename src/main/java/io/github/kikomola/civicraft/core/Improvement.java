@@ -44,7 +44,7 @@ public record Improvement(int tile, Kind kind, boolean pillaged) {
             return Kind.MINE;
         }
         boolean fertile = tile.terrain() == Terrain.GRASSLAND || tile.terrain() == Terrain.PLAINS;
-        return fertile || faction.isHomeland(tile.terrain()) ? Kind.FARM : null;
+        return fertile || faction.isHomeland(tile) ? Kind.FARM : null;
     }
 
     int food() {

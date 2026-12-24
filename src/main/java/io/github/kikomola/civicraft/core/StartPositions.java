@@ -85,7 +85,7 @@ public final class StartPositions {
     }
 
     private static int homeland(Tile tile, Faction faction) {
-        return tile.isPassable() && faction.isHomeland(tile.terrain()) ? 1 : 0;
+        return tile.isPassable() && faction.isHomeland(tile) ? 1 : 0;
     }
 
     /** Para cada casilla transitable, cuantas casillas se alcanzan andando desde ella. */

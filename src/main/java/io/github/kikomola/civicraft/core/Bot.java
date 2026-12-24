@@ -48,6 +48,10 @@ public final class Bot {
     private static final int MANY_SITES = 8;
     /** Lo que vale quitar a alguien de donde estaba. */
     private static final double SHOVE = 6;
+    /** Lo que vale dejar a alguien envenenado. */
+    private static final double SICKNESS = 12;
+    /** Lo que pesa para un allay cada punto de vida que le falta a una tropa, frente a tener otra mas al lado. */
+    private static final double WOUND = 0.04;
     /** Cuantas casillas mas lejos se va a buscar para una guardia a quien rinde mas en casa. */
     private static final int HOMEBODY = 4;
 
@@ -108,12 +112,17 @@ public final class Bot {
         for (Unit cleric : own(unit -> unit.type() == UnitType.CLERIC)) {
             preach(cleric);
         }
+        for (Unit allay : own(unit -> unit.type() == UnitType.ALLAY)) {
+            tend(allay);
+        }
         fetch();
         for (Unit builder : own(unit -> unit.type() == UnitType.BUILDER)) {
             improve(builder);
         }
         for (Unit scout : own(unit -> unit.type().isScout() && unit.order() == Order.NONE && unit.cargo() == null && !isWounded(unit))) {
-            act(match.explore(scout.id(), player));
+            if (!raid(scout)) {
+                act(match.explore(scout.id(), player));
+            }
         }
         int openSites = openSites();
         for (City city : cities()) {
@@ -561,6 +570,58 @@ public final class Bot {
                 + (worked ? 4 : 0) + (ruined != null ? 3 : 0) + view.food(tile, map, faction) * 0.5 + view.production(tile, map) * 0.5;
     }
 
+    /** Un allay va con las tropas, antes con las heridas, sin ponerse al alcance de la mano de nadie. */
+    private void tend(Unit allay) {
+        List<Unit> troops = own(unit -> unit.type().isTroop());
+        Set<Integer> spots = new HashSet<>(view.reachable(allay, map, faction).keySet());
+        spots.removeIf(tile -> view.unitAt(tile) != null);
+        spots.add(allay.tile());
+        int best = spots.stream().filter(tile -> view.units().stream().noneMatch(unit -> unit.owner() != player
+                        && !unit.type().isCivilian() && grid.distance(unit.tile(), tile) <= 1))
+                .max(Comparator.<Integer>comparingDouble(tile -> comfort(tile, troops)).thenComparingInt(tile -> tile == allay.tile() ? 1 : 0)
+                        .thenComparingInt(tile -> -tile)).orElse(allay.tile());
+        if (comfort(best, troops) > 0) {
+            if (best != allay.tile()) {
+                act(match.march(allay.id(), best, player));
+            }
+        } else {
+            troops.stream().min(Comparator.<Unit>comparingInt(unit -> grid.distance(unit.tile(), allay.tile())).thenComparingInt(Unit::id))
+                    .ifPresent(unit -> goTo(allay, ring(unit.tile(), 1, 1)));
+        }
+    }
+
+    /** Cuanto alivio da un allay desde una casilla. */
+    private double comfort(int tile, List<Unit> troops) {
+        return troops.stream().filter(unit -> grid.distance(unit.tile(), tile) == 1)
+                .mapToDouble(unit -> 1 + WOUND * (Unit.MAX_HEALTH - unit.health())).sum();
+    }
+
+    // --- Saqueos ---
+
+    /** Quien sabe aprovecharlo saquea lo que tenga a su alcance y sin vigilar. @return si ha ido a algo */
+    private boolean raid(Unit thief) {
+        if (thief.type().trait != UnitType.Trait.THIEF || !isAtWar()) {
+            return false;
+        }
+        var reachable = view.reachable(thief, map, faction);
+        Set<Integer> spots = new HashSet<>(reachable.keySet());
+        spots.add(thief.tile());
+        int prey = spots.stream().filter(tile -> {
+            City land = view.territoryOf(tile);
+            Improvement loot = land == null || land.owner() == player ? null : land.improvementAt(tile);
+            return loot != null && !loot.pillaged() && !isDangerous(tile) && (tile == thief.tile() || view.unitAt(tile) == null)
+                    && (tile == thief.tile() ? thief.movesLeft() : reachable.get(tile).movesLeft()) > 0;
+        }).min(Comparator.<Integer>comparingInt(tile -> grid.distance(tile, thief.tile())).thenComparingInt(tile -> tile)).orElse(-1);
+        if (prey < 0) {
+            return false;
+        }
+        if (prey != thief.tile()) {
+            act(match.march(thief.id(), prey, player));
+        }
+        act(match.state().work(thief.id(), player, match.board().setup(), map));
+        return true;
+    }
+
     // --- Clerigos ---
 
     /**
@@ -670,7 +731,8 @@ public final class Bot {
         double loss = strike.attackerFalls() ? 100 : strike.taken() * (unit.health() - strike.taken() < WOUNDED / 2 ? 1.6 : caution);
         City left = view.cityAt(unit.tile());
         boolean exposed = left != null && (strike.advances() || strike.from() != unit.tile());
-        return gain - loss - (exposed ? 25 : 0) + (strike.pushedTo() >= 0 ? SHOVE : 0);
+        return gain - loss - (exposed ? 25 : 0) + (strike.pushedTo() >= 0 ? SHOVE : 0)
+                + (unit.type().trait == UnitType.Trait.VENOM && !strike.targetFalls() && rival.poison() == 0 ? SICKNESS : 0);
     }
 
     /** Lo mismo contra una ciudad: tomarla siempre compensa, y desgastarla, solo si se ha decidido asediarla. */

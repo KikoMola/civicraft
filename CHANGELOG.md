@@ -4,6 +4,11 @@
 
 - **Facciones con carácter**: cada una tiene una habilidad y tres tropas propias. El Siroco comercia con lo que explota
   y lucha con gatos sigilosos y sniffers; la Ventisca defiende sus ciudades y tiene cabras que embisten y osos polares.
+- **Tres facciones más**: la Pradera, que crece antes y tiene abejas venenosas y estampidas de vacas; la Sabana, que
+  funda sin perder habitantes y tiene guacamayos, llamas y armadillos; y la Taiga, que lucha mejor entre los árboles, con
+  zorros ladrones, lobos y pandas.
+- **Allays** que curan a las tropas de al lado y **delfines** para explorar el mar.
+- **Vacas, ovejas y gallinas**, además de cerdos, en los pastos.
 - El **gólem de hierro** es ahora la tropa más fuerte, común a todas las facciones, y llega con la redstone.
 
 ## 0.1.0

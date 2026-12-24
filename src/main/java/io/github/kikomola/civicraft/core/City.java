@@ -280,16 +280,17 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     /** Comida necesaria para que nazca el siguiente habitante. */
-    public int foodToGrow() {
-        return foodToGrow(population);
+    public int foodToGrow(Faction faction) {
+        return faction.foodToGrow(foodToGrow(population));
     }
 
+    /** La que necesita la mayoria. */
     static int foodToGrow(int population) {
         return 6 + 4 * population;
     }
 
     /** Turnos que faltan para crecer con ese excedente de comida, o -1 si esta estancada. */
-    public int turnsToGrow(int surplus) {
-        return surplus == 0 ? -1 : Math.max(1, Math.ceilDiv(foodToGrow() - food, surplus));
+    public int turnsToGrow(int surplus, Faction faction) {
+        return surplus == 0 ? -1 : Math.max(1, Math.ceilDiv(foodToGrow(faction) - food, surplus));
     }
 }

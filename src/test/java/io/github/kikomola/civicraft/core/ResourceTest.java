@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -180,6 +182,20 @@ class ResourceTest {
         assertEquals(1, state(taken).sources(1, Resource.IRON, onIron));
     }
 
+    @Test
+    void herdsVaryWithoutTouchingTheRestOfTheMap() {
+        BoardMap map = MapGenerator.generate(MapSize.STANDARD, MapShape.CONTINENTS, 3);
+        Set<Resource> herds = EnumSet.noneOf(Resource.class);
+        for (int i = 0; i < map.grid().tileCount(); i++) {
+            Resource resource = map.tile(i).resource();
+            if (resource.isLivestock()) {
+                herds.add(resource);
+                assertEquals(Improvement.Kind.PASTURE, resource.improvement);
+            }
+        }
+        assertEquals(EnumSet.of(Resource.PIGS, Resource.COWS, Resource.SHEEP, Resource.CHICKENS), herds);
+    }
+
     @ParameterizedTest
     @EnumSource(MapShape.class)
     void everyMapHasEveryDepositAndEveryPlayerStartsNearFood(MapShape shape) {
@@ -200,10 +216,12 @@ class ResourceTest {
                     assertTrue(resource == Resource.FISH ? map.tile(i).terrain().water
                             : Improvement.fitting(map.tile(i), Faction.SIROCCO) == resource.improvement);
                 }
+                // Las clases de ganado se reparten los pastos: en un mapa pequeno puede faltar alguna, pero no todas.
+                assertTrue(Arrays.stream(Resource.values()).filter(Resource::isLivestock).mapToInt(r -> count[r.ordinal()]).sum() > 0);
                 for (Resource resource : Resource.values()) {
-                    assertTrue(count[resource.ordinal()] >= (resource.strategic ? 2 : 1), size + " " + seed + ": falta " + resource);
+                    assertTrue(resource.isLivestock() || count[resource.ordinal()] >= (resource.strategic ? 2 : 1), size + " " + seed + ": falta " + resource);
                 }
-                List<Faction> players = IntStream.range(0, size.defaultPlayers).mapToObj(i -> Faction.values()[i % 2]).toList();
+                List<Faction> players = IntStream.range(0, size.defaultPlayers).mapToObj(i -> Faction.values()[i % Faction.values().length]).toList();
                 for (int start : StartPositions.choose(map, players)) {
                     assertTrue(StartPositions.bonusesNear(map, start) >= StartPositions.START_BONUSES,
                             "salida pobre en " + size + " " + seed);

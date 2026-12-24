@@ -253,7 +253,7 @@ final class General {
                     continue;
                 }
                 if (health == 0) {
-                    if (!ranged && unit.type().medium == UnitType.Medium.LAND) {
+                    if (unit.type().canSeize() && unit.type().medium == UnitType.Medium.LAND) {
                         return losses;
                     }
                     continue;
@@ -267,7 +267,7 @@ final class General {
                 if (!ranged) {
                     left.remove(unit);
                     Unit hurt = unit.hurt(Strike.damage(defense, Strike.strength(unit)));
-                    if (health == 0 && walls == 0) {
+                    if (health == 0 && walls == 0 && unit.type().canSeize()) {
                         return losses;
                     }
                     if (hurt.health() > 0) {
