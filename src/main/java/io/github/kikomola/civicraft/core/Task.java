@@ -24,6 +24,8 @@ public record Task(Action action, Improvement.Kind kind, Problem problem) {
         NOT_OUR_LAND,
         /** Ni el terreno ni sus recursos admiten una mejora, o ahi hay una ciudad o una zona. */
         UNSUITABLE,
+        /** Cabe una mejora, pero el jugador no sabe hacerla. */
+        MISSING_TECHNOLOGY,
         ALREADY_THERE;
 
         public String id() {

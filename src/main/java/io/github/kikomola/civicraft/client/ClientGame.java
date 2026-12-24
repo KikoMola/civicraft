@@ -19,13 +19,16 @@ import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
+import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Sight;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Task;
+import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.client.screen.ResearchScreen;
 import io.github.kikomola.civicraft.network.Payloads;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -67,10 +70,10 @@ public final class ClientGame {
     public record DamageMark(int tile, int amount, float t) {
     }
 
-    /** Algo que espera una decision: una unidad sin ordenes o una ciudad sin trabajo. Una de las dos es nula. */
+    /** Algo que espera una decision: una unidad sin ordenes, una ciudad sin trabajo o, si faltan ambas, que investigar. */
     public record Pending(@Nullable Unit unit, @Nullable City city) {
-        int tile() {
-            return unit != null ? unit.tile() : city.tile();
+        public boolean isResearch() {
+            return unit == null && city == null;
         }
     }
 
@@ -244,6 +247,12 @@ public final class ClientGame {
                 notify(Component.translatable("civicraft.notice.explored", unitName(unit)));
             }
         }
+        for (Technology technology : Technology.values()) {
+            if (next.research(viewer).has(technology) && !previous.research(viewer).has(technology)) {
+                notify(Component.translatable("civicraft.notice.discovered", technologyName(technology)));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ENCHANTMENT_TABLE_USE, 1));
+            }
+        }
         for (City city : next.cities()) {
             City before = previous.cityAt(city.tile());
             if (city.owner() != viewer) {
@@ -334,7 +343,7 @@ public final class ClientGame {
     private IntToLongFunction unveiling(Map<Walk, Unit> scouts, GameState next) {
         Map<Walk, List<BitSet>> seen = new HashMap<>();
         scouts.forEach((walk, scout) -> seen.put(walk,
-                walk.path().stream().map(tile -> Sight.from(tile, scout.type(), next, board.map())).toList()));
+                walk.path().stream().map(tile -> Sight.from(tile, scout, next, board.map())).toList()));
         return tile -> {
             boolean lost = !next.fog().isVisible(tile) && state.fog().isExplored(tile);
             long when = lost ? 0 : Long.MAX_VALUE;
@@ -532,21 +541,28 @@ public final class ClientGame {
         if (viewer >= 0) {
             state.idleUnits(viewer).forEach(unit -> pending.add(new Pending(unit, null)));
             state.idleCities(viewer).forEach(city -> pending.add(new Pending(null, city)));
+            if (state.needsResearch(viewer)) {
+                pending.add(new Pending(null, null));
+            }
         }
         return pending;
     }
 
     public boolean isSelected(Pending pending) {
-        return pending.unit() != null ? pending.unit().id() == selected : pending.city().tile() == selectedCity;
+        return pending.unit() != null ? pending.unit().id() == selected
+                : pending.city() != null && pending.city().tile() == selectedCity;
     }
 
     public void goTo(Pending pending) {
-        if (pending.unit() != null) {
+        if (pending.isResearch()) {
+            openResearch();
+        } else if (pending.unit() != null) {
             select(pending.unit());
+            camera.lookAt(pending.unit().tile());
         } else {
             selectCity(pending.city());
+            camera.lookAt(pending.city().tile());
         }
-        camera.lookAt(pending.tile());
     }
 
     /** Si el turno va a pasar solo en un momento. */
@@ -563,7 +579,8 @@ public final class ClientGame {
         }
         if (advance) {
             advance = false;
-            List<Pending> pending = pending();
+            // La investigacion no se abre sola: taparia el tablero.
+            List<Pending> pending = pending().stream().filter(p -> !p.isResearch()).toList();
             if (!pending.isEmpty() && pending.stream().noneMatch(this::isSelected)) {
                 selectNext();
             }
@@ -610,6 +627,37 @@ public final class ClientGame {
     public Component projectName(Project project, Faction faction) {
         UnitType unit = project.unit(faction);
         return Component.translatable(unit != null ? "civicraft.unit." + unit.id() : "civicraft.project." + project.id());
+    }
+
+    // --- Investigacion ---
+
+    /** Lo que sabe quien mira. */
+    public Research research() {
+        return state.research(viewer);
+    }
+
+    public int science() {
+        return state.science(viewer);
+    }
+
+    /** Lo que habria que investigar para conocer una tecnologia, con ella al final. */
+    public List<Technology> pathTo(Technology technology) {
+        return research().pathTo(technology);
+    }
+
+    /** @param append dejarla para despues de lo ya planeado */
+    public void study(Technology technology, boolean append) {
+        PacketDistributor.sendToServer(new Payloads.Study(technology, append));
+    }
+
+    public void openResearch() {
+        if (viewer >= 0) {
+            Minecraft.getInstance().setScreen(new ResearchScreen());
+        }
+    }
+
+    public static Component technologyName(Technology technology) {
+        return Component.translatable("civicraft.technology." + technology.id());
     }
 
     // --- Produccion ---

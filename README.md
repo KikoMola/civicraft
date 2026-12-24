@@ -9,31 +9,32 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 
 Hecho: creación de partida (forma, tamaño, jugadores, semilla), dos facciones, mapa cilíndrico con polos, cámara de
 tablero, minimapa, movimiento de unidades, turnos, guardado, ciudades que crecen, recursos y constructores,
-producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio y niebla de guerra.
+producción con colas, zonas y tropas, combate, conquista de ciudades, murallas, unidades de asedio, niebla de guerra y
+tecnologías.
 
-Pendiente: tecnologías, condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no
+Pendiente: barcos, condiciones de victoria, multijugador e IA (los rivales aparecen en el mapa, pero no
 juegan; ver [Probar contra alguien](#probar-contra-alguien)).
 
 ## Turnos
 
-Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes y todas
-las ciudades tienen trabajo. Una unidad deja de esperarlas al gastar sus movimientos, al esperar (hasta el turno
-siguiente), al dormir (hasta que se la despierta o se la mueve) o al explorar sola. Con una ciudad abierta, el paso
-automático se detiene.
+Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes, todas
+las ciudades tienen trabajo y hay algo en investigación. Una unidad deja de esperarlas al gastar sus movimientos, al
+esperar (hasta el turno siguiente), al dormir (hasta que se la despierta o se la mueve) o al explorar sola. Con una
+ciudad abierta, el paso automático se detiene.
 
 ## Niebla de guerra
 
 - Lo que nadie ha explorado es papel en blanco. Lo explorado que ya no se ve queda en penumbra: se recuerdan el terreno
   y las ciudades como estaban, pero no las unidades.
-- Las unidades ven a 2 casillas; el jinete de camello, el gólem de nieve y el ghast, a 3. Las ciudades ven su territorio
-  y lo que lo rodea.
+- Las unidades ven a 2 casillas; el jinete de camello, el gólem de nieve y el ghast, a 3. Con cartografía, una más. Las
+  ciudades ven su territorio y lo que lo rodea.
 - Colinas, bosques, selvas y montañas tapan lo que tienen detrás. Desde una colina se ve por encima de colinas y bosques
   llanos; las montañas asoman por encima de todo lo demás, y el ghast mira por encima de cualquier cosa.
 - El jinete de camello y el gólem de nieve pueden **explorar solos** (E): cada turno van hacia donde más descubran por
   punto de movimiento, guiándose solo por lo que su jugador conoce. Lo dejan al recibir un golpe, al moverlos a mano o
   cuando no les queda nada a su alcance.
-- Solo se puede ordenar ir a casillas exploradas y atacar lo que se ve. Si una unidad topa con alguien oculto, se detiene
-  delante. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
+- Solo se puede ordenar ir a casillas exploradas y atacar lo que se ve. Si una unidad topa con alguien oculto, se
+  detiene delante. Si una ciudad que no se conocía impide fundar otra, se descubre al intentarlo.
 
 El servidor solo envía a cada jugador lo que sabe. Los bloques también muestran las ciudades como las recuerda.
 
@@ -44,11 +45,44 @@ El servidor solo envía a cada jugador lo que sabe. Los bloques también muestra
 - Con la comida que sobra nacen habitantes. Cada uno añade una casilla de territorio (hasta 3 de distancia) y, hasta
   llegar a diez, una casa de aldea del bioma de la facción.
 
+## Tecnologías
+
+Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. Toda va a la tecnología en curso. El
+árbol se abre con I o pulsando el panel de arriba a la izquierda.
+
+| Tecnología | Coste | Antes | Efecto |
+| --- | --- | --- | --- |
+| Pesca | 10 | | +1 de comida en costa y lagos |
+| Alfarería | 10 | | Granero |
+| Ganadería | 10 | | Pastos |
+| Minería | 10 | | Minas |
+| Adiestramiento | 12 | | Campamento y milicianos |
+| Cartografía | 30 | Pesca | Las unidades ven una casilla más lejos |
+| Escritura | 24 | Alfarería | Biblioteca |
+| Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
+| Cantería | 30 | Minería | Murallas |
+| Fundición | 36 | Minería y adiestramiento | Cuartel y gólems de hierro |
+| Alquimia | 80 | Escritura | Las unidades que descansan recuperan 10 de vida más |
+| Doma de ghasts | 90 | Regadío y fundición | Ghasts |
+| Redstone | 80 | Cantería | Taller, y las minas dan +1 de producción |
+| Resonancia | 90 | Cantería y fundición | Wardens |
+
+- Al elegir una lejana se planean también las que hacen falta. Con Mayús + clic se añade al final del plan.
+- Lo dedicado a una tecnología se guarda al cambiar de plan, y lo que sobra al terminarla pasa a la siguiente. Sin plan,
+  la ciencia se acumula.
+- Lo aprendido se nota a partir del turno siguiente. Nadie sabe qué investigan los demás.
+- Conquistar una ciudad no enseña nada: se conservan sus edificios y mejoras, pero no se pueden hacer otros iguales sin
+  su tecnología. Tampoco hace falta para reparar una mejora.
+- En las partidas guardadas de antes, cada jugador conoce lo necesario para lo que ya tenía hecho o en marcha.
+
+La lista está en `core/Technology.java`.
+
 ## Recursos y mejoras
 
-Un constructor mejora hasta 3 casillas del territorio propio y se gasta con la última. Cada obra ocupa su turno. En cada
-casilla solo cabe una mejora: la de su recurso o, si no tiene, una mina en colinas y una granja en pradera, llanura o la
-tierra natal de la facción. Donde hay bosque, selva, pantano u oasis no se construye.
+Las granjas se saben hacer desde el principio; las minas y los pastos piden su tecnología. Un constructor mejora hasta 3
+casillas del territorio propio y se gasta con la última. Cada obra ocupa su turno. En cada casilla solo cabe una mejora:
+la de su recurso o, si no tiene, una mina en colinas y una granja en pradera, llanura o la tierra natal de la facción.
+Donde hay bosque, selva, pantano u oasis no se construye.
 
 | Mejora | Efecto | Dónde |
 | --- | --- | --- |
@@ -68,8 +102,8 @@ tierra natal de la facción. Donde hay bosque, selva, pantano u oasis no se cons
 
 - Los tres últimos son estratégicos: sin explotar al menos uno no se forman gólems de hierro, wardens ni ghasts. Se
   explotan con una mina o fundando encima. El jugador ve arriba cuántos tiene.
-- Las tropas de tierra pueden saquear una mejora enemiga al pisarla: gastan el turno y recuperan 25 de vida. En ruinas no
-  da nada ni cuenta como explotada, hasta que un constructor la repara (sin gastar obras).
+- Las tropas de tierra pueden saquear una mejora enemiga al pisarla: gastan el turno y recuperan 25 de vida. En ruinas
+  no da nada ni cuenta como explotada, hasta que un constructor la repara (sin gastar obras).
 - Si una ciudad se queda sin el recurso de lo que está formando, lo aparta con lo avanzado y sigue con lo siguiente.
 - Cada jugador empieza con al menos dos recursos básicos a 2 casillas o menos. Los estratégicos hay que buscarlos.
 - Los recursos tienen su propio azar: el terreno de cada semilla es el mismo que antes de que existieran. Las partidas
@@ -79,7 +113,8 @@ tierra natal de la facción. Donde hay bosque, selva, pantano u oasis no se cons
 
 Cada ciudad avanza por turno el primer trabajo de su cola (hasta cinco) con su producción: 3 de base más lo que den su
 casilla y las que trabaja. Colina, bosque y llanura dan 1 cada uno. Los turnos son los de una ciudad recién fundada en
-el desierto; con más producción bajan.
+el desierto; con más producción bajan. Todo menos el colono, el constructor y la unidad de la facción pide además su
+[tecnología](#tecnologías).
 
 | Proyecto | Coste | Turnos | Requiere | Efecto |
 | --- | --- | --- | --- | --- |
@@ -94,14 +129,15 @@ el desierto; con más producción bajan.
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
 | Murallas | 30 | 10 | | Protegen la ciudad hasta que caen |
 | Granero | 18 | 6 | | +2 de comida |
+| Biblioteca | 20 | 7 | | +3 de ciencia |
 | Taller | 24 | 8 | | +2 de producción |
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
 ## Combate
 
-Con una unidad seleccionada, sus objetivos se marcan en rojo. Al pasar el ratón se ve el resultado exacto (no hay azar) y
-con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
+Con una unidad seleccionada, sus objetivos se marcan en rojo. Al pasar el ratón se ve el resultado exacto (no hay azar)
+y con clic derecho se ataca. Atacar gasta todo el movimiento que quede.
 
 | Unidad | Fuerza | Alcance |
 | --- | --- | --- |
@@ -148,6 +184,7 @@ jugador. El turno es común: al pasarlo, pasa para todos.
 | Esperar / dormir o despertar | Espacio / F |
 | Explorar en automático, o dejar de hacerlo | E |
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
+| Abrir el árbol de tecnologías | I |
 | Pasar turno | Intro |
 | Mostrar u ocultar la rejilla / los recursos | G / R |
 | Abrir el chat | T |

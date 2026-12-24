@@ -30,7 +30,7 @@ public class CiviCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("9");
+        var registrar = event.registrar("10");
         registrar.playToClient(Payloads.Sync.TYPE, Payloads.Sync.CODEC,
                 (message, context) -> SyncReceiver.current.accept(message));
         registrar.playToServer(Payloads.MoveUnit.TYPE, Payloads.MoveUnit.CODEC, GameEvents::handleMove);
@@ -40,6 +40,7 @@ public class CiviCraft {
         registrar.playToServer(Payloads.OrderUnit.TYPE, Payloads.OrderUnit.CODEC, GameEvents::handleOrder);
         registrar.playToServer(Payloads.Enqueue.TYPE, Payloads.Enqueue.CODEC, GameEvents::handleEnqueue);
         registrar.playToServer(Payloads.EditQueue.TYPE, Payloads.EditQueue.CODEC, GameEvents::handleEditQueue);
+        registrar.playToServer(Payloads.Study.TYPE, Payloads.Study.CODEC, GameEvents::handleStudy);
         registrar.playToServer(Payloads.EndTurn.TYPE, Payloads.EndTurn.CODEC, GameEvents::handleEndTurn);
     }
 

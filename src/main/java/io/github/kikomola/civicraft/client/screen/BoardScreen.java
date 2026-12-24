@@ -22,9 +22,11 @@ import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Relief;
+import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Task;
+import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
 import io.github.kikomola.civicraft.core.Unit;
@@ -38,6 +40,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
@@ -46,7 +50,9 @@ public class BoardScreen extends Screen {
     private static final int MARGIN = 6;
     private static final int PANEL_WIDTH = 150;
     private static final int PLATE_HEIGHT = 15;
-    private static final int PENDING_Y = MARGIN + 24;
+    private static final int RESEARCH_Y = MARGIN + 23;
+    private static final int RESEARCH_HEIGHT = 18;
+    private static final int PENDING_Y = RESEARCH_Y + RESEARCH_HEIGHT + 4;
     private static final int PENDING_ROW = 14;
     private static final int PENDING_MAX = 5;
     private static final int GREEN = 0xFF9BD05A;
@@ -178,6 +184,7 @@ public class BoardScreen extends Screen {
         renderTurn(g, game);
         boolean governing = CityPanel.own(game) != null;
         if (!governing) {
+            renderResearch(g, game, mouseX, mouseY);
             renderPending(g, game);
         }
         endTurn.setMessage(Component.translatable(game.endingAlone() ? "civicraft.board.ending" : "civicraft.board.end_turn"));
@@ -256,6 +263,36 @@ public class BoardScreen extends Screen {
         g.pose().popPose();
     }
 
+    /** Lo que se investiga y cuanto le falta. Al pulsarlo se abre el arbol de tecnologias. */
+    private void renderResearch(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        if (game.viewer() < 0) {
+            return;
+        }
+        boolean lit = overResearch(game, mouseX, mouseY);
+        Research research = game.research();
+        Technology current = research.current();
+        boolean waiting = game.state().needsResearch(game.viewer());
+        g.fill(MARGIN, RESEARCH_Y, MARGIN + PANEL_WIDTH, RESEARCH_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
+        if (current != null) {
+            int spent = Math.min(current.cost, research.progress().getOrDefault(current, 0) + research.spare());
+            g.fill(MARGIN + 1, RESEARCH_Y + RESEARCH_HEIGHT - 3, MARGIN + 1 + (PANEL_WIDTH - 2) * spent / current.cost,
+                    RESEARCH_Y + RESEARCH_HEIGHT - 1, Ui.TEAL);
+        }
+        Ui.frame(g, MARGIN, RESEARCH_Y, PANEL_WIDTH, RESEARCH_HEIGHT, lit || waiting ? Ui.GOLD : Ui.BRONZE);
+        g.renderItem(current == null ? new ItemStack(Items.BOOK) : ResearchScreen.icon(current), MARGIN + 2, RESEARCH_Y + 1);
+        Component text = current != null ? ResearchScreen.name(current)
+                : Component.translatable(waiting ? "civicraft.research.choose" : "civicraft.research.title");
+        g.drawString(font, text, MARGIN + 21, RESEARCH_Y + 5, waiting ? Ui.GOLD : Ui.PARCHMENT, true);
+        int turns = current == null ? -1 : research.turnsFor(current, game.science());
+        Component side = turns >= 0 ? Component.translatable("civicraft.city.turns", turns) : Component.literal("I");
+        g.drawString(font, side, MARGIN + PANEL_WIDTH - 6 - font.width(side), RESEARCH_Y + 5, turns >= 0 ? Ui.TEAL : Ui.MUTED, true);
+    }
+
+    private static boolean overResearch(@Nullable ClientGame game, double mouseX, double mouseY) {
+        return game != null && game.viewer() >= 0 && CityPanel.own(game) == null && mouseX >= MARGIN && mouseX < MARGIN + PANEL_WIDTH
+                && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
+    }
+
     /** Lista de lo que falta por hacer este turno. Cada linea lleva a su unidad o ciudad. */
     private void renderPending(GuiGraphics g, ClientGame game) {
         int y = PENDING_Y;
@@ -281,7 +318,8 @@ public class BoardScreen extends Screen {
     }
 
     private static List<ClientGame.Pending> visiblePending(ClientGame game) {
-        List<ClientGame.Pending> pending = CityPanel.own(game) != null ? List.of() : game.pending();
+        List<ClientGame.Pending> pending = CityPanel.own(game) != null ? List.of()
+                : game.pending().stream().filter(p -> !p.isResearch()).toList(); // de eso ya avisa su panel
         return pending.subList(0, Math.min(PENDING_MAX, pending.size()));
     }
 
@@ -588,7 +626,9 @@ public class BoardScreen extends Screen {
         Task task = game.task();
         if (task != null) {
             action.active = task.problem() == null;
-            action.setMessage(task.problem() != null ? Component.translatable("civicraft.task." + task.problem().id())
+            action.setMessage(task.problem() == Task.Problem.MISSING_TECHNOLOGY
+                    ? Component.translatable("civicraft.problem.missing_technology", ClientGame.technologyName(Technology.of(task.kind())))
+                    : task.problem() != null ? Component.translatable("civicraft.task." + task.problem().id())
                     : Component.translatable("civicraft.task." + task.action().id(),
                             ClientGame.improvementName(task.kind())));
         } else if (action.visible) {
@@ -606,6 +646,7 @@ public class BoardScreen extends Screen {
         return overMinimap(mouseX, mouseY)
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null
+                || overResearch(game, mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
                 || game != null && pendingAt(game, mouseX, mouseY) != null
                 || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
@@ -667,7 +708,9 @@ public class BoardScreen extends Screen {
             return true;
         }
         panned = false;
-        if (button == 0 && cityPanel.click(game, mouseX, mouseY)) {
+        if (button == 0 && overResearch(game, mouseX, mouseY)) {
+            game.openResearch();
+        } else if (button == 0 && cityPanel.click(game, mouseX, mouseY)) {
             panned = true; // al soltar el boton no hay que elegir la casilla de detras
         } else if (button == 1 && game.placing() != null) {
             game.cancelPlacing();
@@ -764,6 +807,7 @@ public class BoardScreen extends Screen {
                     minecraft.tell(() -> minecraft.setScreen(new ChatScreen("")));
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> endTurn();
             case GLFW.GLFW_KEY_TAB -> game.selectNext();
+            case GLFW.GLFW_KEY_I -> game.openResearch();
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
             case GLFW.GLFW_KEY_B -> act(game);
             case GLFW.GLFW_KEY_R -> game.toggleResources();

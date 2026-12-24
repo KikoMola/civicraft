@@ -34,6 +34,9 @@ public record City(int owner, int name, int tile, int population, int food, List
     private static final int CENTER_PRODUCTION = 3;
     private static final int GRANARY_FOOD = 2;
     private static final int WORKSHOP_PRODUCTION = 2;
+    /** Ciencia que da cualquier ciudad por turno, a la que cada habitante suma 1. */
+    private static final int BASE_SCIENCE = 2;
+    private static final int LIBRARY_SCIENCE = 3;
 
     public City {
         territory = List.copyOf(territory);
@@ -124,14 +127,15 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     /** Comida que saca quien trabaje una casilla del territorio, con su mejora. */
-    int food(int index, BoardMap map, Faction faction) {
+    int food(int index, BoardMap map, Faction faction, Research research) {
         Improvement improvement = improvementAt(index);
-        return faction.food(map.tile(index)) + (improvement == null ? 0 : improvement.food());
+        return faction.food(map.tile(index)) + (improvement == null ? 0 : improvement.food())
+                + research.food(map.tile(index), improvement);
     }
 
-    int production(int index, BoardMap map) {
+    int production(int index, BoardMap map, Research research) {
         Improvement improvement = improvementAt(index);
-        return map.tile(index).production() + (improvement == null ? 0 : improvement.production());
+        return map.tile(index).production() + (improvement == null ? 0 : improvement.production()) + research.production(improvement);
     }
 
     /** Si explota el recurso de una de sus casillas: con su mejora o por tener la ciudad encima. */
@@ -144,41 +148,46 @@ public record City(int owner, int name, int tile, int population, int food, List
      * Casillas en las que trabajan los habitantes: una por cabeza, las que mas comida dan y, a igualdad, las
      * que mas producen. En una zona no trabaja nadie.
      */
-    public List<Integer> worked(BoardMap map, Faction faction) {
+    public List<Integer> worked(BoardMap map, Faction faction, Research research) {
         return territory.stream()
                 .filter(t -> t != tile && !industry.built().containsValue(t))
-                .filter(t -> food(t, map, faction) + production(t, map) > 0)
-                .sorted(Comparator.<Integer>comparingInt(t -> -food(t, map, faction))
-                        .thenComparingInt(t -> -production(t, map)).thenComparingInt(t -> t))
+                .filter(t -> food(t, map, faction, research) + production(t, map, research) > 0)
+                .sorted(Comparator.<Integer>comparingInt(t -> -food(t, map, faction, research))
+                        .thenComparingInt(t -> -production(t, map, research)).thenComparingInt(t -> t))
                 .limit(population)
                 .toList();
     }
 
     /** Comida que sobra cada turno tras alimentar a los habitantes. Sin excedente, la ciudad deja de crecer. */
-    public int surplus(BoardMap map, Faction faction) {
+    public int surplus(BoardMap map, Faction faction, Research research) {
         int income = Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
-        for (int t : worked(map, faction)) {
-            income += food(t, map, faction);
+        for (int t : worked(map, faction, research)) {
+            income += food(t, map, faction, research);
         }
         income += industry.has(Project.GRANARY) ? GRANARY_FOOD : 0;
         return Math.max(0, income - UPKEEP * population);
     }
 
     /** Lo que avanza cada turno el primer trabajo de la cola. */
-    public int production(BoardMap map, Faction faction) {
+    public int production(BoardMap map, Faction faction, Research research) {
         int points = CENTER_PRODUCTION + map.tile(tile).cleared().production();
-        for (int t : worked(map, faction)) {
-            points += production(t, map);
+        for (int t : worked(map, faction, research)) {
+            points += production(t, map, research);
         }
         return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0);
     }
 
-    /** Turnos que faltan para terminar algo a lo que le quedan {@code points}. Nunca menos de uno. */
-    public int turnsFor(int points, BoardMap map, Faction faction) {
-        return Math.max(1, Math.ceilDiv(points, production(map, faction)));
+    /** Lo que aporta cada turno a la investigacion de su dueno. */
+    public int science() {
+        return BASE_SCIENCE + population + (industry.has(Project.LIBRARY) ? LIBRARY_SCIENCE : 0);
     }
 
-    /** Que impide encargar este proyecto, sin contar los recursos, o {@code null} si nada. */
+    /** Turnos que faltan para terminar algo a lo que le quedan {@code points}. Nunca menos de uno. */
+    public int turnsFor(int points, BoardMap map, Faction faction, Research research) {
+        return Math.max(1, Math.ceilDiv(points, production(map, faction, research)));
+    }
+
+    /** Que impide encargar este proyecto, sin contar recursos ni tecnologias, o {@code null} si nada. */
     ProjectProblem problem(Project project) {
         if (project.kind != Project.Kind.UNIT && (industry.has(project) || industry.isQueued(project))) {
             return ProjectProblem.ALREADY_THERE;
@@ -217,8 +226,8 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     /** Turnos que faltan para crecer, o -1 si esta estancada. */
-    public int turnsToGrow(BoardMap map, Faction faction) {
-        int surplus = surplus(map, faction);
+    public int turnsToGrow(BoardMap map, Faction faction, Research research) {
+        int surplus = surplus(map, faction, research);
         return surplus == 0 ? -1 : Math.max(1, Math.ceilDiv(foodToGrow() - food, surplus));
     }
 }

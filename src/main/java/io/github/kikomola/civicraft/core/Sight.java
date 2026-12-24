@@ -15,7 +15,7 @@ public final class Sight {
         BitSet seen = new BitSet(map.grid().tileCount());
         for (Unit unit : state.units()) {
             if (unit.owner() == player) {
-                seen.or(from(unit.tile(), unit.type(), state, map));
+                seen.or(from(unit.tile(), unit, state, map));
             }
         }
         for (City city : state.cities()) {
@@ -35,26 +35,32 @@ public final class Sight {
         return seen;
     }
 
-    /** Casillas que ve una unidad de ese tipo desde una casilla. Las vecinas se ven siempre. */
-    public static BitSet from(int origin, UnitType type, GameState state, BoardMap map) {
-        return from(origin, type, state, map, tile -> height(state.tile(tile, map)));
+    /** A cuantas casillas alcanza a ver una unidad. */
+    static int reach(Unit unit, GameState state) {
+        return unit.type().sight + state.research(unit.owner()).sight();
+    }
+
+    /** Casillas que ve una unidad desde una casilla, que puede no ser la suya. Las vecinas se ven siempre. */
+    public static BitSet from(int origin, Unit unit, GameState state, BoardMap map) {
+        return from(origin, unit, state, map, tile -> height(state.tile(tile, map)));
     }
 
     /**
      * Casillas sin explorar que un jugador espera descubrir desde una casilla explorada. De lo que no conoce supone
      * que es llano, asi que una vez alli no espera nada mas.
      */
-    static int unveiled(int origin, UnitType type, GameState view, BoardMap map) {
-        BitSet seen = from(origin, type, view, map, tile -> view.fog().isExplored(tile) ? height(view.tile(tile, map)) : 0);
+    static int unveiled(int origin, Unit unit, GameState view, BoardMap map) {
+        BitSet seen = from(origin, unit, view, map, tile -> view.fog().isExplored(tile) ? height(view.tile(tile, map)) : 0);
         return (int) seen.stream().filter(tile -> !view.fog().isExplored(tile)).count();
     }
 
-    private static BitSet from(int origin, UnitType type, GameState state, BoardMap map, IntUnaryOperator height) {
-        int eye = type.flies ? MOUNTAIN_HEIGHT : state.tile(origin, map).relief() == Relief.HILLS ? 1 : 0;
+    private static BitSet from(int origin, Unit unit, GameState state, BoardMap map, IntUnaryOperator height) {
+        int eye = unit.type().flies ? MOUNTAIN_HEIGHT : state.tile(origin, map).relief() == Relief.HILLS ? 1 : 0;
         BitSet seen = new BitSet(map.grid().tileCount());
         seen.set(origin);
         BitSet ring = (BitSet) seen.clone();
-        for (int distance = 1; distance <= type.sight; distance++) {
+        int reach = reach(unit, state);
+        for (int distance = 1; distance <= reach; distance++) {
             BitSet next = new BitSet();
             for (int near = ring.nextSetBit(0); near >= 0; near = ring.nextSetBit(near + 1)) {
                 int obstacle = near == origin ? 0 : height.applyAsInt(near);

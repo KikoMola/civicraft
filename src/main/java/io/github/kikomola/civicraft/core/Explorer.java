@@ -29,7 +29,8 @@ public final class Explorer {
         cost[unit.tile()] = 0;
         PriorityQueue<int[]> queue = new PriorityQueue<>((a, b) -> a[1] != b[1] ? a[1] - b[1] : a[0] - b[0]);
         queue.add(new int[] {unit.tile(), 0});
-        int most = 3 * unit.type().sight * (unit.type().sight + 1); // todas las casillas que alcanza la vista
+        int reach = Sight.reach(unit, view);
+        int most = 3 * reach * (reach + 1); // todas las casillas que alcanza la vista
         int best = -1;
         double bestScore = 0;
         while (!queue.isEmpty()) {
@@ -42,7 +43,7 @@ public final class Explorer {
                 if ((double) most / cost[tile] <= bestScore) {
                     break; // mas lejos ya no puede haber nada mejor
                 }
-                double score = (double) Sight.unveiled(tile, unit.type(), view, map) / cost[tile];
+                double score = (double) Sight.unveiled(tile, unit, view, map) / cost[tile];
                 if (score > bestScore) {
                     bestScore = score;
                     best = tile;

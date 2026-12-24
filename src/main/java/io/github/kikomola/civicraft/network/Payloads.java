@@ -10,6 +10,7 @@ import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
@@ -152,6 +153,20 @@ public final class Payloads {
 
         @Override
         public Type<EditQueue> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: planear la investigacion de una tecnologia. */
+    public record Study(Technology technology, boolean append) implements CustomPacketPayload {
+        public static final Type<Study> TYPE = new Type<>(CiviCraft.id("study"));
+        public static final StreamCodec<ByteBuf, Study> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Technology.class)), Study::technology,
+                ByteBufCodecs.BOOL, Study::append,
+                Study::new);
+
+        @Override
+        public Type<Study> type() {
             return TYPE;
         }
     }

@@ -13,6 +13,7 @@ import io.github.kikomola.civicraft.core.Match;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
@@ -58,6 +59,9 @@ public final class BoardGame extends SavedData {
 
     private static BoardGame load(Board board, CompoundTag tag) {
         GameState state = GameCodecs.STATE.parse(NbtOps.INSTANCE, tag.get("state")).getOrThrow();
+        if (!tag.getCompound("state").contains("research")) {
+            state = state.inheritingResearch(board.setup());
+        }
         // Las partidas anteriores a la niebla no guardan nada: se empieza sabiendo lo que se ve ahora.
         List<Knowledge> knowledge = tag.contains("knowledge")
                 ? GameCodecs.KNOWLEDGE.listOf().parse(NbtOps.INSTANCE, tag.get("knowledge")).getOrThrow() : List.of();
@@ -161,6 +165,11 @@ public final class BoardGame extends SavedData {
     /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
     public boolean editQueue(int player, int city, int index, boolean promote) {
         return replace(promote ? state().promoteJob(city, index, player) : state().cancelJob(city, index, player));
+    }
+
+    /** @param append dejar la tecnologia para despues de lo ya planeado */
+    public boolean study(int player, Technology technology, boolean append) {
+        return replace(state().study(technology, append, player));
     }
 
     /** @param turn turno que el jugador da por terminado: si ya ha pasado, el mensaje llega tarde y se ignora */

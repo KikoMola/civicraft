@@ -247,7 +247,7 @@ final class BoardRenderer {
         }
         City inspected = game.selectedCity();
         List<Integer> worked = inspected == null ? List.of()
-                : inspected.worked(game.board().map(), game.faction(inspected.owner()));
+                : inspected.worked(game.board().map(), game.faction(inspected.owner()), game.state().research(inspected.owner()));
         List<Integer> sites = game.placementSites();
         List<Integer> worksites = game.worksites();
         var reachable = game.reachable();

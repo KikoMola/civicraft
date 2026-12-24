@@ -80,8 +80,8 @@ class CityTest {
         int home = GRID.index(4, 5);
         GameState state = with(settler(0, 0, home)).foundCity(0, 0, SETUP, map);
         City young = state.cityAt(home);
-        assertEquals(2, young.surplus(map, Faction.SIROCCO));
-        assertEquals(5, young.turnsToGrow(map, Faction.SIROCCO));
+        assertEquals(2, young.surplus(map, Faction.SIROCCO, Research.NONE));
+        assertEquals(5, young.turnsToGrow(map, Faction.SIROCCO, Research.NONE));
         assertEquals(1, pass(state, map, 4).cityAt(home).population());
         City grown = pass(state, map, 5).cityAt(home);
         assertEquals(2, grown.population());
@@ -99,11 +99,11 @@ class CityTest {
         BoardMap desert = flat(Terrain.DESERT);
         int home = GRID.index(4, 5);
         City local = with(settler(0, 0, home)).foundCity(0, 0, SETUP, desert).cityAt(home);
-        assertEquals(2, local.surplus(desert, Faction.SIROCCO));
+        assertEquals(2, local.surplus(desert, Faction.SIROCCO, Research.NONE));
         City stranger = with(settler(0, 1, home)).foundCity(0, 1, SETUP, desert).cityAt(home);
-        assertEquals(0, stranger.surplus(desert, Faction.BLIZZARD));
-        assertEquals(-1, stranger.turnsToGrow(desert, Faction.BLIZZARD));
-        assertTrue(stranger.worked(desert, Faction.BLIZZARD).isEmpty());
+        assertEquals(0, stranger.surplus(desert, Faction.BLIZZARD, Research.NONE));
+        assertEquals(-1, stranger.turnsToGrow(desert, Faction.BLIZZARD, Research.NONE));
+        assertTrue(stranger.worked(desert, Faction.BLIZZARD, Research.NONE).isEmpty());
     }
 
     @Test

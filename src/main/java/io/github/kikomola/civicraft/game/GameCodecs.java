@@ -1,8 +1,10 @@
 package io.github.kikomola.civicraft.game;
 
 import java.util.BitSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.LongStream;
 
 import com.mojang.serialization.Codec;
@@ -21,7 +23,9 @@ import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
+import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
@@ -125,10 +129,21 @@ public final class GameCodecs {
             TILES.fieldOf("visible").forGetter(Fog::visible)
     ).apply(i, Fog::new));
 
+    private static final Codec<Technology> TECHNOLOGY = enumCodec(Technology.class);
+
+    private static final Codec<Research> RESEARCH = RecordCodecBuilder.create(i -> i.group(
+            TECHNOLOGY.listOf().<Set<Technology>>xmap(HashSet::new, known -> known.stream().sorted().toList())
+                    .fieldOf("known").forGetter(Research::known),
+            TECHNOLOGY.listOf().fieldOf("plan").forGetter(Research::plan),
+            Codec.unboundedMap(TECHNOLOGY, Codec.INT).fieldOf("progress").forGetter(Research::progress),
+            Codec.INT.fieldOf("spare").forGetter(Research::spare)
+    ).apply(i, Research::new));
+
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),
             UNIT.listOf().fieldOf("units").forGetter(GameState::units),
             CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities),
-            Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit)
+            Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit),
+            RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research)
     ).apply(i, GameState::new));
 }

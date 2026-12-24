@@ -216,6 +216,12 @@ final class CityPainter {
         BlockState fence = (desert ? Blocks.JUNGLE_FENCE : Blocks.SPRUCE_FENCE).defaultBlockState();
         flag(canvas, site.centerX + 4, site.centerZ - 5, fence, BoardWorld.wool(site.city.owner()).defaultBlockState());
         lamp(canvas, site.centerX - 5, site.centerZ + 4, fence);
+        if (site.city.industry().has(Project.LIBRARY)) {
+            // Junto a la bandera: es el rincon que menos tapan las casas.
+            stack(canvas, site.centerX + 5, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.BOOKSHELF, Blocks.LANTERN);
+            stack(canvas, site.centerX + 6, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.CHISELED_BOOKSHELF);
+            stack(canvas, site.centerX + 6, site.centerZ - 5, Blocks.LECTERN);
+        }
         if (site.city.industry().has(Project.WORKSHOP)) {
             stack(canvas, site.centerX + 4, site.centerZ + 4, Blocks.SMITHING_TABLE, Blocks.ANVIL);
             stack(canvas, site.centerX + 5, site.centerZ + 4, Blocks.BLAST_FURNACE, Blocks.STONE_BRICK_WALL);

@@ -47,8 +47,10 @@ class ResourceTest {
                 industry, 0, City.MAX_HEALTH, 0);
     }
 
+    private static final Research SMITH = Research.knowing(List.of(Technology.SMELTING, Technology.HUSBANDRY));
+
     private static GameState state(City city, Unit... units) {
-        return new GameState(1, List.of(units), List.of(city));
+        return new GameState(1, List.of(units), List.of(city), 0, List.of(SMITH));
     }
 
     private static final Industry ARMY = new Industry(List.of(), Map.of(Project.CAMP, GRID.index(3, 4), Project.BARRACKS, GRID.index(3, 4)), Map.of());
@@ -64,8 +66,8 @@ class ResourceTest {
         assertEquals(2, after.unit(0).charges());
         assertEquals(0, after.unit(0).movesLeft());
         assertEquals(before.food(field, MAP, Faction.SIROCCO) + 1, after.food(field, MAP, Faction.SIROCCO));
-        assertEquals(before.cityAt(HOME).surplus(MAP, Faction.SIROCCO) + 1, after.cityAt(HOME).surplus(MAP, Faction.SIROCCO));
-        assertEquals(List.of(field), after.cityAt(HOME).worked(MAP, Faction.SIROCCO), "la ciudad prefiere la casilla mejorada");
+        assertEquals(before.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH) + 1, after.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH));
+        assertEquals(List.of(field), after.cityAt(HOME).worked(MAP, Faction.SIROCCO, SMITH), "la ciudad prefiere la casilla mejorada");
         assertSame(after, after.work(0, 0, SETUP, MAP));
         assertEquals(Task.Problem.ALREADY_THERE, after.endTurn(SETUP, MAP).task(after.endTurn(SETUP, MAP).unit(0), MAP, Faction.SIROCCO).problem());
     }
