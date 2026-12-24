@@ -19,9 +19,9 @@ victoria, y [bárbaros](#bárbaros) para quien los quiera.
 
 ## Facciones
 
-Todas comparten el árbol de tecnologías y casi todas tienen una **tierra de origen**, donde moverse cuesta siempre 1 y cada casilla
-da al menos 2 de comida. Las distinguen una habilidad y tres tropas propias: un explorador, una tropa temprana y una
-pesada. Cada tropa tiene como mucho una rareza.
+Todas comparten el árbol de tecnologías y casi todas tienen una **tierra de origen**, donde moverse cuesta siempre 1 y
+cada casilla da al menos 2 de comida. Las distinguen una habilidad y tres tropas propias: un explorador, una tropa
+temprana y una pesada. Cada tropa tiene como mucho una rareza.
 
 | Facción | Tierra | Habilidad |
 | --- | --- | --- |
