@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## Sin publicar
+
+- **Inglés** repasado de arriba abajo, con los mismos nombres que la [wiki en inglés](https://civicraft-wiki.vercel.app/en/).
+- **Español** también para quien tiene Minecraft en el de Argentina, Chile, Ecuador, México, Uruguay o Venezuela. Antes
+  les salía en inglés.
+- Los comandos se pueden escribir en inglés: `/meridiano player <n>` y `/meridiano free <n>`.
+- Las explicaciones de los archivos de configuración están en los dos idiomas.
+
 ## 1.0.0
 
 La primera versión de **Meridiano**: un juego de estrategia por turnos dentro de Minecraft, sobre un tablero de

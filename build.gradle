@@ -168,6 +168,16 @@ sourceSets.main.resources.srcDir generateModMetadata
 // To avoid having to run "generateModMetadata" manually, make it run on every project reload
 neoForge.ideSyncTask generateModMetadata
 
+// Minecraft solo recurre al ingles cuando falta un idioma. Las demas variantes del espanol llevan el mismo texto.
+tasks.named('processResources', ProcessResources) {
+    ['es_ar', 'es_cl', 'es_ec', 'es_mx', 'es_uy', 'es_ve'].each { variant ->
+        from('src/main/resources/assets/civicraft/lang/es_es.json') {
+            into 'assets/civicraft/lang'
+            rename { "${variant}.json" }
+        }
+    }
+}
+
 // Example configuration to allow publishing using the maven-publish plugin
 publishing {
     publications {
