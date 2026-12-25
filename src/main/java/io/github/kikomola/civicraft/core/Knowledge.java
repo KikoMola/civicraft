@@ -54,6 +54,20 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
         return new Knowledge(explored, visible, known, camps, roads);
     }
 
+    /** Lo que sabe tras mirar los mapas de otro. Lo que ya habia visto por su cuenta no cambia. */
+    Knowledge sharing(Knowledge other) {
+        BitSet all = (BitSet) explored.clone();
+        all.or(other.explored);
+        List<City> known = new ArrayList<>(cities);
+        other.cities.stream().filter(city -> memoryOf(city.tile()) == null).forEach(known::add);
+        List<Camp> dens = new ArrayList<>(camps);
+        other.camps.stream().filter(camp -> !explored.get(camp.tile())).forEach(dens::add);
+        BitSet paved = Road.tiles(roads, false);
+        List<Road> ways = new ArrayList<>(roads);
+        other.roads.stream().filter(road -> !paved.get(road.tile())).forEach(ways::add);
+        return new Knowledge(all, visible, known, dens, ways);
+    }
+
     City memoryOf(int tile) {
         for (City city : cities) {
             if (city.tile() == tile) {

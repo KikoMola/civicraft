@@ -14,6 +14,7 @@ import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Match;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.TerrainShape;
+import io.github.kikomola.civicraft.core.Verdict;
 import io.github.kikomola.civicraft.network.Payloads;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import io.github.kikomola.civicraft.world.BoardWorld;
@@ -180,6 +181,16 @@ public final class GameEvents {
 
     public static void handleTalk(Payloads.Talk message, IPayloadContext context) {
         act(context, (game, player) -> game.talk(player, message.rival(), message.word()));
+    }
+
+    public static void handleBargain(Payloads.Bargain message, IPayloadContext context) {
+        ServerPlayer asker = (ServerPlayer) context.player();
+        act(context, (game, player) -> {
+            Match before = game.match();
+            Verdict verdict = game.bargain(player, message.deal(), message.request());
+            PacketDistributor.sendToPlayer(asker, new Payloads.Answer(verdict));
+            return game.match() != before;
+        });
     }
 
     public static void handleEndTurn(Payloads.EndTurn message, IPayloadContext context) {

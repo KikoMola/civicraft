@@ -41,6 +41,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public static final int CITY_TAKEN = 25;
     public static final int CITY_CONVERTED = 10;
     public static final int PILLAGED = 3;
+    public static final int DEAL_BROKEN = 30;
     /** Fuerza que gana en casa quien defiende su territorio. */
     private static final int TERRITORIAL_STRENGTH = 8;
     /** Fuerza que gana quien coge carrerilla por cada casilla que recorre hasta su objetivo, y hasta cuanta. */
@@ -426,7 +427,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     Race.Might might(int player) {
         return new Race.Might((int) cities.stream().filter(city -> city.owner() == player).count(),
                 units.stream().filter(unit -> unit.owner() == player).flatMap(unit -> unit.cargo() == null ? Stream.of(unit) : Stream.of(unit, unit.cargo()))
-                        .filter(unit -> unit.type().isTroop()).mapToInt(Strike::strength).sum(), research(player).known().size());
+                        .filter(unit -> unit.type().isTroop()).mapToInt(Strike::strength).sum(), research(player).known().size(), emeraldsOf(player));
     }
 
     // --- Fronteras ---
@@ -503,6 +504,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             case DECLARE_WAR -> declareWar(player, rival, map);
             case OFFER_PEACE -> offerPeace(player, rival, map);
             case REFUSE_PEACE -> with(diplomacy.refusing(player, rival, turn));
+            case ACCEPT_DEAL -> accepted(player, rival, map);
+            case REFUSE_DEAL -> with(diplomacy.declining(player, rival, turn));
             case DENOUNCE -> with(diplomacy.denouncing(player, rival, turn));
             case OPEN_BORDERS, CLOSE_BORDERS -> openBorders(player, rival, word == Parley.OPEN_BORDERS, map);
         };
@@ -512,7 +515,100 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     GameState declareWar(int player, int rival, BoardMap map) {
         Diplomacy next = diplomacy.declaring(player, rival, turn);
         return next == diplomacy ? this : with(diplomacy.opening(player, rival, false).opening(rival, player, false)).evicted(map)
-                .with(next.wronging(player, rival, cause(player, rival).grievances));
+                .with(next.wronging(player, rival, cause(player, rival).grievances + (diplomacy.between(player, rival).trade().pacts().isEmpty() ? 0 : DEAL_BROKEN)));
+    }
+
+    // --- Tratos ---
+
+    /** Si un pueblo le puede dar algo a otro. */
+    public boolean canGive(int giver, int taker, Article article, BoardMap map) {
+        Relation relation = diplomacy.between(giver, taker);
+        if (relation == null) {
+            return false;
+        }
+        int value = article.value();
+        return switch (article.kind()) {
+            case EMERALDS -> value > 0 && value <= emeraldsOf(giver);
+            case TRIBUTE -> value > 0 && value <= Deal.MAX_TRIBUTE;
+            case RESOURCE -> article.resource().strategic // lo que le mandan otros no lo puede revender
+                    && mines(giver, article.resource(), map) > diplomacy.pacts(giver, false).filter(article::equals).count();
+            case MAPS -> true;
+            case BORDERS -> !relation.isBound(giver);
+            case CITY -> {
+                City city = cityAt(value);
+                yield city != null && city.owner() == giver && !city.equals(capital(giver)) && cities.stream().filter(other -> other.owner() == giver).count() > 1;
+            }
+            case WAR -> value != giver && value != taker && isAlive(value) && diplomacy.hasTalks() && diplomacy.atWar(taker, value) && !diplomacy.atWar(giver, value)
+                    && diplomacy.warProblem(giver, value, turn) == null;
+        };
+    }
+
+    /** Si un trato se puede cerrar tal y como estan las cosas. */
+    public boolean isFeasible(Deal deal, BoardMap map) {
+        Relation relation = diplomacy.between(deal.from(), deal.to());
+        if (relation == null || !diplomacy.hasTalks() || !relation.war() && deal.isEmpty() || relation.war() && turn - relation.since() < Relation.FIRST_TALKS) {
+            return false;
+        }
+        for (int giver : new int[] {deal.from(), deal.to()}) {
+            List<Article> given = deal.givenBy(giver);
+            // De esmeraldas, de mapas y de fronteras solo cabe una linea; de lo demas, las que hagan falta mientras no se repitan.
+            long lines = given.stream().map(article -> switch (article.kind()) {
+                case EMERALDS, TRIBUTE, MAPS, BORDERS -> new Article(article.kind(), 0);
+                case RESOURCE, CITY, WAR -> article;
+            }).distinct().count();
+            if (lines != given.size() || !given.stream().allMatch(article -> canGive(giver, giver == deal.from() ? deal.to() : deal.from(), article, map))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Un pueblo le propone un trato a otro. Tiene que saber como se pacta todo lo que lleva. */
+    GameState offered(Deal deal, BoardMap map) {
+        return !knowsHow(deal) || !isFeasible(deal, map) ? this : with(diplomacy.offering(new Deal(deal.from(), deal.to(), turn, deal.gives(), deal.asks())));
+    }
+
+    private boolean knowsHow(Deal deal) {
+        return Stream.concat(deal.gives().stream(), deal.asks().stream()).allMatch(article -> culture(deal.from()).has(article.kind().idea));
+    }
+
+    private GameState accepted(int player, int rival, BoardMap map) {
+        Relation relation = diplomacy.between(player, rival);
+        Deal deal = relation == null ? null : relation.trade().offer();
+        return deal == null || deal.from() != rival || !isFeasible(deal, map) ? this : signed(deal, map);
+    }
+
+    /** Este estado con un trato cerrado. Los mapas los reparte la partida, que es la que sabe que ha visto cada uno. */
+    private GameState signed(Deal deal, BoardMap map) {
+        GameState next = with(diplomacy.signing(deal, turn));
+        for (int giver : new int[] {deal.from(), deal.to()}) {
+            int taker = giver == deal.from() ? deal.to() : deal.from();
+            for (Article article : deal.givenBy(giver)) {
+                next = switch (article.kind()) {
+                    case EMERALDS -> next.withEmeralds(giver, next.emeraldsOf(giver) - article.value()).withEmeralds(taker, next.emeraldsOf(taker) + article.value());
+                    case CITY -> next.withCity(next.cityAt(article.value()).ceded(taker));
+                    case WAR -> next.declareWar(giver, article.value(), map);
+                    case TRIBUTE, RESOURCE, MAPS, BORDERS -> next;
+                };
+            }
+        }
+        return next.evicted(map);
+    }
+
+    /** Este estado con lo que se pagan unos a otros cada turno. Quien no tiene bastante da lo que tenga. */
+    private GameState settled(BoardMap map) {
+        GameState next = this;
+        for (Relation relation : diplomacy.relations()) {
+            for (Deal.Pact pact : relation.trade().pacts()) {
+                if (pact.article().kind() == Article.Kind.TRIBUTE) {
+                    int paid = Math.min(pact.article().value(), next.emeraldsOf(pact.giver()));
+                    int taker = relation.other(pact.giver());
+                    next = next.withEmeralds(pact.giver(), next.emeraldsOf(pact.giver()) - paid).withEmeralds(taker, next.emeraldsOf(taker) + paid);
+                }
+            }
+        }
+        // Quien ha perdido el yacimiento ya no puede mandar lo que saca de el.
+        return next.with(diplomacy.without(pact -> pact.article().kind() == Article.Kind.RESOURCE && mines(pact.giver(), pact.article().resource(), map) == 0));
     }
 
     /** Lo justificada que estaria una guerra. Mientras una expedicion esta de camino, a su dueno lo puede atacar cualquiera. */
@@ -672,8 +768,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             learned.add(next.research(player).advanced(science(player, setup.faction(player), map)));
             matured.add(culture(player).advanced(culture(player, setup.faction(player), map)));
         }
-        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).withCultures(matured).collected(setup, map).armored()
-                .with(diplomacy.refreshed(turn + 1)).evicted(map), setup, map);
+        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).withCultures(matured).collected(setup, map).settled(map).armored().refreshed().evicted(map), setup, map);
+    }
+
+    private GameState refreshed() {
+        return with(diplomacy.refreshed(turn));
     }
 
     /** Este estado con cada tropa vestida como sabe su pueblo. Los monstruos se arman cuando ya lo han hecho todos los demas. */
@@ -1263,7 +1362,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Si a una ciudad le cuesta mas escuchar los sermones de un jugador porque los suyos no le han abierto las fronteras. */
     boolean isGuarded(City city, int player) {
         Relation relation = diplomacy.between(city.owner(), player);
-        return diplomacy.hasTalks() && city.owner() != player && (relation == null || !relation.stand(city.owner()).opens());
+        return diplomacy.hasTalks() && city.owner() != player && (relation == null || !relation.isOpen(city.owner()));
     }
 
     /** El turno de un clerigo que predica. Con el ultimo sermon se retira. */
@@ -1393,8 +1492,15 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withCity(nearest.with(nearest.industry().with(queue)));
     }
 
-    /** Cuantos yacimientos de un recurso explota un jugador. */
+    /** Con cuantos yacimientos de un recurso cuenta un jugador: los que explota y los que le ceden, sin los que cede el. */
     public int sources(int player, Resource resource, BoardMap map) {
+        Article article = Article.resource(resource);
+        return Math.max(0, mines(player, resource, map) + (int) diplomacy.pacts(player, true).filter(article::equals).count()
+                - (int) diplomacy.pacts(player, false).filter(article::equals).count());
+    }
+
+    /** Cuantos yacimientos de un recurso explota un jugador. */
+    int mines(int player, Resource resource, BoardMap map) {
         int count = 0;
         for (City city : cities) {
             for (int tile : city.owner() == player ? city.territory() : List.<Integer>of()) {
@@ -1525,10 +1631,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
      * @param troops tropas que mantiene
      * @param free   las que no cobran
      * @param wages  lo que se llevan las demas: 1 cada una, y nunca mas de la mitad de lo que entra
+     * @param pacts  lo que recibe de otros pueblos por lo pactado, menos lo que les da
      */
-    public record Budget(int cities, int troops, int free, int wages) {
+    public record Budget(int cities, int troops, int free, int wages, int pacts) {
         public int income() {
-            return cities - wages;
+            return cities - wages + pacts;
         }
     }
 
@@ -1543,7 +1650,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         int income = own.stream().mapToInt(city -> city.emeralds(map, nation)).sum();
         int troops = (int) units.stream().filter(unit -> unit.owner() == player && unit.type().isTroop()).count();
         int free = FREE_TROOPS * own.size() + culture(player).freeTroops(own.size());
-        return new Budget(income, troops, free, Math.clamp(troops - free, 0, income / 2));
+        return new Budget(income, troops, free, Math.clamp(troops - free, 0, income / 2), tributes(player, true) - tributes(player, false));
+    }
+
+    private int tributes(int player, boolean incoming) {
+        return diplomacy.pacts(player, incoming).filter(article -> article.kind() == Article.Kind.TRIBUTE).mapToInt(Article::value).sum();
     }
 
     private GameState withEmeralds(int player, int amount) {
@@ -1559,7 +1670,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private GameState collected(GameSetup setup, BoardMap map) {
         GameState next = this;
         for (int player = 0; player < setup.players().size(); player++) {
-            next = next.withEmeralds(player, emeraldsOf(player) + budget(player, setup.faction(player), map).income());
+            Budget budget = budget(player, setup.faction(player), map);
+            next = next.withEmeralds(player, emeraldsOf(player) + budget.income() - budget.pacts());
         }
         return next;
     }

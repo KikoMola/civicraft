@@ -433,7 +433,7 @@ public class BoardScreen extends Screen {
         g.renderItem(GovernmentScreen.icon(game.culture().government()), x + 2, CULTURE_Y + 1);
         if (waiting || game.suitor() >= 0) {
             // Lo que piden los demas urge mas que un hueco libre.
-            Component text = game.suitor() >= 0 ? Component.translatable("civicraft.peoples.pick") : Component.translatable("civicraft.government.pick");
+            Component text = game.suitor() >= 0 ? Component.translatable(game.isOffering(game.suitor()) ? "civicraft.peoples.pick.deal" : "civicraft.peoples.pick") : Component.translatable("civicraft.government.pick");
             int left = playersX(game) + RESEARCH_HEIGHT + 2;
             g.fill(left, CULTURE_Y + 2, left + 10 + font.width(text), CULTURE_Y + RESEARCH_HEIGHT - 2, Ui.INK);
             g.drawString(font, text, left + 5, CULTURE_Y + 5, Ui.GOLD, true);
@@ -457,7 +457,7 @@ public class BoardScreen extends Screen {
         Ui.frame(g, x, CULTURE_Y, RESEARCH_HEIGHT + 2, RESEARCH_HEIGHT, lit || game.suitor() >= 0 ? Ui.GOLD : war ? 0xFFC24A3A : Ui.BRONZE);
         g.renderItem(new ItemStack(war ? Items.IRON_SWORD : Items.WRITABLE_BOOK), x + 2, CULTURE_Y + 1);
         if (lit) {
-            g.renderTooltip(font, game.suitor() >= 0 ? Component.translatable("civicraft.notice.peace.offer", game.playerName(game.suitor()))
+            g.renderTooltip(font, game.suitor() >= 0 ? Component.translatable(game.isOffering(game.suitor()) ? "civicraft.notice.deal.offer" : "civicraft.notice.peace.offer", game.playerName(game.suitor()))
                     : Component.translatable("civicraft.peoples.open"), mouseX, mouseY);
         }
     }

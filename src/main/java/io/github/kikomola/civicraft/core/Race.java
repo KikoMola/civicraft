@@ -41,11 +41,12 @@ public record Race(List<Standing> standings, Victory.Outcome outcome, List<Opini
      *
      * @param army la fuerza de todas sus tropas juntas
      * @param lore tecnologias que sabe
+     * @param emeralds las que tiene guardadas
      */
-    public record Might(int cities, int army, int lore) {
+    public record Might(int cities, int army, int lore, int emeralds) {
     }
 
-    public static final Might HIDDEN = new Might(0, 0, 0);
+    public static final Might HIDDEN = new Might(0, 0, 0, 0);
 
     public boolean isAlive(int player) {
         return player >= 0 && player < standings.size() && standings.get(player).alive();

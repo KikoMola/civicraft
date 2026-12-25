@@ -49,7 +49,7 @@ public record Eureka(int have, int need) {
             case MILLING -> sum.built(1, Project.GRANARY);
             case TEACHING -> sum.built(1, Project.LIBRARY);
             case COINAGE -> new Eureka(view.emeraldsOf(player), 60);
-            case SMELTING -> new Eureka(view.sources(player, Resource.IRON, map), 1);
+            case SMELTING -> new Eureka(view.mines(player, Resource.IRON, map), 1);
             case ARMOR -> sum.units(3, unit -> unit.type().isTroop());
             case LIGHTHOUSES -> sum.built(1, Project.HARBOR);
             case FORESTRY -> sum.improvements(6, null);
@@ -65,7 +65,7 @@ public record Eureka(int have, int need) {
             case PRINTING -> sum.built(3, Project.LIBRARY);
             case RAILWAYS -> new Eureka((int) view.roads().stream().filter(road -> road.owner() == player).count(), 10);
             case REDSTONE -> sum.built(2, Project.WORKSHOP);
-            case RESONANCE -> new Eureka(view.sources(player, Resource.SCULK, map), 1);
+            case RESONANCE -> new Eureka(view.mines(player, Resource.SCULK, map), 1);
             case TAMING -> sum.units(1, unit -> unit.herd() || unit.type().isMount());
             case DRY_DOCKS -> sum.units(3, unit -> unit.type().sails && unit.type().isTroop());
             case GREENHOUSES -> sum.largest(12);
@@ -73,7 +73,7 @@ public record Eureka(int have, int need) {
             case BAZAARS -> sum.built(2, Project.BANK);
             case BLAST_FURNACES -> sum.district(2, Project.INDUSTRIAL_QUARTER);
             case DIAMOND -> sum.built(2, Project.ARMORY);
-            case CONDUITS -> new Eureka(view.sources(player, Resource.PRISMARINE, map), 1);
+            case CONDUITS -> new Eureka(view.mines(player, Resource.PRISMARINE, map), 1);
             case BONE_MEAL -> sum.improvements(8, Improvement.Kind.FARM);
             case STAR_CHARTS -> sum.built(2, Project.OBSERVATORY);
             case AUTOMATION -> sum.built(2, Project.BLAST_FURNACE);

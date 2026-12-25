@@ -296,7 +296,7 @@ record Page(Enum<?> subject) {
             case Improvement.Kind kind -> List.of(Guise.text("civicraft.improvement." + kind.id() + ".desc"));
             case Technology technology -> List.of(Guise.text("civicraft.technology." + technology.id() + ".desc"),
                     ResearchScreen.spark(technology).copy().withColor(Ui.MUTED & 0xFFFFFF));
-            case Idea idea -> List.of(IdeaScreen.description(idea.id()));
+            case Idea idea -> Stream.concat(Stream.of(IdeaScreen.description(idea.id())), IdeaScreen.deals(idea).stream()).toList();
             case Government government -> List.of(GovernmentScreen.effect(government));
             case Policy policy -> List.of(GovernmentScreen.effect(policy));
             case Terrain terrain when terrain.water || terrain == Terrain.POLAR_ICE -> List.of(Guise.text("civicraft.terrain." + terrain.id() + ".desc"));
@@ -421,7 +421,7 @@ record Page(Enum<?> subject) {
             case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END, Topic.CULTURE};
             case CULTURE -> new Enum<?>[] {Project.JUKEBOX, Project.THEATER, Project.MUSEUM, Project.ARTS_PLAZA, Project.HOLY_SITE, Idea.VILLAGE_CODE, Idea.FIRESIDE_TALES, Topic.GOVERNMENT};
             case GOVERNMENT -> new Enum<?>[] {Government.TRIBE, Government.AUTOCRACY, Government.OLIGARCHY, Government.REPUBLIC, Idea.FIRST_GOVERNMENTS, Idea.KINGDOMS, Idea.BUREAUCRACY, Topic.CULTURE};
-            case DIPLOMACY -> new Enum<?>[] {Topic.COMBAT, Topic.RELIGION, Topic.RIVALS, UnitType.CLERIC};
+            case DIPLOMACY -> new Enum<?>[] {Topic.COMBAT, Topic.RELIGION, Topic.RIVALS, UnitType.CLERIC, Idea.BARTER, Idea.FIRST_GOVERNMENTS, Idea.CENSUS, Idea.MERCENARIES};
             case COMBAT -> new Enum<?>[] {Topic.DIPLOMACY, Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, UnitType.WITCH, UnitType.BREEZE, UnitType.EVOKER, Technology.ARCHERY, Technology.BREWING, Technology.ARMOR};
             case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, Technology.ARCHERY, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN, Topic.AIRCRAFT};
             case AIRCRAFT -> new Enum<?>[] {UnitType.DRAGON, UnitType.WITHER, Project.ROOST, Technology.INVOCATION, Technology.SOUL_RITES, Technology.END_CRYSTALS, UnitType.GHAST};

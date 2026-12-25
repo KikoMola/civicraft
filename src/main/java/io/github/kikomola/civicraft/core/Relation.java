@@ -1,5 +1,8 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Como se llevan dos pueblos que ya se conocen.
  *
@@ -9,8 +12,9 @@ package io.github.kikomola.civicraft.core;
  * @param since     turno desde el que estan asi
  * @param truce     hasta que turno se han comprometido a no declararse la guerra, sin contarlo, o 0
  * @param first     lo que hace {@code low} con el otro, y {@code second}, al reves
+ * @param trade     lo que tienen a medias
  */
-public record Relation(int low, int high, boolean war, int aggressor, int since, int truce, Stand first, Stand second) {
+public record Relation(int low, int high, boolean war, int aggressor, int since, int truce, Stand first, Stand second, Trade trade) {
     /** Turnos de guerra antes de los que nadie quiere oir hablar de paz. */
     public static final int FIRST_TALKS = 5;
     /** Turnos que dura la tregua que sigue a una guerra. */
@@ -23,6 +27,10 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
     /** Los agravios que hacen justa una guerra, y los que se pueden guardar como mucho. */
     public static final int JUST = 50;
     static final int WORST = 150;
+    /** La simpatia que se puede ganar como mucho a base de regalos. */
+    static final int BEST = 20;
+    /** Turnos que se tarda en olvidar que se han hecho negocios, o que se ha rechazado una oferta. */
+    static final int RECENT = 20;
 
     /**
      * Lo que hace un pueblo con otro.
@@ -32,37 +40,73 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
      * @param refused turno en el que le ha rechazado la ultima oferta, o 0
      * @param denounced turno en el que lo ha denunciado ante todos, o 0
      * @param grudge  los agravios que le guarda por lo que le ha hecho
+     * @param favor   la simpatia que le tiene por lo que le ha regalado
      */
-    public record Stand(boolean opens, int asked, int refused, int denounced, int grudge) {
-        static final Stand NEUTRAL = new Stand(false, 0, 0, 0, 0);
+    public record Stand(boolean opens, int asked, int refused, int denounced, int grudge, int favor) {
+        static final Stand NEUTRAL = new Stand(false, 0, 0, 0, 0, 0);
 
         Stand opening(boolean open) {
-            return new Stand(open, asked, refused, denounced, grudge);
+            return new Stand(open, asked, refused, denounced, grudge, favor);
         }
 
         Stand asking(int turn) {
-            return new Stand(opens, turn, refused, denounced, grudge);
+            return new Stand(opens, turn, refused, denounced, grudge, favor);
         }
 
         Stand refusing(int turn) {
-            return new Stand(opens, asked, turn, denounced, grudge);
+            return new Stand(opens, asked, turn, denounced, grudge, favor);
         }
 
         Stand denouncing(int turn) {
-            return new Stand(opens, asked, refused, turn, grudge);
+            return new Stand(opens, asked, refused, turn, grudge, favor);
         }
 
         Stand resenting(int grievances) {
-            return new Stand(opens, asked, refused, denounced, Math.clamp(grievances, 0, WORST));
+            return new Stand(opens, asked, refused, denounced, Math.clamp(grievances, 0, WORST), favor);
+        }
+
+        Stand thanking(int more) {
+            return new Stand(opens, asked, refused, denounced, grudge, Math.clamp(favor + more, 0, BEST));
         }
 
         private Stand inPublic() {
-            return new Stand(opens, 0, 0, denounced, 0);
+            return new Stand(opens, 0, 0, denounced, 0, 0);
         }
 
         /** Lo que queda cuando cambia todo lo demas. */
         private Stand settled() {
-            return new Stand(false, 0, 0, 0, grudge);
+            return new Stand(false, 0, 0, 0, grudge, favor);
+        }
+    }
+
+    /**
+     * Los tratos entre los dos.
+     *
+     * @param offer  la propuesta que espera respuesta, o {@code null}
+     * @param pacts  lo que se siguen dando
+     * @param signed turno en el que firmaron el ultimo trato, o 0. Lo sabe todo el mundo
+     */
+    public record Trade(Deal offer, List<Deal.Pact> pacts, int signed) {
+        public static final Trade NONE = new Trade(null, List.of(), 0);
+
+        public Trade {
+            pacts = List.copyOf(pacts);
+        }
+
+        Trade offering(Deal deal) {
+            return new Trade(deal, pacts, signed);
+        }
+
+        Trade signing(Deal deal, int turn) {
+            List<Deal.Pact> all = new ArrayList<>(pacts);
+            for (int giver : new int[] {deal.from(), deal.to()}) {
+                deal.givenBy(giver).stream().filter(article -> article.kind().lasting).forEach(article -> all.add(new Deal.Pact(giver, article, turn + Deal.TERM)));
+            }
+            return new Trade(null, all, turn);
+        }
+
+        Trade refreshed(int turn) {
+            return new Trade(offer != null && turn - offer.turn() >= Deal.OFFER ? null : offer, pacts.stream().filter(pact -> pact.until() >= turn).toList(), signed);
         }
     }
 
@@ -97,7 +141,7 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
     }
 
     static Relation of(int one, int other, boolean war, int turn) {
-        return new Relation(Math.min(one, other), Math.max(one, other), war, -1, turn, 0, Stand.NEUTRAL, Stand.NEUTRAL);
+        return new Relation(Math.min(one, other), Math.max(one, other), war, -1, turn, 0, Stand.NEUTRAL, Stand.NEUTRAL, Trade.NONE);
     }
 
     public boolean involves(int player) {
@@ -114,16 +158,30 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
     }
 
     Relation with(int player, Stand stand) {
-        return new Relation(low, high, war, aggressor, since, truce, player == low ? stand : first, player == low ? second : stand);
+        return new Relation(low, high, war, aggressor, since, truce, player == low ? stand : first, player == low ? second : stand, trade);
+    }
+
+    Relation with(Trade next) {
+        return new Relation(low, high, war, aggressor, since, truce, first, second, next);
+    }
+
+    /** Si uno de los dos deja pasar al otro por su tierra, porque quiere o porque se ha comprometido. */
+    public boolean isOpen(int owner) {
+        return stand(owner).opens || isBound(owner);
+    }
+
+    /** Si uno de los dos se ha comprometido a tener abierta la frontera. */
+    public boolean isBound(int owner) {
+        return trade.pacts.stream().anyMatch(pact -> pact.giver() == owner && pact.article().kind() == Article.Kind.BORDERS);
     }
 
     /** Los mismos dos pueblos, desde ahora en guerra: las fronteras y las ofertas ya no cuentan. */
     Relation atWar(int culprit, int turn) {
-        return new Relation(low, high, true, culprit, turn, 0, first.settled(), second.settled());
+        return new Relation(low, high, true, culprit, turn, 0, first.settled(), second.settled(), new Trade(null, List.of(), trade.signed));
     }
 
     Relation atPeace(int turn) {
-        return new Relation(low, high, false, aggressor, turn, turn + TRUCE, first.settled(), second.settled());
+        return new Relation(low, high, false, aggressor, turn, turn + TRUCE, first.settled(), second.settled(), new Trade(null, List.of(), trade.signed));
     }
 
     /** Turnos de tregua que quedan. */
@@ -138,14 +196,14 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
 
     /** Lo que saben de ellos los demas. */
     Relation inPublic() {
-        return new Relation(low, high, war, aggressor, since, truce, first.inPublic(), second.inPublic());
+        return new Relation(low, high, war, aggressor, since, truce, first.opening(isOpen(low)).inPublic(), second.opening(isOpen(high)).inPublic(), new Trade(null, List.of(), trade.signed));
     }
 
     /** Un turno despues: caducan las ofertas y las denuncias, y los agravios se van olvidando. */
     Relation refreshed(int turn) {
-        Relation next = this;
+        Relation next = with(trade.refreshed(turn));
         for (int player : new int[]{low, high}) {
-            Stand stand = stand(player).resenting(stand(player).grudge - 1);
+            Stand stand = stand(player).resenting(stand(player).grudge - 1).thanking(-turn % 2);
             stand = stand.asked > 0 && turn - stand.asked >= OFFER ? stand.asking(0) : stand;
             next = next.with(player, stand.denounced > 0 && turn - stand.denounced >= DENUNCIATION ? stand.denouncing(0) : stand);
         }

@@ -38,8 +38,8 @@ final class Agenda {
                 yield all.stream().anyMatch(relation -> relation.aggressor() == other && (relation.war() || turn - relation.since() < CALM)) ? -1
                         : turn > CALM && all.stream().noneMatch(relation -> relation.war() || relation.aggressor() >= 0 && turn - relation.since() < CALM) ? 1 : 0;
             }
-            case SAVANNA -> view.diplomacy().between(leader, other).stand(other).opens() ? 1
-                    : view.diplomacy().atWar(leader, other) || relations.anyMatch(relation -> relation.stand(other).opens()) ? 0 : -1;
+            case SAVANNA -> view.diplomacy().between(leader, other).isOpen(other) ? 1
+                    : view.diplomacy().atWar(leader, other) || relations.anyMatch(relation -> relation.isOpen(other)) ? 0 : -1;
             case TAIGA -> {
                 List<Integer> home = view.cities().stream().filter(city -> city.owner() == leader).flatMap(city -> city.territory().stream()).toList();
                 int nearest = view.units().stream().filter(unit -> unit.owner() == other && unit.type().isTroop())
@@ -56,8 +56,19 @@ final class Agenda {
                         .flatMap(city -> cities.stream().map(foreign -> map.grid().distance(city.tile(), foreign.tile()))).min(Integer::compare).orElse(SECLUDED);
                 yield nearest <= CROWDED ? -1 : nearest >= SECLUDED ? 1 : 0;
             }
-            case SIROCCO, PIGLINS, BARBARIANS -> 0;
+            case SIROCCO -> isRecent(view.diplomacy().between(leader, other), turn) ? 1 : turn > Relation.RECENT + CALM && relations.noneMatch(relation -> isRecent(relation, turn)) ? -1 : 0;
+            case PIGLINS -> {
+                Relation relation = view.diplomacy().between(leader, other);
+                int refused = relation.stand(other).refused();
+                yield refused > 0 && turn - refused < Relation.RECENT ? -1 : relation.stand(leader).favor() > 0 ? 1 : 0;
+            }
+            case BARBARIANS -> 0;
         };
+    }
+
+    /** Si dos pueblos han firmado un trato hace poco. */
+    private static boolean isRecent(Relation relation, int turn) {
+        return relation.trade().signed() > 0 && turn - relation.trade().signed() < Relation.RECENT;
     }
 
     private static boolean isCold(Tile tile) {

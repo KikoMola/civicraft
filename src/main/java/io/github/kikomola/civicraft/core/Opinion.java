@@ -14,6 +14,7 @@ public record Opinion(List<Reason> reasons) {
     private static final int BORDERS = 8;
     private static final int ALLIES_OF_FORTUNE = 10;
     private static final int FELLOWSHIP = 6;
+    private static final int BUSINESS = 5;
     /** Cada cuantos turnos de paz se gana un punto, y cuantos como mucho. */
     private static final int HABIT = 4;
     private static final int OLD_FRIENDS = 12;
@@ -24,7 +25,7 @@ public record Opinion(List<Reason> reasons) {
         LIKES, DISLIKES,
         /** Los agravios que le guarda. */
         GRUDGE,
-        WAR, DENOUNCED, OPEN_BORDERS, LONG_PEACE, COMMON_ENEMY, SAME_FAITH;
+        WAR, DENOUNCED, GIFTS, DEALS, OPEN_BORDERS, LONG_PEACE, COMMON_ENEMY, SAME_FAITH;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -74,7 +75,9 @@ public record Opinion(List<Reason> reasons) {
         add(reasons, Motive.WAR, relation.war() ? WAR : 0);
         add(reasons, Motive.GRUDGE, -Math.min(WORST_GRUDGE, relation.stand(leader).grudge() * 2 / 3));
         add(reasons, Motive.DENOUNCED, relation.stand(other).denounced() > 0 ? DENOUNCED : 0);
-        add(reasons, Motive.OPEN_BORDERS, relation.stand(other).opens() ? BORDERS : 0);
+        add(reasons, Motive.GIFTS, relation.stand(leader).favor() * (setup.faction(leader) == Faction.PIGLINS ? 2 : 1));
+        add(reasons, Motive.DEALS, relation.trade().pacts().isEmpty() ? 0 : BUSINESS);
+        add(reasons, Motive.OPEN_BORDERS, relation.isOpen(other) ? BORDERS : 0);
         add(reasons, Motive.LONG_PEACE, relation.war() ? 0 : Math.min(OLD_FRIENDS, (view.turn() - relation.since()) / HABIT));
         List<Integer> foes = diplomacy.enemies(other);
         add(reasons, Motive.COMMON_ENEMY, !relation.war() && diplomacy.enemies(leader).stream().anyMatch(foe -> foes.contains(foe) && race.isAlive(foe)) ? ALLIES_OF_FORTUNE : 0);

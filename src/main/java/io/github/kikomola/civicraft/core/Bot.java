@@ -207,7 +207,11 @@ public final class Bot {
     // --- Acciones ---
 
     private void act(GameState next) {
-        act(new Match.Roaming(match.with(next), List.of()));
+        act(match.with(next));
+    }
+
+    private void act(Match next) {
+        act(new Match.Roaming(next, List.of()));
     }
 
     private boolean act(Match.Roaming next) {
@@ -234,17 +238,27 @@ public final class Bot {
         return new Envoy(view, match.race(player), match.board().setup(), player, map, ambition, skill);
     }
 
-    /** Dice que si o que no a quien le haya ofrecido la paz. */
+    static Haggler haggler(Match match, int player, int rival) {
+        Bot bot = new Bot(match, player, match.board().setup().rivals());
+        return new Haggler(match, bot.envoy(), player, rival);
+    }
+
+    /** Dice que si o que no a quien le haya ofrecido la paz o un trato. */
     private void reply() {
         for (Relation relation : view.diplomacy().relations()) {
             if (!relation.involves(player)) {
                 continue;
             }
             int rival = relation.other(player);
+            Deal offer = relation.trade().offer();
+            if (offer != null && offer.to() == player) {
+                act(match.parley(match.appraise(offer) >= 0 ? Parley.ACCEPT_DEAL : Parley.REFUSE_DEAL, player, rival));
+                relation = view.diplomacy().between(player, rival);
+            }
             if (!relation.war()) {
-                act(match.state().parley(envoy().welcomes(rival) ? Parley.OPEN_BORDERS : Parley.CLOSE_BORDERS, player, rival, map));
+                act(match.parley(envoy().welcomes(rival) ? Parley.OPEN_BORDERS : Parley.CLOSE_BORDERS, player, rival));
             } else if (relation.isAsking(rival)) {
-                act(envoy().wantsPeace(rival, false) ? match.state().parley(Parley.OFFER_PEACE, player, rival, map) : match.state().parley(Parley.REFUSE_PEACE, player, rival, map));
+                act(match.parley(envoy().wantsPeace(rival, false) ? Parley.OFFER_PEACE : Parley.REFUSE_PEACE, player, rival));
             }
         }
     }
@@ -260,15 +274,18 @@ public final class Bot {
             if (relation.involves(player) && match.state().isAlive(relation.other(player))) {
                 int rival = relation.other(player);
                 if (relation.war() && view.diplomacy().peaceProblem(player, rival, view.turn()) == null && envoy.wantsPeace(rival, true)) {
-                    act(match.state().parley(Parley.OFFER_PEACE, player, rival, map));
+                    act(match.parley(Parley.OFFER_PEACE, player, rival));
                 } else if (!relation.war() && envoy.loathes(rival)) {
-                    act(match.state().parley(Parley.DENOUNCE, player, rival, map));
+                    act(match.parley(Parley.DENOUNCE, player, rival));
                 }
             }
         }
+        for (Deal deal : new Broker(match, envoy(), player).deals()) {
+            act(match.offer(deal));
+        }
         for (int prey : envoy().prey(healthy(own(unit -> !unit.type().isCivilian() && !unit.type().isScout())))) {
             // Si acaba de denunciarlo, le toca esperar.
-            act(match.state().parley(envoy.warns(prey) ? Parley.DENOUNCE : Parley.DECLARE_WAR, player, prey, map));
+            act(match.parley(envoy.warns(prey) ? Parley.DENOUNCE : Parley.DECLARE_WAR, player, prey));
         }
     }
 

@@ -205,6 +205,30 @@ decir.
 | Convertir a tu fe una ciudad suya | 10 |
 | Saquear una mejora | 3 |
 
+### Tratos
+
+Con **Negociar**, debajo del retrato de cada líder, se abre la mesa: a un lado lo que das y al otro lo que pides. La
+máquina dice en el momento si acepta o cuántas esmeraldas le faltan, y con «¿Qué lo haría justo?» ajusta ella el precio.
+A una persona le llega como aviso y tiene 3 turnos para contestar.
+
+| Se puede poner | Cómo funciona | Llega con |
+| --- | --- | --- |
+| Esmeraldas | De una vez, las que tengas | Trueque |
+| Esmeraldas cada turno | Hasta 30 por turno, durante 15 turnos | Trueque |
+| Hierro, sculk, lágrimas de ghast o prismarina | Un yacimiento que explotes, durante 15 turnos. No se revende | Trueque |
+| Mapas | Todo lo que ha explorado quien los da | Trueque |
+| Abrir la frontera | 15 turnos sin poder cerrarla | Primeros gobiernos |
+| Ciudades | Cualquiera menos la capital. Sigue como estaba | Censo |
+| Entrar en una guerra | Contra un pueblo con el que ya luche quien lo pide | Mercenarios |
+
+La idea la tiene que saber quien propone. En guerra, desde el quinto turno, un trato es también la paz: así se cobra una
+victoria, o se compra una salida. Declarar la guerra con un trato en marcha suma **30 agravios**. Lo que regalas de más
+le cae bien, 1 punto por cada 10 esmeraldas hasta 20, y se le va olvidando.
+
+Los rivales también proponen: compran lo que les falta, venden lo que les sobra, pagan por una paz que necesitan y
+buscan quien les ayude en una guerra. Está en `core/Deal.java`, `core/Haggler.java` (cuánto vale cada cosa para cada
+uno) y `core/Broker.java` (qué se les ocurre).
+
 ### Carácter
 
 Cada líder dice qué piensa de ti, de hostil a amistoso, y por qué. Suman o restan los agravios que te guarda, las
@@ -213,17 +237,17 @@ le gusta y algo que le molesta, siempre lo mismo y a la vista de todos:
 
 | Líder | Le gusta quien | Le molesta quien |
 | --- | --- | --- |
-| Amsira, la Cartógrafa | Comercia con ella | No tiene tratos con nadie |
+| Amsira, la Cartógrafa | Ha cerrado un trato con ella hace menos de 20 turnos | No tiene tratos con nadie |
 | Yorvik, el Forjahielos | Amuralla todas sus ciudades | Funda en la nieve o la tundra |
 | Olmera, la Labradora | Lleva 20 turnos sin guerras | Declara guerras |
 | Tarok, el Caminante | Le abre su frontera | No se la abre a nadie |
 | Nerea, la Montera | Aleja las tropas de sus bosques | Acerca tropas a su frontera |
 | Morwen, voz de los vexes | Tiene un ejército mayor que el suyo | Tiene uno pequeño |
-| Grunda, la que pesa el oro | Le hace regalos | Rechaza sus ofertas |
+| Grunda, la que pesa el oro | Le hace regalos | Ha rechazado una oferta suya hace menos de 20 turnos |
 | Umbría, la que no parpadea | Vive lejos de ella | Tiene ciudades a la vista de las suyas |
 
-Solo cuenta lo que el líder ve: un ejército que no ha visto no le molesta. Lo de Amsira y Grunda empezará a contar con
-los tratos. Está en `core/Opinion.java` y `core/Agenda.java`.
+Solo cuenta lo que el líder ve: un ejército que no ha visto no le molesta. A Grunda los regalos le gustan el doble. Está
+en `core/Opinion.java` y `core/Agenda.java`.
 
 ### Los rivales
 

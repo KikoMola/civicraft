@@ -36,7 +36,7 @@ final class Homestead {
             city.territory().forEach(tile -> landlords[tile] = city.owner());
         }
         for (Resource resource : Resource.values()) {
-            if (resource.strategic && view.sources(player, resource, map) == 0) {
+            if (resource.strategic && view.mines(player, resource, map) == 0) {
                 lacking.add(resource);
             }
         }

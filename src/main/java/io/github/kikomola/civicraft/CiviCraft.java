@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
+import io.github.kikomola.civicraft.core.Verdict;
 import io.github.kikomola.civicraft.game.GameEvents;
 import io.github.kikomola.civicraft.game.ServerSettings;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -37,7 +38,7 @@ public class CiviCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("17");
+        var registrar = event.registrar("18");
         registrar.playToClient(Payloads.Sync.TYPE, Payloads.Sync.CODEC,
                 (message, context) -> SyncReceiver.current.accept(message));
         registrar.playToServer(Payloads.MoveUnit.TYPE, Payloads.MoveUnit.CODEC, GameEvents::handleMove);
@@ -55,6 +56,8 @@ public class CiviCraft {
         registrar.playToServer(Payloads.Ponder.TYPE, Payloads.Ponder.CODEC, GameEvents::handlePonder);
         registrar.playToServer(Payloads.Adopt.TYPE, Payloads.Adopt.CODEC, GameEvents::handleAdopt);
         registrar.playToServer(Payloads.Decree.TYPE, Payloads.Decree.CODEC, GameEvents::handleDecree);
+        registrar.playToClient(Payloads.Answer.TYPE, Payloads.Answer.CODEC, (message, context) -> AnswerReceiver.current.accept(message.verdict()));
+        registrar.playToServer(Payloads.Bargain.TYPE, Payloads.Bargain.CODEC, GameEvents::handleBargain);
         registrar.playToServer(Payloads.Talk.TYPE, Payloads.Talk.CODEC, GameEvents::handleTalk);
         registrar.playToServer(Payloads.EndTurn.TYPE, Payloads.EndTurn.CODEC, GameEvents::handleEndTurn);
         registrar.playToServer(Payloads.TakeSeat.TYPE, Payloads.TakeSeat.CODEC, GameEvents::handleTakeSeat);
@@ -66,6 +69,13 @@ public class CiviCraft {
         public static java.util.function.Consumer<Payloads.Sync> current = message -> { };
 
         private SyncReceiver() {
+        }
+    }
+
+    public static final class AnswerReceiver {
+        public static java.util.function.Consumer<Verdict> current = verdict -> { };
+
+        private AnswerReceiver() {
         }
     }
 }
