@@ -21,6 +21,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 public final class BoardBuilder {
     /** Cuanto puede alejarse un bloque de una ciudad del centro de su casilla. */
     public static final int REACH = CityPainter.RADIUS;
+    /** Hasta donde llega lo que se construye. */
+    public static final int HEIGHT = Canvas.HEIGHT;
 
     private final Board board;
     private final BoardPainter land;
@@ -52,11 +54,25 @@ public final class BoardBuilder {
      * @param change recibe cada bloque que no es el que deberia, con el que va en su lugar
      */
     public void build(LevelChunk chunk, List<City> known, List<Camp> dens, BiConsumer<BlockPos, BlockState> change) {
-        Canvas.InMemory target = new Canvas.InMemory(chunk.getPos());
-        List<CityPainter.Site> sites = known.stream().map(city -> cities.site(city, chunk.getPos().getMinBlockX() + 8)).toList();
+        paint(chunk.getPos(), known, dens).compare(chunk, change);
+    }
+
+    /** Los bloques de un chunk que no es de ningun mundo. */
+    public Picture picture(ChunkPos pos, List<City> known, List<Camp> dens) {
+        return paint(pos, known, dens)::read;
+    }
+
+    /** Los bloques de un chunk, en coordenadas del mundo y con {@code y} entre 0 y {@link #HEIGHT}. */
+    public interface Picture {
+        BlockState at(int x, int y, int z);
+    }
+
+    private Canvas.InMemory paint(ChunkPos pos, List<City> known, List<Camp> dens) {
+        Canvas.InMemory target = new Canvas.InMemory(pos);
+        List<CityPainter.Site> sites = known.stream().map(city -> cities.site(city, pos.getMinBlockX() + 8)).toList();
         land.paint(target, sites);
         sites.forEach(site -> cities.paint(target, site));
         dens.forEach(camp -> camps.paint(target, camp));
-        target.compare(chunk, change);
+        return target;
     }
 }

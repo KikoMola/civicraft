@@ -20,6 +20,8 @@
 - **Fronteras más lentas**: las ciudades ya no ganan una casilla con cada habitante, sino una cada 10 turnos.
 - **Comercio**: una tecnología nueva, que trae el **mercado** (+3 esmeraldas por turno).
 - **Piglins**: su oro pasa a ser esmeraldas, como las de todos. Pagan la mitad, y sus minas dan 1 más.
+- **Campo de pruebas**: desde el menú principal, para ver fuera de partida cómo anda, pelea o cae cualquier unidad de
+  cualquier facción, en los tres mundos, a cámara lenta y las veces que haga falta.
 - **Inglés** repasado de arriba abajo, con los mismos nombres que la
   [wiki en inglés](https://civicraft-wiki.vercel.app/en/).
 - **Español** también para quien tiene Minecraft en el de Argentina, Chile, Ecuador, México, Uruguay o Venezuela. Antes

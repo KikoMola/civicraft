@@ -19,7 +19,6 @@ import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.TerrainShape;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -98,7 +97,7 @@ final class FogLayer implements AutoCloseable {
         if (!moving) {
             return;
         }
-        long now = Util.getMillis();
+        long now = Clock.now();
         moving = false;
         boolean changed = false;
         for (int tile = 0; tile < target.length; tile++) {

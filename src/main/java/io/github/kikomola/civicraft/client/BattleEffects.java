@@ -5,7 +5,6 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.world.Style;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -22,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 /** Particulas y sonidos de los combates, todos de Minecraft. */
 final class BattleEffects {
     private static final float PARTICLE_SCALE = 2.2F;
+    private static final RandomSource RANDOM = RandomSource.create();
 
     private BattleEffects() {
     }
@@ -236,10 +236,6 @@ final class BattleEffects {
 
     /** El estampido del warden: ondas en linea desde su pecho hasta el objetivo. */
     private static void sonicBoom(ClientGame game, int from, int target) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
         Vec3 start = at(game, from).add(0, 7, 0);
         Vec3 end = at(game, target);
         end = new Vec3(game.board().grid().nearestCopyX(end.x, start.x), end.y + 4, end.z);
@@ -252,21 +248,20 @@ final class BattleEffects {
 
     /** Reparte particulas alrededor de una casilla, en la copia del tablero que se esta viendo. */
     static void burst(ClientGame game, int tile, ParticleOptions particle, int count, double spread) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return;
-        }
         Vec3 at = at(game, tile);
-        RandomSource random = level.random;
         for (int i = 0; i < count; i++) {
-            Vec3 offset = new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()).scale(spread);
+            Vec3 offset = new Vec3(RANDOM.nextGaussian(), RANDOM.nextGaussian(), RANDOM.nextGaussian()).scale(spread);
             spawn(particle, at.add(offset).add(0, 3, 0),
-                    new Vec3(random.nextGaussian() * 0.2, 0.2 + random.nextDouble() * 0.3, random.nextGaussian() * 0.2));
+                    new Vec3(RANDOM.nextGaussian() * 0.2, 0.2 + RANDOM.nextDouble() * 0.3, RANDOM.nextGaussian() * 0.2));
         }
     }
 
     /** Se crean a mano porque el nivel descarta las lejanas, y mas grandes porque la camara esta muy arriba. */
     private static void spawn(ParticleOptions options, Vec3 at, Vec3 speed) {
+        if (Minecraft.getInstance().level == null) {
+            Sparks.add(options, at, speed, PARTICLE_SCALE); // en el campo de pruebas no hay mundo en el que ponerlas
+            return;
+        }
         Particle particle = Minecraft.getInstance().particleEngine.createParticle(options, at.x, at.y, at.z, speed.x, speed.y, speed.z);
         if (particle != null) {
             particle.scale(PARTICLE_SCALE);

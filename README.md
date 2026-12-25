@@ -557,6 +557,22 @@ cierran o pasan 3 turnos. Los peligros se cuelan delante de los demás. Con H, o
 abre por la página que lo explica. Se apagan allí mismo, y al volver a encenderlos se repiten todos. Cuáles salen y
 cuándo está en `core/Tip.java`, y los ya leídos se guardan en `config/civicraft-client.toml`.
 
+## Campo de pruebas
+
+El botón **Pruebas** del menú principal abre un escenario sin partida ni mundo detrás, para ver animaciones y efectos.
+Se elige quién **actúa** y quién está **enfrente**: cualquier unidad de las ocho facciones o de los bárbaros, sola o en
+manada, o una ciudad con murallas o sin ellas. Arriba se cambia de mundo, y abajo están las escenas:
+
+- **Atacar** y **Defender**. Con **Mortal**, a quien recibe el golpe le queda un punto de vida, así que se ve cómo cae.
+- **Andar**, **Unirse**, **Emerger**, **Veneno**, **Levitar**, **Arrasar** un campamento, **Predicar** y **Partir** por
+  el portal. Las que no se pueden con ese reparto salen apagadas y dicen qué falta.
+
+Se puede pausar, repetir y ver a ¼, a ½ o al doble de velocidad. Con las teclas: espacio para la pausa, R para repetir y
+del 1 al 0 las escenas. La rueda acerca y arrastrar mueve la vista.
+
+Las escenas pasan por las mismas reglas y el mismo dibujo que una partida (`core/Rehearsal` y `client/Playground`), así
+que también sirve para depurar.
+
 ## Controles
 
 | Acción | Control |

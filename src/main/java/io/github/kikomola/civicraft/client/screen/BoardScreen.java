@@ -44,6 +44,8 @@ import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.Util;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -230,7 +232,7 @@ public class BoardScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(0, 0, -50); // detras de los paneles: si no, su texto los atraviesa
         renderResources(g, game);
-        renderHealth(g, game);
+        renderHealth(g, game, width, height);
         renderTolls(g, game);
         renderPrices(g, game);
         renderPlates(g, game);
@@ -287,8 +289,9 @@ public class BoardScreen extends Screen {
         g.pose().popPose();
     }
 
-    private double aspect() {
-        return (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getHeight();
+    private static double aspect() {
+        var window = Minecraft.getInstance().getWindow();
+        return (double) window.getWidth() / window.getHeight();
     }
 
     // --- HUD ---
@@ -340,7 +343,7 @@ public class BoardScreen extends Screen {
             if (resource == Resource.NONE || !game.isUncovered(tile) || game.state().cityAt(tile) != null) {
                 continue;
             }
-            Vec2 at = onScreen(game, tile, 0.5, 6.2);
+            Vec2 at = onScreen(game, tile, 0.5, 6.2, width, height);
             int x = (int) at.x - 5;
             int y = (int) at.y - 5;
             if (x < -10 || x > width || y < -10 || y > height) {
@@ -672,7 +675,7 @@ public class BoardScreen extends Screen {
             return;
         }
         for (Journey.Leg leg : route.legs()) {
-            Vec2 at = onScreen(game, leg.tile(), 0, -4.5);
+            Vec2 at = onScreen(game, leg.tile(), 0, -4.5, width, height);
             String text = String.valueOf(leg.cost());
             int x = (int) at.x - font.width(text) / 2;
             int y = (int) at.y;
@@ -684,7 +687,7 @@ public class BoardScreen extends Screen {
     /** Lo que cuesta cada casilla que se puede comprar. */
     private void renderPrices(GuiGraphics g, ClientGame game) {
         game.plots().forEach((tile, price) -> {
-            Vec2 at = onScreen(game, tile, 0, 0);
+            Vec2 at = onScreen(game, tile, 0, 0, width, height);
             String text = String.valueOf(price);
             int w = font.width(text) + 15;
             int x = (int) at.x - w / 2;
@@ -761,16 +764,17 @@ public class BoardScreen extends Screen {
     // --- Combate ---
 
     /** Barras de vida de las unidades heridas y cifras de dano de los golpes. */
-    private void renderHealth(GuiGraphics g, ClientGame game) {
+    static void renderHealth(GuiGraphics g, ClientGame game, int width, int height) {
+        Font font = Ui.font();
         for (Unit unit : game.state().units()) {
             int health = game.shown(unit).health();
             if (health < Unit.MAX_HEALTH && !game.isFighting(unit)) {
-                Vec2 at = onScreen(game, unit.tile(), 1, 5.5);
+                Vec2 at = onScreen(game, unit.tile(), 1, 5.5, width, height);
                 healthBar(g, (int) at.x - 11, (int) at.y, 22, (float) health / Unit.MAX_HEALTH, unit.poison() > 0);
             }
         }
         for (ClientGame.DamageMark mark : game.damageMarks()) {
-            Vec2 at = onScreen(game, mark.tile(), 12 + 5 * mark.t(), 0);
+            Vec2 at = onScreen(game, mark.tile(), 12 + 5 * mark.t(), 0, width, height);
             String text = "-" + mark.amount();
             int alpha = (int) (255 * Math.min(1, 2.2F * (1 - mark.t()))) << 24;
             if ((alpha >>> 24) > 8) { // con menos, la fuente lo dibuja opaco
@@ -789,7 +793,7 @@ public class BoardScreen extends Screen {
     }
 
     /** Punto de la pantalla sobre una casilla, a {@code up} bloques del suelo y {@code south} al sur de su centro. */
-    private Vec2 onScreen(ClientGame game, int tile, double up, double south) {
+    private static Vec2 onScreen(ClientGame game, int tile, double up, double south, int width, int height) {
         HexGrid grid = game.board().grid();
         int row = grid.row(tile);
         double x = grid.nearestCopyX(HexGrid.centerX(grid.col(tile), row), game.camera().x());

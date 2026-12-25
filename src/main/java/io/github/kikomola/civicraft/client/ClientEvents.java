@@ -6,6 +6,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.client.screen.BoardScreen;
+import io.github.kikomola.civicraft.client.screen.PlaygroundScreen;
 import io.github.kikomola.civicraft.client.screen.SetupScreen;
 import io.github.kikomola.civicraft.client.screen.UiButton;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -96,9 +97,13 @@ public final class ClientEvents {
                     widget.setY(widget.getY() + shift);
                 }
             }
-            event.addListener(new UiButton(title.width / 2 - 100, first + shift - 24, 200, 20,
-                    Component.translatable("civicraft.title.play"), UiButton.Style.PRIMARY,
-                    () -> Minecraft.getInstance().setScreen(new SetupScreen(title))));
+            int y = first + shift - 24;
+            Component playground = Component.translatable("civicraft.title.playground");
+            int side = Minecraft.getInstance().font.width(playground) + 12;
+            event.addListener(new UiButton(title.width / 2 - 100, y, 196 - side, 20, Component.translatable("civicraft.title.play"),
+                    UiButton.Style.PRIMARY, () -> Minecraft.getInstance().setScreen(new SetupScreen(title))));
+            event.addListener(new UiButton(title.width / 2 + 100 - side, y, side, 20, playground, UiButton.Style.NORMAL,
+                    () -> Minecraft.getInstance().setScreen(new PlaygroundScreen(title))));
         }
     }
 
