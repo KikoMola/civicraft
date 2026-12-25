@@ -38,6 +38,11 @@
   estelares y cofres de ender.
 - **La victoria científica ya no pide saberlo todo**: el portal, los ojos y la expedición tienen cada uno su tecnología
   al final de una rama.
+- **Campo de pruebas más completo**: a la ciudad de enfrente se le puede poner al lado cualquier zona, barrio o
+  maravilla y verla en obras y terminada. También hay ciudades grandes, con todos sus edificios al último nivel, y
+  armaduras de hierro, diamante y netherita.
+- **Salidas más justas**: el primer jugador ya no se queda con el centro del mapa. El reparto mira cuánta tierra le
+  queda a cada uno para crecer y mejora la peor salida todo lo que puede.
 - **Máquinas en islas pequeñas**: las que se quedan con una sola ciudad aprenden antes a pescar y salen al mar.
 - **Las máquinas llevan el portal del End a una ciudad con sitio** cuando la que más produce no tiene dónde ponerlo.
 - Las partidas de antes siguen valiendo: lo que ya se sabía se conserva. La cultura empieza de cero.

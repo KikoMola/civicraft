@@ -2,14 +2,30 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 
-/** Reparte las salidas: lejos unas de otras, con sitio y recursos alrededor y en el terreno de cada faccion. */
+/**
+ * Reparte las salidas: lejos unas de otras, con sitio y recursos alrededor y en el terreno de cada faccion. Primero elige cada uno por
+ * turno; despues, como los primeros se quedan con el centro y los demas con las orillas, se mueven hasta que el peor parado no puede
+ * estar mejor.
+ */
 public final class StartPositions {
     /** Recursos basicos que se procura dejar cerca de cada salida. */
     static final int START_BONUSES = 2;
+    /** Hasta donde se mira cuanta tierra tiene cada uno para crecer. */
+    private static final int REACH = 7;
+    /** Cuanto vale cada casilla de esas, frente a lo que hay al lado de la capital. */
+    private static final double ROOM = 0.5;
+    /** Los sitios que se tantea para cada jugador: los mejores para su faccion, con uno de cada zona. */
+    private static final int OPTIONS = 24;
+    private static final int OPTION_GAP = 2;
+    /** Lo que se resiste una faccion a salir fuera de su terreno. */
+    private static final int HOMESICKNESS = 8;
+    private static final int ROUNDS = 6;
 
     private StartPositions() {
     }
@@ -50,7 +66,101 @@ public final class StartPositions {
             }
             chosen.add(best);
         }
-        return chosen;
+        return balanced(map, players, chosen, region, minRegion, idealGap);
+    }
+
+    /** Mueve las salidas mientras mejore la peor de todas. */
+    private static List<Integer> balanced(BoardMap map, List<Faction> players, List<Integer> chosen, int[] region, int minRegion, double idealGap) {
+        if (players.size() < 2) {
+            return chosen;
+        }
+        List<Integer> starts = new ArrayList<>(chosen);
+        List<List<Integer>> options = players.stream().map(faction -> options(map, faction, region, minRegion)).toList();
+        double fairness = fairness(map, players, starts, idealGap);
+        for (int round = 0; round < ROUNDS; round++) {
+            double before = fairness;
+            for (int player = 0; player < starts.size(); player++) {
+                int best = starts.get(player);
+                for (int option : options.get(player)) {
+                    if (starts.contains(option)) {
+                        continue;
+                    }
+                    starts.set(player, option);
+                    double now = fairness(map, players, starts, idealGap);
+                    if (now > fairness + 1e-9) {
+                        fairness = now;
+                        best = option;
+                    }
+                    starts.set(player, best);
+                }
+            }
+            if (fairness == before) {
+                break;
+            }
+        }
+        return starts;
+    }
+
+    /** Buenos sitios para una faccion, con recursos cerca y repartidos por todo el mapa. */
+    private static List<Integer> options(BoardMap map, Faction faction, int[] region, int minRegion) {
+        double[] scores = new double[region.length];
+        for (int i = 0; i < scores.length; i++) {
+            scores[i] = region[i] < minRegion || map.isGateway(i) ? Double.NEGATIVE_INFINITY : siteScore(map, i, faction);
+        }
+        List<Integer> options = new ArrayList<>();
+        for (int i : IntStream.range(0, scores.length).filter(i -> scores[i] > 0 && bonusesNear(map, i) >= START_BONUSES).boxed().sorted(Comparator.comparingDouble(i -> -scores[i])).toList()) {
+            if (options.size() == OPTIONS) {
+                break;
+            }
+            if (options.stream().noneMatch(other -> map.grid().distance(i, other) <= OPTION_GAP)) {
+                options.add(i);
+            }
+        }
+        return options;
+    }
+
+    /** Lo bien que le va a quien peor le va. A igualdad, cuenta un poco lo de los demas. */
+    private static double fairness(BoardMap map, List<Faction> players, List<Integer> starts, double idealGap) {
+        double worst = Double.POSITIVE_INFINITY;
+        double sum = 0;
+        for (int player = 0; player < starts.size(); player++) {
+            double prospects = prospects(map, players.get(player), starts, player, idealGap);
+            worst = Math.min(worst, prospects);
+            sum += prospects;
+        }
+        return worst + 0.05 * sum / starts.size();
+    }
+
+    /** Lo que le espera a un jugador en su salida: lo que hay al lado y la tierra que le queda mas cerca que a nadie. */
+    private static double prospects(BoardMap map, Faction faction, List<Integer> starts, int player, double idealGap) {
+        HexGrid grid = map.grid();
+        int home = starts.get(player);
+        double score = siteScore(map, home, faction);
+        for (int other : starts) {
+            double closeness = 1 - Math.min(1, grid.distance(home, other) / idealGap);
+            score -= other == home ? 0 : 60 * closeness * closeness;
+        }
+        return score + HOMESICKNESS * homeland(map.tile(home), faction) + ROOM * room(map, starts, home);
+    }
+
+    /** Las casillas transitables que quedan cerca de una salida y mas lejos de todas las demas. */
+    static int room(BoardMap map, List<Integer> starts, int home) {
+        int room = 0;
+        for (int tile : map.grid().within(home, REACH)) {
+            if (map.tile(tile).isPassable() && nearest(map.grid(), starts, tile, map.grid().distance(tile, home), home)) {
+                room++;
+            }
+        }
+        return room;
+    }
+
+    private static boolean nearest(HexGrid grid, List<Integer> starts, int tile, int distance, int home) {
+        for (int other : starts) {
+            if (other != home && grid.distance(tile, other) < distance) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static double siteScore(BoardMap map, int index, Faction faction) {

@@ -7,6 +7,7 @@ import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Playground;
 import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Rehearsal;
 import io.github.kikomola.civicraft.core.Rehearsal.Act;
 import io.github.kikomola.civicraft.core.Rehearsal.Cast;
@@ -28,13 +29,15 @@ import org.lwjgl.glfw.GLFW;
 public class PlaygroundScreen extends Screen {
     private static final int MARGIN = 6;
     private static final int TOP = 34;
-    private static final int PANEL = 134;
-    private static final int COLUMNS = 5;
-    private static final int CELL = 22;
-    private static final int STEP = 24;
+    private static final int PANEL = 146;
+    private static final int COLUMNS = 6;
+    private static final int CELL = 20;
+    private static final int STEP = 22;
     private static final int ROLE_HEIGHT = 46;
     private static final int ROW = 18;
+    private static final int TAB = 18;
     private static final int BAR = ROW * 3 + 14;
+    private static final int ACTS_PER_ROW = 6;
     private static final double[] RATES = {0.25, 0.5, 1, 2};
     private static final String[] RATE_NAMES = {"¼×", "½×", "1×", "2×"};
     private static final int NORMAL_RATE = 2;
@@ -91,13 +94,24 @@ public class PlaygroundScreen extends Screen {
         addRenderableWidget(new UiButton(x, y, 14, 16, Component.literal("◀"), UiButton.Style.NORMAL, () -> changeFaction(-1)));
         addRenderableWidget(new UiButton(x + inner - 14, y, 14, 16, Component.literal("▶"), UiButton.Style.NORMAL, () -> changeFaction(1)));
         y += 20;
-        List<UnitType> roster = Rehearsal.roster(chosen().faction(), last.world());
-        int cells = roster.size() + (choosingRival ? 1 : 0);
-        for (int i = 0; i < cells; i++) {
-            addRenderableWidget(new UnitCell(x + i % COLUMNS * STEP, y + i / COLUMNS * STEP, i < roster.size() ? roster.get(i) : null));
-        }
-        y += (cells + COLUMNS - 1) / COLUMNS * STEP;
         Role role = chosen();
+        List<UnitType> roster = Rehearsal.roster(role.faction(), last.world());
+        if (choosingRival) {
+            UiButton unit = addRenderableWidget(new UiButton(x, y, half, 16, Component.translatable("civicraft.playground.unit"), UiButton.Style.NORMAL,
+                    () -> change(r -> r.isCity() ? new Role(r.faction(), roster.getFirst(), false) : r)));
+            unit.setSelected(!role.isCity());
+            UiButton city = addRenderableWidget(new UiButton(x + half + 4, y, half, 16, Component.translatable("civicraft.playground.city"), UiButton.Style.NORMAL,
+                    () -> change(r -> new Role(r.faction(), null, r.isCity() && r.strong()))));
+            city.setSelected(role.isCity());
+            y += TAB;
+        }
+        List<Project> landmarks = Rehearsal.landmarks(last.world());
+        for (int i = 0; i < cells(); i++) {
+            int left = x + i % COLUMNS * STEP;
+            int top = y + i / COLUMNS * STEP;
+            addRenderableWidget(role.isCity() ? new LandmarkCell(left, top, i == 0 ? null : landmarks.get(i - 1)) : new UnitCell(left, top, roster.get(i)));
+        }
+        y += (cells() + COLUMNS - 1) / COLUMNS * STEP;
         String kind = role.isCity() ? "walls" : "herd";
         UiButton strong = addRenderableWidget(new UiButton(x, y, half, 16, Component.translatable("civicraft.playground." + kind), UiButton.Style.NORMAL,
                 () -> change(r -> new Role(r.faction(), r.unit(), !r.strong()))));
@@ -105,14 +119,28 @@ public class PlaygroundScreen extends Screen {
         strong.active = role.isCity() || role.unit().isGregarious();
         strong.setTooltip(Tooltip.create(Component.translatable("civicraft.playground." + kind + ".about")));
         UiButton mortal = addRenderableWidget(new UiButton(x + half + 4, y, half, 16, Component.translatable("civicraft.playground.mortal"), UiButton.Style.NORMAL,
-                () -> recast(new Cast(last.world(), last.lead(), last.rival(), !last.mortal()))));
+                () -> recast(new Cast(last.world(), last.lead(), last.rival(), !last.mortal(), last.armor(), last.grown(), last.landmark()))));
         mortal.setSelected(last.mortal());
         mortal.setTooltip(Tooltip.create(Component.translatable("civicraft.playground.mortal.about")));
+        y += TAB;
+        UiButton armor = addRenderableWidget(new UiButton(x, y, half, 16, Component.translatable("civicraft.playground.armor." + last.armor()), UiButton.Style.NORMAL,
+                () -> recast(new Cast(last.world(), last.lead(), last.rival(), last.mortal(), (last.armor() + 1) % (Unit.BEST_ARMOR + 1), last.grown(), last.landmark()))));
+        armor.setSelected(last.armor() > 0);
+        armor.setTooltip(Tooltip.create(Component.translatable("civicraft.playground.armor.about")));
+        UiButton grown = addRenderableWidget(new UiButton(x + half + 4, y, half, 16, Component.translatable("civicraft.playground.grown"), UiButton.Style.NORMAL,
+                () -> recast(new Cast(last.world(), last.lead(), last.rival(), last.mortal(), last.armor(), !last.grown(), last.landmark()))));
+        grown.setSelected(last.grown() && last.rival().isCity());
+        grown.active = last.rival().isCity();
+        grown.setTooltip(Tooltip.create(Component.translatable("civicraft.playground.grown.about")));
     }
 
     private int panelHeight() {
-        int cells = Rehearsal.roster(chosen().faction(), last.world()).size() + (choosingRival ? 1 : 0);
-        return 8 + ROLE_HEIGHT + 4 + 20 + (cells + COLUMNS - 1) / COLUMNS * STEP + 16 + 8;
+        return 8 + ROLE_HEIGHT + 4 + 20 + (choosingRival ? TAB : 0) + (cells() + COLUMNS - 1) / COLUMNS * STEP + TAB + 16 + 8;
+    }
+
+    /** Lo que hay para elegir: unidades o, si es una ciudad, lo que puede tener al lado, que tambien puede ser nada. */
+    private int cells() {
+        return chosen().isCity() ? 1 + Rehearsal.landmarks(last.world()).size() : Rehearsal.roster(chosen().faction(), last.world()).size();
     }
 
     private Role chosen() {
@@ -120,8 +148,12 @@ public class PlaygroundScreen extends Screen {
     }
 
     private void change(UnaryOperator<Role> how) {
-        recast(choosingRival ? new Cast(last.world(), last.lead(), how.apply(last.rival()), last.mortal())
-                : new Cast(last.world(), how.apply(last.lead()), last.rival(), last.mortal()));
+        recast(with(last.world(), choosingRival ? last.lead() : how.apply(last.lead()), choosingRival ? how.apply(last.rival()) : last.rival()));
+    }
+
+    /** Lo mismo con otro reparto. */
+    private static Cast with(World world, Role lead, Role rival) {
+        return new Cast(world, lead, rival, last.mortal(), last.armor(), last.grown(), last.landmark());
     }
 
     private void recast(Cast cast) {
@@ -147,8 +179,8 @@ public class PlaygroundScreen extends Screen {
     private void travel(World world) {
         Role lead = last.lead();
         Role rival = last.rival();
-        recast(new Cast(world, new Role(lead.faction(), counterpart(lead, lead.faction(), world), lead.strong()),
-                rival.isCity() ? rival : new Role(rival.faction(), counterpart(rival, rival.faction(), world), rival.strong()), last.mortal()));
+        recast(with(world, new Role(lead.faction(), counterpart(lead, lead.faction(), world), lead.strong()),
+                rival.isCity() ? rival : new Role(rival.faction(), counterpart(rival, rival.faction(), world), rival.strong())));
     }
 
     /** La unidad que hace en otra faccion o en otro mundo lo mismo que la de un papel. */
@@ -167,10 +199,10 @@ public class PlaygroundScreen extends Screen {
         int x = MARGIN + PANEL + MARGIN + 6;
         int inner = width - MARGIN - 6 - x;
         int y = height - MARGIN - BAR + 6;
-        int each = (inner - 4 * 4) / 5;
+        int each = (inner - 4 * (ACTS_PER_ROW - 1)) / ACTS_PER_ROW;
         for (Act act : Act.values()) {
             int i = act.ordinal();
-            addRenderableWidget(new ActButton(x + i % 5 * (each + 4), y + i / 5 * ROW, each, act));
+            addRenderableWidget(new ActButton(x + i % ACTS_PER_ROW * (each + 4), y + i / ACTS_PER_ROW * ROW, each, act));
         }
         y += 2 * ROW + 2;
         int small = 26;
@@ -231,7 +263,8 @@ public class PlaygroundScreen extends Screen {
             toggleLoop();
             return true;
         }
-        int number = key == GLFW.GLFW_KEY_0 ? 9 : key - GLFW.GLFW_KEY_1;
+        // La que va detras del 0 vale para el que hace once.
+        int number = key == GLFW.GLFW_KEY_0 ? 9 : key == GLFW.GLFW_KEY_MINUS ? 10 : key - GLFW.GLFW_KEY_1;
         if (number >= 0 && number < Act.values().length) {
             perform(Act.values()[number]);
             return true;
@@ -349,14 +382,13 @@ public class PlaygroundScreen extends Screen {
         return new ItemStack(walls ? Items.STONE_BRICK_WALL : Items.BELL);
     }
 
-    /** Una de las unidades que se pueden elegir o, sin unidad, una ciudad. */
+    /** Una de las unidades que se pueden elegir. */
     private final class UnitCell extends UiButton {
-        @Nullable
         private final UnitType type;
 
-        UnitCell(int x, int y, @Nullable UnitType type) {
+        UnitCell(int x, int y, UnitType type) {
             super(x, y, CELL, CELL, name(new Role(chosen().faction(), type, false)), Style.NORMAL,
-                    () -> change(role -> new Role(role.faction(), type, role.strong() && role.isCity() == (type == null))));
+                    () -> change(role -> new Role(role.faction(), type, role.strong())));
             this.type = type;
             setTooltip(Tooltip.create(getMessage()));
         }
@@ -369,14 +401,33 @@ public class PlaygroundScreen extends Screen {
             int y = getY();
             g.fill(x, y, x + width, y + height, selected ? 0xFF3A3220 : isHoveredOrFocused() ? 0xFF33466A : Ui.INK_LIGHT);
             Ui.frame(g, x, y, width, height, selected ? Ui.GOLD : isHoveredOrFocused() ? Ui.PARCHMENT : Ui.BRONZE_DARK);
-            if (type == null) {
-                g.renderItem(icon(false), x + 3, y + 3);
-                return;
-            }
             g.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
             Unit unit = Rehearsal.portrait(new Role(role.faction(), type, false), choosingRival ? 1 : 0);
-            Diorama.portrait(g, unit, role.faction(), x + 1.5F, y, 0.62F, time());
+            Diorama.portrait(g, unit, role.faction(), x + 1.5F, y, 0.56F, time());
             g.disableScissor();
+        }
+    }
+
+    /** Lo que la ciudad puede tener al lado o, sin nada, la ciudad sola. */
+    private final class LandmarkCell extends UiButton {
+        @Nullable
+        private final Project landmark;
+
+        LandmarkCell(int x, int y, @Nullable Project landmark) {
+            super(x, y, CELL, CELL, landmark == null ? Component.translatable("civicraft.playground.alone") : Guise.text(last.world(), "civicraft.project." + landmark.id()),
+                    Style.NORMAL, () -> recast(new Cast(last.world(), last.lead(), last.rival(), last.mortal(), last.armor(), last.grown(), landmark)));
+            this.landmark = landmark;
+            setTooltip(Tooltip.create(getMessage()));
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean selected = last.landmark() == landmark;
+            int x = getX();
+            int y = getY();
+            g.fill(x, y, x + width, y + height, selected ? 0xFF3A3220 : isHoveredOrFocused() ? 0xFF33466A : Ui.INK_LIGHT);
+            Ui.frame(g, x, y, width, height, selected ? Ui.GOLD : isHoveredOrFocused() ? Ui.PARCHMENT : Ui.BRONZE_DARK);
+            g.renderItem(landmark == null ? PlaygroundScreen.icon(false) : new ItemStack(CityPanel.icon(landmark, last.rival().faction())), x + 2, y + 2);
         }
     }
 

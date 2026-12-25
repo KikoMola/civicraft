@@ -20,6 +20,10 @@ public record Rehearsal(Cast cast, Board board) {
     /** Movimiento de sobra: aqui nadie se queda a medio camino. */
     private static final int STAMINA = 9;
     private static final int POPULATION = 3;
+    /** Los de una ciudad crecida. */
+    private static final int CROWD = 12;
+    /** Lo que hay construido al lado de la ciudad va delante de ella, donde mas se ve. */
+    private static final int LOT = GRID.index(SHORE, STAGE + 1);
     private static final int LEAD = 0;
     private static final int RIVAL = 1;
 
@@ -38,6 +42,8 @@ public record Rehearsal(Cast cast, Board board) {
         /** Arrasa un campamento. */
         RAZE,
         PREACH,
+        /** La ciudad de enfrente termina lo que tiene al lado. */
+        RAISE,
         /** La ciudad de enfrente manda su expedicion por el portal. */
         DEPART;
 
@@ -66,16 +72,37 @@ public record Rehearsal(Cast cast, Board board) {
         }
     }
 
-    /** El reparto. @param mortal si al que recibe el golpe apenas le queda vida */
-    public record Cast(World world, Role lead, Role rival, boolean mortal) {
+    /**
+     * El reparto.
+     *
+     * @param mortal   si al que recibe el golpe apenas le queda vida
+     * @param armor    la armadura de las tropas, de 0 a {@link Unit#BEST_ARMOR}
+     * @param grown    si la ciudad es grande y tiene todos los edificios
+     * @param landmark la zona o la maravilla que la ciudad tiene al lado, o {@code null}
+     */
+    public record Cast(World world, Role lead, Role rival, boolean mortal, int armor, boolean grown, Project landmark) {
+        public Cast {
+            landmark = landmarks(world).contains(landmark) ? landmark : null;
+        }
+
+        public Cast(World world, Role lead, Role rival, boolean mortal) {
+            this(world, lead, rival, mortal, 0, false, null);
+        }
+
         /** El decorado que le toca: dos repartos con el mismo decorado comparten terreno. */
         public Decor decor() {
-            return new Decor(world, lead.faction, lead.sails(), rival.sails());
+            return new Decor(world, lead.faction, lead.sails(), rival.sails(), rival.isCity() ? lot(landmark, lead.faction) : null);
         }
     }
 
-    /** Un decorado. @param leadAtSea si hay agua a la izquierda @param rivalAtSea si la hay a la derecha */
-    public record Decor(World world, Faction homeland, boolean leadAtSea, boolean rivalAtSea) {
+    /**
+     * Un decorado.
+     *
+     * @param leadAtSea  si hay agua a la izquierda
+     * @param rivalAtSea si la hay a la derecha
+     * @param lot        la casilla en la que se construye, si pide un paisaje distinto, o {@code null}
+     */
+    public record Decor(World world, Faction homeland, boolean leadAtSea, boolean rivalAtSea, Tile lot) {
     }
 
     /**
@@ -113,9 +140,27 @@ public record Rehearsal(Cast cast, Board board) {
         return Stream.concat(produced.stream(), mounts).filter(type -> !type.sails || world.hasSeas()).toList();
     }
 
+    /** Lo que puede tener al lado una ciudad en un mundo: las zonas y las maravillas. */
+    public static List<Project> landmarks(World world) {
+        return Stream.of(Project.values()).filter(project -> project.kind == Project.Kind.ZONE)
+                .filter(project -> world.hasSeas() || !project.isNaval()).toList();
+    }
+
+    /** El paisaje que pide algo que se construye, o {@code null} si le vale cualquiera. */
+    private static Tile lot(Project landmark, Faction homeland) {
+        return landmark == null ? null : switch (landmark) {
+            case HARBOR, SHIPYARD, OCEAN_MONUMENT -> new Tile(Terrain.COAST, Relief.FLAT, Feature.NONE);
+            case DESERT_PYRAMID -> new Tile(Terrain.DESERT, Relief.FLAT, Feature.NONE);
+            case JUNGLE_TEMPLE -> new Tile(Terrain.PLAINS, Relief.FLAT, Feature.JUNGLE);
+            case WOODLAND_MANSION -> new Tile(Terrain.GRASSLAND, Relief.FLAT, Feature.FOREST);
+            case OMINOUS_CHAMBER -> new Tile(ground(homeland), Relief.HILLS, Feature.NONE);
+            default -> null;
+        };
+    }
+
     /** Quien hace un papel, para ensenarlo fuera del escenario. @param place 0 si es quien actua, y 1 si esta enfrente */
     public static Unit portrait(Role role, int place) {
-        return unit(place, role, 0, false);
+        return new Unit(place, role.unit, owner(role, place), 0, STAMINA);
     }
 
     /** La casilla a la que hay que mirar. */
@@ -140,6 +185,7 @@ public record Rehearsal(Cast cast, Board board) {
             case LEVITATE -> still(alone().lifted());
             case RAZE -> raze();
             case PREACH -> preach();
+            case RAISE -> raise();
             case DEPART -> depart();
         };
     }
@@ -209,6 +255,8 @@ public record Rehearsal(Cast cast, Board board) {
         int here = GRID.index(SHORE - 2, STAGE);
         Unit joining = new Unit(LEAD, first, owner(cast.lead, LEAD), here, STAMINA);
         Unit waiting = new Unit(2, second, owner(cast.lead, LEAD), GRID.neighbor(here, 0), STAMINA);
+        joining = dressed(joining, cast.lead);
+        waiting = dressed(waiting, cast.lead);
         Fusion fusion = Fusion.of(joining, waiting, Research.knowing(List.of(Technology.values())));
         return fusion == null ? null : new Scene(state(List.of(joining, waiting), List.of(), List.of()), state(List.of(fusion.result()), List.of(), List.of()));
     }
@@ -242,11 +290,19 @@ public record Rehearsal(Cast cast, Board board) {
         return new Scene(before, before.work(LEAD, LEAD, board.setup(), board.map()));
     }
 
+    private Scene raise() {
+        if (!cast.rival.isCity() || cast.landmark == null) {
+            return null;
+        }
+        GameState before = state(both(lead(false), null), List.of(city(Industry.EMPTY.add(cast.landmark, LOT))), List.of());
+        return new Scene(before, idle());
+    }
+
     private Scene depart() {
         if (!cast.rival.isCity()) {
             return null;
         }
-        int gate = GRID.index(MARK, STAGE + 1);
+        int gate = cast.landmark == null || cast.landmark == Project.END_PORTAL ? LOT : GRID.index(MARK + 1, STAGE);
         Industry ready = Industry.EMPTY.build(Project.END_PORTAL, gate).build(Project.ENDER_EYES, gate);
         return new Scene(state(List.of(), cities(ready), List.of()), state(List.of(), cities(ready.build(Project.EXPEDITION, gate)), List.of()),
                 race(new Victory.Outcome(RIVAL, Victory.SCIENTIFIC, 1)), null, List.of());
@@ -277,9 +333,14 @@ public record Rehearsal(Cast cast, Board board) {
         return rival == null ? List.of(lead) : List.of(lead, rival);
     }
 
-    private static Unit unit(int id, Role role, int tile, boolean dying) {
+    private Unit unit(int id, Role role, int tile, boolean dying) {
         Unit unit = new Unit(id, role.unit, owner(role, id), tile, STAMINA, Order.NONE, dying ? 1 : Unit.MAX_HEALTH);
-        return role.strong ? unit.doubled() : unit;
+        return dressed(role.strong ? unit.doubled() : unit, role);
+    }
+
+    /** Los monstruos no tienen quien les haga una armadura. */
+    private Unit dressed(Unit unit, Role role) {
+        return role.faction == Faction.BARBARIANS ? unit : unit.wearing(cast.armor);
     }
 
     /** Los monstruos solo se portan como tales si no los lleva nadie. Enfrente si los lleva alguien, para que puedan pegarse entre ellos. */
@@ -288,13 +349,28 @@ public record Rehearsal(Cast cast, Board board) {
     }
 
     private List<City> cities(Industry industry) {
-        if (!cast.rival.isCity()) {
-            return List.of();
-        }
+        return !cast.rival.isCity() ? List.of() : List.of(city(cast.landmark == null ? industry : industry.build(cast.landmark, LOT)));
+    }
+
+    /** La ciudad de enfrente, con lo que tenga ya y con lo que le toque por ser grande. */
+    private City city(Industry industry) {
         int tile = GRID.index(MARK, STAGE);
-        int walls = !cast.rival.strong ? 0 : cast.mortal ? 1 : City.BASE_WALLS;
-        return List.of(new City(RIVAL, 0, tile, POPULATION, 0, GRID.within(tile, 1), industry.build(Project.LIBRARY, tile).build(Project.GRANARY, tile),
-                RIVAL, cast.mortal && walls == 0 ? 1 : City.MAX_HEALTH, walls));
+        for (Project project : List.of(Project.LIBRARY, Project.GRANARY)) {
+            industry = industry.build(project, tile);
+        }
+        for (Project project : cast.grown ? Project.values() : new Project[0]) {
+            boolean fits = switch (project) {
+                case WALLS, REINFORCED_WALLS, OBSIDIAN_WALLS -> cast.rival.strong;
+                case EXPEDITION -> false;
+                default -> project.zone() == null || industry.has(project.zone());
+            };
+            if (project.kind == Project.Kind.BUILDING && fits) {
+                industry = industry.build(project, tile);
+            }
+        }
+        City city = new City(RIVAL, 0, tile, cast.grown ? CROWD : POPULATION, 0, GRID.within(tile, 1), industry, RIVAL, City.MAX_HEALTH, 0);
+        int walls = !cast.rival.strong ? 0 : cast.mortal ? 1 : city.maxWalls();
+        return new City(RIVAL, 0, tile, city.population(), 0, city.territory(), industry, RIVAL, cast.mortal && walls == 0 ? 1 : City.MAX_HEALTH, walls);
     }
 
     private static GameState state(List<Unit> units, List<City> cities, List<Camp> camps) {
@@ -308,21 +384,28 @@ public record Rehearsal(Cast cast, Board board) {
         for (int tile = 0; tile < tiles.length; tile++) {
             int col = GRID.col(tile);
             int row = GRID.row(tile);
-            boolean sea = decor.world.hasSeas() && (decor.leadAtSea && col <= SHORE || decor.rivalAtSea && col >= SHORE);
+            boolean sea = decor.world.hasSeas() && (decor.leadAtSea && col <= SHORE || decor.rivalAtSea && col >= SHORE || decor.lot != null && decor.lot.isNavigable() && row > STAGE);
             tiles[tile] = sea ? new Tile(Math.abs(row - STAGE) > 2 ? Terrain.OCEAN : Terrain.COAST, Relief.FLAT, Feature.NONE) : land(decor.homeland, col, row);
+        }
+        if (decor.lot != null) {
+            tiles[LOT] = decor.lot;
         }
         return new BoardMap(GRID, tiles, 7, decor.world);
     }
 
-    /** La tierra de quien actua: lisa en el escenario y con lo suyo alrededor. */
-    private static Tile land(Faction faction, int col, int row) {
-        Terrain terrain = switch (faction) {
+    private static Terrain ground(Faction faction) {
+        return switch (faction) {
             case SIROCCO -> Terrain.DESERT;
             case BLIZZARD -> Terrain.SNOW;
             case SAVANNA, ENDERMEN -> Terrain.PLAINS;
             case TAIGA -> Terrain.TUNDRA;
             case MEADOW, RAIDERS, PIGLINS, BARBARIANS -> Terrain.GRASSLAND;
         };
+    }
+
+    /** La tierra de quien actua: lisa en el escenario y con lo suyo alrededor. */
+    private static Tile land(Faction faction, int col, int row) {
+        Terrain terrain = ground(faction);
         int chance = Math.floorMod(col * 7 + row * 5 + col * row * 3, 10);
         if (Math.abs(row - STAGE) <= 1 || chance >= 6) {
             return new Tile(terrain, Relief.FLAT, Feature.NONE);

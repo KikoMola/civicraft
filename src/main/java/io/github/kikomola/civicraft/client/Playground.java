@@ -28,6 +28,9 @@ public final class Playground implements AutoCloseable {
     private static final long BOW = 1000;
     /** Lo que duran las escenas en las que no pasa nada que tenga un final. */
     private static final long STILL = 3000;
+    /** Una obra se mira con calma, antes y despues de terminarla. */
+    private static final long SITE = 1300;
+    private static final long OPENING = 2600;
     private static final long AILMENT = 600;
     /** Mas lejos se verian los bordes del decorado. */
     private static final double FARTHEST = 105;
@@ -54,12 +57,14 @@ public final class Playground implements AutoCloseable {
 
     /** Cambia el reparto. Si lo que se estaba viendo sigue siendo posible, vuelve a empezar. */
     public void cast(Cast cast) {
+        double before = rehearsal == null ? 0 : aside();
         rehearsal = Rehearsal.of(cast);
         acts = rehearsal.acts();
         BoardCamera old = game == null ? null : game.camera();
         game = ClientGame.rehearse(rehearsal.board(), rehearsal.idle());
         if (old != null) {
             game.camera().copy(old);
+            game.camera().pan(0, aside() - before);
         }
         Sparks.clear();
         Act again = act;
@@ -127,7 +132,7 @@ public final class Playground implements AutoCloseable {
         if (act == null) {
             return;
         }
-        if (!performed && now - start >= CURTAIN && landscape.isReady()) {
+        if (!performed && now - start >= (act == Act.RAISE ? SITE : CURTAIN) && landscape.isReady()) {
             performed = true;
             Vec3 view = game.camera().target();
             game.perform(scene);
@@ -137,7 +142,7 @@ public final class Playground implements AutoCloseable {
         if (performed && end < 0 && !game.isActing() && (!still || now - start >= STILL)) {
             end = now;
         }
-        if (end >= 0 && now - end >= BOW) {
+        if (end >= 0 && now - end >= (act == Act.RAISE ? OPENING : BOW)) {
             if (looping) {
                 play(act);
             } else {
@@ -152,7 +157,16 @@ public final class Playground implements AutoCloseable {
     public void frame(double left, double bottom) {
         Vec3 center = BoardRenderer.tileCenter(game.board(), rehearsal.center());
         double high = 2 * Math.tan(Math.toRadians(BoardCamera.FOV) / 2) * CLOSE_UP;
-        game.camera().jumpTo(center.x - HexGrid.TILE_WIDTH / 2.0 - high * aspect() * left / 2, center.z + high * bottom / 2, CLOSE_UP);
+        game.camera().jumpTo(center.x - HexGrid.TILE_WIDTH / 2.0 - high * aspect() * left / 2, center.z + aside() + high * bottom / 2, CLOSE_UP);
+    }
+
+    /** Con algo al lado de la ciudad, se mira un poco mas abajo para que quepa. */
+    private double aside() {
+        return hasLandmark(rehearsal.cast()) ? HexGrid.ROW_SPACING / 2.0 : 0;
+    }
+
+    private static boolean hasLandmark(Cast cast) {
+        return cast.rival().isCity() && cast.landmark() != null;
     }
 
     public void pan(double dx, double dy, int height) {
@@ -203,6 +217,7 @@ public final class Playground implements AutoCloseable {
         landscape.drawProps(eye, reach, buffers);
         BoardRenderer.stars(game, eye);
         BoardRenderer.units(game, eye);
+        landscape.drawBeams(eye, reach, buffers);
         landscape.drawWater(eye, reach, view, projection);
         Sparks.draw(game, eye);
         BoardRenderer.overlays(game, eye);

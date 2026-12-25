@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -147,6 +150,23 @@ class BoardTest {
             }
         }
         assertTrue(home > total * 0.9, home + " de " + total);
+    }
+
+    @Test
+    void choosingFirstIsNoAdvantage() {
+        double[] room = new double[3];
+        for (long seed = 0; seed < 60; seed++) {
+            BoardMap map = MapGenerator.generate(MapSize.SMALL, MapShape.PANGAEA, seed);
+            // Todas las facciones pasan por todos los puestos: a unas les gusta mas la orilla que a otras.
+            List<Faction> players = new ArrayList<>(Faction.PLAYABLE);
+            Collections.rotate(players, (int) seed);
+            List<Integer> starts = StartPositions.choose(map, players.subList(0, 3));
+            for (int i = 0; i < 3; i++) {
+                room[i] += StartPositions.room(map, starts, starts.get(i)) / 60.0;
+            }
+        }
+        double most = Arrays.stream(room).max().orElseThrow();
+        assertTrue(Arrays.stream(room).min().orElseThrow() > 0.85 * most, Arrays.toString(room));
     }
 
     /** Mapa de una sola fila util con el terreno indicado en las columnas 0, 1, 2...; el resto es agua. */
