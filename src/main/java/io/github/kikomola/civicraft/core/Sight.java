@@ -70,7 +70,7 @@ public final class Sight {
 
     /** Si un jugador ve lo mismo en dos estados porque ni sus unidades, ni sus tierras, ni lo que tapa la vista han cambiado. */
     static boolean isUnchanged(int player, GameState before, GameState after) {
-        return before.research(player).sight() == after.research(player).sight()
+        return before.research(player).known().equals(after.research(player).known())
                 && (before.units() == after.units() || lookouts(player, before).equals(lookouts(player, after)))
                 && (before.cities() == after.cities() || landscape(player, before).equals(landscape(player, after)));
     }
@@ -100,7 +100,7 @@ public final class Sight {
 
     /** A cuantas casillas alcanza a ver una unidad. */
     static int reach(Unit unit, GameState state) {
-        return unit.type().sight + state.research(unit.owner()).sight();
+        return unit.type().sight + state.research(unit.owner()).sight(unit.type());
     }
 
     /** Casillas que ve una unidad desde una casilla, que puede no ser la suya. Las vecinas se ven siempre. */

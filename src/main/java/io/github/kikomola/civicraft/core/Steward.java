@@ -27,6 +27,8 @@ final class Steward {
     /** Turno a partir del cual quien no ha ganado a su manera prueba con la ciencia, para que la partida no se eternice. */
     private static final int LAST_RESORT = 160;
     private static final List<Project> RACE = List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION);
+    /** Con menos ciudades, en tierra no debe de quedar sitio: hay que buscarlo al otro lado del mar. */
+    private static final int CRAMPED = 3;
     /** A que distancia de otro pueblo conviene amurallarse. */
     private static final int BORDER = 9;
 
@@ -84,21 +86,34 @@ final class Steward {
             case HUSBANDRY -> 1 + 3 * landscape(t -> t.resource().improvement == Improvement.Kind.PASTURE);
             case MINING -> 2 + 1.5 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.MINE);
             case DRILL -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 20 : 5;
-            case CARTOGRAPHY -> fleet > 0 ? 20 : 9;
+            case CARTOGRAPHY -> fleet > 0 ? 20 : cities.size() < CRAMPED ? 30 : 9;
             case CARPENTRY -> (fleet > 0 ? 20 : 3) + landscape(t -> t.feature() == Feature.FOREST && t.isPassable());
-            case WRITING -> ambition == Ambition.FAITH ? 24 : 14;
+            case CAMPFIRES -> 3;
+            case WRITING -> 14;
+            case RITES -> ambition == Ambition.FAITH ? 30 : 8;
             case TRADE -> 14;
-            case IRRIGATION -> 4 + 2 * view.cities().stream().filter(city -> city.owner() == player).flatMap(c -> c.improvements().stream())
-                    .filter(improvement -> improvement.kind() == Improvement.Kind.FARM).count();
+            case IRRIGATION, BONE_MEAL -> 4 + 2 * works(Improvement.Kind.FARM);
+            case BREEDING -> 1 + 4 * works(Improvement.Kind.PASTURE);
+            case PRINTING -> 5 * cities.size();
+            case ARMOR, DIAMOND, NETHERITE -> (ambition == Ambition.CONQUEST ? 6 : 3) * Math.min(8, troops());
+            case FORGING -> 24;
             case MASONRY -> cities.stream().anyMatch(this::isBorder) ? 16 : 7;
             case SMELTING -> ambition == Ambition.CONQUEST ? 30 : 12;
             case MONUMENTS -> view.sources(player, Resource.PRISMARINE, map) > 0 ? fleet > 0 ? 40 : 20 : 12;
             case BREWING -> 12;
             case TAMING -> view.sources(player, Resource.GHAST_TEARS, map) > 0 ? 24 : 12;
-            case REDSTONE -> 28;
+            case REDSTONE -> 6 + 2 * works(Improvement.Kind.MINE);
+            case CONDUITS -> fleet > 0 ? 16 : 4;
+            case STAR_CHARTS -> 10;
+            case ENDER_CHESTS -> 14;
             case RESONANCE -> view.sources(player, Resource.SCULK, map) > 0 ? 24 : 12;
-            case THE_END -> ambition == Ambition.SCIENCE ? 60 : view.turn() >= LAST_RESORT ? 1 : 0;
+            case STRONGHOLDS, ENDER_EYES, THE_END -> ambition == Ambition.SCIENCE ? 60 : view.turn() >= LAST_RESORT ? 1 : 0;
         };
+    }
+
+    /** Mejoras propias de cierto tipo. */
+    private long works(Improvement.Kind kind) {
+        return cities.stream().flatMap(city -> city.improvements().stream()).filter(improvement -> improvement.kind() == kind).count();
     }
 
     /** Casillas propias de cierto tipo. */

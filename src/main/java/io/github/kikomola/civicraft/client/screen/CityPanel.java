@@ -203,7 +203,7 @@ final class CityPanel {
                 : Component.translatable("civicraft.city.fatigued", production, city.fatigue()),
                 right + 25, y + 58, city.fatigue() == 0 ? COPPER : RED, true);
         g.renderItem(BOOK, right + 6, y + 70);
-        g.drawString(font, Component.translatable("civicraft.city.science", city.science()), right + 25, y + 74, Ui.TEAL, true);
+        g.drawString(font, Component.translatable("civicraft.city.science", city.science(game.state().research(city.owner()))), right + 25, y + 74, Ui.TEAL, true);
         g.renderItem(EMERALD, right + 6, y + 86);
         g.drawString(font, "+" + city.emeralds(map, faction), right + 25, y + 90, Ui.EMERALD, true);
         if (mouseX >= right + 5 && mouseX < right + 50 && mouseY >= y + 86 && mouseY < y + 102) {

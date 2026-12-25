@@ -5,43 +5,78 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
- * Lo que un jugador puede investigar. Van por edades: ninguna depende de otra de su edad o posterior, asi que el orden
- * en que estan escritas es siempre valido para investigarlas.
+ * Lo que un jugador puede investigar. Van por edades, que se llaman como los materiales de Minecraft: ninguna depende de
+ * otra de su edad o posterior, asi que el orden en que estan escritas es siempre valido para investigarlas.
  */
 public enum Technology {
+    // Madera.
     /** Ademas, costas y lagos dan mas comida. */
-    FISHING(1, 10, List.of(Project.BOAT, Project.DOLPHIN, Project.HARBOR), List.of(Improvement.Kind.PLATFORM)),
-    POTTERY(1, 10, List.of(Project.GRANARY), List.of()),
-    HUSBANDRY(1, 10, List.of(), List.of(Improvement.Kind.PASTURE)),
-    MINING(1, 10, List.of(), List.of(Improvement.Kind.MINE)),
-    DRILL(1, 12, List.of(Project.CAMP, Project.MILITIA, Project.VANGUARD), List.of()),
+    FISHING(1, 1, List.of(Project.BOAT, Project.DOLPHIN, Project.HARBOR), List.of(Improvement.Kind.PLATFORM)),
+    HUSBANDRY(1, 2, List.of(), List.of(Improvement.Kind.PASTURE)),
+    POTTERY(1, 3, List.of(Project.GRANARY), List.of()),
+    MINING(1, 5, List.of(), List.of(Improvement.Kind.MINE)),
+    DRILL(1, 6, List.of(Project.CAMP, Project.MILITIA, Project.VANGUARD), List.of()),
+    /** Las unidades que descansan se curan antes. */
+    CAMPFIRES(1, 7, List.of(), List.of()),
 
-    /** Ademas, las unidades ven mas lejos y las barcas se atreven con el oceano. */
-    CARTOGRAPHY(2, 36, List.of(), List.of(), FISHING),
+    // Piedra.
     /** Ademas, los bosques dan mas produccion. */
-    CARPENTRY(2, 30, List.of(Project.SHIPYARD, Project.GUARDIAN), List.of(), FISHING),
-    WRITING(2, 24, List.of(Project.LIBRARY, Project.TEMPLE, Project.CLERIC), List.of(), POTTERY),
-    TRADE(2, 30, List.of(Project.MARKET), List.of(), POTTERY),
+    CARPENTRY(2, 1, List.of(Project.SHIPYARD, Project.GUARDIAN), List.of(), FISHING),
     /** Las granjas dan mas comida. */
-    IRRIGATION(2, 30, List.of(), List.of(), POTTERY, HUSBANDRY),
-    MASONRY(2, 30, List.of(Project.WALLS), List.of(), MINING),
-    SMELTING(2, 36, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MINING, DRILL),
+    IRRIGATION(2, 2, List.of(), List.of(), HUSBANDRY, POTTERY),
+    WRITING(2, 3, List.of(Project.LIBRARY), List.of(), POTTERY),
+    TRADE(2, 4, List.of(Project.MARKET), List.of(), POTTERY),
+    MASONRY(2, 5, List.of(Project.WALLS), List.of(), MINING),
+    RITES(2, 7, List.of(Project.TEMPLE, Project.CLERIC), List.of(), CAMPFIRES),
 
-    MONUMENTS(3, 200, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY, CARPENTRY),
-    /** Las unidades se curan antes. */
-    BREWING(3, 160, List.of(Project.ALLAY), List.of(), WRITING, TRADE),
-    TAMING(3, 180, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),
-    /** Ademas, las minas dan mas produccion. */
-    REDSTONE(3, 160, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), MASONRY, SMELTING),
-    RESONANCE(3, 180, List.of(Project.WARDEN), List.of(), MASONRY, SMELTING),
+    // Cobre.
+    /** Las unidades ven mas lejos y las barcas se atreven con el oceano. */
+    CARTOGRAPHY(3, 1, List.of(), List.of(), CARPENTRY),
+    SMELTING(3, 5, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MASONRY, DRILL),
+    /** La primera de las tres que visten a las tropas. */
+    ARMOR(3, 6, List.of(), List.of(), DRILL),
 
-    /** El final del arbol: abre el camino a la victoria cientifica. */
-    THE_END(4, 2400, List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION), List.of(),
-            MONUMENTS, BREWING, TAMING, REDSTONE, RESONANCE);
+    // Hierro.
+    FORGING(4, 5, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), SMELTING),
+    /** Ademas, las unidades se curan aun antes. */
+    BREWING(4, 7, List.of(Project.ALLAY), List.of(), RITES),
 
-    public static final int ERAS = 4;
+    // Redstone.
+    MONUMENTS(5, 1, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
+    /** Los pastos dan mas de todo. */
+    BREEDING(5, 2, List.of(), List.of(), IRRIGATION),
+    /** Las bibliotecas dan mas ciencia. */
+    PRINTING(5, 3, List.of(), List.of(), WRITING),
+    /** Las minas dan mas produccion. */
+    REDSTONE(5, 5, List.of(), List.of(), FORGING),
+    RESONANCE(5, 6, List.of(Project.WARDEN), List.of(), FORGING),
+    TAMING(5, 7, List.of(Project.GHAST), List.of(), FORGING, BREWING),
+
+    // Diamante.
+    DIAMOND(6, 6, List.of(), List.of(), REDSTONE, RESONANCE),
+
+    // Netherita.
+    /** Los barcos andan mas y ven mas lejos. */
+    CONDUITS(7, 1, List.of(), List.of(), MONUMENTS),
+    /** Las granjas vuelven a dar mas y los constructores hacen una obra mas. */
+    BONE_MEAL(7, 2, List.of(), List.of(), BREEDING),
+    /** Descubre el mapa entero. */
+    STAR_CHARTS(7, 3, List.of(), List.of(), PRINTING),
+    /** Terminar algo ya cuesta menos esmeraldas. */
+    ENDER_CHESTS(7, 4, List.of(), List.of(), TRADE),
+    NETHERITE(7, 6, List.of(), List.of(), DIAMOND),
+
+    // El End: un paso de la victoria cientifica cada una, y cada una al final de una rama distinta.
+    STRONGHOLDS(8, 3, List.of(Project.END_PORTAL), List.of(), STAR_CHARTS),
+    ENDER_EYES(8, 4, List.of(Project.ENDER_EYES), List.of(), ENDER_CHESTS),
+    THE_END(8, 5, List.of(Project.EXPEDITION), List.of(), REDSTONE);
+
+    public static final int ERAS = 8;
+    /** Filas del arbol: cada una es una rama. */
+    public static final int ROWS = 7;
     private static final Map<Project, Technology> BY_PROJECT = new EnumMap<>(Project.class);
     private static final Map<Improvement.Kind, Technology> BY_IMPROVEMENT = new EnumMap<>(Improvement.Kind.class);
 
@@ -54,6 +89,8 @@ public enum Technology {
 
     /** De 1 a {@link #ERAS}. */
     public final int era;
+    /** De 1 a {@link #ROWS}: la rama a la que pertenece. */
+    public final int row;
     /** Ciencia que cuesta. */
     public final int cost;
     /** Lo que permite producir. */
@@ -63,12 +100,28 @@ public enum Technology {
     /** Las que hay que conocer antes. */
     public final List<Technology> requires;
 
-    Technology(int era, int cost, List<Project> projects, List<Improvement.Kind> improvements, Technology... requires) {
+    Technology(int era, int row, List<Project> projects, List<Improvement.Kind> improvements, Technology... requires) {
         this.era = era;
-        this.cost = cost;
+        this.row = row;
+        cost = cost(era);
         this.projects = projects;
         this.improvements = improvements;
         this.requires = List.of(requires);
+    }
+
+    /** Ciencia que cuestan las de una edad. No es una constante porque las de un enum se crean antes. */
+    private static int cost(int era) {
+        return new int[] {12, 35, 85, 160, 260, 400, 560, 900}[era - 1];
+    }
+
+    /** Si solo sirve en el mar. Donde no lo hay, no se investiga. */
+    public boolean isNaval() {
+        return this == MONUMENTS || this == CONDUITS;
+    }
+
+    /** Las que sirven de algo en un mundo. */
+    public static List<Technology> of(World world) {
+        return Stream.of(values()).filter(technology -> world.hasSeas() || !technology.isNaval()).toList();
     }
 
     /** La que permite un proyecto, o {@code null} si se sabe hacer desde el principio. */

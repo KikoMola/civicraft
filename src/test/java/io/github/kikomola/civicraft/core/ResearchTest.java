@@ -13,6 +13,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,7 +66,10 @@ class ResearchTest {
     void everyTechnologyIsReachableAndDependsOnlyOnEarlierEras(Technology technology) {
         assertTrue(technology.era >= 1 && technology.era <= Technology.ERAS);
         assertEquals(technology.era == 1, technology.requires.isEmpty());
-        technology.requires.forEach(t -> assertEquals(technology.era - 1, t.era, technology + " pide " + t));
+        technology.requires.forEach(t -> assertTrue(t.era < technology.era, technology + " pide " + t));
+        assertTrue(technology.row >= 1 && technology.row <= Technology.ROWS);
+        assertEquals(1, Stream.of(Technology.values()).filter(t -> t.era == technology.era && t.row == technology.row).count(), "dos en el mismo sitio");
+        assertTrue(technology.isNaval() || technology.requires.stream().noneMatch(Technology::isNaval), "sin mar no se llegaria a " + technology);
         List<Technology> lineage = technology.lineage();
         assertEquals(technology, lineage.getLast());
         assertEquals(lineage.size(), Set.copyOf(lineage).size());
@@ -79,7 +83,8 @@ class ResearchTest {
         for (Technology technology : Technology.values()) {
             for (Project project : technology.projects) {
                 assertEquals(technology, Technology.of(project));
-                assertTrue(project.requires == null || technology.lineage().contains(Technology.of(project.requires)), project.toString());
+                // Los pasos hacia el End van cada uno por su rama.
+                assertTrue(project.requires == null || project.theme() == Project.Theme.FEATS || technology.lineage().contains(Technology.of(project.requires)), project.toString());
                 assertTrue(project.resource == Resource.NONE
                         || technology.lineage().contains(Technology.of(project.resource.improvement)), project + " pide " + project.resource);
             }
@@ -92,10 +97,11 @@ class ResearchTest {
 
     @Test
     void scienceComesFromCitiesTheirPeopleAndLibraries() {
-        assertEquals(3, city(0, HOME, 1, Industry.EMPTY).science());
-        assertEquals(6, city(0, HOME, 4, Industry.EMPTY).science());
+        assertEquals(3, city(0, HOME, 1, Industry.EMPTY).science(Research.NONE));
+        assertEquals(6, city(0, HOME, 4, Industry.EMPTY).science(knowing(Technology.PRINTING)));
         City learned = city(0, HOME, 4, new Industry(List.of(), Map.of(Project.LIBRARY, HOME), Map.of()));
-        assertEquals(9, learned.science());
+        assertEquals(9, learned.science(Research.NONE));
+        assertEquals(11, learned.science(knowing(Technology.PRINTING)));
         GameState state = new GameState(1, List.of(), List.of(learned, city(1, FAR, 2, Industry.EMPTY)));
         assertEquals(9, state.science(0));
         assertEquals(4, state.science(1));
@@ -107,13 +113,13 @@ class ResearchTest {
         GameState state = state(city(0, HOME, 1, Industry.EMPTY), Research.NONE);
         assertTrue(state.needsResearch(0));
         assertFalse(state.needsResearch(1), "sin ciudades no hay ciencia que emplear");
-        GameState planned = state.study(Technology.SMELTING, false, 0);
+        GameState planned = state.study(Technology.IRRIGATION, false, 0);
         assertFalse(planned.needsResearch(0));
-        assertEquals(List.of(Technology.MINING, Technology.DRILL, Technology.SMELTING), planned.research(0).plan());
-        assertSame(planned, planned.study(Technology.SMELTING, false, 0));
-        assertSame(planned, planned.study(Technology.DRILL, true, 0), "ya estaba en el plan");
-        assertEquals(List.of(Technology.MINING, Technology.DRILL, Technology.SMELTING, Technology.MASONRY),
-                planned.study(Technology.MASONRY, true, 0).research(0).plan());
+        assertEquals(List.of(Technology.HUSBANDRY, Technology.POTTERY, Technology.IRRIGATION), planned.research(0).plan());
+        assertSame(planned, planned.study(Technology.IRRIGATION, false, 0));
+        assertSame(planned, planned.study(Technology.POTTERY, true, 0), "ya estaba en el plan");
+        assertEquals(List.of(Technology.HUSBANDRY, Technology.POTTERY, Technology.IRRIGATION, Technology.WRITING),
+                planned.study(Technology.WRITING, true, 0).research(0).plan());
         assertEquals(List.of(Technology.FISHING), planned.study(Technology.FISHING, false, 0).research(0).plan());
         assertSame(state, state.study(Technology.MINING, false, -1), "un observador no investiga");
         assertEquals(List.of(Technology.POTTERY), state.study(Technology.POTTERY, false, 1).research(1).plan());
@@ -122,22 +128,22 @@ class ResearchTest {
     @Test
     void scienceAdvancesThePlanAndNothingIsWasted() {
         Research research = Research.NONE.planning(Technology.MINING, false).advanced(4);
-        assertEquals(2, research.turnsFor(Technology.MINING, 3));
+        assertEquals(3, research.turnsFor(Technology.MINING, 3));
         assertEquals(4, research.planning(Technology.POTTERY, false).advanced(5).progress().get(Technology.MINING), "lo dedicado se guarda");
 
-        Research done = research.planning(Technology.DRILL, true).advanced(9);
+        Research done = research.planning(Technology.HUSBANDRY, true).advanced(11);
         assertEquals(Set.of(Technology.MINING), done.known());
-        assertEquals(Technology.DRILL, done.current());
-        assertEquals(3, done.progress().get(Technology.DRILL), "lo que sobra pasa a la siguiente");
+        assertEquals(Technology.HUSBANDRY, done.current());
+        assertEquals(3, done.progress().get(Technology.HUSBANDRY), "lo que sobra pasa a la siguiente");
 
         Research idle = done.advanced(20).advanced(5);
         assertTrue(idle.isIdle());
         assertEquals(16, idle.spare(), "sin plan, la ciencia se acumula");
-        assertEquals(2, idle.turnsFor(Technology.SMELTING, 10));
-        assertEquals(Set.of(Technology.MINING, Technology.DRILL, Technology.SMELTING),
-                idle.planning(Technology.SMELTING, false).advanced(20).known());
+        assertEquals(2, idle.turnsFor(Technology.MASONRY, 10));
+        assertEquals(Set.of(Technology.MINING, Technology.HUSBANDRY, Technology.MASONRY),
+                idle.planning(Technology.MASONRY, false).advanced(20).known());
         assertSame(done, done.planning(Technology.MINING, false), "ya se conoce");
-        assertEquals(-1, done.turnsFor(Technology.DRILL, 0));
+        assertEquals(-1, done.turnsFor(Technology.HUSBANDRY, 0));
     }
 
     @Test
@@ -211,9 +217,105 @@ class ResearchTest {
         Unit hurt = new Unit(0, UnitType.MILITIA, 0, FAR, UnitType.MILITIA.movement, Order.NONE, 50, 0, null);
         City city = city(0, HOME, 1, Industry.EMPTY);
         assertEquals(60, state(city, Research.NONE, hurt).endTurn(SETUP, MAP).unit(0).health());
-        assertEquals(70, state(city, knowing(Technology.BREWING), hurt).endTurn(SETUP, MAP).unit(0).health());
+        assertEquals(65, state(city, knowing(Technology.CAMPFIRES), hurt).endTurn(SETUP, MAP).unit(0).health());
+        assertEquals(75, state(city, knowing(Technology.BREWING), hurt).endTurn(SETUP, MAP).unit(0).health());
         assertEquals(19, Sight.from(FAR, hurt, state(city, Research.NONE), MAP).cardinality());
         assertEquals(37, Sight.from(FAR, hurt, state(city, knowing(Technology.CARTOGRAPHY)), MAP).cardinality());
+    }
+
+    @Test
+    void armorGoesOnEveryTroopAndEveryoneSeesIt() {
+        City city = city(0, HOME, 1, Industry.EMPTY);
+        GameState state = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, EAST), unit(1, UnitType.CAMEL_SCOUT, 0, FAR),
+                unit(2, UnitType.MILITIA, 1, GRID.neighbor(EAST, 0))), List.of(city), 0, List.of(knowing(Technology.DIAMOND), Research.NONE)).endTurn(SETUP, MAP);
+        assertEquals(2, state.unit(0).armor());
+        assertEquals(5, state.unit(0).protection());
+        assertEquals(0, state.unit(1).armor(), "los exploradores van ligeros");
+        assertEquals(0, state.unit(2).armor());
+        Match match = Match.resume(new Board(SETUP, MAP, new TerrainShape(MAP)), state, List.of(), null);
+        GameState rival = match.view(1);
+        assertEquals(Research.NONE, rival.research(0));
+        // Quien ataca ve el golpe que va a dar de verdad, aunque no sepa lo que han investigado los demas.
+        assertEquals(state.strike(state.unit(2), EAST, SETUP, MAP), rival.strike(rival.unit(2), EAST, SETUP, MAP));
+        assertTrue(state.strike(state.unit(2), EAST, SETUP, MAP).dealt() < state.strike(state.unit(2).wearing(3), EAST, SETUP, MAP).dealt());
+    }
+
+    @Test
+    void monstersArmThemselvesOnceEveryoneElseHas() {
+        List<City> cities = List.of(city(0, HOME, 1, Industry.EMPTY), city(1, FAR, 1, Industry.EMPTY));
+        List<Unit> den = List.of(unit(0, UnitType.ZOMBIE, Barbarians.OWNER, GRID.index(20, 5)));
+        assertEquals(0, new GameState(1, den, cities, 0, List.of(knowing(Technology.NETHERITE), Research.NONE)).endTurn(SETUP, MAP).unit(0).armor());
+        assertEquals(1, new GameState(1, den, cities, 0, List.of(knowing(Technology.NETHERITE), knowing(Technology.ARMOR))).endTurn(SETUP, MAP).unit(0).armor());
+    }
+
+    @Test
+    void theLastErasHelpEverywhere() {
+        int field = GRID.index(4, 4);
+        int herd = GRID.index(4, 6);
+        City city = city(0, HOME, 6, Industry.EMPTY, new Improvement(field, Improvement.Kind.FARM, false), new Improvement(herd, Improvement.Kind.PASTURE, false));
+        GameState farmer = state(city, knowing(Technology.IRRIGATION));
+        GameState breeder = state(city, knowing(Technology.BREEDING));
+        assertEquals(farmer.food(herd, MAP, Faction.SIROCCO) + 1, breeder.food(herd, MAP, Faction.SIROCCO));
+        assertEquals(farmer.production(herd, MAP) + 1, breeder.production(herd, MAP));
+        GameState master = state(city, knowing(Technology.BONE_MEAL));
+        assertEquals(farmer.food(field, MAP, Faction.SIROCCO) + 1, master.food(field, MAP, Faction.SIROCCO));
+        assertEquals(3, farmer.research(0).charges(UnitType.BUILDER));
+        assertEquals(4, master.research(0).charges(UnitType.BUILDER));
+        assertEquals(3, master.research(0).charges(UnitType.CLERIC));
+
+        City busy = city(0, HOME, 1, new Industry(List.of(new Industry.Job(Project.MILITIA, -1, 2)), Map.of(), Map.of()));
+        assertEquals(30, state(busy, Research.NONE).price(busy, Faction.SIROCCO));
+        assertEquals(20, state(busy, knowing(Technology.ENDER_CHESTS)).price(busy, Faction.SIROCCO));
+    }
+
+    @Test
+    void shipsGoFartherWithConduits() {
+        Unit ship = unit(0, UnitType.GUARDIAN, 0, WEST);
+        GameState state = state(city(0, HOME, 1, Industry.EMPTY), knowing(Technology.CONDUITS), ship, unit(1, UnitType.MILITIA, 0, EAST)).endTurn(SETUP, MAP);
+        assertEquals(UnitType.GUARDIAN.movement + 1, state.unit(0).movesLeft());
+        assertEquals(UnitType.MILITIA.movement, state.unit(1).movesLeft());
+        assertEquals(state.movement(state.unit(0)), state.unit(0).movesLeft());
+    }
+
+    @Test
+    void starChartsShowTheWholeMapButNotWhoMovesInIt() {
+        City home = city(0, HOME, 1, Industry.EMPTY);
+        City rival = city(1, FAR, 1, Industry.EMPTY);
+        Unit guard = unit(0, UnitType.MILITIA, 1, FAR);
+        Board board = new Board(SETUP, MAP, new TerrainShape(MAP));
+        GameState blind = Match.resume(board, new GameState(1, List.of(guard), List.of(home, rival)), List.of(), null).view(0);
+        assertFalse(blind.fog().isExplored(FAR));
+        assertNull(blind.cityAt(FAR));
+        GameState wise = Match.resume(board, new GameState(1, List.of(guard), List.of(home, rival), 0, List.of(knowing(Technology.STAR_CHARTS))), List.of(), null).view(0);
+        assertTrue(wise.fog().isExplored(FAR));
+        assertFalse(wise.fog().isVisible(FAR));
+        assertNotNull(wise.cityAt(FAR));
+        assertNull(wise.unitAt(FAR));
+    }
+
+    @Test
+    void savedResearchFitsTheNewTree() {
+        Research old = Research.resumed(Set.of(Technology.POTTERY, Technology.WRITING, Technology.MINING, Technology.MASONRY, Technology.DRILL, Technology.SMELTING,
+                Technology.REDSTONE), List.of(Technology.RESONANCE), Map.of(Technology.RESONANCE, 50, Technology.FORGING, 3), 4, true);
+        assertTrue(old.allows(Project.TEMPLE), "el templo venia con la escritura");
+        assertTrue(old.allows(Project.WORKSHOP), "y el taller, con la redstone");
+        assertEquals(List.of(Technology.RESONANCE), old.plan());
+        assertEquals(Map.of(Technology.RESONANCE, 50), old.progress());
+        assertEquals(4, old.spare());
+        Research scientist = Research.resumed(Set.of(Technology.THE_END), List.of(), Map.of(), 0, true);
+        for (Project step : List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION)) {
+            assertTrue(scientist.allows(step));
+        }
+        Research today = Research.resumed(Set.of(Technology.POTTERY, Technology.WRITING), List.of(Technology.CARTOGRAPHY), Map.of(), 0, false);
+        assertFalse(today.allows(Project.TEMPLE));
+        assertEquals(List.of(Technology.FISHING, Technology.CARPENTRY, Technology.CARTOGRAPHY), today.plan(), "con lo que hoy hace falta");
+    }
+
+    @Test
+    void whereThereIsNoSeaNobodyStudiesIt() {
+        assertFalse(Technology.of(World.END).contains(Technology.CONDUITS));
+        assertEquals(Technology.values().length, Technology.of(World.NETHER).size());
+        assertFalse(Research.knowing(Technology.of(World.END)).isIdle());
     }
 
     @Test

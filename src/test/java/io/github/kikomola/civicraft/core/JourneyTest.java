@@ -125,7 +125,7 @@ class JourneyTest {
         assertEquals(Order.NONE, traveler.hurt(10).order());
         assertEquals(-1, traveler.hurt(10).goal());
         assertEquals(-1, traveler.with(Order.SLEEP).goal());
-        assertEquals(at(9), traveler.refreshed(0).goal());
+        assertEquals(at(9), traveler.refreshed(0, traveler.type().movement).goal());
         assertEquals(Order.NONE, unit(0, UnitType.MILITIA, 0, 1).with(Order.TRAVEL).order(), "sin destino no hay camino");
     }
 

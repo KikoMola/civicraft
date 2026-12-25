@@ -57,8 +57,6 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int NURSING = 10;
     /** Comida que desentierra una unidad cada turno. */
     private static final int FORAGED = 3;
-    /** Esmeraldas que cuesta cada punto de produccion que falte. */
-    private static final int JOB_PRICE = 3;
     /** Lo que cuesta una casilla de la segunda corona, que en la tercera es el doble, y lo que sube por cada una de mas que haya. */
     private static final int LAND_PRICE = 15;
     private static final int SPRAWL_PRICE = 3;
@@ -299,7 +297,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             if (left <= 0 || here.movesLeft() > left) {
                 continue;
             }
-            boolean fresh = tile == unit.tile() && left == unit.type().movement;
+            boolean fresh = tile == unit.tile() && left == movement(unit);
             ways.from(tile, (nb, cost) -> {
                 if (boats.contains(nb)) {
                     aboard.putIfAbsent(nb, new Step(nb, 0, here));
@@ -456,7 +454,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map))).toList(), cities, nextUnit, research, emeralds, camps, fog);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, emeralds, camps, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             next = next.withCity(next.expanded(next.fed(city, setup, map), setup, map).repaired(setup.faction(city.owner())));
@@ -471,7 +469,18 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (int player = 0; player < setup.players().size(); player++) {
             learned.add(research(player).advanced(science(player)));
         }
-        return Barbarians.muster(next.withResearch(learned).collected(setup, map), setup, map);
+        return Barbarians.muster(next.withResearch(learned).collected(setup, map).armored(), setup, map);
+    }
+
+    /** Este estado con cada tropa vestida como sabe su pueblo. Los monstruos se arman cuando ya lo han hecho todos los demas. */
+    private GameState armored() {
+        int common = IntStream.range(0, research.size()).filter(this::isAlive).map(player -> research(player).armor()).min().orElse(0);
+        return withUnits(units.stream().map(unit -> unit.wearing(unit.owner() == Barbarians.OWNER ? common : research(unit.owner()).armor())).toList());
+    }
+
+    /** Puntos de movimiento con los que empieza cada turno una unidad. */
+    public int movement(Unit unit) {
+        return research(unit.owner()).movement(unit.type());
     }
 
     /**
@@ -484,7 +493,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (isScorched(unit, unit.tile(), map)) {
             return nursing - Math.clamp(unit.health() - World.SCORCH, 0, World.SCORCH);
         }
-        if (!unit.isRested()) {
+        if (unit.movesLeft() < movement(unit)) {
             return nursing;
         }
         City land = territoryOf(unit.tile());
@@ -514,7 +523,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Ciencia que reune un jugador por turno. */
     public int science(int player) {
-        return cities.stream().filter(c -> c.owner() == player).mapToInt(City::science).sum();
+        return cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(research(player))).sum();
     }
 
     /** Si un jugador reune ciencia y no ha decidido en que emplearla. */
@@ -1073,7 +1082,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return -1;
         }
         Industry.Job job = city.industry().queue().getFirst();
-        return !job.project().isForSale() || job.remaining() == 0 ? -1 : faction.haggle(JOB_PRICE * job.remaining());
+        return !job.project().isForSale() || job.remaining() == 0 ? -1 : faction.haggle(research(city.owner()).jobPrice() * job.remaining());
     }
 
     /** Paga lo que esta haciendo una ciudad, que estara al pasar turno, o devuelve este mismo estado si no es legal. */
@@ -1139,7 +1148,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                     : project == Project.TEMPLE ? built.with(Faith.united(city.owner(), city.population())) : built);
         }
         UnitType type = project.unit(faction);
-        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), type.movement);
+        int movement = research(city.owner()).movement(type);
+        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), movement, Order.NONE, Unit.MAX_HEALTH, research(city.owner()).charges(type), null)
+                .wearing(research(city.owner()).armor());
         int exit = exitFor(recruit, city, map);
         boolean settler = project == Project.SETTLER;
         if (exit < 0 || settler && city.population() < 2) {
@@ -1152,7 +1163,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             after = after.grown(left, Math.min(city.food(), faction.foodToGrow(City.foodToGrow(left)) - 1));
         }
         List<Unit> more = new ArrayList<>(units);
-        more.add(recruit.movedTo(exit, type.movement));
+        more.add(recruit.movedTo(exit, movement));
         return withCity(after).withUnits(more);
     }
 

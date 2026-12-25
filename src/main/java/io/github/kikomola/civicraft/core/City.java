@@ -287,9 +287,9 @@ public record City(int owner, int name, int tile, int population, int food, List
                         .filter(improvement -> improvement.kind() == Improvement.Kind.MINE && !improvement.pillaged()).count());
     }
 
-    /** Lo que aporta cada turno a la investigacion de su dueno. */
-    public int science() {
-        return BASE_SCIENCE + population + (industry.has(Project.LIBRARY) ? LIBRARY_SCIENCE : 0);
+    /** Lo que aporta cada turno a la investigacion de su dueno, segun lo que ya sepa. */
+    public int science(Research research) {
+        return BASE_SCIENCE + population + (industry.has(Project.LIBRARY) ? LIBRARY_SCIENCE + research.libraryScience() : 0);
     }
 
     /** Turnos que faltan para terminar algo a lo que le quedan {@code points}. Nunca menos de uno. */
