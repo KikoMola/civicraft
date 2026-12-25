@@ -1,6 +1,8 @@
 # Registro de cambios
 
-## Sin publicar
+## 1.1.0
+
+Economía, puertos y un campo de pruebas, con lo que salió de jugar la 1.0. Las partidas de antes siguen valiendo.
 
 - **Línea de movimiento**: al pasar el ratón por una casilla se dibuja el camino de la unidad, con lo que cuesta cada
   paso, dónde acaba cada turno y cuánto gasta o en cuántos turnos llega.
