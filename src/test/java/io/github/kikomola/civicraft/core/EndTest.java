@@ -55,7 +55,7 @@ class EndTest {
         assertFalse(state.canEnter(state.unit(1), nothing, MAP));
         assertTrue(state.canEnter(state.unit(2), nothing, MAP));
         City coast = city(0, GRID.index(7, 5));
-        GameState learned = new GameState(1, List.of(), List.of(coast), 0, List.of(Research.knowing(List.of(Technology.values()))), List.of(), List.of(), List.of(), Fog.CLEAR);
+        GameState learned = new GameState(1, List.of(), List.of(coast), 0, List.of(Research.knowing(List.of(Technology.values()))), List.of(), List.of(), List.of(), List.of(), Fog.CLEAR);
         assertEquals(ProjectProblem.NO_WATER, learned.problem(coast, Project.BOAT, MAP));
     }
 

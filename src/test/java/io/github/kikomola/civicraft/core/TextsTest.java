@@ -75,6 +75,15 @@ class TextsTest {
         for (Technology technology : Technology.values()) {
             keys.addAll(List.of("technology." + technology.id(), "technology." + technology.id() + ".desc"));
         }
+        for (Idea idea : Idea.values()) {
+            keys.addAll(List.of("idea." + idea.id(), "idea." + idea.id() + ".desc"));
+        }
+        for (Government government : Government.values()) {
+            keys.addAll(List.of("government." + government.id(), "government." + government.id() + ".desc"));
+        }
+        for (Policy policy : Policy.values()) {
+            keys.addAll(List.of("policy." + policy.id(), "policy." + policy.id() + ".desc", "policy." + policy.id() + ".short"));
+        }
         for (Improvement.Kind kind : Improvement.Kind.values()) {
             keys.addAll(List.of("improvement." + kind.id(), "improvement." + kind.id() + ".desc"));
         }

@@ -21,13 +21,22 @@
   lado: montañas, minas u otras zonas. Cabe uno por cada 3 habitantes, y al colocarlo se ve lo que daría en cada sitio.
 - **Biblioteca, taller y mercado** también tienen tres niveles: sala de encantamientos y observatorio, alto horno y
   fábrica de redstone, banco y gran bazar. Se levantan en su barrio.
+- **Cultura**: un segundo árbol, el de las **ideas**, que avanza con la cultura que dan las ciudades. Son 28, en cuatro
+  ramas: el estado, la economía, la guerra y las artes.
+- **Gobiernos y cartas**: siete formas de gobierno, cada una con su ventaja y sus huecos, y 17 cartas que se ponen en
+  ellos. Llenar un hueco es gratis; quitar una carta, solo al descubrir una idea. Cambiar de gobierno cuesta un turno
+  sin ventajas.
+- **Gramola, teatro y museo**, que dan cultura, y **monasterio y catedral**, que mejoran el templo: más sermones y una
+  fe que llega más lejos.
+- **Dos barrios más**: la plaza de las artes, que quiere granjas al lado, y el lugar sagrado, que quiere bosques.
 - **Lista de producción más corta**: lo ya construido pasa a una fila de iconos, y de lo que tiene niveles solo sale el
   siguiente.
 - **Tecnologías que mejoran lo que ya hay**: hogueras, cría selectiva, imprenta, conductos, harina de hueso, cartas
   estelares y cofres de ender.
 - **La victoria científica ya no pide saberlo todo**: el portal, los ojos y la expedición tienen cada uno su tecnología
   al final de una rama.
-- Las partidas de antes siguen valiendo: lo que ya se sabía se conserva.
+- **Máquinas en islas pequeñas**: las que se quedan con una sola ciudad aprenden antes a pescar y salen al mar.
+- Las partidas de antes siguen valiendo: lo que ya se sabía se conserva. La cultura empieza de cero.
 
 ## 1.1.0
 

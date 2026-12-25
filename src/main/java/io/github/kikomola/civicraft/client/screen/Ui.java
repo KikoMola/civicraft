@@ -23,6 +23,7 @@ final class Ui {
     static final int MUTED = 0xFFA9A28E;
     static final int TEAL = 0xFF5CE0C8;
     static final int EMERALD = 0xFF41E07A;
+    static final int VIOLET = 0xFFD89BF0;
 
     private Ui() {
     }

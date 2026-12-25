@@ -341,6 +341,89 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 
 La lista está en `core/Technology.java`.
 
+## Cultura
+
+Cada ciudad da por turno 1 de cultura, más 1 por cada 2 habitantes. Una gramola, una [plaza de las artes](#barrios) y un
+lugar sagrado suman más. Con ella maduran las **ideas**, que tienen su propio árbol: se abre con O o pulsando el panel
+de debajo del de las tecnologías, y se maneja igual. Tiene cuatro ramas: el estado, la economía, la guerra y las artes.
+
+| Edad | Idea | Coste | Antes | Trae |
+| --- | --- | --- | --- | --- |
+| Madera | Código de la aldea | 8 |  | Carta Disciplina, carta Obras públicas |
+| Madera | Trueque | 8 |  | Carta Puestos de trueque |
+| Madera | Rondas | 8 |  | Carta Ronda nocturna |
+| Madera | Cuentos junto al fuego | 8 |  | Gramola |
+| Piedra | Primeros gobiernos | 22 | código de la aldea | Gobiernos: autocracia, oligarquía, república |
+| Piedra | Colonización | 22 | trueque | Carta Tierras para colonos |
+| Piedra | Levas | 22 | rondas | Carta Levas |
+| Piedra | Teología | 22 | cuentos junto al fuego | Lugar sagrado |
+| Cobre | Censo | 52 | primeros gobiernos y colonización | Carta Registro |
+| Cobre | Gremios | 52 | colonización | Carta Maestros de gremio |
+| Cobre | Mercenarios | 52 | levas | Carta Soldada |
+| Cobre | Festivales | 52 | teología | Plaza de las artes |
+| Hierro | Nobleza | 105 | censo | Abre camino a lo que viene detrás |
+| Hierro | Urbanismo | 105 | censo y gremios | Carta Planificación |
+| Hierro | Logística | 105 | gremios y mercenarios | Carta Logística |
+| Hierro | Clausura | 105 | festivales | Monasterio |
+| Redstone | Reinos | 180 | nobleza y clausura | Gobiernos: monarquía, teocracia, liga de mercaderes |
+| Redstone | Ferias | 180 | urbanismo | Carta Días de feria |
+| Redstone | Asedios | 180 | logística | Carta Zapadores |
+| Redstone | Drama | 180 | clausura | Teatro |
+| Diamante | Burocracia | 290 | reinos y ferias | Un hueco comodín más |
+| Diamante | Ilustración | 290 | ferias y drama | Carta Mecenas del saber |
+| Diamante | Guardia real | 290 | reinos y asedios | Carta Guardia real |
+| Diamante | Liturgia | 290 | drama | Catedral |
+| Netherita | Legado | 430 | burocracia | Abre camino a lo que viene detrás |
+| Netherita | Carrera al End | 430 | ilustración | Carta Fondo de la expedición |
+| Netherita | Guerra total | 430 | guardia real | Carta Botín de guerra |
+| Netherita | Arqueología | 430 | ilustración y liturgia | Museo |
+
+Nadie sabe qué ideas tienen los demás ni cómo se gobiernan. En las partidas guardadas de antes, todos empiezan de cero y
+como tribu.
+
+### Gobierno
+
+Con L se eligen el gobierno y las cartas. Cada gobierno tiene una ventaja y unos huecos: de guerra, de economía y
+comodines, en los que cabe cualquier carta.
+
+| Gobierno | Idea | Guerra | Economía | Comodín | Ventaja |
+| --- | --- | --- | --- | --- | --- |
+| Tribu | Al empezar | 1 | 1 | 0 | Ninguna |
+| Autocracia | Primeros gobiernos | 2 | 1 | 0 | La capital da 2 más de producción, ciencia, cultura y esmeraldas |
+| Oligarquía | Primeros gobiernos | 1 | 1 | 1 | +3 de fuerza a las tropas de cuerpo a cuerpo |
+| República | Primeros gobiernos | 0 | 2 | 1 | Los edificios cuestan un 10 % menos |
+| Monarquía | Reinos | 3 | 1 | 1 | Las murallas se reparan el doble de rápido y cada ciudad mantiene una tropa más gratis |
+| Teocracia | Reinos | 1 | 2 | 2 | Los clérigos cuestan la mitad |
+| Liga de mercaderes | Reinos | 1 | 3 | 1 | Todo lo que pagas con esmeraldas cuesta un 25 % menos, casillas incluidas |
+
+| Carta | Clase | Idea | Efecto |
+| --- | --- | --- | --- |
+| Ronda nocturna | Guerra | Rondas | +5 de fuerza contra los monstruos, y las tropas ven 1 casilla más lejos |
+| Disciplina | Guerra | Código de la aldea | +2 de fuerza al defenderse |
+| Levas | Guerra | Levas | Las tropas cuestan un 25 % menos |
+| Soldada | Guerra | Mercenarios | 2 tropas más no cobran |
+| Logística | Guerra | Logística | En tu territorio, cada casilla cuesta 1 de movimiento |
+| Zapadores | Guerra | Asedios | +50 % de daño a las murallas |
+| Guardia real | Guerra | Guardia real | +6 de fuerza a tus ciudades |
+| Botín de guerra | Guerra | Guerra total | 40 esmeraldas por cada ciudad que tomes |
+| Obras públicas | Economía | Código de la aldea | Los constructores cuestan un 30 % menos |
+| Puestos de trueque | Economía | Trueque | +1 esmeralda por cada recurso distinto que explote cada ciudad |
+| Tierras para colonos | Economía | Colonización | Los colonos cuestan un 50 % menos |
+| Registro | Economía | Censo | +1 esmeralda por cada 4 habitantes de cada ciudad |
+| Maestros de gremio | Economía | Gremios | Los edificios cuestan un 15 % menos |
+| Planificación | Economía | Urbanismo | Los barrios cuestan un 25 % menos |
+| Días de feria | Economía | Ferias | +2 esmeraldas en cada ciudad con mercado |
+| Mecenas del saber | Economía | Ilustración | +2 de ciencia en cada ciudad con campus |
+| Fondo de la expedición | Economía | Carrera al End | Lo que lleva a la victoria científica cuesta un 15 % menos |
+
+- Llenar un hueco vacío es gratis siempre. Quitar una carta, solo en el turno en que se descubre una idea; en otro
+  momento cuesta un turno entero sin las ventajas del gobierno ni de las cartas.
+- Cambiar de gobierno cuesta lo mismo. Se quedan las cartas que quepan, y ese turno se pueden reordenar todas.
+- El turno no pasa solo mientras quede un hueco libre y una carta que poner en él.
+- Los descuentos se suman entre sí, y también al de la armería y al del dique seco.
+
+Todo está en `core/Idea.java`, `core/Government.java`, `core/Policy.java` y `core/Culture.java`.
+
 ## Caminos
 
 Nadie los construye: se abren solos. Con los **senderos**, cada ciudad añade un tramo por turno hacia la más cercana de
@@ -398,7 +481,7 @@ Las plataformas se levantan desde una [barca](#barcos) con el constructor a bord
 Cada ciudad avanza por turno el primer trabajo de su cola (hasta cinco) con su producción: 3 de base más lo que den su
 casilla y las que trabaja. Colina, bosque y llanura dan 1 cada uno. Los turnos son los de una ciudad recién fundada en
 el desierto; con más producción bajan. Todo menos el colono, el constructor y el explorador pide además su
-[tecnología](#tecnologías).
+[tecnología](#tecnologías) o su [idea](#cultura).
 
 En la ciudad, la lista va por apartados plegables: unidades, edificios, zonas y gestas (el camino al End). Cada cabecera
 dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investigar se resume en una línea que se abre. Lo
@@ -426,6 +509,8 @@ ya construido queda arriba, en una fila de iconos.
 | Campus | 40 | 14 | Una casilla propia y [3 habitantes por barrio](#barrios) | Ciencia, y permite mejorar la biblioteca |
 | Barrio industrial | 50 | 17 | Lo mismo | Producción, y permite mejorar el taller |
 | Barrio comercial | 45 | 15 | Lo mismo | Esmeraldas, y permite mejorar el mercado |
+| Plaza de las artes | 45 | 15 | Lo mismo | Cultura, y permite mejorar la gramola |
+| Lugar sagrado | 40 | 14 | Lo mismo | Cultura, y permite mejorar el templo |
 | Barca con cofre | 14 | 5 | Agua navegable al lado, puerto o astillero | Lleva a una unidad de tierra |
 | Delfín | 9 | 3 | Mar al lado, puerto o astillero | Explorador del mar |
 | Guardián | 28 | 10 | Astillero | Barco ligero |
@@ -435,6 +520,7 @@ ya construido queda arriba, en una fila de iconos.
 | Biblioteca | 20 | 7 | | +3 de ciencia |
 | Taller | 24 | 8 | | +2 de producción |
 | Mercado | 28 | 10 | | +3 [esmeraldas](#economía) por turno |
+| Gramola | 20 | 7 | | +2 de cultura |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
 | Portal del End | 300 | 100 | Una casilla propia | Primer paso de la victoria científica |
@@ -450,13 +536,16 @@ suman:
 | Biblioteca: 3 de ciencia | Sala de encantamientos (60): 6 de ciencia | Observatorio (140): 10 de ciencia |
 | Taller: 2 de producción | Alto horno (70): 5 de producción | Fábrica de redstone (160): 9 de producción |
 | Mercado: 3 esmeraldas | Banco (70): 6 esmeraldas | Gran bazar (150): 10 esmeraldas |
+| Gramola: 2 de cultura | Teatro (65): 5 de cultura | Museo (140): 9 de cultura |
+| Templo | Monasterio (60): los clérigos de la ciudad dan un sermón más | Catedral (140): su fe se contagia hasta a 16 casillas |
 | Murallas: 100 de vida | Murallas reforzadas (70): 150 de vida | Murallas de obsidiana (140): 220 de vida |
 | Cuartel: tropas pesadas | Armería (65): las tropas de la ciudad cuestan un 20 % menos | Academia militar (140): las que forme desde entonces tienen 4 más de fuerza |
 | Puerto: 2 de comida y 1 esmeralda | Faro (60): 4 de comida, 3 esmeraldas y +1 de movimiento a todos tus barcos | |
 | Astillero: 2 de producción | Dique seco (90): 4 de producción, y los barcos de guerra de la ciudad cuestan un 25 % menos | |
 
 Se ven en el tablero: el molino, el invernadero, la forja de la armería, el patio de la academia, el faro y cada
-muralla. Los de la biblioteca, el taller y el mercado se levantan en su barrio, y sin él no se pueden construir.
+muralla. Los de la biblioteca, el taller, el mercado, la gramola y el templo se levantan en su barrio, y sin él no se
+pueden construir.
 
 ### Barrios
 
@@ -468,6 +557,8 @@ cuentan, y uno en obras ya ocupa su sitio. Cada uno da 1 por turno y otro tanto 
 | Campus | Ciencia | Montaña al lado, sea de quien sea | Sala de encantamientos y observatorio |
 | Barrio industrial | Producción | Mina de la ciudad al lado, si no está saqueada | Alto horno y fábrica de redstone |
 | Barrio comercial | Esmeraldas | Zona terminada de la ciudad al lado, sea o no un barrio | Banco y gran bazar |
+| Plaza de las artes | Cultura | Granja de la ciudad al lado, si no está saqueada | Teatro y museo |
+| Lugar sagrado | Cultura | Bosque al lado sin ninguna zona encima | Monasterio y catedral |
 
 Al colocarlo se ve en cada casilla lo que daría, con las mejores en dorado. Después no se puede mover.
 
@@ -612,12 +703,14 @@ Cada jugador tiene su fe, con su nombre y su símbolo. Los habitantes de una ciu
 ciudad sigue la de más de la mitad: su símbolo sale junto al nombre. Quien nace sigue la fe de su ciudad.
 
 - **Templo:** al terminarlo, toda la ciudad pasa a seguir la fe de su dueño.
-- **Clérigo:** tiene tres sermones, uno por turno. A 2 casillas o menos de una ciudad convierte a uno de cada tres
-  habitantes, hasta 3, antes a los que no creen en nada. En una ciudad con templo que sigue otra fe, a uno menos.
-  Siempre convence al menos a uno. Nadie le levanta la mano: una tropa solo puede apartarlo una casilla, a costa de su
-  turno, y si no hay sitio detrás, desaparece. Los monstruos no tienen tantos miramientos.
+- **Clérigo:** tiene tres sermones, o cuatro si sale de una ciudad con monasterio, uno por turno. A 2 casillas o menos
+  de una ciudad convierte a uno de cada tres habitantes, hasta 3, antes a los que no creen en nada. En una ciudad con
+  templo que sigue otra fe, a uno menos. Siempre convence al menos a uno. Nadie le levanta la mano: una tropa solo puede
+  apartarlo una casilla, a costa de su turno, y si no hay sitio detrás, desaparece. Los monstruos no tienen tantos
+  miramientos.
 - **Contagio:** cada 5 turnos, un habitante de cada ciudad se pasa a la fe que más influye en ella. Influyen las
-  ciudades a 8 casillas o menos, ella incluida: 1 cada una, o 3 si tiene templo. Con un empate no cambia nadie.
+  ciudades a 8 casillas o menos, ella incluida: 1 cada una, o 3 si tiene templo. Las que tienen catedral llegan a 16.
+  Con un empate no cambia nadie.
 
 Conquistar una ciudad no cambia la fe de nadie. Las reglas están en `core/Faith.java`.
 
@@ -713,7 +806,7 @@ que también sirve para depurar.
 | Explorar en automático, o dejar de hacerlo | E |
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Pagar lo que hace una ciudad / comprar casillas | La esmeralda junto a la cola / junto a sus casillas |
-| Abrir el árbol de tecnologías | I |
+| Abrir el árbol de tecnologías / el de ideas / el gobierno | I / O / L |
 | Ver cómo va la victoria | V |
 | Abrir la enciclopedia | H |
 | Ver los jugadores, cambiar de sitio o abrir en red local | P |

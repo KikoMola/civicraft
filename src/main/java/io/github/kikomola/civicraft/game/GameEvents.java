@@ -166,6 +166,18 @@ public final class GameEvents {
         act(context, (game, player) -> game.study(player, message.technology(), message.append()));
     }
 
+    public static void handlePonder(Payloads.Ponder message, IPayloadContext context) {
+        act(context, (game, player) -> game.ponder(player, message.idea(), message.append()));
+    }
+
+    public static void handleAdopt(Payloads.Adopt message, IPayloadContext context) {
+        act(context, (game, player) -> game.adopt(player, message.government()));
+    }
+
+    public static void handleDecree(Payloads.Decree message, IPayloadContext context) {
+        act(context, (game, player) -> game.decree(player, message.policy(), message.enact()));
+    }
+
     public static void handleEndTurn(Payloads.EndTurn message, IPayloadContext context) {
         act(context, (game, player) -> game.endTurn(player, message.turn(), message.ready()));
     }

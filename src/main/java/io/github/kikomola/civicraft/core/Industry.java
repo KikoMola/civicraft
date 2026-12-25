@@ -45,17 +45,17 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         return level;
     }
 
-    /** Lo que le cuesta aqui un proyecto. */
-    public int cost(Project project) {
+    /** Lo que le cuesta aqui un proyecto a un pueblo con esa cultura. */
+    public int cost(Project project, Culture culture) {
         int savings = project.kind != Project.Kind.UNIT ? 0
                 : project.zone() == Project.CAMP && has(Project.ARMORY) ? ARMORY_SAVINGS
                 : project.zone() == Project.SHIPYARD && has(Project.DRY_DOCK) ? DRY_DOCK_SAVINGS : 0;
-        return Math.ceilDiv(project.cost * (100 - savings), 100);
+        return Math.ceilDiv(project.cost * (100 - savings - culture.savings(project)), 100);
     }
 
     /** Lo que le falta a un trabajo. */
-    public int remaining(Job job) {
-        return Math.max(0, cost(job.project()) - job.progress());
+    public int remaining(Job job, Culture culture) {
+        return Math.max(0, cost(job.project(), culture) - job.progress());
     }
 
     public boolean isQueued(Project project) {
@@ -104,17 +104,17 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
     }
 
     /** Avanza el primer trabajo, sin pasarse. */
-    Industry advanced(int points) {
+    Industry advanced(int points, Culture culture) {
         List<Job> jobs = new ArrayList<>(queue);
-        jobs.set(0, jobs.getFirst().advanced(Math.min(points, remaining(jobs.getFirst()))));
+        jobs.set(0, jobs.getFirst().advanced(Math.min(points, remaining(jobs.getFirst(), culture))));
         return with(jobs);
     }
 
     /** Quita el primer trabajo, ya terminado, y pasa al siguiente lo que ha sobrado. */
-    Industry finishFirst(int leftover) {
+    Industry finishFirst(int leftover, Culture culture) {
         List<Job> jobs = new ArrayList<>(queue);
         jobs.removeFirst();
-        return jobs.isEmpty() ? with(jobs) : with(jobs).advanced(leftover);
+        return jobs.isEmpty() ? with(jobs) : with(jobs).advanced(leftover, culture);
     }
 
     Industry build(Project project, int tile) {

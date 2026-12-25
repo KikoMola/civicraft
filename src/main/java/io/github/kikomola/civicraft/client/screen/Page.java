@@ -16,7 +16,10 @@ import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.Fusion;
+import io.github.kikomola.civicraft.core.Government;
+import io.github.kikomola.civicraft.core.Idea;
 import io.github.kikomola.civicraft.core.Improvement;
+import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.Resource;
@@ -39,7 +42,7 @@ import net.minecraft.world.item.Items;
  */
 record Page(Enum<?> subject) {
     enum Section {
-        TOPICS, FACTIONS, UNITS, BUILDINGS, TECHNOLOGIES, LAND;
+        TOPICS, FACTIONS, UNITS, BUILDINGS, TECHNOLOGIES, IDEAS, LAND;
 
         Component title() {
             return Component.translatable("civicraft.guide.section." + name().toLowerCase(Locale.ROOT));
@@ -76,10 +79,16 @@ record Page(Enum<?> subject) {
                     group("improvement", Stream.of(Improvement.Kind.values()).filter(kind -> kind != Improvement.Kind.PLATFORM || world.hasSeas())));
             case TECHNOLOGIES -> Stream.iterate(1, era -> era <= Technology.ERAS, era -> era + 1)
                     .map(era -> new Group(Guise.text("civicraft.research.era." + era),
-                            pages(Technology.of(world).stream().filter(technology -> technology.era == era)))).toList();
+                            pages(Technology.of(world).stream().filter(technology -> technology.era() == era)))).toList();
+            case IDEAS -> List.of(group("government", Stream.of(Government.values())), group("war", policies(Policy.Kind.WAR)),
+                    group("economy", policies(Policy.Kind.ECONOMY)), group("idea", Stream.of(Idea.values())));
             case LAND -> List.of(group("resource", Stream.of(Resource.values()).filter(Page::exists)), group("terrain", Stream.of(Terrain.values())),
                     group("relief", Stream.of(Relief.HILLS, Relief.MOUNTAIN)), group("feature", Stream.of(Feature.values()).filter(Page::exists)));
         };
+    }
+
+    private static Stream<Policy> policies(Policy.Kind kind) {
+        return Stream.of(Policy.values()).filter(policy -> policy.kind == kind);
     }
 
     private static Group group(String id, Stream<? extends Enum<?>> subjects) {
@@ -132,6 +141,9 @@ record Page(Enum<?> subject) {
             case Project project -> Section.BUILDINGS;
             case Improvement.Kind kind -> Section.BUILDINGS;
             case Technology technology -> Section.TECHNOLOGIES;
+            case Idea idea -> Section.IDEAS;
+            case Government government -> Section.IDEAS;
+            case Policy policy -> Section.IDEAS;
             default -> Section.LAND;
         };
     }
@@ -150,6 +162,9 @@ record Page(Enum<?> subject) {
             case Project project -> Guise.text("civicraft.project." + project.id());
             case Improvement.Kind kind -> ClientGame.improvementName(kind);
             case Technology technology -> ClientGame.technologyName(technology);
+            case Idea idea -> ClientGame.ideaName(idea);
+            case Government government -> GovernmentScreen.name(government);
+            case Policy policy -> GovernmentScreen.name(policy);
             case Resource resource -> ClientGame.resourceName(resource);
             case Terrain terrain -> Guise.text("civicraft.terrain." + terrain.id());
             case Relief relief -> Component.translatable("civicraft.relief." + relief.id());
@@ -190,7 +205,16 @@ record Page(Enum<?> subject) {
                     all.add(CityPanel.level(project));
                 }
             }
-            case Technology technology -> all.add(figure("science", technology.cost));
+            case Technology technology -> all.add(figure("science", technology.cost()));
+            case Idea idea -> all.add(figure("culture", idea.cost()));
+            case Government government -> {
+                for (Policy.Kind kind : Policy.Kind.values()) {
+                    if (GovernmentScreen.slots(government, kind) > 0) {
+                        all.add(Component.translatable("civicraft.government.slots", GovernmentScreen.kindName(kind), GovernmentScreen.slots(government, kind)));
+                    }
+                }
+            }
+            case Policy policy -> all.add(Component.translatable("civicraft.guide.policy", GovernmentScreen.kindName(policy.kind)));
             case Improvement.Kind kind -> addYields(all, kind.food, kind.production);
             case Resource resource -> {
                 addYields(all, resource.food, resource.production);
@@ -267,6 +291,9 @@ record Page(Enum<?> subject) {
             case Improvement.Kind kind -> List.of(Guise.text("civicraft.improvement." + kind.id() + ".desc"));
             case Technology technology -> List.of(Guise.text("civicraft.technology." + technology.id() + ".desc"),
                     ResearchScreen.spark(technology).copy().withColor(Ui.MUTED & 0xFFFFFF));
+            case Idea idea -> List.of(IdeaScreen.description(idea.id()));
+            case Government government -> List.of(GovernmentScreen.effect(government));
+            case Policy policy -> List.of(GovernmentScreen.effect(policy));
             case Terrain terrain when terrain.water || terrain == Terrain.POLAR_ICE -> List.of(Guise.text("civicraft.terrain." + terrain.id() + ".desc"));
             case Relief relief -> List.of(Guise.text("civicraft.relief." + relief.id() + ".desc"));
             case Feature feature -> List.of(Guise.text("civicraft.feature." + feature.id() + ".desc"));
@@ -299,11 +326,19 @@ record Page(Enum<?> subject) {
                 add(all, "where", pages(Stream.of(Resource.values()).filter(resource -> resource.improvement == kind && exists(resource))));
             }
             case Technology technology -> {
-                add(all, "needs", pages(technology.requires.stream()));
+                add(all, "needs", pages(technology.requires().stream()));
                 add(all, "allows", Stream.concat(technology.projects.stream().flatMap(project -> made(project).stream()),
                         technology.improvements.stream().map(Page::new)).filter(Page::exists).toList());
-                add(all, "leads", pages(Technology.of(Guise.world()).stream().filter(next -> next.requires.contains(technology))));
+                add(all, "leads", pages(Technology.of(Guise.world()).stream().filter(next -> next.requires().contains(technology))));
             }
+            case Idea idea -> {
+                add(all, "needs", pages(idea.requires().stream()));
+                add(all, "allows", pages(Stream.<Stream<? extends Enum<?>>>of(idea.projects.stream(), idea.governments().stream(), idea.policies().stream())
+                        .flatMap(kind -> kind)));
+                add(all, "leads", pages(Stream.of(Idea.values()).filter(next -> next.requires().contains(idea))));
+            }
+            case Government government -> add(all, "needs", government.idea == null ? List.of() : pages(government.idea));
+            case Policy policy -> add(all, "needs", pages(policy.idea));
             case Resource resource -> {
                 add(all, "improvement", pages(resource.improvement));
                 add(all, "serves", Stream.of(Project.values()).filter(project -> project.resource == resource).flatMap(project -> made(project).stream())
@@ -329,9 +364,9 @@ record Page(Enum<?> subject) {
         return pages(Faction.PLAYABLE.stream().filter(faction -> faction.isHomeland(tile) && !faction.isHomeland(other)));
     }
 
-    /** Lo que pide un proyecto: tecnologia, edificio y recurso. */
+    /** Lo que pide un proyecto: tecnologia o idea, edificio y recurso. */
     private static List<Page> needs(Project project) {
-        return pages(Stream.<Enum<?>>of(Technology.of(project), project.requires, project.district(), project.resource == Resource.NONE ? null : project.resource)
+        return pages(Stream.<Enum<?>>of(Technology.of(project), Idea.of(project), project.requires, project.district(), project.resource == Resource.NONE ? null : project.resource)
                 .filter(need -> need != null));
     }
 
@@ -359,15 +394,17 @@ record Page(Enum<?> subject) {
             case EXPLORING -> new Enum<?>[] {Topic.WORLD, Technology.CARTOGRAPHY};
             case CITIES -> new Enum<?>[] {UnitType.SETTLER, Project.GRANARY, Project.MILL, Project.GREENHOUSE, Improvement.Kind.FARM, Technology.FISHING, Technology.IRRIGATION};
             case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Project.ARMORY, Project.ACADEMY, Improvement.Kind.MINE, Topic.DISTRICTS, Topic.ECONOMY};
-            case DISTRICTS -> new Enum<?>[] {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.LIBRARY, Project.WORKSHOP, Project.MARKET, Relief.MOUNTAIN};
+            case DISTRICTS -> new Enum<?>[] {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.ARTS_PLAZA, Project.HOLY_SITE, Project.LIBRARY, Project.WORKSHOP, Project.MARKET, Relief.MOUNTAIN};
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
             case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
-            case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END};
+            case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END, Topic.CULTURE};
+            case CULTURE -> new Enum<?>[] {Project.JUKEBOX, Project.THEATER, Project.MUSEUM, Project.ARTS_PLAZA, Project.HOLY_SITE, Idea.VILLAGE_CODE, Idea.FIRESIDE_TALES, Topic.GOVERNMENT};
+            case GOVERNMENT -> new Enum<?>[] {Government.TRIBE, Government.AUTOCRACY, Government.OLIGARCHY, Government.REPUBLIC, Idea.FIRST_GOVERNMENTS, Idea.KINGDOMS, Idea.BUREAUCRACY, Topic.CULTURE};
             case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, UnitType.WITCH, UnitType.BREEZE, UnitType.EVOKER, Technology.ARCHERY, Technology.BREWING, Technology.ARMOR};
             case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, Technology.ARCHERY, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
             case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.LIGHTHOUSE, Project.SHIPYARD, Project.DRY_DOCK, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
-            case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Technology.RITES, Topic.VICTORY};
+            case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Project.MONASTERY, Project.CATHEDRAL, Technology.RITES, Topic.VICTORY};
             case VICTORY -> new Enum<?>[] {Topic.SIEGE, Topic.RELIGION, Technology.STRONGHOLDS, Technology.ENDER_EYES, Technology.THE_END, Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
             case WORLD -> switch (Guise.world()) {
                 case OVERWORLD -> new Enum<?>[] {Topic.EXPLORING, Topic.BOATS};
@@ -405,6 +442,9 @@ record Page(Enum<?> subject) {
         return switch (subject) {
             case Resource resource -> ResourceIcons.of(resource);
             case Technology technology -> ResearchScreen.icon(technology);
+            case Idea idea -> IdeaScreen.icon(idea);
+            case Government government -> GovernmentScreen.icon(government);
+            case Policy policy -> GovernmentScreen.icon(policy);
             default -> new ItemStack(item());
         };
     }
@@ -422,6 +462,8 @@ record Page(Enum<?> subject) {
                 case LAND -> Items.IRON_SHOVEL;
                 case ECONOMY -> Items.EMERALD;
                 case SCIENCE -> Items.BOOK;
+                case CULTURE -> Items.MUSIC_DISC_CAT;
+                case GOVERNMENT -> Items.BELL;
                 case COMBAT -> Items.IRON_SWORD;
                 case SIEGE -> Items.STONE_BRICK_WALL;
                 case UNIONS -> Items.LEAD;

@@ -13,6 +13,9 @@ import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
+import io.github.kikomola.civicraft.core.Government;
+import io.github.kikomola.civicraft.core.Idea;
+import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
@@ -222,6 +225,47 @@ public final class Payloads {
 
         @Override
         public Type<Study> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: planear el descubrimiento de una idea. */
+    public record Ponder(Idea idea, boolean append) implements CustomPacketPayload {
+        public static final Type<Ponder> TYPE = new Type<>(CiviCraft.id("ponder"));
+        public static final StreamCodec<ByteBuf, Ponder> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Idea.class)), Ponder::idea,
+                ByteBufCodecs.BOOL, Ponder::append,
+                Ponder::new);
+
+        @Override
+        public Type<Ponder> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: cambiar de gobierno. */
+    public record Adopt(Government government) implements CustomPacketPayload {
+        public static final Type<Adopt> TYPE = new Type<>(CiviCraft.id("adopt"));
+        public static final StreamCodec<ByteBuf, Adopt> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Government.class)), Adopt::government,
+                Adopt::new);
+
+        @Override
+        public Type<Adopt> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: poner o quitar una carta. */
+    public record Decree(Policy policy, boolean enact) implements CustomPacketPayload {
+        public static final Type<Decree> TYPE = new Type<>(CiviCraft.id("decree"));
+        public static final StreamCodec<ByteBuf, Decree> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Policy.class)), Decree::policy,
+                ByteBufCodecs.BOOL, Decree::enact,
+                Decree::new);
+
+        @Override
+        public Type<Decree> type() {
             return TYPE;
         }
     }

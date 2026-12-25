@@ -39,7 +39,7 @@ class RoadTest {
     }
 
     private static GameState state(Research research, List<Road> roads, List<City> cities, Unit... units) {
-        return new GameState(1, List.of(units), cities, 9, List.of(research, Research.NONE), List.of(), List.of(), roads, Fog.CLEAR);
+        return new GameState(1, List.of(units), cities, 9, List.of(research, Research.NONE), List.of(), List.of(), List.of(), roads, Fog.CLEAR);
     }
 
     private static List<Road> stretch(boolean rails, int from, int to) {

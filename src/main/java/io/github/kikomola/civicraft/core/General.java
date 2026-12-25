@@ -283,7 +283,7 @@ final class General {
                     }
                 }
             }
-            int defense = city.strength(garrison, factions.get(city.owner())) - (walls == 0 && city.walls() > 0 ? City.WALL_STRENGTH : 0);
+            int defense = city.strength(garrison, Nation.of(factions.get(city.owner()), Research.NONE)) - (walls == 0 && city.walls() > 0 ? City.WALL_STRENGTH : 0);
             int room = HexGrid.DIRECTIONS;
             // Las que caben alrededor se ayudan unas a otras.
             int siege = Math.min(GameState.MOST_SIEGE, GameState.SIEGE_STRENGTH * (left.size() - 1));

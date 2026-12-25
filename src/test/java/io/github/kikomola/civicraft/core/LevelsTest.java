@@ -56,7 +56,7 @@ class LevelsTest {
             if (project.previous() != null) {
                 assertEquals(project, project.previous().next());
                 assertTrue(project.cost > project.previous().cost, "mejorar cuesta mas: " + project);
-                assertTrue(Technology.of(project).era > Technology.of(project.previous()).era, "y se aprende despues: " + project);
+                assertTrue(Lore.of(project).era() > Lore.of(project.previous()).era(), "y se aprende despues: " + project);
             }
         }
     }
@@ -74,14 +74,14 @@ class LevelsTest {
 
     @Test
     void granariesAndHarborsGiveMoreWithEachLevel() {
-        int base = 100 + city(0).surplus(MAP, Faction.SIROCCO, WISE, 100);
-        assertEquals(base + 2, 100 + city(0, Project.GRANARY).surplus(MAP, Faction.SIROCCO, WISE, 100));
-        assertEquals(base + 4, 100 + city(0, Project.GRANARY, Project.MILL).surplus(MAP, Faction.SIROCCO, WISE, 100));
-        assertEquals(base + 7, 100 + city(0, Project.GRANARY, Project.MILL, Project.GREENHOUSE).surplus(MAP, Faction.SIROCCO, WISE, 100));
+        int base = 100 + city(0).surplus(MAP, Nation.of(Faction.SIROCCO, WISE), 100);
+        assertEquals(base + 2, 100 + city(0, Project.GRANARY).surplus(MAP, Nation.of(Faction.SIROCCO, WISE), 100));
+        assertEquals(base + 4, 100 + city(0, Project.GRANARY, Project.MILL).surplus(MAP, Nation.of(Faction.SIROCCO, WISE), 100));
+        assertEquals(base + 7, 100 + city(0, Project.GRANARY, Project.MILL, Project.GREENHOUSE).surplus(MAP, Nation.of(Faction.SIROCCO, WISE), 100));
         City port = city(0, Project.HARBOR, Project.LIGHTHOUSE);
-        assertEquals(2 + city(0, Project.HARBOR).emeralds(MAP, Faction.SIROCCO), port.emeralds(MAP, Faction.SIROCCO));
-        assertEquals(2 + city(0, Project.SHIPYARD).production(MAP, Faction.SIROCCO, WISE),
-                city(0, Project.SHIPYARD, Project.DRY_DOCK).production(MAP, Faction.SIROCCO, WISE));
+        assertEquals(2 + city(0, Project.HARBOR).emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)), port.emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
+        assertEquals(2 + city(0, Project.SHIPYARD).production(MAP, Nation.of(Faction.SIROCCO, WISE)),
+                city(0, Project.SHIPYARD, Project.DRY_DOCK).production(MAP, Nation.of(Faction.SIROCCO, WISE)));
     }
 
     @Test
@@ -102,12 +102,12 @@ class LevelsTest {
     @Test
     void armoriesAndDocksMakeTroopsCheaper() {
         Industry armed = city(0, Project.CAMP, Project.BARRACKS, Project.ARMORY).industry();
-        assertEquals(29, armed.cost(Project.IRON_GOLEM), "36 menos un quinto");
-        assertEquals(Project.SCOUT.cost, armed.cost(Project.SCOUT), "solo lo que sale del campamento");
-        assertEquals(Project.ACADEMY.cost, armed.cost(Project.ACADEMY));
+        assertEquals(29, armed.cost(Project.IRON_GOLEM, Culture.NONE), "36 menos un quinto");
+        assertEquals(Project.SCOUT.cost, armed.cost(Project.SCOUT, Culture.NONE), "solo lo que sale del campamento");
+        assertEquals(Project.ACADEMY.cost, armed.cost(Project.ACADEMY, Culture.NONE));
         Industry docks = city(0, Project.SHIPYARD, Project.DRY_DOCK).industry();
-        assertEquals(21, docks.cost(Project.GUARDIAN));
-        assertEquals(Project.BOAT.cost, docks.cost(Project.BOAT));
+        assertEquals(21, docks.cost(Project.GUARDIAN, Culture.NONE));
+        assertEquals(Project.BOAT.cost, docks.cost(Project.BOAT, Culture.NONE));
 
         City city = making(city(0, Project.CAMP, Project.BARRACKS, Project.ARMORY), Project.MILITIA, 9);
         assertEquals(WISE.jobPrice(), state(city).price(city, Faction.SIROCCO), "le falta 1 de los 10 que cuesta");

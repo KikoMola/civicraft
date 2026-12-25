@@ -8,6 +8,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.FurnaceBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
@@ -19,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * al este, el tercero. El centro queda libre para las unidades.
  */
 final class DistrictPainter {
-    static final Project[] ALL = {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER};
+    static final Project[] ALL = {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.ARTS_PLAZA, Project.HOLY_SITE};
 
     private final Board board;
     private final Canvas canvas;
@@ -65,6 +66,24 @@ final class DistrictPainter {
                     factory(cx + 5, cz);
                 }
             }
+            case ARTS_PLAZA -> {
+                bandstand(cx, cz - 6);
+                if (city.industry().has(Project.THEATER)) {
+                    theater(cx - 5, cz);
+                }
+                if (city.industry().has(Project.MUSEUM)) {
+                    museum(cx + 5, cz);
+                }
+            }
+            case HOLY_SITE -> {
+                shrine(cx, cz - 6);
+                if (city.industry().has(Project.MONASTERY)) {
+                    monastery(cx - 5, cz);
+                }
+                if (city.industry().has(Project.CATHEDRAL)) {
+                    cathedral(cx + 5, cz);
+                }
+            }
             default -> {
                 stalls(cx, cz - 6);
                 if (city.industry().has(Project.BANK)) {
@@ -85,6 +104,8 @@ final class DistrictPainter {
         Block[] floor = switch (district) {
             case CAMPUS -> new Block[] {Blocks.POLISHED_ANDESITE, Blocks.ANDESITE};
             case INDUSTRIAL_QUARTER -> new Block[] {Blocks.GRAVEL, style.street()};
+            case ARTS_PLAZA -> new Block[] {Blocks.POLISHED_DIORITE, Blocks.CALCITE};
+            case HOLY_SITE -> new Block[] {Blocks.MOSS_BLOCK, Blocks.MOSS_BLOCK};
             default -> new Block[] {Blocks.POLISHED_GRANITE, Blocks.GRANITE};
         };
         for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
@@ -358,6 +379,194 @@ final class DistrictPainter {
         }
         put(x - 1, y, z + 4, Blocks.EMERALD_BLOCK);
         put(x + 1, y, z + 4, Blocks.GOLD_BLOCK);
+    }
+
+    // --- Artes ---
+
+    /** Un templete redondo, con la gramola dentro y el tejado a gajos. */
+    private void bandstand(int x, int z) {
+        int y = clear(x, z, 3, 3);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                int far = dx * dx + dz * dz;
+                if (far > 10) {
+                    continue;
+                }
+                put(x + dx, y, z + dz, Blocks.SMOOTH_QUARTZ_SLAB);
+                if (far >= 9) {
+                    for (int i = 0; i < 3; i++) {
+                        put(x + dx, y + i, z + dz, Math.abs(dx) == 1 || Math.abs(dz) == 1 ? Blocks.QUARTZ_PILLAR : Blocks.AIR);
+                    }
+                }
+                Block slice = dx == 0 || dz == 0 || Math.abs(dx) == Math.abs(dz) ? cloth : Blocks.WHITE_WOOL;
+                put(x + dx, y + (far >= 5 ? 3 : 4), z + dz, slice);
+                if (far < 2) {
+                    put(x + dx, y + 5, z + dz, slice);
+                }
+            }
+        }
+        put(x, y + 6, z, Blocks.GOLD_BLOCK);
+        put(x, y, z, Blocks.JUKEBOX);
+    }
+
+    /** Un escenario con el telon abierto y tres filas de gradas al aire libre. */
+    private void theater(int x, int z) {
+        int y = clear(x, z, 2, 4);
+        for (int dx = -2; dx <= 2; dx++) {
+            boolean side = Math.abs(dx) == 2;
+            for (int i = 0; i < 6; i++) {
+                put(x + dx, y + i, z - 4, i == 5 ? Blocks.GOLD_BLOCK : side ? Blocks.DARK_OAK_PLANKS : Blocks.BLACKSTONE);
+                if (i > 0 && i < 5 && (side || i == 4)) {
+                    put(x + dx, y + i, z - 3, i == 4 && dx == 0 ? cloth : Blocks.RED_WOOL);
+                }
+            }
+            for (int dz = -3; dz <= -1; dz++) {
+                put(x + dx, y, z + dz, Blocks.DARK_OAK_PLANKS);
+            }
+            for (int row = 1; row <= 3; row++) {
+                for (int i = 0; i < row; i++) {
+                    put(x + dx, y + i, z + 1 + row, i == row - 1 && Math.floorMod(dx + row, 2) == 0 ? Blocks.RED_WOOL : Blocks.SMOOTH_QUARTZ);
+                }
+            }
+        }
+        put(x - 1, y + 1, z - 2, Blocks.CARVED_PUMPKIN);
+        put(x + 1, y + 1, z - 3, Blocks.SEA_LANTERN);
+    }
+
+    /** Una piramide de cristal con un esqueleto antiguo dentro y vasijas en la puerta. */
+    private void museum(int x, int z) {
+        int y = clear(x, z, 2, 3);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                int rim = Math.min(2 - Math.abs(dx), 3 - Math.abs(dz));
+                boolean corner = rim == 0 && Math.abs(dx) == 2 && Math.abs(dz) == 3;
+                if (rim == 0) {
+                    put(x + dx, y, z + dz, Blocks.QUARTZ_BRICKS);
+                }
+                for (int i = 1 + rim; i <= 2 + rim * 2; i++) {
+                    if (i > 2 * rim) {
+                        put(x + dx, y + i, z + dz, corner ? Blocks.QUARTZ_PILLAR : Blocks.LIGHT_BLUE_STAINED_GLASS);
+                    }
+                }
+            }
+        }
+        put(x, y + 7, z, Blocks.GOLD_BLOCK);
+        for (int dz = -2; dz <= 2; dz++) {
+            put(x, y + 1, z + dz, Blocks.BONE_BLOCK);
+            if (dz % 2 == 0) {
+                put(x - 1, y, z + dz, Blocks.BONE_BLOCK);
+                put(x + 1, y, z + dz, Blocks.BONE_BLOCK);
+            }
+        }
+        put(x, y, z + 3, Blocks.AIR);
+        put(x, y + 1, z + 3, Blocks.AIR);
+        put(x - 1, y, z + 4, Blocks.DECORATED_POT);
+        put(x + 1, y, z + 4, Blocks.DECORATED_POT);
+    }
+
+    // --- Lugar sagrado ---
+
+    /** Un arco viejo con velas y, detras, un arbol en flor. */
+    private void shrine(int x, int z) {
+        int y = clear(x, z, 3, 2);
+        for (int i = 0; i < 4; i++) {
+            put(x, y + i, z - 1, Blocks.OAK_LOG);
+        }
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                for (int i = 3; i < 7; i++) {
+                    if (dx * dx + dz * dz + (i - 4) * (i - 4) * 2 < 9 + Math.floorMod(dx * 5 + dz * 3 + i, 3)) {
+                        canvas.leaf(x + dx, y + i, z - 1 + dz, Math.floorMod(dx * 2 + dz * 5 + i * 3, 4) == 0 ? Blocks.AZALEA_LEAVES : Blocks.FLOWERING_AZALEA_LEAVES);
+                    }
+                }
+            }
+        }
+        for (int side : new int[] {-2, 2}) {
+            for (int i = 0; i < 3; i++) {
+                put(x + side, y + i, z + 2, i == 1 ? Blocks.MOSSY_STONE_BRICKS : Blocks.CHISELED_STONE_BRICKS);
+            }
+        }
+        for (int dx = -3; dx <= 3; dx++) {
+            put(x + dx, y + 3, z + 2, dx == 0 ? cloth : Blocks.MOSSY_STONE_BRICKS);
+        }
+        canvas.set(x, y, z + 1, Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
+        canvas.set(x, y + 1, z + 1, Blocks.WHITE_CANDLE.defaultBlockState().setValue(CandleBlock.CANDLES, 4).setValue(CandleBlock.LIT, true));
+        put(x - 1, y, z + 2, Blocks.AZURE_BLUET);
+        put(x + 1, y, z + 2, Blocks.PINK_TULIP);
+    }
+
+    /** Un claustro con el jardin a cielo abierto y una torre con su campana. */
+    private void monastery(int x, int z) {
+        int y = clear(x, z, 2, 3);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                boolean shell = Math.abs(dx) == 2 || Math.abs(dz) == 3;
+                if (!shell) {
+                    put(x + dx, y - 1, z + dz, Blocks.GRASS_BLOCK);
+                    continue;
+                }
+                boolean arch = Math.floorMod(dx + dz, 2) == 0;
+                for (int i = 0; i < 3; i++) {
+                    put(x + dx, y + i, z + dz, i == 1 && arch ? Blocks.AIR : style.wall());
+                }
+                put(x + dx, y + 3, z + dz, style.planks());
+            }
+        }
+        put(x, y, z, Blocks.FLOWERING_AZALEA);
+        put(x, y, z + 2, Blocks.ALLIUM);
+        put(x, y, z - 2, Blocks.CORNFLOWER);
+        for (int i = 3; i < 9; i++) {
+            for (int dx = -2; dx <= 0; dx++) {
+                for (int dz = -3; dz <= -1; dz++) {
+                    boolean middle = dx == -1 && dz == -2;
+                    boolean open = i == 6 || i == 7;
+                    if (!middle && !(open && (dx == -1 || dz == -2))) {
+                        put(x + dx, y + i, z + dz, i == 8 ? cloth : style.wall());
+                    }
+                }
+            }
+        }
+        put(x - 1, y + 5, z - 2, style.wall());
+        put(x - 1, y + 6, z - 2, Blocks.BELL);
+        put(x - 1, y + 8, z - 2, cloth);
+        put(x - 1, y + 9, z - 2, cloth);
+        put(x - 1, y + 10, z - 2, Blocks.LIGHTNING_ROD);
+    }
+
+    /** Una nave con vidrieras, un roseton y dos agujas en la fachada. */
+    private void cathedral(int x, int z) {
+        int y = clear(x, z, 2, 4);
+        Block[] glass = {Blocks.MAGENTA_STAINED_GLASS, Blocks.YELLOW_STAINED_GLASS, Blocks.CYAN_STAINED_GLASS};
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -4; dz <= 3; dz++) {
+                boolean shell = Math.abs(dx) == 2 || dz == -4 || dz == 3;
+                for (int i = 0; shell && i < 6; i++) {
+                    boolean window = Math.abs(dx) == 2 && Math.floorMod(dz, 2) == 1 && dz > -4 && dz < 3 && i > 0 && i < 5;
+                    put(x + dx, y + i, z + dz, window ? glass[Math.floorMod(dz, glass.length)] : style.wall());
+                }
+                // El tejado sube hasta el centro.
+                int slope = 2 - Math.abs(dx);
+                for (int i = 0; i <= slope; i++) {
+                    put(x + dx, y + 6 + i, z + dz, i == slope ? dx == 0 ? cloth : Blocks.DEEPSLATE_TILES : style.wall());
+                }
+            }
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int i = 4; i < 7; i++) {
+                put(x + dx, y + i, z + 3, dx == 0 && i == 5 ? Blocks.SEA_LANTERN : dx == 0 || i == 5 ? Blocks.YELLOW_STAINED_GLASS : Blocks.MAGENTA_STAINED_GLASS);
+            }
+        }
+        for (int side : new int[] {-2, 2}) {
+            for (int i = 0; i < 12; i++) {
+                put(x + side, y + i, z + 4, i > 9 ? Blocks.DEEPSLATE_TILES : i == 8 ? Blocks.GOLD_BLOCK : style.wall());
+                if (i > 5 && i < 10) {
+                    put(x + side, y + i, z + 3, style.wall());
+                }
+            }
+            put(x + side, y + 12, z + 4, Blocks.END_ROD);
+        }
+        put(x, y, z + 3, Blocks.DARK_OAK_PLANKS);
+        put(x, y + 1, z + 3, Blocks.DARK_OAK_PLANKS);
     }
 
     // --- Ayudas ---

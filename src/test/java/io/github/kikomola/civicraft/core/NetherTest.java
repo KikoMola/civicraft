@@ -118,7 +118,7 @@ class NetherTest {
         City home = city(0, INLAND, List.of(INLAND, SHORE, INLAND + 1), training(Project.VANGUARD, 4), mine, ruin);
         GameState state = new GameState(1, List.of(), List.of(home));
         BoardMap map = map(World.NETHER);
-        assertEquals(home.emeralds(map, Faction.BLIZZARD) + 1, home.emeralds(map, Faction.PIGLINS), "la mina saqueada no da nada");
+        assertEquals(home.emeralds(map, Nation.of(Faction.BLIZZARD, Research.NONE)) + 1, home.emeralds(map, Nation.of(Faction.PIGLINS, Research.NONE)), "la mina saqueada no da nada");
         assertEquals(Math.ceilDiv(state.price(home, Faction.BLIZZARD), 2), state.price(home, Faction.PIGLINS));
         int plot = state.frontier(home, map).getFirst();
         assertEquals(Math.ceilDiv(state.landPrice(home, plot, Faction.BLIZZARD, map), 2), state.landPrice(home, plot, Faction.PIGLINS, map));

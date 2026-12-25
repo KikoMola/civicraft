@@ -18,6 +18,7 @@ import java.util.stream.IntStream;
  * Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo.
  *
  * @param research lo que sabe cada jugador. A quien no aparezca se le supone sin tecnologias
+ * @param cultures las ideas y el gobierno de cada jugador. A quien no aparezca se le supone sin ideas
  * @param emeralds las que ha reunido cada jugador. A quien no aparezca se le supone sin nada
  * @param camps campamentos de los barbaros
  * @param roads los caminos abiertos, de quien sean
@@ -25,7 +26,7 @@ import java.util.stream.IntStream;
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
 public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
-        List<Integer> emeralds, List<Camp> camps, List<Road> roads, Fog fog) {
+        List<Culture> cultures, List<Integer> emeralds, List<Camp> camps, List<Road> roads, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -70,6 +71,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         units = List.copyOf(units);
         cities = List.copyOf(cities);
         research = List.copyOf(research);
+        cultures = List.copyOf(cultures);
         emeralds = List.copyOf(emeralds);
         camps = List.copyOf(camps);
         roads = List.copyOf(roads);
@@ -78,7 +80,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research) {
-        this(turn, units, cities, nextUnit, research, List.of(), List.of(), List.of(), Fog.CLEAR);
+        this(turn, units, cities, nextUnit, research, List.of(), List.of(), List.of(), List.of(), Fog.CLEAR);
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities) {
@@ -87,25 +89,25 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, research, emeralds, camps, roads, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, fog);
     }
 
     GameState with(List<Camp> newCamps, List<Unit> newUnits, int newNextUnit) {
-        return new GameState(turn, newUnits, cities, newNextUnit, research, emeralds, newCamps, roads, fog);
+        return new GameState(turn, newUnits, cities, newNextUnit, research, cultures, emeralds, newCamps, roads, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit, research, emeralds, camps, roads, fog);
+        return new GameState(turn, newUnits, cities, nextUnit, research, cultures, emeralds, camps, roads, fog);
     }
 
     private GameState withRoads(List<Road> newRoads) {
-        return new GameState(turn, units, cities, nextUnit, research, emeralds, camps, newRoads, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, newRoads, fog);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
-                research, emeralds, camps, roads, fog);
+                research, cultures, emeralds, camps, roads, fog);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -166,6 +168,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Capital de un jugador, la gobierne quien la gobierne: la primera ciudad que fundo. {@code null} si no tiene. */
     City capital(int player) {
         return cities.stream().filter(city -> city.founder() == player).findFirst().orElse(null);
+    }
+
+    /** Un pueblo tal y como es ahora. Si ha perdido la ciudad que fundo primero, su capital es la mas antigua que le quede. */
+    public Nation nation(int player, Faction faction) {
+        City seat = cities.stream().filter(city -> city.owner() == player)
+                .min(Comparator.comparing(city -> city.founder() != player)).orElse(null);
+        return new Nation(faction, research(player), culture(player), seat == null ? -1 : seat.tile());
     }
 
     /** Casilla tal y como esta ahora: donde hay una ciudad o una zona ya no queda vegetacion. */
@@ -249,7 +258,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return tile -> 1;
         }
         BitSet cleared = cleared();
-        return tile -> faction.movementCost(cleared.get(tile) ? map.tile(tile).cleared() : map.tile(tile));
+        BitSet home = new BitSet();
+        if (culture(unit.owner()).applies(Policy.SUPPLY_LINES)) {
+            cities.stream().filter(city -> city.owner() == unit.owner()).forEach(city -> city.territory().forEach(home::set));
+        }
+        return tile -> home.get(tile) ? 1 : faction.movementCost(cleared.get(tile) ? map.tile(tile).cleared() : map.tile(tile));
     }
 
     /** Las casillas que se han despejado para construir. */
@@ -454,7 +467,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, emeralds, camps, roads, fog);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, cultures, emeralds, camps, roads, fog);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -462,10 +475,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, emeralds, camps, roads, fog);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, cultures, emeralds, camps, roads, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
-            next = next.withCity(next.expanded(next.fed(city, setup, map), setup, map).repaired(setup.faction(city.owner())));
+            next = next.withCity(next.expanded(next.fed(city, setup, map), setup, map).repaired(next.nation(city.owner(), setup.faction(city.owner()))));
             next = next.produce(next.cityAt(city.tile()), setup.faction(city.owner()), map);
             next = next.withCity(next.cityAt(city.tile()).recovering().reloaded());
         }
@@ -474,10 +487,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         // Al final: lo que se aprende este turno se nota a partir del siguiente.
         List<Research> learned = new ArrayList<>();
+        List<Culture> matured = new ArrayList<>();
         for (int player = 0; player < setup.players().size(); player++) {
-            learned.add(research(player).advanced(science(player, map)));
+            learned.add(research(player).advanced(science(player, setup.faction(player), map)));
+            matured.add(culture(player).advanced(culture(player, setup.faction(player), map)));
         }
-        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).collected(setup, map).armored(), setup, map);
+        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).withCultures(matured).collected(setup, map).armored(), setup, map);
     }
 
     /** Este estado con cada tropa vestida como sabe su pueblo. Los monstruos se arman cuando ya lo han hecho todos los demas. */
@@ -527,12 +542,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withResearch(List<Research> newResearch) {
-        return new GameState(turn, units, cities, nextUnit, newResearch, emeralds, camps, roads, fog);
+        return new GameState(turn, units, cities, nextUnit, newResearch, cultures, emeralds, camps, roads, fog);
     }
 
     /** Ciencia que reune un jugador por turno. */
-    public int science(int player, BoardMap map) {
-        return cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(map, research(player))).sum();
+    public int science(int player, Faction faction, BoardMap map) {
+        Nation nation = nation(player, faction);
+        return cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(map, nation)).sum();
     }
 
     /** Si un jugador reune ciencia y no ha decidido en que emplearla. */
@@ -598,6 +614,63 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withResearch(inherited);
     }
 
+    // --- Cultura ---
+
+    /** Las ideas y el gobierno de un jugador. */
+    public Culture culture(int player) {
+        return player >= 0 && player < cultures.size() ? cultures.get(player) : Culture.NONE;
+    }
+
+    /** Cultura que reune un jugador por turno. */
+    public int culture(int player, Faction faction, BoardMap map) {
+        Nation nation = nation(player, faction);
+        return cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.culture(map, nation)).sum();
+    }
+
+    /** Si un jugador reune cultura y no ha decidido en que emplearla. */
+    public boolean needsIdea(int player) {
+        return cities.stream().anyMatch(city -> city.owner() == player) && culture(player).isIdle();
+    }
+
+    /** Si un jugador tiene un hueco del gobierno vacio y una carta que poner en el. */
+    public boolean needsPolicy(int player) {
+        return cities.stream().anyMatch(city -> city.owner() == player) && culture(player).hasRoom();
+    }
+
+    /**
+     * Planea descubrir una idea y las que hagan falta para llegar a ella, o devuelve este mismo estado si no cambia nada.
+     *
+     * @param append dejarla para despues de lo ya planeado
+     */
+    public GameState ponder(Idea idea, boolean append, int player) {
+        return withCulture(player, culture(player).planning(idea, append));
+    }
+
+    /** Cambia de gobierno, o devuelve este mismo estado si no es legal. */
+    public GameState adopt(Government government, int player) {
+        return withCulture(player, culture(player).adopting(government));
+    }
+
+    /** Pone o quita una carta, o devuelve este mismo estado si no es legal. */
+    public GameState decree(Policy policy, boolean enact, int player) {
+        return withCulture(player, enact ? culture(player).enacting(policy) : culture(player).repealing(policy));
+    }
+
+    private GameState withCulture(int player, Culture after) {
+        if (player < 0 || after == culture(player)) {
+            return this;
+        }
+        List<Culture> all = new ArrayList<>();
+        for (int i = 0; i < Math.max(cultures.size(), player + 1); i++) {
+            all.add(i == player ? after : culture(i));
+        }
+        return withCultures(all);
+    }
+
+    private GameState withCultures(List<Culture> newCultures) {
+        return new GameState(turn, units, cities, nextUnit, research, newCultures, emeralds, camps, roads, fog);
+    }
+
     // --- Combate ---
 
     /** Si al jugador le queda alguna unidad o ciudad. */
@@ -643,11 +716,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (civilian) {
             return new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1);
         }
-        int attack = strength(unit, from, setup, map) + siege(unit, target, map) + momentum(unit, from, city == null ? victim : null, map);
-        int defense = city != null ? city.strength(victim, setup.faction(city.owner()))
-                : strength(victim, target, setup, map) + Strike.cover(tile(target, map));
+        Culture culture = culture(unit.owner());
+        int attack = strength(unit, from, setup, map) + siege(unit, target, map) + momentum(unit, from, city == null ? victim : null, map) + culture.zeal(rival);
+        int defense = city != null ? city.strength(victim, nation(rival, setup.faction(rival))) : defense(victim, unit.owner(), setup, map);
         int health = walled ? city.walls() : city != null ? city.health() : victim.health();
-        double weight = walled ? unit.type().siege : city == null && victim.type().trait == UnitType.Trait.ARMOR ? ARMOR : 1;
+        double weight = walled ? unit.type().siege * culture.wallDamage() : city == null && victim.type().trait == UnitType.Trait.ARMOR ? ARMOR : 1;
         int dealt = Math.min(health, Math.max(1, (int) Math.round(Strike.damage(attack, defense) * weight)));
         boolean falls = dealt >= health && !walled; // tras la muralla quedan las defensas de la ciudad
         int taken = ranged ? 0 : Math.min(unit.health(), Strike.damage(defense, attack));
@@ -662,7 +735,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         int beyond = unit.type().trait == UnitType.Trait.FANGS && city == null ? onward(from, target, map) : -1;
         Unit second = beyond < 0 || cityAt(beyond) != null || !fog.isVisible(beyond) ? null : unitAt(beyond);
         int splash = second == null || second.owner() == unit.owner() || second.type().isCivilian() ? 0
-                : Math.min(second.health(), Strike.damage(attack, strength(second, beyond, setup, map) + Strike.cover(tile(beyond, map))));
+                : Math.min(second.health(), Strike.damage(attack, defense(second, unit.owner(), setup, map)));
         return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
                 falls && !ranged && !explosive && (city == null || seizes) && canEnter(unit, target, map),
                 unit.type().trait == UnitType.Trait.RAM && city == null && !falls && taken < unit.health() ? shove(from, victim, map) : -1,
@@ -684,7 +757,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (from < 0) {
             return null;
         }
-        int damage = Strike.damage(city.volley(from) + research(city.owner()).armorStrength(), strength(victim, target, setup, map) + Strike.cover(tile(target, map)));
+        int damage = Strike.damage(city.volley(from) + research(city.owner()).armorStrength(), defense(victim, city.owner(), setup, map));
         int dealt = Math.min(victim.health(), victim.type().trait == UnitType.Trait.ARMOR ? Math.max(1, (int) Math.round(damage * ARMOR)) : damage);
         return new Strike(-1, from, target, dealt, 0, dealt >= victim.health(), false, false, false, -1);
     }
@@ -705,8 +778,14 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Fuerza de una unidad que lucha desde una casilla. */
     public int strength(Unit unit, int tile, GameSetup setup, BoardMap map) {
-        return Strike.strength(unit) + setup.faction(unit.owner()).strength(tile(tile, map))
+        return Strike.strength(unit) + setup.faction(unit.owner()).strength(tile(tile, map)) + culture(unit.owner()).strength(unit.type())
                 + (unit.type().trait == UnitType.Trait.TERRITORIAL && isHome(unit.owner(), tile) ? TERRITORIAL_STRENGTH : 0);
+    }
+
+    /** Fuerza con la que se defiende una unidad en campo abierto. */
+    private int defense(Unit unit, int attacker, GameSetup setup, BoardMap map) {
+        Culture culture = culture(unit.owner());
+        return strength(unit, unit.tile(), setup, map) + Strike.cover(tile(unit.tile(), map)) + culture.discipline() + culture.zeal(attacker);
     }
 
     /** Fuerza que gana una unidad por la manera en la que ataca. @param prey la unidad a la que ataca, o {@code null} si es una ciudad */
@@ -935,7 +1014,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int strongest = Faith.strongestAround(city, cities, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
-        return new GameState(turn, units, after, nextUnit, research, emeralds, camps, roads, fog);
+        return new GameState(turn, units, after, nextUnit, research, cultures, emeralds, camps, roads, fog);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -1007,10 +1086,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return next;
     }
 
-    /** Este estado con lo que se lleva una faccion por haber tomado una ciudad, si vive de eso. */
+    /** Este estado con lo que se lleva un jugador por haber tomado una ciudad, si vive de eso. */
     GameState sacked(int player, int tile, GameSetup setup, BoardMap map) {
         int loot = setup.faction(player).sack();
-        return loot > 0 ? enriched(player, tile, loot, map) : this;
+        int plunder = culture(player).plunder();
+        GameState next = loot > 0 ? enriched(player, tile, loot, map) : this;
+        return plunder > 0 ? next.withEmeralds(player, emeraldsOf(player) + plunder) : next;
     }
 
     /** Este estado con un botin para la ciudad de un jugador mas cercana a una casilla: adelanta lo que este produciendo. */
@@ -1046,6 +1127,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public ProjectProblem problem(City city, Project project, BoardMap map) {
         if (!research(city.owner()).allows(project)) {
             return ProjectProblem.MISSING_TECHNOLOGY;
+        }
+        if (!culture(city.owner()).allows(project)) {
+            return ProjectProblem.MISSING_IDEA;
         }
         ProjectProblem problem = city.problem(project);
         if (project.isMarine()) {
@@ -1137,9 +1221,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     public Budget budget(int player, Faction faction, BoardMap map) {
         List<City> own = cities.stream().filter(city -> city.owner() == player).toList();
-        int income = own.stream().mapToInt(city -> city.emeralds(map, faction)).sum();
+        Nation nation = nation(player, faction);
+        int income = own.stream().mapToInt(city -> city.emeralds(map, nation)).sum();
         int troops = (int) units.stream().filter(unit -> unit.owner() == player && unit.type().isTroop()).count();
-        int free = FREE_TROOPS * own.size();
+        int free = FREE_TROOPS * own.size() + culture(player).freeTroops(own.size());
         return new Budget(income, troops, free, Math.clamp(troops - free, 0, income / 2));
     }
 
@@ -1149,7 +1234,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             hoards.add(0);
         }
         hoards.set(player, amount);
-        return new GameState(turn, units, cities, nextUnit, research, hoards, camps, roads, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, hoards, camps, roads, fog);
     }
 
     /** Este estado con lo que cada jugador ha ganado este turno. */
@@ -1167,8 +1252,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return -1;
         }
         Industry.Job job = city.industry().queue().getFirst();
-        int left = city.industry().remaining(job);
-        return !job.project().isForSale() || left == 0 ? -1 : faction.haggle(research(city.owner()).jobPrice() * left);
+        Culture culture = culture(city.owner());
+        int left = city.industry().remaining(job, culture);
+        return !job.project().isForSale() || left == 0 ? -1 : culture.haggle(faction.haggle(research(city.owner()).jobPrice() * left));
     }
 
     /** Paga lo que esta haciendo una ciudad, que estara al pasar turno, o devuelve este mismo estado si no es legal. */
@@ -1178,7 +1264,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (price < 0 || price > emeraldsOf(player)) {
             return this;
         }
-        return withCity(city.with(city.industry().advanced(Integer.MAX_VALUE))).withEmeralds(player, emeraldsOf(player) - price);
+        return withCity(city.with(city.industry().advanced(Integer.MAX_VALUE, culture(player)))).withEmeralds(player, emeraldsOf(player) - price);
     }
 
     /** Casillas sin dueno pegadas a una ciudad, a las que puede llegar. */
@@ -1189,8 +1275,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Lo que cuesta una casilla: mas cuanto mas lejos y cuantas mas tenga ya la ciudad. */
     public int landPrice(City city, int tile, Faction faction, BoardMap map) {
-        return faction.haggle(LAND_PRICE * Math.max(1, map.grid().distance(city.tile(), tile) - 1)
-                + SPRAWL_PRICE * Math.max(0, city.territory().size() - 1 - HexGrid.DIRECTIONS));
+        return culture(city.owner()).haggle(faction.haggle(LAND_PRICE * Math.max(1, map.grid().distance(city.tile(), tile) - 1)
+                + SPRAWL_PRICE * Math.max(0, city.territory().size() - 1 - HexGrid.DIRECTIONS)));
     }
 
     /** Compra una casilla para una ciudad, o devuelve este mismo estado si no es legal. */
@@ -1213,14 +1299,15 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (city.industry().queue().isEmpty()) {
             return this;
         }
-        int points = city.production(map, faction, research(city.owner()));
+        Culture culture = culture(city.owner());
+        int points = city.production(map, nation(city.owner(), faction));
         Industry.Job job = city.industry().queue().getFirst();
-        int leftover = points - city.industry().remaining(job);
-        GameState waiting = withCity(city.with(city.industry().advanced(points)));
+        int leftover = points - city.industry().remaining(job, culture);
+        GameState waiting = withCity(city.with(city.industry().advanced(points, culture)));
         if (leftover < 0) {
             return waiting;
         }
-        Industry rest = city.industry().finishFirst(leftover);
+        Industry rest = city.industry().finishFirst(leftover, culture);
         Project project = job.project();
         if (project.kind != Project.Kind.UNIT) {
             int place = project.kind == Project.Kind.ZONE ? job.tile()
@@ -1230,7 +1317,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                     : project == Project.TEMPLE ? built.with(Faith.united(city.owner(), city.population())) : built);
         }
         UnitType type = project.unit(faction);
-        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), 0, Order.NONE, Unit.MAX_HEALTH, research(city.owner()).charges(type), null)
+        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), 0, Order.NONE, Unit.MAX_HEALTH, research(city.owner()).charges(type) + city.sermons(type), null)
                 .wearing(research(city.owner()).armor());
         if (project.zone() == Project.CAMP && city.industry().has(Project.ACADEMY)) {
             recruit = recruit.graduated();
@@ -1296,7 +1383,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public int surplus(City city, BoardMap map, Faction faction) {
         boolean foraged = units.stream().anyMatch(unit -> unit.type().trait == UnitType.Trait.FORAGER && unit.owner() == city.owner()
                 && city.territory().contains(unit.tile()));
-        return city.surplus(map, faction, research(city.owner()), foraged ? FORAGED : 0);
+        return city.surplus(map, nation(city.owner(), faction), foraged ? FORAGED : 0);
     }
 
     /** Mejor casilla libre pegada al territorio, o -1: antes las cercanas y, entre ellas, las que tienen recursos o mas comida. */

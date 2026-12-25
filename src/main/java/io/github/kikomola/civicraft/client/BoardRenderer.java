@@ -389,7 +389,7 @@ final class BoardRenderer {
         }
         City inspected = game.selectedCity();
         List<Integer> worked = inspected == null ? List.of()
-                : inspected.worked(game.board().map(), game.faction(inspected.owner()), game.state().research(inspected.owner()));
+                : inspected.worked(game.board().map(), game.nation(inspected));
         List<Integer> sites = game.placementSites();
         Map<Integer, Integer> plots = game.plots();
         List<Integer> worksites = game.worksites();

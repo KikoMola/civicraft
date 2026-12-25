@@ -6,6 +6,8 @@ import java.util.Locale;
 public enum ProjectProblem {
     /** El jugador aun no sabe hacerlo. */
     MISSING_TECHNOLOGY,
+    /** Se le ocurrira con una idea que aun no ha descubierto. */
+    MISSING_IDEA,
     /** Un barco no tiene por donde salir de la ciudad. */
     NO_WATER,
     /** No tiene en su territorio una casilla de costa en la que quepa. */

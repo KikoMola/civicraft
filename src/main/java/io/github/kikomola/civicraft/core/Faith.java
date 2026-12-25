@@ -18,6 +18,8 @@ public record Faith(List<Integer> followers) {
     public static final int SPREAD_TURNS = 5;
     /** Hasta donde llega la influencia de una ciudad, en casillas. */
     static final int REACH = 8;
+    /** La de una con catedral. */
+    static final int CATHEDRAL_REACH = 16;
     private static final int TEMPLE_INFLUENCE = 3;
 
     public Faith {
@@ -93,7 +95,7 @@ public record Faith(List<Integer> followers) {
     static int strongestAround(City city, List<City> cities, HexGrid grid) {
         int[] influence = new int[1 + cities.stream().mapToInt(City::religion).max().orElse(-1)];
         for (City other : cities) {
-            if (other.religion() >= 0 && grid.distance(city.tile(), other.tile()) <= REACH) {
+            if (other.religion() >= 0 && grid.distance(city.tile(), other.tile()) <= (other.industry().has(Project.CATHEDRAL) ? CATHEDRAL_REACH : REACH)) {
                 influence[other.religion()] += other.industry().has(Project.TEMPLE) ? TEMPLE_INFLUENCE : 1;
             }
         }

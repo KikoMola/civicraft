@@ -56,6 +56,11 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Ciencia que da cualquier ciudad por turno, a la que cada habitante suma 1. */
     private static final int BASE_SCIENCE = 2;
     private static final int[] LIBRARY_SCIENCE = {0, 3, 6, 10};
+    /** Cultura que da cualquier ciudad por turno, a la que se suma 1 por cada tantos habitantes. */
+    private static final int BASE_CULTURE = 1;
+    private static final int PATRONS = 2;
+    private static final int[] JUKEBOX_CULTURE = {0, 2, 5, 9};
+    private static final int MONASTERY_SERMONS = 1;
     /** Cuantos habitantes hacen falta por cada barrio. */
     public static final int CITIZENS_PER_DISTRICT = 3;
     /** Lo que da un barrio aunque no tenga nada al lado. */
@@ -139,6 +144,11 @@ public record City(int owner, int name, int tile, int population, int food, List
         return with(faith.converting(player, sermon(player), population));
     }
 
+    /** Sermones de mas con los que salen de aqui los clerigos. */
+    int sermons(UnitType type) {
+        return type == UnitType.CLERIC && industry.has(Project.MONASTERY) ? MONASTERY_SERMONS : 0;
+    }
+
     /** Habitantes a los que convence un sermon: nunca mas de un tercio, y uno menos si hay un templo de otra fe. */
     int sermon(int player) {
         return Math.max(1, Math.min(Faith.SERMON, Math.ceilDiv(population, 3)) - (isWaryOf(player) ? 1 : 0));
@@ -155,10 +165,10 @@ public record City(int owner, int name, int tile, int population, int food, List
      * Fuerza con la que se defiende.
      *
      * @param garrison unidad que hay dentro, o {@code null}
-     * @param faction  la de quien la gobierna
+     * @param nation   el pueblo que la gobierna
      */
-    public int strength(Unit garrison, Faction faction) {
-        return BASE_STRENGTH + faction.cityStrength() + Math.min(population / 2, 10) + (walls > 0 ? WALL_STRENGTH : 0)
+    public int strength(Unit garrison, Nation nation) {
+        return BASE_STRENGTH + nation.faction().cityStrength() + nation.culture().cityStrength() + Math.min(population / 2, 10) + (walls > 0 ? WALL_STRENGTH : 0)
                 + (garrison == null ? 0 : garrison.type().strength / 2);
     }
 
@@ -167,9 +177,10 @@ public record City(int owner, int name, int tile, int population, int food, List
                 Math.max(0, health - damage), walls, improvements, fatigue, faith, expansion, fired);
     }
 
-    City repaired(Faction faction) {
-        return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.min(MAX_HEALTH, health + REPAIR * faction.repair()), walls == 0 ? 0 : Math.min(maxWalls(), walls + WALL_REPAIR * faction.repair()), improvements, fatigue, faith, expansion, fired);
+    City repaired(Nation nation) {
+        int pace = nation.faction().repair();
+        return new City(owner, name, tile, population, food, territory, industry, founder, Math.min(MAX_HEALTH, health + REPAIR * pace),
+                walls == 0 ? 0 : Math.min(maxWalls(), walls + WALL_REPAIR * pace * nation.culture().wallRepair()), improvements, fatigue, faith, expansion, fired);
     }
 
     /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
@@ -292,7 +303,9 @@ public record City(int owner, int name, int tile, int population, int food, List
      * Casillas en las que trabajan los habitantes: una por cabeza, las que mas comida dan y, a igualdad, las
      * que mas producen. En una zona no trabaja nadie.
      */
-    public List<Integer> worked(BoardMap map, Faction faction, Research research) {
+    public List<Integer> worked(BoardMap map, Nation nation) {
+        Faction faction = nation.faction();
+        Research research = nation.research();
         return territory.stream()
                 .filter(t -> t != tile && !industry.built().containsValue(t))
                 .filter(t -> food(t, map, faction, research) + production(t, map, research) > 0)
@@ -307,28 +320,29 @@ public record City(int owner, int name, int tile, int population, int food, List
      *
      * @param extra comida que llega sin salir de sus casillas
      */
-    int surplus(BoardMap map, Faction faction, Research research, int extra) {
-        int income = extra + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
-        for (int t : worked(map, faction, research)) {
-            income += food(t, map, faction, research);
+    int surplus(BoardMap map, Nation nation, int extra) {
+        Faction faction = nation.faction();
+        int income = extra + nation.bonus(this) + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
+        for (int t : worked(map, nation)) {
+            income += food(t, map, faction, nation.research());
         }
         income += GRANARY_FOOD[industry.level(Project.GRANARY)] + HARBOR_FOOD[industry.level(Project.HARBOR)];
         return Math.max(0, income - UPKEEP * population);
     }
 
     /** Lo que avanza cada turno el primer trabajo de la cola. */
-    public int production(BoardMap map, Faction faction, Research research) {
-        int points = fullProduction(map, faction, research);
+    public int production(BoardMap map, Nation nation) {
+        int points = fullProduction(map, nation);
         return fatigue > 0 ? Math.ceilDiv(points, 2) : points;
     }
 
-    private int fullProduction(BoardMap map, Faction faction, Research research) {
-        int points = CENTER_PRODUCTION + map.tile(tile).cleared().production();
-        for (int t : worked(map, faction, research)) {
-            points += production(t, map, research);
+    private int fullProduction(BoardMap map, Nation nation) {
+        int points = nation.bonus(this) + CENTER_PRODUCTION + map.tile(tile).cleared().production();
+        for (int t : worked(map, nation)) {
+            points += production(t, map, nation.research());
         }
         return points + WORKSHOP_PRODUCTION[industry.level(Project.WORKSHOP)] + districtYield(Project.INDUSTRIAL_QUARTER, map) + SHIPYARD_PRODUCTION[industry.level(Project.SHIPYARD)]
-                + faction.trade(goods(map));
+                + nation.faction().trade(goods(map));
     }
 
     /** Cuantos recursos distintos explota. */
@@ -338,16 +352,25 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     /** Esmeraldas que da cada turno, sin descontar lo que cobren las tropas. */
-    public int emeralds(BoardMap map, Faction faction) {
-        return BASE_EMERALDS + population / TAXPAYERS + goods(map) + MARKET_EMERALDS[industry.level(Project.MARKET)]
-                + districtYield(Project.COMMERCIAL_QUARTER, map) + HARBOR_EMERALDS[industry.level(Project.HARBOR)] + faction.mint((int) improvements.stream()
+    public int emeralds(BoardMap map, Nation nation) {
+        int taxes = population / TAXPAYERS;
+        int goods = goods(map);
+        return BASE_EMERALDS + taxes + goods + nation.culture().emeralds(taxes, goods, industry.has(Project.MARKET)) + nation.bonus(this) + MARKET_EMERALDS[industry.level(Project.MARKET)]
+                + districtYield(Project.COMMERCIAL_QUARTER, map) + HARBOR_EMERALDS[industry.level(Project.HARBOR)] + nation.faction().mint((int) improvements.stream()
                         .filter(improvement -> improvement.kind() == Improvement.Kind.MINE && !improvement.pillaged()).count());
     }
 
-    /** Lo que aporta cada turno a la investigacion de su dueno, segun lo que ya sepa. */
-    public int science(BoardMap map, Research research) {
-        return BASE_SCIENCE + population + LIBRARY_SCIENCE[industry.level(Project.LIBRARY)] + (industry.has(Project.LIBRARY) ? research.libraryScience() : 0)
-                + districtYield(Project.CAMPUS, map);
+    /** Lo que aporta cada turno a la investigacion de su dueno. */
+    public int science(BoardMap map, Nation nation) {
+        return BASE_SCIENCE + population + nation.bonus(this) + LIBRARY_SCIENCE[industry.level(Project.LIBRARY)]
+                + (industry.has(Project.LIBRARY) ? nation.research().libraryScience() : 0)
+                + districtYield(Project.CAMPUS, map) + (industry.has(Project.CAMPUS) ? nation.culture().campusScience() : 0);
+    }
+
+    /** Lo que aporta cada turno a la cultura de su dueno. */
+    public int culture(BoardMap map, Nation nation) {
+        return BASE_CULTURE + population / PATRONS + nation.bonus(this) + JUKEBOX_CULTURE[industry.level(Project.JUKEBOX)]
+                + districtYield(Project.ARTS_PLAZA, map) + districtYield(Project.HOLY_SITE, map);
     }
 
     // --- Barrios ---
@@ -362,14 +385,15 @@ public record City(int owner, int name, int tile, int population, int food, List
         return CITIZENS_PER_DISTRICT * (districts() + 1);
     }
 
-    /** Lo que da cada turno un barrio: ciencia el campus, produccion el industrial y esmeraldas el comercial. 0 si no esta. */
+    /** Lo que da cada turno un barrio: ciencia el campus, produccion el industrial, esmeraldas el comercial y cultura los otros dos. 0 si no esta. */
     private int districtYield(Project district, BoardMap map) {
         return industry.has(district) ? districtYield(district, industry.siteOf(district), map) : 0;
     }
 
     /**
      * Lo que daria un barrio en una casilla: 1 y otro tanto por cada cosa buena que tenga al lado. Al campus le vienen
-     * bien las montanas; al industrial, las minas de la ciudad, y al comercial, sus otras zonas.
+     * bien las montanas; al industrial y a la plaza de las artes, las minas y las granjas de la ciudad; al comercial, sus
+     * otras zonas, y al lugar sagrado, los bosques.
      */
     public int districtYield(Project district, int site, BoardMap map) {
         return DISTRICT_YIELD + (int) IntStream.range(0, HexGrid.DIRECTIONS).map(d -> map.grid().neighbor(site, d))
@@ -381,14 +405,16 @@ public record City(int owner, int name, int tile, int population, int food, List
         return switch (district) {
             case CAMPUS -> map.tile(neighbor).isLand() && map.tile(neighbor).relief() == Relief.MOUNTAIN;
             case INDUSTRIAL_QUARTER -> works != null && works.kind() == Improvement.Kind.MINE && !works.pillaged();
+            case ARTS_PLAZA -> works != null && works.kind() == Improvement.Kind.FARM && !works.pillaged();
+            case HOLY_SITE -> map.tile(neighbor).feature() == Feature.FOREST && neighbor != tile && !industry.built().containsValue(neighbor);
             case COMMERCIAL_QUARTER -> neighbor != tile && industry.built().containsValue(neighbor);
             default -> false;
         };
     }
 
     /** Turnos que faltan para terminar algo a lo que le quedan {@code points}. Nunca menos de uno. */
-    public int turnsFor(int points, BoardMap map, Faction faction, Research research) {
-        int full = fullProduction(map, faction, research);
+    public int turnsFor(int points, BoardMap map, Nation nation) {
+        int full = fullProduction(map, nation);
         int tired = fatigue * Math.ceilDiv(full, 2);
         return Math.max(1, points <= tired ? Math.ceilDiv(points, Math.ceilDiv(full, 2)) : fatigue + Math.ceilDiv(points - tired, full));
     }

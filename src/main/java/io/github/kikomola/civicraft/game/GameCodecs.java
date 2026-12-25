@@ -10,29 +10,36 @@ import java.util.stream.LongStream;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.Culture;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Faith;
 import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Government;
+import io.github.kikomola.civicraft.core.Idea;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Industry;
 import io.github.kikomola.civicraft.core.Knowledge;
+import io.github.kikomola.civicraft.core.Lore;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.World;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Road;
 import io.github.kikomola.civicraft.core.Skill;
 import io.github.kikomola.civicraft.core.Strike;
+import io.github.kikomola.civicraft.core.Study;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
@@ -195,17 +202,31 @@ public final class GameCodecs {
     /** La version del arbol de tecnologias. */
     private static final int TREE = 2;
 
+    /** Lo que se sabe de un arbol. */
+    private static <T extends Enum<T> & Lore<T>> MapCodec<Study<T>> study(Codec<T> topic) {
+        Codec<Set<T>> set = topic.listOf().xmap(HashSet::new, all -> all.stream().sorted().toList());
+        return RecordCodecBuilder.mapCodec(i -> i.group(
+                set.fieldOf("known").forGetter(Study::known),
+                topic.listOf().fieldOf("plan").forGetter(Study::plan),
+                Codec.unboundedMap(topic, Codec.INT).fieldOf("progress").forGetter(Study::progress),
+                set.optionalFieldOf("sparks", Set.of()).forGetter(Study::sparks),
+                Codec.INT.fieldOf("spare").forGetter(Study::spare)
+        ).apply(i, Study::new));
+    }
+
     private static final Codec<Research> RESEARCH = RecordCodecBuilder.create(i -> i.group(
-            TECHNOLOGY.listOf().<Set<Technology>>xmap(HashSet::new, known -> known.stream().sorted().toList())
-                    .fieldOf("known").forGetter(Research::known),
-            TECHNOLOGY.listOf().fieldOf("plan").forGetter(Research::plan),
-            Codec.unboundedMap(TECHNOLOGY, Codec.INT).fieldOf("progress").forGetter(Research::progress),
-            TECHNOLOGY.listOf().<Set<Technology>>xmap(HashSet::new, sparks -> sparks.stream().sorted().toList())
-                    .optionalFieldOf("sparks", Set.of()).forGetter(Research::sparks),
-            Codec.INT.fieldOf("spare").forGetter(Research::spare),
+            study(TECHNOLOGY).forGetter(Research::study),
             // Hasta la 1.1 no estaba, y el arbol era otro.
             Codec.INT.optionalFieldOf("tree", 1).forGetter(research -> TREE)
-    ).apply(i, (known, plan, progress, sparks, spare, tree) -> Research.resumed(known, plan, progress, sparks, spare, tree < TREE)));
+    ).apply(i, (study, tree) -> Research.resumed(study, tree < TREE)));
+
+    private static final Codec<Culture> CULTURE = RecordCodecBuilder.create(i -> i.group(
+            study(enumCodec(Idea.class)).forGetter(Culture::study),
+            enumCodec(Government.class).fieldOf("government").forGetter(Culture::government),
+            enumCodec(Policy.class).listOf().fieldOf("policies").forGetter(Culture::policies),
+            Codec.INT.optionalFieldOf("unrest", 0).forGetter(Culture::unrest),
+            Codec.BOOL.optionalFieldOf("open", false).forGetter(Culture::open)
+    ).apply(i, Culture::new));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),
@@ -213,12 +234,13 @@ public final class GameCodecs {
             CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities),
             Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit),
             RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research),
+            CULTURE.listOf().optionalFieldOf("cultures", List.of()).forGetter(GameState::cultures),
             // Se llama asi desde que solo las tenian los piglins, y eran de oro.
             Codec.INT.listOf().optionalFieldOf("gold", List.of()).forGetter(GameState::emeralds),
             CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps),
             ROAD.listOf().optionalFieldOf("roads", List.of()).forGetter(GameState::roads)
-    ).apply(i, (turn, units, cities, next, research, emeralds, camps, roads) ->
-            new GameState(turn, units, cities, next, research, emeralds, camps, roads, Fog.CLEAR)));
+    ).apply(i, (turn, units, cities, next, research, cultures, emeralds, camps, roads) ->
+            new GameState(turn, units, cities, next, research, cultures, emeralds, camps, roads, Fog.CLEAR)));
 
     public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),

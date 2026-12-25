@@ -33,6 +33,8 @@ public enum Project {
     CAMPUS(Kind.ZONE, 40, null),
     INDUSTRIAL_QUARTER(Kind.ZONE, 50, null),
     COMMERCIAL_QUARTER(Kind.ZONE, 45, null),
+    ARTS_PLAZA(Kind.ZONE, 45, null),
+    HOLY_SITE(Kind.ZONE, 40, null),
     /** Los barcos solo salen de ciudades con agua al lado, o con puerto o astillero. */
     BOAT(Kind.UNIT, 14, null),
     DOLPHIN(Kind.UNIT, 9, null),
@@ -44,6 +46,7 @@ public enum Project {
     LIBRARY(Kind.BUILDING, 20, null),
     WORKSHOP(Kind.BUILDING, 24, null),
     MARKET(Kind.BUILDING, 28, null),
+    JUKEBOX(Kind.BUILDING, 20, null),
     // Lo que sube de nivel un edificio o una zona. Va donde el, y no quita lo que habia: lo mejora.
     MILL(Kind.BUILDING, 50, GRANARY),
     GREENHOUSE(Kind.BUILDING, 120, MILL),
@@ -56,6 +59,8 @@ public enum Project {
     FACTORY(Kind.BUILDING, 160, BLAST_FURNACE),
     BANK(Kind.BUILDING, 70, MARKET),
     GRAND_BAZAAR(Kind.BUILDING, 150, BANK),
+    THEATER(Kind.BUILDING, 65, JUKEBOX),
+    MUSEUM(Kind.BUILDING, 140, THEATER),
     /** Las tropas de su ciudad cuestan menos. */
     ARMORY(Kind.BUILDING, 65, BARRACKS),
     /** Las tropas de su ciudad salen mas fuertes. */
@@ -66,6 +71,10 @@ public enum Project {
     DRY_DOCK(Kind.BUILDING, 90, SHIPYARD),
     /** Convierte a su ciudad a la fe de quien lo levanta y extiende mas lejos la que siga. */
     TEMPLE(Kind.BUILDING, 22, null),
+    /** Los clerigos de su ciudad dan un sermon mas. */
+    MONASTERY(Kind.BUILDING, 60, TEMPLE),
+    /** La fe de su ciudad llega mas lejos. */
+    CATHEDRAL(Kind.BUILDING, 140, MONASTERY),
     /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
     CLERIC(Kind.UNIT, 16, TEMPLE),
     ALLAY(Kind.UNIT, 18, null),
@@ -157,13 +166,23 @@ public enum Project {
             case ENCHANTING_HALL, OBSERVATORY -> CAMPUS;
             case BLAST_FURNACE, FACTORY -> INDUSTRIAL_QUARTER;
             case BANK, GRAND_BAZAAR -> COMMERCIAL_QUARTER;
+            case THEATER, MUSEUM -> ARTS_PLAZA;
+            case MONASTERY, CATHEDRAL -> HOLY_SITE;
             default -> null;
         };
     }
 
     /** Si es un barrio, de los que cada ciudad tiene un numero limitado. */
     public boolean isDistrict() {
-        return this == CAMPUS || this == INDUSTRIAL_QUARTER || this == COMMERCIAL_QUARTER;
+        return switch (this) {
+            case CAMPUS, INDUSTRIAL_QUARTER, COMMERCIAL_QUARTER, ARTS_PLAZA, HOLY_SITE -> true;
+            default -> false;
+        };
+    }
+
+    /** Si es una tropa, de tierra o de mar. */
+    boolean isTroop() {
+        return kind == Kind.UNIT && (zone() == CAMP || zone() == SHIPYARD);
     }
 
     /** Lo que mejora, que es su nivel anterior, o {@code null} si es el primero. */

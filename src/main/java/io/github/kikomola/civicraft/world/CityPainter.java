@@ -262,6 +262,10 @@ final class CityPainter {
             stack(canvas, site.centerX + 6 + aside, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.CHISELED_BOOKSHELF);
             stack(canvas, site.centerX + 6 + aside, site.centerZ - 5, Blocks.LECTERN);
         }
+        if (site.city.industry().has(Project.JUKEBOX)) {
+            stack(canvas, site.centerX - 4, site.centerZ - 4, Blocks.NOTE_BLOCK, Blocks.JUKEBOX);
+            stack(canvas, site.centerX - 3, site.centerZ - 4, Blocks.NOTE_BLOCK);
+        }
         if (site.city.industry().has(Project.WORKSHOP)) {
             stack(canvas, site.centerX + 4, site.centerZ + 4, Blocks.SMITHING_TABLE, Blocks.ANVIL);
             stack(canvas, site.centerX + 5, site.centerZ + 4, Blocks.BLAST_FURNACE, Blocks.STONE_BRICK_WALL);

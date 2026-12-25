@@ -80,7 +80,7 @@ class DistrictsTest {
         for (Project project : Project.values()) {
             if (project.district() != null) {
                 assertTrue(project.district().isDistrict());
-                assertTrue(Technology.of(project).era > Technology.of(project.district()).era, project.toString());
+                assertTrue(Lore.of(project).era() > Lore.of(project.district()).era(), project.toString());
             }
         }
     }
@@ -102,11 +102,11 @@ class DistrictsTest {
     void districtsAndLevelsPayOff() {
         City plain = city(3, Map.of());
         City wise = city(3, Map.of(Project.CAMPUS, EAST, Project.LIBRARY, HOME, Project.ENCHANTING_HALL, EAST, Project.OBSERVATORY, EAST));
-        assertEquals(plain.science(MAP, Research.NONE) + 2 + 10, wise.science(MAP, Research.NONE));
+        assertEquals(plain.science(MAP, Nation.of(Faction.SIROCCO, Research.NONE)) + 2 + 10, wise.science(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
         City rich = city(3, Map.of(Project.COMMERCIAL_QUARTER, EAST, Project.MARKET, HOME, Project.BANK, EAST));
-        assertEquals(plain.emeralds(MAP, Faction.SIROCCO) + 1 + 6, rich.emeralds(MAP, Faction.SIROCCO));
+        assertEquals(plain.emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)) + 1 + 6, rich.emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
         City smoky = city(3, Map.of(Project.INDUSTRIAL_QUARTER, EAST, Project.WORKSHOP, HOME, Project.BLAST_FURNACE, EAST, Project.FACTORY, EAST));
-        assertEquals(plain.production(MAP, Faction.SIROCCO, Research.NONE) + 1 + 9, smoky.production(MAP, Faction.SIROCCO, Research.NONE));
+        assertEquals(plain.production(MAP, Nation.of(Faction.SIROCCO, Research.NONE)) + 1 + 9, smoky.production(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
     }
 
     @Test

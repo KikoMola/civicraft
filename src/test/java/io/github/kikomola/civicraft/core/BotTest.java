@@ -105,7 +105,8 @@ class BotTest {
                 }
                 assertTrue(cities(match, player) > 0, "todos fundan");
                 assertTrue(state.research(player).known().size() >= 5, "todos investigan");
-                assertTrue(match.knowledge().get(player).explored().cardinality() > 100, "todos exploran");
+                assertTrue(match.knowledge().get(player).explored().cardinality() > 100,
+                        () -> "todos exploran: " + match.knowledge().get(owner).explored().cardinality());
                 assertTrue(state.cities().stream().filter(city -> city.owner() == owner)
                         .anyMatch(city -> !city.industry().built().isEmpty() || !city.improvements().isEmpty()), "todos construyen");
             }
@@ -255,7 +256,7 @@ class BotTest {
     void theyKeepResearching() {
         Match match = match(map(Map.of()), List.of(city(0, at(5, 5), 4)));
         match = after(match, Bot.play(match, 0));
-        assertNotNull(match.state().research(0).current());
+        assertNotNull(match.state().research(0).study().current());
         assertFalse(match.state().needsResearch(0));
     }
 

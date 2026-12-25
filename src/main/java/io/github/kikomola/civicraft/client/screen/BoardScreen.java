@@ -30,7 +30,9 @@ import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Relief;
-import io.github.kikomola.civicraft.core.Research;
+import io.github.kikomola.civicraft.core.Lore;
+import io.github.kikomola.civicraft.core.Idea;
+import io.github.kikomola.civicraft.core.Study;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Road;
 import io.github.kikomola.civicraft.core.Strike;
@@ -72,8 +74,9 @@ public class BoardScreen extends Screen {
     private static final int PLATE_HEIGHT = 15;
     private static final int RESEARCH_Y = MARGIN + 23;
     private static final int RESEARCH_HEIGHT = 18;
+    private static final int CULTURE_Y = RESEARCH_Y + RESEARCH_HEIGHT + 3;
     private static final int GUIDE_WIDTH = 20;
-    private static final int PENDING_Y = RESEARCH_Y + RESEARCH_HEIGHT + 4;
+    private static final int PENDING_Y = CULTURE_Y + RESEARCH_HEIGHT + 4;
     private static final int PENDING_ROW = 14;
     private static final int PENDING_MAX = 5;
     /** Donde empiezan los carteles del centro. */
@@ -247,7 +250,8 @@ public class BoardScreen extends Screen {
         renderChat(g, governing);
         renderTurn(g, game);
         if (!governing) {
-            renderResearch(g, game, mouseX, mouseY);
+            renderStudies(g, game, mouseX, mouseY);
+            renderGovernment(g, game, mouseX, mouseY);
             renderVictory(g, game, mouseX, mouseY);
             renderPlayers(g, game, mouseX, mouseY);
             renderPending(g, game);
@@ -366,34 +370,78 @@ public class BoardScreen extends Screen {
         g.pose().popPose();
     }
 
-    /** Lo que se investiga y cuanto le falta. Al pulsarlo se abre el arbol de tecnologias. */
-    private void renderResearch(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+    /** Lo que se investiga y la idea que se madura, y cuanto les falta. Al pulsarlos se abre su arbol. */
+    private void renderStudies(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
         if (game.viewer() < 0) {
             return;
         }
-        boolean lit = overResearch(game, mouseX, mouseY);
-        Research research = game.research();
-        Technology current = research.current();
-        boolean waiting = game.state().needsResearch(game.viewer());
-        g.fill(MARGIN, RESEARCH_Y, MARGIN + PANEL_WIDTH, RESEARCH_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
+        Study<Technology> research = game.research();
+        Technology technology = research.current();
+        renderStudy(g, RESEARCH_Y, overResearch(game, mouseX, mouseY), game.state().needsResearch(game.viewer()), research, game.science(), Ui.TEAL,
+                technology == null ? ResearchScreen.SCIENCE : ResearchScreen.icon(technology), technology == null ? null : ResearchScreen.name(technology),
+                "civicraft.research", "I");
+        Study<Idea> ideas = game.culture().study();
+        Idea idea = ideas.current();
+        renderStudy(g, CULTURE_Y, overCulture(game, mouseX, mouseY), game.state().needsIdea(game.viewer()), ideas, game.cultureIncome(), Ui.VIOLET,
+                idea == null ? IdeaScreen.CULTURE : IdeaScreen.icon(idea), idea == null ? null : ClientGame.ideaName(idea), "civicraft.culture", "O");
+    }
+
+    private <T extends Lore<T>> void renderStudy(GuiGraphics g, int y, boolean lit, boolean waiting, Study<T> study, int income, int color, ItemStack icon,
+            @Nullable Component name, String texts, String key) {
+        T current = study.current();
+        g.fill(MARGIN, y, MARGIN + PANEL_WIDTH, y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
         if (current != null) {
-            int spent = Math.min(research.cost(current), research.progress().getOrDefault(current, 0) + research.spare());
-            g.fill(MARGIN + 1, RESEARCH_Y + RESEARCH_HEIGHT - 3, MARGIN + 1 + (PANEL_WIDTH - 2) * spent / research.cost(current),
-                    RESEARCH_Y + RESEARCH_HEIGHT - 1, Ui.TEAL);
+            int spent = Math.min(study.cost(current), study.progress().getOrDefault(current, 0) + study.spare());
+            g.fill(MARGIN + 1, y + RESEARCH_HEIGHT - 3, MARGIN + 1 + (PANEL_WIDTH - 2) * spent / study.cost(current), y + RESEARCH_HEIGHT - 1, color);
         }
-        Ui.frame(g, MARGIN, RESEARCH_Y, PANEL_WIDTH, RESEARCH_HEIGHT, lit || waiting ? Ui.GOLD : Ui.BRONZE);
-        g.renderItem(current == null ? new ItemStack(Items.BOOK) : ResearchScreen.icon(current), MARGIN + 2, RESEARCH_Y + 1);
-        Component text = current != null ? ResearchScreen.name(current)
-                : Component.translatable(waiting ? "civicraft.research.choose" : "civicraft.research.title");
-        g.drawString(font, text, MARGIN + 21, RESEARCH_Y + 5, waiting ? Ui.GOLD : Ui.PARCHMENT, true);
-        int turns = current == null ? -1 : research.turnsFor(current, game.science());
-        Component side = turns >= 0 ? Component.translatable("civicraft.city.turns", turns) : Component.literal("I");
-        g.drawString(font, side, MARGIN + PANEL_WIDTH - 6 - font.width(side), RESEARCH_Y + 5, turns >= 0 ? Ui.TEAL : Ui.MUTED, true);
+        Ui.frame(g, MARGIN, y, PANEL_WIDTH, RESEARCH_HEIGHT, lit || waiting ? Ui.GOLD : Ui.BRONZE);
+        g.renderItem(icon, MARGIN + 2, y + 1);
+        int turns = current == null ? -1 : study.turnsFor(current, income);
+        Component side = turns >= 0 ? Component.translatable("civicraft.city.turns", turns) : Component.literal(key);
+        int end = MARGIN + PANEL_WIDTH - 6 - font.width(side);
+        Component text = name != null ? name : Component.translatable(texts + (waiting ? ".choose" : ".title"));
+        float scale = Math.min(1, (float) (end - 4 - MARGIN - 21) / font.width(text));
+        Ui.scaled(g, text, MARGIN + 21, y + 5 + 4 * (1 - scale), scale, waiting ? Ui.GOLD : Ui.PARCHMENT);
+        g.drawString(font, side, end, y + 5, turns >= 0 ? color : Ui.MUTED, true);
+    }
+
+    private static boolean overStudy(@Nullable ClientGame game, int y, double mouseX, double mouseY) {
+        return game != null && game.viewer() >= 0 && CityPanel.own(game) == null && mouseX >= MARGIN && mouseX < MARGIN + PANEL_WIDTH
+                && mouseY >= y && mouseY < y + RESEARCH_HEIGHT;
     }
 
     private static boolean overResearch(@Nullable ClientGame game, double mouseX, double mouseY) {
-        return game != null && game.viewer() >= 0 && CityPanel.own(game) == null && mouseX >= MARGIN && mouseX < MARGIN + PANEL_WIDTH
-                && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
+        return overStudy(game, RESEARCH_Y, mouseX, mouseY);
+    }
+
+    private static boolean overCulture(@Nullable ClientGame game, double mouseX, double mouseY) {
+        return overStudy(game, CULTURE_Y, mouseX, mouseY);
+    }
+
+    /** Boton del gobierno, al lado del de las ideas. Se ilumina si hay un hueco que llenar. */
+    private void renderGovernment(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        if (game.viewer() < 0) {
+            return;
+        }
+        boolean lit = overGovernment(game, mouseX, mouseY);
+        boolean waiting = game.state().needsPolicy(game.viewer());
+        int x = victoryX(game);
+        g.fill(x, CULTURE_Y, x + RESEARCH_HEIGHT + 2, CULTURE_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
+        Ui.frame(g, x, CULTURE_Y, RESEARCH_HEIGHT + 2, RESEARCH_HEIGHT, lit || waiting ? Ui.GOLD : Ui.BRONZE);
+        g.renderItem(GovernmentScreen.icon(game.culture().government()), x + 2, CULTURE_Y + 1);
+        if (waiting) {
+            Component text = Component.translatable("civicraft.government.pick");
+            g.fill(x + RESEARCH_HEIGHT + 2, CULTURE_Y + 2, x + RESEARCH_HEIGHT + 12 + font.width(text), CULTURE_Y + RESEARCH_HEIGHT - 2, Ui.INK);
+            g.drawString(font, text, x + RESEARCH_HEIGHT + 7, CULTURE_Y + 5, Ui.GOLD, true);
+        }
+        if (lit) {
+            g.renderTooltip(font, Component.translatable("civicraft.government.button", GovernmentScreen.name(game.culture().government())), mouseX, mouseY);
+        }
+    }
+
+    private static boolean overGovernment(@Nullable ClientGame game, double mouseX, double mouseY) {
+        return game != null && game.viewer() >= 0 && CityPanel.own(game) == null && mouseX >= victoryX(game) && mouseX < victoryX(game) + RESEARCH_HEIGHT + 2
+                && mouseY >= CULTURE_Y && mouseY < CULTURE_Y + RESEARCH_HEIGHT;
     }
 
     /** Boton de la corona, al lado del de tecnologias. */
@@ -532,7 +580,7 @@ public class BoardScreen extends Screen {
 
     private static List<ClientGame.Pending> visiblePending(ClientGame game) {
         List<ClientGame.Pending> pending = CityPanel.own(game) != null ? List.of()
-                : game.pending().stream().filter(p -> !p.isResearch()).toList(); // de eso ya avisa su panel
+                : game.pending().stream().filter(p -> p.council() == null).toList(); // de lo demas ya avisa su panel
         return pending.subList(0, Math.min(PENDING_MAX, pending.size()));
     }
 
@@ -1016,7 +1064,7 @@ public class BoardScreen extends Screen {
         return overMinimap(mouseX, mouseY)
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null
-                || overResearch(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
+                || overResearch(game, mouseX, mouseY) || overCulture(game, mouseX, mouseY) || overGovernment(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
                 || overPlayers(game, mouseX, mouseY) || overEmeralds(game, mouseX, mouseY) || tips.contains(mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
                 || game != null && pendingAt(game, mouseX, mouseY) != null
@@ -1080,7 +1128,11 @@ public class BoardScreen extends Screen {
         }
         panned = false;
         if (button == 0 && overResearch(game, mouseX, mouseY)) {
-            game.openResearch();
+            game.open(ClientGame.Council.SCIENCE);
+        } else if (button == 0 && overCulture(game, mouseX, mouseY)) {
+            game.open(ClientGame.Council.CULTURE);
+        } else if (button == 0 && overGovernment(game, mouseX, mouseY)) {
+            game.open(ClientGame.Council.GOVERNMENT);
         } else if (button == 0 && overVictory(game, mouseX, mouseY)) {
             game.openVictory();
         } else if (button == 0 && overPlayers(game, mouseX, mouseY)) {
@@ -1190,7 +1242,9 @@ public class BoardScreen extends Screen {
                     minecraft.tell(() -> minecraft.setScreen(new ChatScreen("")));
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> endTurn();
             case GLFW.GLFW_KEY_TAB -> game.selectNext();
-            case GLFW.GLFW_KEY_I -> game.openResearch();
+            case GLFW.GLFW_KEY_I -> game.open(ClientGame.Council.SCIENCE);
+            case GLFW.GLFW_KEY_O -> game.open(ClientGame.Council.CULTURE);
+            case GLFW.GLFW_KEY_L -> game.open(ClientGame.Council.GOVERNMENT);
             case GLFW.GLFW_KEY_V -> game.openVictory();
             case GLFW.GLFW_KEY_P -> game.openPlayers();
             case GLFW.GLFW_KEY_H -> openGuide(game);

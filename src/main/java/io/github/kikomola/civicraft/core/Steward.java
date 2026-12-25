@@ -68,9 +68,9 @@ final class Steward {
         Technology best = null;
         double bestScore = 0;
         for (Technology technology : Technology.of(map.world())) {
-            List<Technology> path = research.pathTo(technology);
+            List<Technology> path = research.study().pathTo(technology);
             double worth = path.stream().mapToDouble(this::worth).sum();
-            double score = worth / Math.max(1, path.stream().mapToInt(research::remaining).sum());
+            double score = worth / Math.max(1, path.stream().mapToInt(research.study()::remaining).sum());
             if (!path.isEmpty() && worth(technology) > 0 && score > bestScore) {
                 best = technology;
                 bestScore = score;
@@ -81,7 +81,7 @@ final class Steward {
 
     private double worth(Technology technology) {
         return switch (technology) {
-            case FISHING -> 1 + 0.7 * landscape(t -> t.isNavigable() && t.food() > 0);
+            case FISHING -> (isCastaway() ? 30 : 1) + 0.7 * landscape(t -> t.isNavigable() && t.food() > 0);
             case POTTERY -> 6;
             case HUSBANDRY -> 1 + 3 * landscape(t -> t.resource().improvement == Improvement.Kind.PASTURE);
             case MINING -> 2 + 1.5 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.MINE);
@@ -126,6 +126,11 @@ final class Steward {
         };
     }
 
+    /** Si a estas alturas sigue con una sola ciudad y tiene agua a mano: puede que no le quede mas camino que el mar. */
+    private boolean isCastaway() {
+        return cities.size() == 1 && view.turn() > AGE_OF_DISCOVERY / 4 && count(UnitType.BOAT) == 0 && landscape(Tile::isNavigable) > 0;
+    }
+
     /** Mejoras propias de cierto tipo. */
     private long works(Improvement.Kind kind) {
         return cities.stream().flatMap(city -> city.improvements().stream()).filter(improvement -> improvement.kind() == kind).count();
@@ -134,6 +139,92 @@ final class Steward {
     /** Casillas propias de cierto tipo. */
     private long landscape(Predicate<Tile> kind) {
         return cities.stream().flatMap(city -> city.territory().stream()).filter(tile -> kind.test(map.tile(tile))).count();
+    }
+
+    // --- Cultura ---
+
+    /** La idea que mas aporta para lo que cuesta, o {@code null} si ya las conoce todas. */
+    Idea ponder() {
+        Study<Idea> study = view.culture(player).study();
+        return Stream.of(Idea.values()).filter(idea -> !study.has(idea)).max(Comparator.comparingDouble(idea -> {
+            List<Idea> path = study.pathTo(idea);
+            return path.stream().mapToDouble(this::worth).sum() / Math.max(1, path.stream().mapToInt(study::remaining).sum());
+        })).orElse(null);
+    }
+
+    private double worth(Idea idea) {
+        boolean conquering = ambition == Ambition.CONQUEST;
+        boolean preaching = ambition == Ambition.FAITH;
+        return switch (idea) {
+            case VILLAGE_CODE, BARTER, GUILDS -> 12;
+            case FIRESIDE_TALES -> 10;
+            case PATROLS -> hasLairs() ? 10 : 3;
+            case FIRST_GOVERNMENTS -> 18;
+            case COLONIZATION -> view.turn() < AGE_OF_DISCOVERY ? 14 : 3;
+            case LEVIES -> conquering ? 20 : 7;
+            case THEOLOGY -> 2 + 2 * cities.size() + (preaching ? 10 : 0);
+            case CENSUS -> 2 + 2 * cities.size();
+            case MERCENARIES -> conquering ? 14 : 5;
+            case FESTIVALS, FAIRS, DRAMA, ENLIGHTENMENT, ARCHAEOLOGY -> 3 + 3 * cities.size();
+            case NOBILITY, LEGACY -> 2;
+            case URBANISM -> 10;
+            case LOGISTICS -> 6;
+            case SECLUSION, LITURGY -> preaching ? 30 : 3;
+            case KINGDOMS -> 34;
+            case SIEGES, TOTAL_WAR -> conquering ? 26 : 3;
+            case ROYAL_GUARD -> 8;
+            case BUREAUCRACY -> 26;
+            case END_RACE -> ambition == Ambition.SCIENCE ? 40 : 2;
+        };
+    }
+
+    /** El gobierno que mas le conviene de los que conoce: a cada uno, el que ayuda a ganar como quiere. */
+    Government government() {
+        Culture culture = view.culture(player);
+        List<Government> ranking = switch (ambition) {
+            case CONQUEST -> List.of(Government.MONARCHY, Government.OLIGARCHY);
+            case SCIENCE -> List.of(Government.MERCHANT_LEAGUE, Government.REPUBLIC);
+            case FAITH -> List.of(Government.THEOCRACY, Government.REPUBLIC);
+        };
+        return ranking.stream().filter(culture::allows).findFirst().orElse(culture.government());
+    }
+
+    /** Las cartas que pondria si pudiera cambiarlas todas, antes las mejores. */
+    List<Policy> policies() {
+        Culture now = view.culture(player);
+        Culture best = new Culture(now.study(), now.government(), List.of(), 0, true);
+        for (Policy policy : Stream.of(Policy.values()).sorted(Comparator.comparingDouble(policy -> -worth(policy))).toList()) {
+            best = best.enacting(policy);
+        }
+        return best.policies();
+    }
+
+    private double worth(Policy policy) {
+        boolean conquering = ambition == Ambition.CONQUEST;
+        return switch (policy) {
+            case NIGHT_WATCH -> hasLairs() ? 5 : 1;
+            case DISCIPLINE -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 8 : 4;
+            case CONSCRIPTION -> conquering ? 10 : 5;
+            case SOLDIERS_PAY -> view.budget(player, faction, map).wages() > 0 ? 6 : 0;
+            case SUPPLY_LINES -> 2;
+            case SAPPERS -> conquering ? 9 : 1;
+            case PALACE_GUARD -> cities.stream().anyMatch(this::isBorder) ? 6 : 2;
+            case PLUNDER -> conquering ? 7 : 0;
+            case PUBLIC_WORKS -> view.turn() < 2 * AGE_OF_DISCOVERY ? 5 : 2;
+            case TRADE_POSTS -> cities.stream().mapToInt(city -> city.goods(map)).sum();
+            case HOMESTEADS -> view.turn() < AGE_OF_DISCOVERY ? 7 : 1;
+            case TAX_ROLLS -> cities.stream().mapToInt(city -> city.population() / 4).sum();
+            case CRAFTSMEN -> 2 + 1.5 * cities.size();
+            case CITY_PLANNING -> 1 + cities.size();
+            case MARKET_DAYS -> 2 * built(Project.MARKET);
+            case SCHOLARS -> 2 * built(Project.CAMPUS);
+            case END_FUND -> cities.stream().anyMatch(city -> city.industry().queue().stream()
+                    .anyMatch(job -> job.project().theme() == Project.Theme.FEATS)) ? 30 : 0;
+        };
+    }
+
+    private long built(Project project) {
+        return cities.stream().filter(city -> city.industry().has(project)).count();
     }
 
     // --- Produccion ---
@@ -203,6 +294,7 @@ final class Steward {
             wishes.add(Project.TEMPLE);
         }
         wishes.add(Project.LIBRARY);
+        wishes.add(Project.JUKEBOX);
         if (troops() < cities.size() + 1) {
             addTroops(wishes);
         }
@@ -223,9 +315,12 @@ final class Steward {
             wishes.add(Project.WALLS);
         }
         wishes.add(Project.SHIPYARD);
-        wishes.addAll(List.of(Project.ENCHANTING_HALL, Project.BANK, Project.BLAST_FURNACE));
+        wishes.addAll(List.of(Project.ENCHANTING_HALL, Project.BANK, Project.BLAST_FURNACE, Project.THEATER));
+        if (ambition == Ambition.FAITH) {
+            wishes.addAll(List.of(Project.MONASTERY, Project.CATHEDRAL));
+        }
         wishes.addAll(List.of(Project.MILL, Project.ARMORY, Project.OBSERVATORY, Project.FACTORY, Project.GRAND_BAZAAR,
-                Project.ACADEMY, Project.GREENHOUSE));
+                Project.MUSEUM, Project.ACADEMY, Project.GREENHOUSE));
         if (isBorder(city)) {
             wishes.addAll(List.of(Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS));
         }
@@ -241,18 +336,18 @@ final class Steward {
         return wishes;
     }
 
-    /** Los barrios, antes los que mas darian en esa ciudad. A quien va a por El End le interesa sobre todo saber. */
+    /** Los barrios, antes los que mas darian en esa ciudad. A quien va a por El End le interesa sobre todo saber, y a quien predica, tener donde rezar. */
     private List<Project> districts(City city) {
-        return Stream.of(Project.CAMPUS, Project.COMMERCIAL_QUARTER, Project.INDUSTRIAL_QUARTER)
+        return Stream.of(Project.CAMPUS, Project.COMMERCIAL_QUARTER, Project.INDUSTRIAL_QUARTER, Project.ARTS_PLAZA, Project.HOLY_SITE)
                 .sorted(Comparator.comparingInt(district -> -city.zoneSites(district, map).stream()
                         .mapToInt(site -> city.districtYield(district, site, map)).max().orElse(0)
-                        - (district == Project.CAMPUS && ambition == Ambition.SCIENCE ? 2 : 0))).toList();
+                        - (district == Project.CAMPUS && ambition == Ambition.SCIENCE || district == Project.HOLY_SITE && ambition == Ambition.FAITH ? 2 : 0))).toList();
     }
 
     /** La ciudad en la que construir el camino al End: la que ya lo haya empezado o la que mas produzca. */
     private City spaceport() {
         return cities.stream().max(Comparator.<City>comparingInt(city -> city.industry().siteOf(Project.END_PORTAL) >= 0 ? 1 : 0)
-                .thenComparingInt(city -> city.production(map, faction, view.research(player)))
+                .thenComparingInt(city -> city.production(map, view.nation(player, faction)))
                 .thenComparingInt(city -> -city.tile())).orElse(null);
     }
 
@@ -333,7 +428,7 @@ final class Steward {
     /** Si es la que mas produce de las que no tienen campamento. */
     private boolean isBusiest(City city) {
         return cities.stream().filter(other -> other.industry().siteOf(Project.CAMP) < 0)
-                .max(Comparator.comparingInt(other -> other.production(map, faction, view.research(player)))).orElse(null) == city;
+                .max(Comparator.comparingInt(other -> other.production(map, view.nation(player, faction)))).orElse(null) == city;
     }
 
     private long worksites() {

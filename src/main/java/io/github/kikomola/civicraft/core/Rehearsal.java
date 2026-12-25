@@ -172,7 +172,7 @@ public record Rehearsal(Cast cast, Board board) {
         }
         Unit unit = lead(cast.mortal).movedTo(GRID.index(MARK - 2, STAGE), 0);
         GameState calm = state(List.of(unit), cities(Industry.EMPTY), List.of());
-        GameState before = new GameState(1, calm.units(), calm.cities(), 0, List.of(Research.NONE, Research.knowing(List.of(Technology.ARCHERY))), List.of(0, 0), List.of(), List.of(), Fog.CLEAR);
+        GameState before = new GameState(1, calm.units(), calm.cities(), 0, List.of(Research.NONE, Research.knowing(List.of(Technology.ARCHERY))), List.of(), List.of(0, 0), List.of(), List.of(), Fog.CLEAR);
         Strike strike = before.volley(before.cityAt(GRID.index(MARK, STAGE)), unit.tile(), board.setup(), board.map());
         return strike == null ? null : new Scene(before, before.apply(strike), NO_RACE, new Assault(strike, null, List.of(strike.from())), List.of());
     }
@@ -298,7 +298,7 @@ public record Rehearsal(Cast cast, Board board) {
     }
 
     private static GameState state(List<Unit> units, List<City> cities, List<Camp> camps) {
-        return new GameState(1, units, cities, 0, List.of(Research.NONE, Research.NONE), List.of(0, 0), camps, List.of(), Fog.CLEAR);
+        return new GameState(1, units, cities, 0, List.of(Research.NONE, Research.NONE), List.of(), List.of(0, 0), camps, List.of(), Fog.CLEAR);
     }
 
     // --- Decorado ---

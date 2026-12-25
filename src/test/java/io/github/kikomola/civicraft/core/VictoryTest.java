@@ -163,7 +163,7 @@ class VictoryTest {
         for (int i = 0; i < steps.size(); i++) {
             Technology step = steps.get(i);
             assertEquals(step, Technology.of(projects.get(i)));
-            assertEquals(Technology.ERAS, step.era);
+            assertEquals(Technology.ERAS, step.era());
             assertTrue(steps.stream().filter(other -> other != step).noneMatch(step.lineage()::contains));
             assertTrue(step.lineage().size() < Technology.values().length / 2, "se puede ganar sin saberlo todo");
         }
