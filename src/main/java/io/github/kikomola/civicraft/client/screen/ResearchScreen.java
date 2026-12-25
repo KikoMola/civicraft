@@ -325,14 +325,18 @@ public class ResearchScreen extends Screen {
             icons.add(new ItemStack(CityPanel.icon(project, faction)));
         }
         for (Improvement.Kind kind : technology.improvements) {
-            icons.add(new ItemStack(switch (kind) {
-                case FARM -> Items.WHEAT;
-                case MINE -> Items.RAW_IRON;
-                case PASTURE -> Items.PORKCHOP;
-                case PLATFORM -> Items.COD;
-            }));
+            icons.add(new ItemStack(icon(kind)));
         }
         return icons;
+    }
+
+    static Item icon(Improvement.Kind kind) {
+        return switch (kind) {
+            case FARM -> Items.WHEAT;
+            case MINE -> Items.RAW_IRON;
+            case PASTURE -> Items.PORKCHOP;
+            case PLATFORM -> Items.COD;
+        };
     }
 
     // --- Entrada ---

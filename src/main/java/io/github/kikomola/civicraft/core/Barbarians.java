@@ -114,6 +114,15 @@ public final class Barbarians {
         return second < 30 ? UnitType.CREEPER : second < 55 ? UnitType.SPIDER_JOCKEY : second < 70 ? UnitType.SKELETON : UnitType.ZOMBIE;
     }
 
+    /** Los que puede haber en un mundo. */
+    public static List<UnitType> monsters(World world) {
+        return switch (world) {
+            case OVERWORLD -> List.of(UnitType.ZOMBIE, UnitType.SKELETON, UnitType.SPIDER, UnitType.DROWNED, UnitType.CREEPER, UnitType.SPIDER_JOCKEY);
+            case NETHER -> List.of(UnitType.ZOMBIE, UnitType.SKELETON, UnitType.DROWNED, UnitType.WITHER_SKELETON);
+            case END -> List.of(UnitType.ZOMBIE, UnitType.SKELETON, UnitType.PHANTOM, UnitType.CREEPER);
+        };
+    }
+
     private static int roll(BoardMap map, long tile, long turn, int sides) {
         return (int) Math.floorMod(Noise.hash(map.seed(), tile, turn, 4242), (long) sides);
     }
