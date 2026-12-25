@@ -38,6 +38,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int CHARGE_STRENGTH = 4;
     private static final int MOST_CHARGE = 8;
     /** Fuerza que gana quien ataca por cada otra tropa propia pegada a su objetivo, y hasta cuanta. */
+    /** Lo que andan de mas los barcos de quien tiene un faro. */
+    private static final int LIGHTHOUSE_MOVEMENT = 1;
     static final int SIEGE_STRENGTH = 3;
     static final int MOST_SIEGE = 6;
     /** Fuerza que gana quien sigue un rastro de sangre por cada diez de vida que le falten a su presa, y hasta cuanta. */
@@ -486,7 +488,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Puntos de movimiento con los que empieza cada turno una unidad. */
     public int movement(Unit unit) {
-        return research(unit.owner()).movement(unit.type());
+        return research(unit.owner()).movement(unit.type()) + (unit.type().sails && cities.stream()
+                .anyMatch(city -> city.owner() == unit.owner() && city.industry().has(Project.LIGHTHOUSE)) ? LIGHTHOUSE_MOVEMENT : 0);
     }
 
     /**
@@ -1088,7 +1091,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return -1;
         }
         Industry.Job job = city.industry().queue().getFirst();
-        return !job.project().isForSale() || job.remaining() == 0 ? -1 : faction.haggle(research(city.owner()).jobPrice() * job.remaining());
+        int left = city.industry().remaining(job);
+        return !job.project().isForSale() || left == 0 ? -1 : faction.haggle(research(city.owner()).jobPrice() * left);
     }
 
     /** Paga lo que esta haciendo una ciudad, que estara al pasar turno, o devuelve este mismo estado si no es legal. */
@@ -1098,9 +1102,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (price < 0 || price > emeraldsOf(player)) {
             return this;
         }
-        List<Industry.Job> queue = new ArrayList<>(city.industry().queue());
-        queue.set(0, queue.getFirst().advanced(queue.getFirst().remaining()));
-        return withCity(city.with(city.industry().with(queue))).withEmeralds(player, emeraldsOf(player) - price);
+        return withCity(city.with(city.industry().advanced(Integer.MAX_VALUE))).withEmeralds(player, emeraldsOf(player) - price);
     }
 
     /** Casillas sin dueno pegadas a una ciudad, a las que puede llegar. */
@@ -1137,10 +1139,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         int points = city.production(map, faction, research(city.owner()));
         Industry.Job job = city.industry().queue().getFirst();
-        int leftover = points - job.remaining();
-        List<Industry.Job> queue = new ArrayList<>(city.industry().queue());
-        queue.set(0, job.advanced(points));
-        GameState waiting = withCity(city.with(city.industry().with(queue)));
+        int leftover = points - city.industry().remaining(job);
+        GameState waiting = withCity(city.with(city.industry().advanced(points)));
         if (leftover < 0) {
             return waiting;
         }
@@ -1150,13 +1150,15 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int place = project.kind == Project.Kind.ZONE ? job.tile()
                     : project.zone() == null ? city.tile() : city.industry().built().get(project.zone());
             City built = city.with(rest.build(project, place));
-            return withCity(project == Project.WALLS ? built.walled()
+            return withCity(built.industry().level(Project.WALLS) > city.industry().level(Project.WALLS) ? built.walled()
                     : project == Project.TEMPLE ? built.with(Faith.united(city.owner(), city.population())) : built);
         }
         UnitType type = project.unit(faction);
-        int movement = research(city.owner()).movement(type);
-        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), movement, Order.NONE, Unit.MAX_HEALTH, research(city.owner()).charges(type), null)
+        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), 0, Order.NONE, Unit.MAX_HEALTH, research(city.owner()).charges(type), null)
                 .wearing(research(city.owner()).armor());
+        if (project.zone() == Project.CAMP && city.industry().has(Project.ACADEMY)) {
+            recruit = recruit.graduated();
+        }
         int exit = exitFor(recruit, city, map);
         boolean settler = project == Project.SETTLER;
         if (exit < 0 || settler && city.population() < 2) {
@@ -1169,7 +1171,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             after = after.grown(left, Math.min(city.food(), faction.foodToGrow(City.foodToGrow(left)) - 1));
         }
         List<Unit> more = new ArrayList<>(units);
-        more.add(recruit.movedTo(exit, movement));
+        more.add(recruit.movedTo(exit, movement(recruit)));
         return withCity(after).withUnits(more);
     }
 

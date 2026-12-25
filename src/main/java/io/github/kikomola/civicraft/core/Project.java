@@ -1,6 +1,8 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.EnumMap;
 import java.util.Locale;
+import java.util.Map;
 
 /** Todo lo que puede producir una ciudad. El coste se paga con la produccion de cada turno. */
 public enum Project {
@@ -35,6 +37,19 @@ public enum Project {
     LIBRARY(Kind.BUILDING, 20, null),
     WORKSHOP(Kind.BUILDING, 24, null),
     MARKET(Kind.BUILDING, 28, null),
+    // Lo que sube de nivel un edificio o una zona. Va donde el, y no quita lo que habia: lo mejora.
+    MILL(Kind.BUILDING, 50, GRANARY),
+    GREENHOUSE(Kind.BUILDING, 120, MILL),
+    REINFORCED_WALLS(Kind.BUILDING, 70, WALLS),
+    OBSIDIAN_WALLS(Kind.BUILDING, 140, REINFORCED_WALLS),
+    /** Las tropas de su ciudad cuestan menos. */
+    ARMORY(Kind.BUILDING, 65, BARRACKS),
+    /** Las tropas de su ciudad salen mas fuertes. */
+    ACADEMY(Kind.BUILDING, 140, ARMORY),
+    /** Con uno basta para que todos los barcos de su dueno naveguen mas. */
+    LIGHTHOUSE(Kind.BUILDING, 60, HARBOR),
+    /** Los barcos de guerra de su ciudad cuestan menos. */
+    DRY_DOCK(Kind.BUILDING, 90, SHIPYARD),
     /** Convierte a su ciudad a la fe de quien lo levanta y extiende mas lejos la que siga. */
     TEMPLE(Kind.BUILDING, 22, null),
     /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
@@ -61,6 +76,16 @@ public enum Project {
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private static final Map<Project, Project> NEXT = new EnumMap<>(Project.class);
+
+    static {
+        for (Project project : values()) {
+            if (project.previous() != null) {
+                NEXT.put(project.previous(), project);
+            }
         }
     }
 
@@ -109,6 +134,21 @@ public enum Project {
         return kind == Kind.ZONE ? this : requires == null ? null : requires.zone();
     }
 
+    /** Lo que mejora, que es su nivel anterior, o {@code null} si es el primero. */
+    public Project previous() {
+        return kind == Kind.BUILDING && requires != CAMP && theme() != Theme.FEATS ? requires : null;
+    }
+
+    /** Su nivel siguiente, o {@code null} si es el ultimo. */
+    public Project next() {
+        return NEXT.get(this);
+    }
+
+    /** De 1 en adelante. */
+    public int level() {
+        return previous() == null ? 1 : 1 + previous().level();
+    }
+
     public Theme theme() {
         return this == END_PORTAL || this == ENDER_EYES || this == EXPEDITION ? Theme.FEATS : switch (kind) {
             case UNIT -> Theme.UNITS;
@@ -124,7 +164,7 @@ public enum Project {
 
     /** Si es cosa del mar: un barco o donde se hacen. */
     public boolean isNaval() {
-        return this == BOAT || isSeagoing() || isMarine();
+        return this == BOAT || isSeagoing() || isMarine() || previous() != null && previous().isMarine();
     }
 
     /** Si es una zona que va en el agua. */

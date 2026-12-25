@@ -32,6 +32,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
@@ -249,11 +250,12 @@ final class CityPanel {
             int rowY = y + i * QUEUE_ROW;
             int x = right + 8;
             if (i == 0) {
-                g.fill(x, rowY, x + (WIDTH - 44) * job.progress() / job.project().cost, rowY + QUEUE_ROW - 2, 0x60E39A5B);
+                g.fill(x, rowY, x + (WIDTH - 44) * Math.min(job.progress(), city.industry().cost(job.project())) / city.industry().cost(job.project()), rowY + QUEUE_ROW - 2, 0x60E39A5B);
             }
             g.drawString(font, name(game, city, job.project()), x + 2, rowY + 2, i == 0 ? Ui.PARCHMENT : Ui.MUTED, true);
-            Component turns = job.remaining() == 0 ? Component.translatable("civicraft.city.waiting")
-                    : turns(game, city, job.remaining());
+            int left = city.industry().remaining(job);
+            Component turns = left == 0 ? Component.translatable("civicraft.city.waiting")
+                    : turns(game, city, left);
             g.drawString(font, turns, right + WIDTH - 36 - font.width(turns), rowY + 2, i == 0 ? COPPER : Ui.MUTED, true);
             if (i > 0) {
                 queueButton(g, font, "▲", right + WIDTH - 32, rowY, mouseX, mouseY);
@@ -341,7 +343,8 @@ final class CityPanel {
             }
         }
         g.drawString(font, Component.translatable("civicraft.theme." + theme.id()), x + 16, y + 3, Ui.GOLD, true);
-        String ready = String.valueOf(projects(game, theme).filter(project -> game.problem(city, project) == null).count());
+        String ready = String.valueOf(projects(game, theme).filter(project -> isListed(project, city, game.state().research(city.owner())))
+                .filter(project -> game.problem(city, project) == null).count());
         g.drawString(font, ready, x + w - 5 - font.width(ready), y + 3, ready.equals("0") ? Ui.MUTED : COPPER, true);
     }
 
@@ -355,7 +358,7 @@ final class CityPanel {
         g.drawString(font, name(game, city, project), margin + 27, y + (problem == null ? 6 : 1),
                 problem == null ? Ui.PARCHMENT : 0xFF77746A, true);
         if (problem == null) {
-            int left = project.cost - city.industry().shelved().getOrDefault(project, 0);
+            int left = Math.max(0, city.industry().cost(project) - city.industry().shelved().getOrDefault(project, 0));
             Component turns = turns(game, city, left);
             g.drawString(font, turns, margin + WIDTH - 9 - font.width(turns), y + 6, COPPER, true);
         } else {
@@ -370,12 +373,21 @@ final class CityPanel {
                 .filter(project -> !project.isNaval() || game.board().map().world().hasSeas());
     }
 
+    /** De lo que tiene niveles, solo el que toca: el que ya esta, mientras no se sepa mejorarlo, y despues el siguiente. */
+    private static boolean isListed(Project project, City city, Research research) {
+        Project previous = project.previous();
+        Project next = project.next();
+        return (previous == null || city.industry().has(previous))
+                && (next == null || project.theme() != next.theme() || !city.industry().has(project) || !research.allows(next));
+    }
+
     /** La lista por apartados. Lo que aun no se sabe hacer se resume en una linea que se puede abrir. */
     private List<Row> rows(ClientGame game, City city) {
         Research research = game.state().research(city.owner());
         List<Row> rows = new ArrayList<>();
         for (Project.Theme theme : Project.Theme.values()) {
-            Map<Boolean, List<Project>> known = projects(game, theme).collect(Collectors.partitioningBy(research::allows));
+            Map<Boolean, List<Project>> known = projects(game, theme).filter(project -> isListed(project, city, research))
+                    .collect(Collectors.partitioningBy(research::allows));
             if (known.get(true).isEmpty() && known.get(false).isEmpty()) {
                 continue;
             }
@@ -400,7 +412,10 @@ final class CityPanel {
         Component title = project.isPeculiar() ? unitFigures(project.unit(game.faction(city.owner()))) : name(game, city, project);
         lines.add(title.copy().withColor(Ui.GOLD & 0xFFFFFF).getVisualOrderText());
         lines.addAll(font.split(ClientGame.projectDescription(project, game.faction(city.owner())), 170));
-        lines.add(Component.translatable("civicraft.city.cost", project.cost).withColor(COPPER & 0xFFFFFF).getVisualOrderText());
+        if (project.next() != null || project.previous() != null) {
+            lines.addAll(font.split(level(project).withColor(Ui.TEAL & 0xFFFFFF), 170));
+        }
+        lines.add(Component.translatable("civicraft.city.cost", city.industry().cost(project)).withColor(COPPER & 0xFFFFFF).getVisualOrderText());
         if (project.resource != Resource.NONE) {
             lines.add(Component.translatable("civicraft.city.resource", ClientGame.resourceName(project.resource),
                     game.state().sources(city.owner(), project.resource, game.board().map())).withColor(Ui.TEAL & 0xFFFFFF).getVisualOrderText());
@@ -409,6 +424,16 @@ final class CityPanel {
             lines.addAll(font.split(Component.translatable("civicraft.city.shift").withColor(Ui.MUTED & 0xFFFFFF), 170));
         }
         return lines;
+    }
+
+    /** Que nivel es de los suyos y en que se convierte. */
+    static MutableComponent level(Project project) {
+        Project last = project;
+        while (last.next() != null) {
+            last = last.next();
+        }
+        return project == last ? Component.translatable("civicraft.level.last", project.level())
+                : Component.translatable("civicraft.level", project.level(), last.level(), Guise.text("civicraft.project." + project.next().id()));
     }
 
     private static Component reason(ClientGame game, City city, Project project, ProjectProblem problem) {
@@ -455,6 +480,14 @@ final class CityPanel {
             case ELDER_GUARDIAN -> Items.WET_SPONGE;
             case WALLS -> Items.STONE_BRICK_WALL;
             case GRANARY -> Items.HAY_BLOCK;
+            case MILL -> Items.WHEAT;
+            case GREENHOUSE -> Items.GREEN_STAINED_GLASS;
+            case REINFORCED_WALLS -> Items.CHISELED_STONE_BRICKS;
+            case OBSIDIAN_WALLS -> Items.OBSIDIAN;
+            case ARMORY -> Items.GRINDSTONE;
+            case ACADEMY -> Items.WHITE_BANNER;
+            case LIGHTHOUSE -> Items.LANTERN;
+            case DRY_DOCK -> Items.CHAIN;
             case LIBRARY -> Items.BOOKSHELF;
             case WORKSHOP -> Items.SMITHING_TABLE;
             case MARKET -> Items.EMERALD;

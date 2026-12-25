@@ -67,7 +67,7 @@ final class Steward {
         Research research = view.research(player);
         Technology best = null;
         double bestScore = 0;
-        for (Technology technology : Technology.values()) {
+        for (Technology technology : Technology.of(map.world())) {
             List<Technology> path = research.pathTo(technology);
             double worth = path.stream().mapToDouble(this::worth).sum();
             double score = worth / Math.max(1, path.stream().mapToInt(t -> t.cost - research.progress().getOrDefault(t, 0)).sum());
@@ -89,6 +89,11 @@ final class Steward {
             case CARTOGRAPHY -> fleet > 0 ? 20 : cities.size() < CRAMPED ? 30 : 9;
             case CARPENTRY -> (fleet > 0 ? 20 : 3) + landscape(t -> t.feature() == Feature.FOREST && t.isPassable());
             case CAMPFIRES -> 3;
+            case MILLING -> 4 + 2 * cities.size();
+            case GREENHOUSES -> 2 + 3 * cities.size();
+            case LIGHTHOUSES -> fleet > 0 ? 16 : 6;
+            case DRY_DOCKS -> fleet > 0 ? 16 : 3;
+            case FORTIFICATION -> ambition == Ambition.CONQUEST ? 24 : 12;
             case TRAILS -> cities.size() < CRAMPED ? 2 : 9;
             case FORESTRY -> 3 + 2 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.SAWMILL);
             case RAILWAYS -> 4 * cities.size();
@@ -206,6 +211,13 @@ final class Steward {
         boolean chosen = city == spaceport();
         if (ambition == Ambition.SCIENCE && chosen) {
             wishes.addAll(RACE);
+        }
+        wishes.addAll(List.of(Project.MILL, Project.ARMORY, Project.ACADEMY, Project.GREENHOUSE));
+        if (isBorder(city)) {
+            wishes.addAll(List.of(Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS));
+        }
+        if (fleet > 0) {
+            wishes.addAll(List.of(Project.LIGHTHOUSE, Project.DRY_DOCK));
         }
         if (troops() < Math.min(MOST_TROOPS, ambition.troopsPerCity * skill.army * cities.size())) {
             addTroops(wishes);

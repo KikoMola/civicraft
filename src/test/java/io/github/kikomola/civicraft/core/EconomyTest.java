@@ -57,6 +57,11 @@ class EconomyTest {
                 List.of(cities), 0, List.of(), List.of(100), List.of(), List.of(), Fog.CLEAR);
     }
 
+    /** Lo que le falta a lo que se esta haciendo. */
+    private static int left(Industry industry) {
+        return industry.remaining(industry.queue().getFirst());
+    }
+
     @Test
     void citiesEarnFromPeopleResourcesAndTrade() {
         assertEquals(1, city(1, Industry.EMPTY).emeralds(MAP, Faction.SIROCCO));
@@ -110,7 +115,7 @@ class EconomyTest {
             assertSame(poor, poor.buy(HOME, 0, SETUP));
             GameState bought = rich(price + 4, home).buy(HOME, 0, SETUP);
             assertEquals(4, bought.emeraldsOf(0));
-            assertEquals(0, bought.cityAt(HOME).industry().queue().getFirst().remaining());
+            assertEquals(0, left(bought.cityAt(HOME).industry()));
             assertSame(bought, bought.buy(HOME, 0, SETUP), "no se paga dos veces");
         }
         City school = making(Project.LIBRARY, 0);

@@ -24,7 +24,10 @@ import java.util.stream.IntStream;
 public record City(int owner, int name, int tile, int population, int food, List<Integer> territory, Industry industry,
         int founder, int health, int walls, List<Improvement> improvements, int fatigue, Faith faith, int expansion) {
     public static final int MAX_HEALTH = 200;
-    public static final int MAX_WALLS = 100;
+    /** Lo que aguanta una muralla sin mejorar. */
+    static final int BASE_WALLS = 100;
+    /** Lo que aguanta una muralla segun su nivel. */
+    private static final int[] WALLS = {0, BASE_WALLS, 150, 220};
     /** Defensas que se reparan cada turno. */
     static final int REPAIR = 20;
     static final int WALL_REPAIR = 10;
@@ -37,15 +40,16 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Comida y produccion que da la casilla central, sea cual sea su terreno. */
     private static final int CENTER_FOOD = 2;
     private static final int CENTER_PRODUCTION = 3;
-    private static final int GRANARY_FOOD = 2;
+    /** Lo que da en total un edificio segun el nivel que tenga: 0 si no esta. */
+    private static final int[] GRANARY_FOOD = {0, 2, 4, 7};
     private static final int WORKSHOP_PRODUCTION = 2;
-    private static final int HARBOR_FOOD = 2;
-    private static final int SHIPYARD_PRODUCTION = 2;
+    private static final int[] HARBOR_FOOD = {0, 2, 4};
+    private static final int[] SHIPYARD_PRODUCTION = {0, 2, 4};
     /** Esmeraldas que da cualquier ciudad por turno, a las que se suma 1 por cada tantos habitantes y 1 por recurso. */
     private static final int BASE_EMERALDS = 1;
     private static final int TAXPAYERS = 4;
     private static final int MARKET_EMERALDS = 3;
-    private static final int HARBOR_EMERALDS = 1;
+    private static final int[] HARBOR_EMERALDS = {0, 1, 3};
     /** Cada cuantos turnos gana sola una casilla. */
     public static final int EXPANSION_TURNS = 10;
     /** Ciencia que da cualquier ciudad por turno, a la que cada habitante suma 1. */
@@ -154,7 +158,7 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     City repaired(Faction faction) {
         return new City(owner, name, tile, population, food, territory, industry, founder,
-                Math.min(MAX_HEALTH, health + REPAIR * faction.repair()), walls == 0 ? 0 : Math.min(MAX_WALLS, walls + WALL_REPAIR * faction.repair()), improvements, fatigue, faith, expansion);
+                Math.min(MAX_HEALTH, health + REPAIR * faction.repair()), walls == 0 ? 0 : Math.min(maxWalls(), walls + WALL_REPAIR * faction.repair()), improvements, fatigue, faith, expansion);
     }
 
     /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
@@ -164,11 +168,17 @@ public record City(int owner, int name, int tile, int population, int food, List
                 new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls, improvements, 0, faith, 0);
     }
 
-    City walled() {
-        return new City(owner, name, tile, population, food, territory, industry, founder, health, MAX_WALLS, improvements, fatigue, faith, expansion);
+    /** Lo que aguanta su muralla entera, o la que tendria si aun no la tiene. */
+    public int maxWalls() {
+        return WALLS[Math.max(1, industry.level(Project.WALLS))];
     }
 
-    /** Dano en la muralla. Al caer desaparece, y para volver a tenerla hay que construirla otra vez. */
+    /** Con la muralla recien terminada o reforzada: queda como nueva. */
+    City walled() {
+        return new City(owner, name, tile, population, food, territory, industry, founder, health, maxWalls(), improvements, fatigue, faith, expansion);
+    }
+
+    /** Dano en la muralla. Al caer desaparece del todo, por muchos niveles que tuviera, y para volver a tenerla hay que construirla otra vez. */
     City battered(int damage) {
         int left = Math.max(0, walls - damage);
         return new City(owner, name, tile, population, food, territory,
@@ -191,7 +201,7 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Aspecto de la muralla, de {@link #WALL_STAGES} (entera) a 1; 0 si no hay. */
     public int wallStage() {
-        return Math.ceilDiv(walls * WALL_STAGES, MAX_WALLS);
+        return Math.ceilDiv(walls * WALL_STAGES, maxWalls());
     }
 
     // --- Casillas ---
@@ -256,7 +266,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         for (int t : worked(map, faction, research)) {
             income += food(t, map, faction, research);
         }
-        income += (industry.has(Project.GRANARY) ? GRANARY_FOOD : 0) + (industry.has(Project.HARBOR) ? HARBOR_FOOD : 0);
+        income += GRANARY_FOOD[industry.level(Project.GRANARY)] + HARBOR_FOOD[industry.level(Project.HARBOR)];
         return Math.max(0, income - UPKEEP * population);
     }
 
@@ -271,7 +281,8 @@ public record City(int owner, int name, int tile, int population, int food, List
         for (int t : worked(map, faction, research)) {
             points += production(t, map, research);
         }
-        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0) + (industry.has(Project.SHIPYARD) ? SHIPYARD_PRODUCTION : 0) + faction.trade(goods(map));
+        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0) + SHIPYARD_PRODUCTION[industry.level(Project.SHIPYARD)]
+                + faction.trade(goods(map));
     }
 
     /** Cuantos recursos distintos explota. */
@@ -283,7 +294,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Esmeraldas que da cada turno, sin descontar lo que cobren las tropas. */
     public int emeralds(BoardMap map, Faction faction) {
         return BASE_EMERALDS + population / TAXPAYERS + goods(map) + (industry.has(Project.MARKET) ? MARKET_EMERALDS : 0)
-                + (industry.has(Project.HARBOR) ? HARBOR_EMERALDS : 0) + faction.mint((int) improvements.stream()
+                + HARBOR_EMERALDS[industry.level(Project.HARBOR)] + faction.mint((int) improvements.stream()
                         .filter(improvement -> improvement.kind() == Improvement.Kind.MINE && !improvement.pillaged()).count());
     }
 
