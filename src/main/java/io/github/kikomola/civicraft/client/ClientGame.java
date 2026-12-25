@@ -34,7 +34,12 @@ import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Rehearsal;
-import io.github.kikomola.civicraft.core.Research;
+import io.github.kikomola.civicraft.core.Nation;
+import io.github.kikomola.civicraft.core.Policy;
+import io.github.kikomola.civicraft.core.Culture;
+import io.github.kikomola.civicraft.core.Government;
+import io.github.kikomola.civicraft.core.Idea;
+import io.github.kikomola.civicraft.core.Study;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Sight;
 import io.github.kikomola.civicraft.core.Strike;
@@ -49,6 +54,8 @@ import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.client.screen.EndScreen;
 import io.github.kikomola.civicraft.client.screen.FusionScreen;
 import io.github.kikomola.civicraft.client.screen.PlayersScreen;
+import io.github.kikomola.civicraft.client.screen.GovernmentScreen;
+import io.github.kikomola.civicraft.client.screen.IdeaScreen;
 import io.github.kikomola.civicraft.client.screen.ResearchScreen;
 import io.github.kikomola.civicraft.client.screen.VictoryScreen;
 import io.github.kikomola.civicraft.network.Payloads;
@@ -105,14 +112,24 @@ public final class ClientGame {
     }
 
     /**
-     * Algo que espera una decision: una unidad sin ordenes, una ciudad sin trabajo o, si faltan ambas, que investigar.
+     * Algo que espera una decision: una unidad sin ordenes, una ciudad sin trabajo o, si faltan ambas, el rumbo del pueblo.
      *
-     * @param armed si lo que tiene la ciudad es alguien a tiro
+     * @param armed   si lo que tiene la ciudad es alguien a tiro
+     * @param council la pantalla en la que se decide, o {@code null} si es en el tablero
      */
-    public record Pending(@Nullable Unit unit, @Nullable City city, boolean armed) {
-        public boolean isResearch() {
-            return unit == null && city == null;
+    public record Pending(@Nullable Unit unit, @Nullable City city, boolean armed, @Nullable Council council) {
+        Pending(@Nullable Unit unit, @Nullable City city, boolean armed) {
+            this(unit, city, armed, null);
         }
+
+        Pending(Council council) {
+            this(null, null, false, council);
+        }
+    }
+
+    /** Lo que se decide fuera del tablero: que investigar, que idea madurar y con que gobierno y cartas. */
+    public enum Council {
+        SCIENCE, CULTURE, GOVERNMENT
     }
 
     private final Board board;
@@ -422,6 +439,12 @@ public final class ClientGame {
             if (next.research(viewer).has(technology) && !previous.research(viewer).has(technology)) {
                 notify(Component.translatable("civicraft.notice.discovered", technologyName(technology)));
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ENCHANTMENT_TABLE_USE, 1));
+            }
+        }
+        for (Idea idea : Idea.values()) {
+            if (next.culture(viewer).has(idea) && !previous.culture(viewer).has(idea)) {
+                notify(Component.translatable("civicraft.notice.idea", ideaName(idea)));
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1));
             }
         }
         MutableComponent sparks = Component.empty();
@@ -897,7 +920,13 @@ public final class ClientGame {
             state.idleUnits(viewer).forEach(unit -> pending.add(new Pending(unit, null, false)));
             state.idleCities(viewer).forEach(city -> pending.add(new Pending(null, city, false)));
             if (state.needsResearch(viewer)) {
-                pending.add(new Pending(null, null, false));
+                pending.add(new Pending(Council.SCIENCE));
+            }
+            if (state.needsIdea(viewer)) {
+                pending.add(new Pending(Council.CULTURE));
+            }
+            if (state.needsPolicy(viewer)) {
+                pending.add(new Pending(Council.GOVERNMENT));
             }
         }
         return pending;
@@ -914,8 +943,8 @@ public final class ClientGame {
     }
 
     public void goTo(Pending pending) {
-        if (pending.isResearch()) {
-            openResearch();
+        if (pending.council() != null) {
+            open(pending.council());
         } else if (pending.unit() != null) {
             select(pending.unit());
             camera.lookAt(pending.unit().tile());
@@ -1009,8 +1038,8 @@ public final class ClientGame {
         }
         if (advance) {
             advance = false;
-            // La investigacion no se abre sola: taparia el tablero.
-            List<Pending> pending = pending().stream().filter(p -> !p.isResearch()).toList();
+            // Las otras pantallas no se abren solas: taparian el tablero.
+            List<Pending> pending = pending().stream().filter(p -> p.council() == null).toList();
             if (!pending.isEmpty() && pending.stream().noneMatch(this::isSelected)) {
                 selectNext();
             }
@@ -1153,17 +1182,12 @@ public final class ClientGame {
     // --- Investigacion ---
 
     /** Lo que sabe quien mira. */
-    public Research research() {
-        return state.research(viewer);
+    public Study<Technology> research() {
+        return state.research(viewer).study();
     }
 
     public int science() {
-        return state.science(viewer, board.map());
-    }
-
-    /** Lo que habria que investigar para conocer una tecnologia, con ella al final. */
-    public List<Technology> pathTo(Technology technology) {
-        return research().pathTo(technology);
+        return viewer < 0 ? 0 : state.science(viewer, faction(viewer), board.map());
     }
 
     /** @param append dejarla para despues de lo ya planeado */
@@ -1171,10 +1195,48 @@ public final class ClientGame {
         PacketDistributor.sendToServer(new Payloads.Study(technology, append));
     }
 
-    public void openResearch() {
+    // --- Cultura y gobierno ---
+
+    /** Las ideas y el gobierno de quien mira. */
+    public Culture culture() {
+        return state.culture(viewer);
+    }
+
+    public int cultureIncome() {
+        return viewer < 0 ? 0 : state.culture(viewer, faction(viewer), board.map());
+    }
+
+    public static Component ideaName(Idea idea) {
+        return Guise.text("civicraft.idea." + idea.id());
+    }
+
+    /** @param append dejarla para despues de lo ya planeado */
+    public void ponder(Idea idea, boolean append) {
+        PacketDistributor.sendToServer(new Payloads.Ponder(idea, append));
+    }
+
+    public void adopt(Government government) {
+        PacketDistributor.sendToServer(new Payloads.Adopt(government));
+    }
+
+    /** @param enact poner la carta; si no, quitarla */
+    public void decree(Policy policy, boolean enact) {
+        PacketDistributor.sendToServer(new Payloads.Decree(policy, enact));
+    }
+
+    public void open(Council council) {
         if (viewer >= 0) {
-            Minecraft.getInstance().setScreen(new ResearchScreen());
+            Minecraft.getInstance().setScreen(switch (council) {
+                case SCIENCE -> new ResearchScreen();
+                case CULTURE -> new IdeaScreen();
+                case GOVERNMENT -> new GovernmentScreen();
+            });
         }
+    }
+
+    /** El pueblo de una ciudad tal y como es ahora. */
+    public Nation nation(City city) {
+        return state.nation(city.owner(), faction(city.owner()));
     }
 
     /** Nombre de la fe de un jugador. */

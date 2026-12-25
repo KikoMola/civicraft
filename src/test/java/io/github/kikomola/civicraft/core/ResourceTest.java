@@ -68,8 +68,8 @@ class ResourceTest {
         assertEquals(2, after.unit(0).charges());
         assertEquals(0, after.unit(0).movesLeft());
         assertEquals(before.food(field, MAP, Faction.SIROCCO) + 1, after.food(field, MAP, Faction.SIROCCO));
-        assertEquals(before.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH, 0) + 1, after.cityAt(HOME).surplus(MAP, Faction.SIROCCO, SMITH, 0));
-        assertEquals(List.of(field), after.cityAt(HOME).worked(MAP, Faction.SIROCCO, SMITH), "la ciudad prefiere la casilla mejorada");
+        assertEquals(before.cityAt(HOME).surplus(MAP, Nation.of(Faction.SIROCCO, SMITH), 0) + 1, after.cityAt(HOME).surplus(MAP, Nation.of(Faction.SIROCCO, SMITH), 0));
+        assertEquals(List.of(field), after.cityAt(HOME).worked(MAP, Nation.of(Faction.SIROCCO, SMITH)), "la ciudad prefiere la casilla mejorada");
         assertSame(after, after.work(0, 0, SETUP, MAP));
         assertEquals(Task.Problem.ALREADY_THERE, after.endTurn(SETUP, MAP).task(after.endTurn(SETUP, MAP).unit(0), MAP, Faction.SIROCCO).problem());
     }

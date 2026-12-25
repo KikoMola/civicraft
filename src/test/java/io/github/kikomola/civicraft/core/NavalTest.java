@@ -205,7 +205,7 @@ class NavalTest {
         assertSame(state, state.enqueue(at(2), Project.HARBOR, at(4), 0, MAP));
 
         City port = upland(Map.of(Project.HARBOR, at(5)));
-        assertEquals(city.surplus(MAP, Faction.SIROCCO, SAILOR, 0) + 2, port.surplus(MAP, Faction.SIROCCO, SAILOR, 0));
+        assertEquals(city.surplus(MAP, Nation.of(Faction.SIROCCO, SAILOR), 0) + 2, port.surplus(MAP, Nation.of(Faction.SIROCCO, SAILOR), 0));
         GameState open = state(SAILOR, List.of(port));
         assertNull(open.problem(port, Project.BOAT, MAP));
         assertNull(open.problem(port, Project.DOLPHIN, MAP));
@@ -288,16 +288,16 @@ class NavalTest {
     void elderGuardiansTireTheCityTheyAttack() {
         City port = city(1, at(4), 3, Map.of());
         GameState state = state(NAVIGATOR, List.of(port), unit(0, UnitType.ELDER_GUARDIAN, 0, at(7)));
-        int full = port.production(MAP, Faction.BLIZZARD, Research.NONE);
+        int full = port.production(MAP, Nation.of(Faction.BLIZZARD, Research.NONE));
         Strike strike = state.strike(state.unit(0), at(4), SETUP, MAP);
         assertEquals(at(7), strike.from(), "llega desde tres casillas");
         assertEquals(0, strike.taken());
         GameState hit = state.apply(strike);
         City tired = hit.cityAt(at(4));
         assertEquals(City.FATIGUE_TURNS, tired.fatigue());
-        assertEquals(Math.ceilDiv(full, 2), tired.production(MAP, Faction.BLIZZARD, Research.NONE));
+        assertEquals(Math.ceilDiv(full, 2), tired.production(MAP, Nation.of(Faction.BLIZZARD, Research.NONE)));
         int half = Math.ceilDiv(full, 2);
-        assertEquals(City.FATIGUE_TURNS + 1, tired.turnsFor(half * City.FATIGUE_TURNS + full, MAP, Faction.BLIZZARD, Research.NONE));
+        assertEquals(City.FATIGUE_TURNS + 1, tired.turnsFor(half * City.FATIGUE_TURNS + full, MAP, Nation.of(Faction.BLIZZARD, Research.NONE)));
         for (int i = 0; i < City.FATIGUE_TURNS; i++) {
             assertTrue(hit.cityAt(at(4)).fatigue() > 0);
             hit = turn(hit);

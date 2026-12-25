@@ -22,7 +22,7 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
     /** Fuerza que gana para siempre quien se forma en una academia. */
     public static final int TRAINING = 4;
     private static final int NOWHERE = -1;
-    /** Ninguna, de cobre, de diamante y de netherita. */
+    /** Ninguna, de hierro, de diamante y de netherita. */
     static final int[] ARMOR_STRENGTH = {0, 2, 5, 8};
     public static final int BEST_ARMOR = ARMOR_STRENGTH.length - 1;
 

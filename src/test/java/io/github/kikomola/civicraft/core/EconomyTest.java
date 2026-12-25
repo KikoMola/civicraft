@@ -49,28 +49,28 @@ class EconomyTest {
     }
 
     private static GameState rich(int emeralds, City city) {
-        return new GameState(1, List.of(), List.of(city), 0, List.of(), List.of(emeralds), List.of(), List.of(), Fog.CLEAR);
+        return new GameState(1, List.of(), List.of(city), 0, List.of(), List.of(), List.of(emeralds), List.of(), List.of(), Fog.CLEAR);
     }
 
     private static GameState army(int troops, City... cities) {
         return new GameState(1, IntStream.range(0, troops).mapToObj(i -> new Unit(i, UnitType.MILITIA, 0, GRID.index(i % 16, 9 + i / 16), 0)).toList(),
-                List.of(cities), 0, List.of(), List.of(100), List.of(), List.of(), Fog.CLEAR);
+                List.of(cities), 0, List.of(), List.of(), List.of(100), List.of(), List.of(), Fog.CLEAR);
     }
 
     /** Lo que le falta a lo que se esta haciendo. */
     private static int left(Industry industry) {
-        return industry.remaining(industry.queue().getFirst());
+        return industry.remaining(industry.queue().getFirst(), Culture.NONE);
     }
 
     @Test
     void citiesEarnFromPeopleResourcesAndTrade() {
-        assertEquals(1, city(1, Industry.EMPTY).emeralds(MAP, Faction.SIROCCO));
-        assertEquals(3, city(8, Industry.EMPTY).emeralds(MAP, Faction.SIROCCO));
+        assertEquals(1, city(1, Industry.EMPTY).emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
+        assertEquals(3, city(8, Industry.EMPTY).emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
         Improvement mine = new Improvement(EAST, Improvement.Kind.MINE, false);
-        assertEquals(2, city(1, Industry.EMPTY, mine).emeralds(MAP, Faction.SIROCCO));
-        assertEquals(1, city(1, Industry.EMPTY, new Improvement(EAST, Improvement.Kind.MINE, true)).emeralds(MAP, Faction.SIROCCO));
-        assertEquals(4, city(1, with(Project.MARKET)).emeralds(MAP, Faction.SIROCCO));
-        assertEquals(5, city(1, with(Project.MARKET, Project.HARBOR)).emeralds(MAP, Faction.SIROCCO));
+        assertEquals(2, city(1, Industry.EMPTY, mine).emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
+        assertEquals(1, city(1, Industry.EMPTY, new Improvement(EAST, Improvement.Kind.MINE, true)).emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
+        assertEquals(4, city(1, with(Project.MARKET)).emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
+        assertEquals(5, city(1, with(Project.MARKET, Project.HARBOR)).emeralds(MAP, Nation.of(Faction.SIROCCO, Research.NONE)));
     }
 
     @Test
@@ -158,7 +158,7 @@ class EconomyTest {
     void landOfOthersIsNotForSale() {
         City home = city(1, Industry.EMPTY);
         City rival = new City(1, 0, FAR, 1, 0, GRID.within(FAR, 1));
-        GameState state = new GameState(1, List.of(), List.of(home, rival), 0, List.of(), List.of(500), List.of(), List.of(), Fog.CLEAR);
+        GameState state = new GameState(1, List.of(), List.of(home, rival), 0, List.of(), List.of(), List.of(500), List.of(), List.of(), Fog.CLEAR);
         assertFalse(state.frontier(home, MAP).contains(NEAR));
         assertSame(state, state.buyLand(HOME, NEAR, 0, SETUP, MAP));
     }
@@ -181,7 +181,7 @@ class EconomyTest {
 
     @Test
     void rivalsCannotSeeTheHoard() {
-        GameState state = new GameState(1, List.of(), List.of(), 0, List.of(), List.of(7, 9), List.of(), List.of(), Fog.CLEAR);
+        GameState state = new GameState(1, List.of(), List.of(), 0, List.of(), List.of(), List.of(7, 9), List.of(), List.of(), Fog.CLEAR);
         GameState view = Knowledge.NONE.observing(1, state, new BitSet(), GRID.tileCount()).view(1, state, GRID);
         assertEquals(9, view.emeraldsOf(1));
         assertEquals(0, view.emeraldsOf(0));

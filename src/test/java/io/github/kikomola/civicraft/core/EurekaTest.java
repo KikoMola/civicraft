@@ -43,7 +43,7 @@ class EurekaTest {
     }
 
     private static Match match(List<City> cities, List<Integer> emeralds, Unit... units) {
-        GameState state = new GameState(1, List.of(units), cities, 100, List.of(Research.NONE, Research.NONE), emeralds, List.of(), List.of(), Fog.CLEAR);
+        GameState state = new GameState(1, List.of(units), cities, 100, List.of(Research.NONE, Research.NONE), List.of(), emeralds, List.of(), List.of(), Fog.CLEAR);
         return Match.resume(new Board(SETUP, MAP, new TerrainShape(MAP)), state, List.of(), null);
     }
 
@@ -52,28 +52,28 @@ class EurekaTest {
     }
 
     private static Set<Technology> sparks(Match match, int player) {
-        return match.state().research(player).sparks();
+        return match.state().research(player).study().sparks();
     }
 
     @Test
     void aSparkMakesItsTechnologyCheaper() {
         Research research = Research.NONE.sparked(Technology.IRRIGATION);
-        assertEquals(21, research.cost(Technology.IRRIGATION));
-        assertEquals(Technology.WRITING.cost, research.cost(Technology.WRITING));
-        assertEquals(8, Research.NONE.sparked(Technology.MINING).cost(Technology.MINING), "lo que no es exacto se redondea hacia arriba");
+        assertEquals(21, research.study().cost(Technology.IRRIGATION));
+        assertEquals(Technology.WRITING.cost(), research.study().cost(Technology.WRITING));
+        assertEquals(8, Research.NONE.sparked(Technology.MINING).study().cost(Technology.MINING), "lo que no es exacto se redondea hacia arriba");
         assertSame(research, research.sparked(Technology.IRRIGATION));
         Research miner = Research.knowing(List.of(Technology.MINING));
         assertSame(miner, miner.sparked(Technology.MINING), "a buenas horas");
-        assertEquals(1, Research.NONE.sparked(Technology.MINING).planning(Technology.MINING, false).turnsFor(Technology.MINING, 8));
+        assertEquals(1, Research.NONE.sparked(Technology.MINING).planning(Technology.MINING, false).study().turnsFor(Technology.MINING, 8));
     }
 
     @Test
     void whatWasSpentBeforeTheSparkIsNotLost() {
         Research almost = Research.NONE.planning(Technology.MINING, false).advanced(11).sparked(Technology.MINING);
-        assertEquals(0, almost.remaining(Technology.MINING));
+        assertEquals(0, almost.study().remaining(Technology.MINING));
         Research done = almost.advanced(2);
         assertTrue(done.has(Technology.MINING));
-        assertEquals(5, done.spare(), "los 3 que sobraban y los 2 del turno");
+        assertEquals(5, done.study().spare(), "los 3 que sobraban y los 2 del turno");
     }
 
     @Test
@@ -90,7 +90,7 @@ class EurekaTest {
     @Test
     void theyAreKeptEvenIfThingsChange() {
         Match rich = match(List.of(city(0, HOME, 3, Map.of(), 0)), List.of(70, 0));
-        Match poor = rich.with(new GameState(1, List.of(), List.of(city(0, HOME, 1, Map.of(), 0)), 100, rich.state().research(), List.of(0, 0),
+        Match poor = rich.with(new GameState(1, List.of(), List.of(city(0, HOME, 1, Map.of(), 0)), 100, rich.state().research(), List.of(), List.of(0, 0),
                 List.of(), List.of(), Fog.CLEAR));
         assertTrue(sparks(poor, 0).containsAll(Set.of(Technology.POTTERY, Technology.COINAGE)));
         assertFalse(sparks(poor, 0).contains(Technology.ENDER_CHESTS));
@@ -99,7 +99,7 @@ class EurekaTest {
     @Test
     void aBigPurchaseSparksEnderChests() {
         Match rich = match(List.of(city(0, HOME, 3, Map.of(), 0)), List.of(250, 0));
-        Match spent = rich.with(new GameState(1, List.of(), rich.state().cities(), 100, rich.state().research(), List.of(50, 0), List.of(), List.of(), Fog.CLEAR));
+        Match spent = rich.with(new GameState(1, List.of(), rich.state().cities(), 100, rich.state().research(), List.of(), List.of(50, 0), List.of(), List.of(), Fog.CLEAR));
         assertTrue(sparks(spent, 0).contains(Technology.ENDER_CHESTS));
     }
 
@@ -119,6 +119,6 @@ class EurekaTest {
     @Test
     void rivalsDoNotSeeThem() {
         Match match = match(List.of(city(0, HOME, 3, Map.of(), 0)), List.of(70, 0), unit(1, UnitType.MILITIA, 1, WEST));
-        assertEquals(Set.of(), match.view(1).research(0).sparks());
+        assertEquals(Set.of(), match.view(1).research(0).study().sparks());
     }
 }

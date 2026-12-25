@@ -1,6 +1,5 @@
 package io.github.kikomola.civicraft.core;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -11,7 +10,7 @@ import java.util.stream.Stream;
  * Lo que un jugador puede investigar. Van por edades, que se llaman como los materiales de Minecraft: ninguna depende de
  * otra de su edad o posterior, asi que el orden en que estan escritas es siempre valido para investigarlas.
  */
-public enum Technology {
+public enum Technology implements Lore<Technology> {
     // Madera.
     /** Ademas, costas y lagos dan mas comida. */
     FISHING(1, 1, List.of(Project.BOAT, Project.DOLPHIN, Project.HARBOR), List.of(Improvement.Kind.PLATFORM)),
@@ -110,18 +109,14 @@ public enum Technology {
         }
     }
 
-    /** De 1 a {@link #ERAS}. */
-    public final int era;
-    /** De 1 a {@link #ROWS}: la rama a la que pertenece. */
-    public final int row;
-    /** Ciencia que cuesta. */
-    public final int cost;
+    private final int era;
+    private final int row;
+    private final int cost;
+    private final List<Technology> requires;
     /** Lo que permite producir. */
     public final List<Project> projects;
     /** Lo que permite construir a los constructores. */
     public final List<Improvement.Kind> improvements;
-    /** Las que hay que conocer antes. */
-    public final List<Technology> requires;
 
     Technology(int era, int row, List<Project> projects, List<Improvement.Kind> improvements, Technology... requires) {
         this.era = era;
@@ -157,16 +152,28 @@ public enum Technology {
         return BY_IMPROVEMENT.get(kind);
     }
 
-    /** Esta y todo lo que hay que conocer antes de ella, en un orden en el que se puede investigar. */
-    List<Technology> lineage() {
-        List<Technology> all = new ArrayList<>();
-        for (Technology technology : requires) {
-            technology.lineage().stream().filter(t -> !all.contains(t)).forEach(all::add);
-        }
-        all.add(this);
-        return all;
+    @Override
+    public int era() {
+        return era;
     }
 
+    @Override
+    public int row() {
+        return row;
+    }
+
+    /** Ciencia que cuesta. */
+    @Override
+    public int cost() {
+        return cost;
+    }
+
+    @Override
+    public List<Technology> requires() {
+        return requires;
+    }
+
+    @Override
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }

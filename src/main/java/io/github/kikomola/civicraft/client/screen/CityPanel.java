@@ -23,6 +23,9 @@ import io.github.kikomola.civicraft.core.Industry;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
 import io.github.kikomola.civicraft.core.Research;
+import io.github.kikomola.civicraft.core.Nation;
+import io.github.kikomola.civicraft.core.Culture;
+import io.github.kikomola.civicraft.core.Idea;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.UnitType;
@@ -139,7 +142,7 @@ final class CityPanel {
         }
         g.drawString(font, game.cityName(city), right + 20 + (capital ? Ui.CROWN_WIDTH + 4 : 0), y + 8, Ui.GOLD, true);
         Component defense = Component.translatable("civicraft.city.defense",
-                city.strength(game.state().unitAt(city.tile()), game.faction(city.owner())));
+                city.strength(game.state().unitAt(city.tile()), game.nation(city)));
         g.drawString(font, defense, right + WIDTH - 8 - font.width(defense), y + 8, Ui.MUTED, true);
         Component land = Component.translatable("civicraft.city.territory", city.territory().size());
         g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
@@ -197,7 +200,7 @@ final class CityPanel {
     private void renderStats(GuiGraphics g, Font font, ClientGame game, City city, int y, int mouseX, int mouseY) {
         BoardMap map = game.board().map();
         Faction faction = game.faction(city.owner());
-        Research research = game.state().research(city.owner());
+        Nation nation = game.nation(city);
         int surplus = game.state().surplus(city, map, faction);
         int turns = city.turnsToGrow(surplus, game.faction(city.owner()));
         int inner = WIDTH - 16;
@@ -208,18 +211,23 @@ final class CityPanel {
         g.fill(right + 8, y + 48, right + 8 + inner, y + 51, Ui.INK_LIGHT);
         g.fill(right + 8, y + 48, right + 8 + inner * city.food() / city.foodToGrow(game.faction(city.owner())), y + 51, GREEN);
         g.renderItem(TOOLS, right + 6, y + 54);
-        int production = city.production(map, faction, research);
+        int production = city.production(map, nation);
         g.drawString(font, city.fatigue() == 0 ? Component.translatable("civicraft.city.production", production)
                 : Component.translatable("civicraft.city.fatigued", production, city.fatigue()),
                 right + 25, y + 58, city.fatigue() == 0 ? COPPER : RED, true);
-        g.renderItem(BOOK, right + 6, y + 70);
-        g.drawString(font, Component.translatable("civicraft.city.science", city.science(game.board().map(), game.state().research(city.owner()))), right + 25, y + 74, Ui.TEAL, true);
-        g.renderItem(EMERALD, right + 6, y + 86);
-        g.drawString(font, "+" + city.emeralds(map, faction), right + 25, y + 90, Ui.EMERALD, true);
-        if (mouseX >= right + 5 && mouseX < right + 50 && mouseY >= y + 86 && mouseY < y + 102) {
-            g.renderTooltip(font, font.split(Component.translatable("civicraft.city.emeralds"), 190), mouseX, mouseY);
-        }
+        income(g, font, BOOK, city.science(map, nation), Ui.TEAL, "civicraft.city.science", right + 6, y + 70, mouseX, mouseY);
+        income(g, font, IdeaScreen.CULTURE, city.culture(map, nation), Ui.VIOLET, "civicraft.city.culture", right + 54, y + 70, mouseX, mouseY);
+        income(g, font, EMERALD, city.emeralds(map, nation), Ui.EMERALD, "civicraft.city.emeralds", right + 6, y + 86, mouseX, mouseY);
         Ui.heading(g, Component.translatable("civicraft.city.queue"), right + 8, y + 106, inner);
+    }
+
+    /** Lo que da cada turno de algo, que se explica al pasar por encima. */
+    private static void income(GuiGraphics g, Font font, ItemStack icon, int amount, int color, String text, int x, int y, int mouseX, int mouseY) {
+        g.renderItem(icon, x, y);
+        g.drawString(font, "+" + amount, x + 19, y + 4, color, true);
+        if (mouseX >= x - 1 && mouseX < x + 44 && mouseY >= y && mouseY < y + 16) {
+            g.renderTooltip(font, font.split(Component.translatable(text), 190), mouseX, mouseY);
+        }
     }
 
     /** El boton de comprar casillas, junto a las que tiene. */
@@ -254,15 +262,16 @@ final class CityPanel {
             Ui.paragraph(g, Component.translatable("civicraft.city.idle"), right + 8, y + 3, WIDTH - 16, RED);
             return;
         }
+        Culture culture = game.state().culture(city.owner());
         for (int i = 0; i < queue.size(); i++) {
             Industry.Job job = queue.get(i);
             int rowY = y + i * QUEUE_ROW;
             int x = right + 8;
             if (i == 0) {
-                g.fill(x, rowY, x + (WIDTH - 44) * Math.min(job.progress(), city.industry().cost(job.project())) / city.industry().cost(job.project()), rowY + QUEUE_ROW - 2, 0x60E39A5B);
+                g.fill(x, rowY, x + (WIDTH - 44) * Math.min(job.progress(), city.industry().cost(job.project(), culture)) / city.industry().cost(job.project(), culture), rowY + QUEUE_ROW - 2, 0x60E39A5B);
             }
             g.drawString(font, name(game, city, job.project()), x + 2, rowY + 2, i == 0 ? Ui.PARCHMENT : Ui.MUTED, true);
-            int left = city.industry().remaining(job);
+            int left = city.industry().remaining(job, culture);
             Component turns = left == 0 ? Component.translatable("civicraft.city.waiting")
                     : turns(game, city, left);
             g.drawString(font, turns, right + WIDTH - 36 - font.width(turns), rowY + 2, i == 0 ? COPPER : Ui.MUTED, true);
@@ -381,7 +390,7 @@ final class CityPanel {
         g.renderItem(new ItemStack(icon(project, game.faction(city.owner()))), margin + 7, y + 1);
         Component name = name(game, city, project);
         if (problem == null) {
-            int left = Math.max(0, city.industry().cost(project) - city.industry().shelved().getOrDefault(project, 0));
+            int left = Math.max(0, city.industry().cost(project, game.state().culture(city.owner())) - city.industry().shelved().getOrDefault(project, 0));
             Component turns = turns(game, city, left);
             int from = margin + WIDTH - 9 - font.width(turns);
             boolean fits = margin + 27 + font.width(name) + 4 <= from;
@@ -414,10 +423,11 @@ final class CityPanel {
     /** La lista por apartados. Lo que aun no se sabe hacer se resume en una linea que se puede abrir. */
     private List<Row> rows(ClientGame game, City city) {
         Research research = game.state().research(city.owner());
+        Culture culture = game.state().culture(city.owner());
         List<Row> rows = new ArrayList<>();
         for (Project.Theme theme : Project.Theme.values()) {
             Map<Boolean, List<Project>> known = projects(game, theme).filter(project -> isListed(project, city))
-                    .collect(Collectors.partitioningBy(research::allows));
+                    .collect(Collectors.partitioningBy(project -> research.allows(project) && culture.allows(project)));
             List<Project> built = built(game, theme, city);
             if (known.get(true).isEmpty() && known.get(false).isEmpty() && built.isEmpty()) {
                 continue;
@@ -450,7 +460,7 @@ final class CityPanel {
             lines.addAll(font.split(level(project).withColor(Ui.TEAL & 0xFFFFFF), 170));
         }
         lines.add((city.industry().has(project) ? Component.translatable("civicraft.city.built").withColor(GREEN & 0xFFFFFF)
-                : Component.translatable("civicraft.city.cost", city.industry().cost(project)).withColor(COPPER & 0xFFFFFF)).getVisualOrderText());
+                : Component.translatable("civicraft.city.cost", city.industry().cost(project, game.state().culture(city.owner()))).withColor(COPPER & 0xFFFFFF)).getVisualOrderText());
         if (project.resource != Resource.NONE) {
             lines.add(Component.translatable("civicraft.city.resource", ClientGame.resourceName(project.resource),
                     game.state().sources(city.owner(), project.resource, game.board().map())).withColor(Ui.TEAL & 0xFFFFFF).getVisualOrderText());
@@ -481,6 +491,7 @@ final class CityPanel {
     private static Component reason(ClientGame game, City city, Project project, ProjectProblem problem) {
         return switch (problem) {
             case MISSING_TECHNOLOGY -> Component.translatable("civicraft.problem.missing_technology", ClientGame.technologyName(Technology.of(project)));
+            case MISSING_IDEA -> Component.translatable("civicraft.problem.missing_technology", ClientGame.ideaName(Idea.of(project)));
             case MISSING_REQUIREMENT -> Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.requires));
             case MISSING_DISTRICT -> Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.district()));
             case TOO_FEW_CITIZENS -> Component.translatable("civicraft.problem.too_few_citizens", city.citizensForDistrict());
@@ -497,7 +508,7 @@ final class CityPanel {
 
     private static Component turns(ClientGame game, City city, int points) {
         return Component.translatable("civicraft.city.turns",
-                city.turnsFor(points, game.board().map(), game.faction(city.owner()), game.state().research(city.owner())));
+                city.turnsFor(points, game.board().map(), game.nation(city)));
     }
 
     static Component name(ClientGame game, City city, Project project) {
@@ -547,6 +558,13 @@ final class CityPanel {
             case LIBRARY -> Items.BOOKSHELF;
             case WORKSHOP -> Items.SMITHING_TABLE;
             case MARKET -> Items.EMERALD;
+            case JUKEBOX -> Items.JUKEBOX;
+            case THEATER -> Items.PLAYER_HEAD;
+            case MUSEUM -> Items.PAINTING;
+            case ARTS_PLAZA -> Items.NOTE_BLOCK;
+            case HOLY_SITE -> Items.FLOWERING_AZALEA;
+            case MONASTERY -> Items.IRON_BARS;
+            case CATHEDRAL -> Items.BELL;
             case TEMPLE -> Items.CANDLE;
             case CLERIC -> Items.ENCHANTED_BOOK;
             case END_PORTAL -> Items.END_PORTAL_FRAME;

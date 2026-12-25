@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /** Cada una de las reglas que explica la enciclopedia, en el orden en el que conviene leerlas. */
 public enum Topic {
-    START, CONTROLS, TURNS, EXPLORING, CITIES, PRODUCTION, DISTRICTS, LAND, ECONOMY, SCIENCE, COMBAT, SIEGE, UNIONS, BOATS, RELIGION, VICTORY,
+    START, CONTROLS, TURNS, EXPLORING, CITIES, PRODUCTION, DISTRICTS, LAND, ECONOMY, SCIENCE, CULTURE, GOVERNMENT, COMBAT, SIEGE, UNIONS, BOATS, RELIGION, VICTORY,
     WORLD, RIVALS, BARBARIANS;
 
     /** Si tiene algo que contar en un mundo. */

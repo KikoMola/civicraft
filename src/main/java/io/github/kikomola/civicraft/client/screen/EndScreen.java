@@ -9,6 +9,7 @@ import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.Idea;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.core.Victory;
@@ -146,7 +147,8 @@ public class EndScreen extends Screen {
         y = number(g, "cities", String.valueOf(cities), x, y, w);
         y = number(g, "population", String.valueOf(people), x, y, w);
         y = number(g, "units", String.valueOf(units), x, y, w);
-        number(g, "technologies", game.research().known().size() + " / " + Technology.of(game.board().setup().world()).size(), x, y, w);
+        y = number(g, "technologies", game.research().known().size() + " / " + Technology.of(game.board().setup().world()).size(), x, y, w);
+        number(g, "ideas", game.culture().study().known().size() + " / " + Idea.values().length, x, y, w);
     }
 
     private int number(GuiGraphics g, String key, String value, int x, int y, int w) {

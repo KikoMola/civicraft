@@ -19,6 +19,9 @@ import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
+import io.github.kikomola.civicraft.core.Government;
+import io.github.kikomola.civicraft.core.Idea;
+import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
@@ -301,6 +304,23 @@ public final class BoardGame extends SavedData {
     public boolean study(int player, Technology technology, boolean append) {
         begin();
         return replace(state().study(technology, append, player));
+    }
+
+    /** @param append dejar la idea para despues de lo ya planeado */
+    public boolean ponder(int player, Idea idea, boolean append) {
+        begin();
+        return replace(state().ponder(idea, append, player));
+    }
+
+    public boolean adopt(int player, Government government) {
+        begin();
+        return replace(state().adopt(government, player));
+    }
+
+    /** @param enact poner la carta; si no, quitarla */
+    public boolean decree(int player, Policy policy, boolean enact) {
+        begin();
+        return replace(state().decree(policy, enact, player));
     }
 
     // --- Lo que se cuenta de la ultima accion ---

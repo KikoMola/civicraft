@@ -144,12 +144,33 @@ public final class Bot {
             }
         }
         shop();
+        govern();
         if (view.needsResearch(player)) {
             Technology next = steward().study();
             if (next != null) {
                 act(match.state().study(next, false, player));
             }
         }
+    }
+
+    /** Elige que ideas descubrir, con que gobierno y con que cartas. */
+    private void govern() {
+        if (view.needsIdea(player)) {
+            act(match.state().ponder(steward().ponder(), false, player));
+        }
+        Government better = steward().government();
+        if (better != view.culture(player).government()) {
+            act(match.state().adopt(better, player));
+        }
+        Culture culture = view.culture(player);
+        if (!culture.open() && !culture.hasRoom()) {
+            return;
+        }
+        List<Policy> wanted = steward().policies();
+        if (culture.open()) {
+            culture.policies().stream().filter(policy -> !wanted.contains(policy)).forEach(policy -> act(match.state().decree(policy, false, player)));
+        }
+        wanted.forEach(policy -> act(match.state().decree(policy, true, player)));
     }
 
     /** Gasta las esmeraldas: primero en tierra para los habitantes que no la tengan y despues en lo que se este haciendo. */
@@ -171,7 +192,7 @@ public final class Bot {
 
     /** Si le sobran habitantes para las casillas que tiene. */
     private boolean isCrowded(City city) {
-        return city.worked(map, faction, view.research(player)).size() < city.population();
+        return city.worked(map, view.nation(player, faction)).size() < city.population();
     }
 
     // --- Acciones ---
@@ -600,7 +621,7 @@ public final class Bot {
     private double worth(int tile) {
         City city = view.territoryOf(tile);
         Resource resource = map.tile(tile).resource();
-        boolean worked = city.worked(map, faction, view.research(player)).contains(tile);
+        boolean worked = city.worked(map, view.nation(player, faction)).contains(tile);
         Improvement ruined = city.improvementAt(tile);
         return (resource.strategic && view.sources(player, resource, map) == 0 ? 8 : resource != Resource.NONE ? 3 : 0)
                 + (worked ? 4 : 0) + (ruined != null ? 3 : 0) + view.food(tile, map, faction) * 0.5 + view.production(tile, map) * 0.5;

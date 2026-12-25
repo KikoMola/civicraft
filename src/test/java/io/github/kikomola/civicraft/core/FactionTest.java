@@ -129,16 +129,16 @@ class FactionTest {
         Research known = Research.NONE;
         assertEquals(0, town.goods(fields));
         assertEquals(1, farmed.goods(fields), "dos campos de lo mismo cuentan una vez");
-        assertEquals(farmed.production(fields, Faction.BLIZZARD, known) + 1, farmed.production(fields, Faction.SIROCCO, known));
-        assertEquals(town.production(fields, Faction.BLIZZARD, known), town.production(fields, Faction.SIROCCO, known));
+        assertEquals(farmed.production(fields, Nation.of(Faction.BLIZZARD, known)) + 1, farmed.production(fields, Nation.of(Faction.SIROCCO, known)));
+        assertEquals(town.production(fields, Nation.of(Faction.BLIZZARD, known)), town.production(fields, Nation.of(Faction.SIROCCO, known)));
     }
 
     @Test
     void blizzardCitiesHoldAndRepairBetter() {
         City town = city(1, HOME, List.of(HOME));
-        assertEquals(town.strength(null, Faction.SIROCCO) + 5, town.strength(null, Faction.BLIZZARD));
+        assertEquals(town.strength(null, Nation.of(Faction.SIROCCO, Research.NONE)) + 5, town.strength(null, Nation.of(Faction.BLIZZARD, Research.NONE)));
         City damaged = new City(1, 0, HOME, 1, 0, List.of(HOME), Industry.EMPTY, 1, 100, 0, List.of(), 0, Faith.NONE);
-        assertEquals(2 * (damaged.repaired(Faction.SIROCCO).health() - 100), damaged.repaired(Faction.BLIZZARD).health() - 100);
+        assertEquals(2 * (damaged.repaired(Nation.of(Faction.SIROCCO, Research.NONE)).health() - 100), damaged.repaired(Nation.of(Faction.BLIZZARD, Research.NONE)).health() - 100);
     }
 
     private static final BoardMap WOODS = map(Map.of(HOME, new Tile(Terrain.GRASSLAND, Relief.FLAT, Feature.FOREST)));

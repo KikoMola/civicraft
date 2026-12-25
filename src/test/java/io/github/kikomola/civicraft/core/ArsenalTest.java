@@ -41,7 +41,7 @@ class ArsenalTest {
     private static final Map<Project, Integer> FORT = Map.of(Project.WALLS, HOME, Project.CAMP, CAMP, Project.BARRACKS, CAMP);
 
     private static Match match(Research research, City city, Unit... units) {
-        GameState state = new GameState(1, List.of(units), city == null ? List.of() : List.of(city), 100, List.of(research, Research.NONE), List.of(0, 0),
+        GameState state = new GameState(1, List.of(units), city == null ? List.of() : List.of(city), 100, List.of(research, Research.NONE), List.of(), List.of(0, 0),
                 List.of(), List.of(), Fog.CLEAR);
         return Match.resume(new Board(SETUP, MAP, new TerrainShape(MAP)), state, List.of(), null);
     }

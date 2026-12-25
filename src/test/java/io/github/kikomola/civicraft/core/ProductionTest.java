@@ -52,18 +52,18 @@ class ProductionTest {
 
     /** Lo que le falta a lo que se esta haciendo. */
     private static int left(Industry industry) {
-        return industry.remaining(industry.queue().getFirst());
+        return industry.remaining(industry.queue().getFirst(), Culture.NONE);
     }
 
     @Test
     void aNewCityTakesThreeTurnsForASettlerAndTenForACamp() {
         City city = city(DESERT).cityAt(HOME);
-        assertEquals(3, city.turnsFor(Project.SETTLER.cost, DESERT, Faction.SIROCCO, SMITH));
-        assertEquals(10, city.turnsFor(Project.CAMP.cost, DESERT, Faction.SIROCCO, SMITH));
+        assertEquals(3, city.turnsFor(Project.SETTLER.cost, DESERT, Nation.of(Faction.SIROCCO, SMITH)));
+        assertEquals(10, city.turnsFor(Project.CAMP.cost, DESERT, Nation.of(Faction.SIROCCO, SMITH)));
         BoardMap hills = map(new Tile(Terrain.PLAINS, Relief.HILLS, Feature.FOREST));
         City rich = city(hills).cityAt(HOME);
-        assertEquals(8, rich.production(hills, Faction.SIROCCO, SMITH), "3 de base, 2 del centro despejado y 3 de la trabajada");
-        assertEquals(4, rich.turnsFor(Project.CAMP.cost, hills, Faction.SIROCCO, SMITH));
+        assertEquals(8, rich.production(hills, Nation.of(Faction.SIROCCO, SMITH)), "3 de base, 2 del centro despejado y 3 de la trabajada");
+        assertEquals(4, rich.turnsFor(Project.CAMP.cost, hills, Nation.of(Faction.SIROCCO, SMITH)));
     }
 
     @Test
@@ -110,7 +110,7 @@ class ProductionTest {
         assertFalse(pass(state, DESERT, 9).cityAt(HOME).industry().has(Project.CAMP));
 
         state = order(pass(state, DESERT, 10), Project.MILITIA, Project.BARRACKS);
-        assertFalse(state.cityAt(HOME).worked(DESERT, Faction.SIROCCO, SMITH).contains(NEXT), "en una zona no se cultiva");
+        assertFalse(state.cityAt(HOME).worked(DESERT, Nation.of(Faction.SIROCCO, SMITH)).contains(NEXT), "en una zona no se cultiva");
         state = pass(state, DESERT, 12);
         assertEquals(UnitType.MILITIA, state.units().getFirst().type());
         assertEquals(NEXT, state.cityAt(HOME).industry().built().get(Project.BARRACKS));
@@ -142,8 +142,8 @@ class ProductionTest {
     void buildingsImproveTheCityAndTheQueueHasALimit() {
         City plain = city(DESERT).cityAt(HOME);
         City built = plain.with(new Industry(List.of(), Map.of(Project.GRANARY, HOME, Project.WORKSHOP, HOME), Map.of()));
-        assertEquals(plain.surplus(DESERT, Faction.SIROCCO, SMITH, 0) + 2, built.surplus(DESERT, Faction.SIROCCO, SMITH, 0));
-        assertEquals(plain.production(DESERT, Faction.SIROCCO, SMITH) + 2, built.production(DESERT, Faction.SIROCCO, SMITH));
+        assertEquals(plain.surplus(DESERT, Nation.of(Faction.SIROCCO, SMITH), 0) + 2, built.surplus(DESERT, Nation.of(Faction.SIROCCO, SMITH), 0));
+        assertEquals(plain.production(DESERT, Nation.of(Faction.SIROCCO, SMITH)) + 2, built.production(DESERT, Nation.of(Faction.SIROCCO, SMITH)));
         GameState full = order(city(DESERT), Project.SCOUT, Project.SCOUT, Project.SCOUT, Project.SCOUT, Project.SCOUT);
         assertEquals(ProjectProblem.QUEUE_FULL, full.problem(full.cityAt(HOME), Project.SCOUT, DESERT));
     }
