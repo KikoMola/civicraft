@@ -78,6 +78,23 @@ public enum Project {
     /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
     CLERIC(Kind.UNIT, 16, TEMPLE),
     ALLAY(Kind.UNIT, 18, null),
+    // Las maravillas: solo hay una de cada en toda la partida, y cada una va en su clase de casilla.
+    /** Sus constructores hacen una obra mas. */
+    DESERT_PYRAMID(Kind.ZONE, 90, null),
+    /** Las selvas de sus ciudades dan mas comida. */
+    JUNGLE_TEMPLE(Kind.ZONE, 90, null),
+    /** Sus barcos navegan mas. */
+    OCEAN_MONUMENT(Kind.ZONE, 200, null),
+    /** Un hueco mas en su gobierno. */
+    WOODLAND_MANSION(Kind.ZONE, 160, null),
+    /** Dos chispas, nada mas terminarla. */
+    GREAT_LIBRARY(Kind.ZONE, 200, null),
+    /** Sus warden cuestan la mitad. */
+    ANCIENT_CITY(Kind.ZONE, 220, null),
+    /** Sus tropas son mas fuertes. */
+    OMINOUS_CHAMBER(Kind.ZONE, 260, null),
+    /** Las que luchan cerca de el, mas todavia. */
+    NETHERITE_BEACON(Kind.ZONE, 350, null),
     /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
     END_PORTAL(Kind.ZONE, 300, null),
     ENDER_EYES(Kind.BUILDING, 500, END_PORTAL),
@@ -95,7 +112,7 @@ public enum Project {
 
     /** Como se agrupan en la lista de una ciudad. */
     public enum Theme {
-        UNITS, BUILDINGS, ZONES, FEATS;
+        UNITS, BUILDINGS, ZONES, WONDERS, FEATS;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -180,6 +197,14 @@ public enum Project {
         };
     }
 
+    /** Si es de las que solo puede haber una en toda la partida. */
+    public boolean isWonder() {
+        return switch (this) {
+            case DESERT_PYRAMID, JUNGLE_TEMPLE, OCEAN_MONUMENT, WOODLAND_MANSION, GREAT_LIBRARY, ANCIENT_CITY, OMINOUS_CHAMBER, NETHERITE_BEACON -> true;
+            default -> false;
+        };
+    }
+
     /** Si es una tropa, de tierra o de mar. */
     boolean isTroop() {
         return kind == Kind.UNIT && (zone() == CAMP || zone() == SHIPYARD);
@@ -201,21 +226,21 @@ public enum Project {
     }
 
     public Theme theme() {
-        return this == END_PORTAL || this == ENDER_EYES || this == EXPEDITION ? Theme.FEATS : switch (kind) {
+        return this == END_PORTAL || this == ENDER_EYES || this == EXPEDITION ? Theme.FEATS : isWonder() ? Theme.WONDERS : switch (kind) {
             case UNIT -> Theme.UNITS;
             case ZONE -> Theme.ZONES;
             case BUILDING -> Theme.BUILDINGS;
         };
     }
 
-    /** Si se puede terminar pagando: ni las zonas ni lo que lleva a la victoria estan en venta. */
+    /** Si se puede terminar pagando: ni las zonas, ni las maravillas ni lo que lleva a la victoria estan en venta. */
     boolean isForSale() {
         return theme() == Theme.UNITS || theme() == Theme.BUILDINGS;
     }
 
     /** Si es cosa del mar: un barco o donde se hacen. */
     public boolean isNaval() {
-        return this == BOAT || isSeagoing() || isMarine() || previous() != null && previous().isMarine();
+        return this == BOAT || this == OCEAN_MONUMENT || isSeagoing() || isMarine() || previous() != null && previous().isMarine();
     }
 
     /** Si es una zona que va en el agua. */

@@ -3,7 +3,6 @@ package io.github.kikomola.civicraft.world;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Project;
-import io.github.kikomola.civicraft.core.TerrainShape;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
@@ -19,28 +18,17 @@ import net.minecraft.world.level.block.state.BlockState;
  * Los barrios. Cada uno ocupa su casilla: al norte, lo que lo distingue desde el principio; al oeste, el segundo nivel de su edificio, y
  * al este, el tercero. El centro queda libre para las unidades.
  */
-final class DistrictPainter {
+final class DistrictPainter extends PlotPainter {
     static final Project[] ALL = {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.ARTS_PLAZA, Project.HOLY_SITE};
 
-    private final Board board;
-    private final Canvas canvas;
-    private final City city;
-    private final Style style;
-    /** Lana del color de su dueno. */
-    private final Block cloth;
-
     DistrictPainter(Board board, Canvas canvas, City city, Style style) {
-        this.board = board;
-        this.canvas = canvas;
-        this.city = city;
-        this.style = style;
-        this.cloth = BoardWorld.wool(city.owner());
+        super(board, canvas, city, style);
     }
 
     /** @param cx centro de su casilla */
     void paint(Project district, int cx, int cz) {
         boolean finished = city.industry().has(district);
-        plot(district, cz, finished);
+        plot(district, finished);
         if (!finished) {
             stack(cx - 3, cz - 3, style.planks(), style.planks());
             stack(cx - 2, cz - 3, style.planks());
@@ -98,34 +86,13 @@ final class DistrictPainter {
         lamp(cx + 2, cz + 6);
     }
 
-    /** El suelo, con un bordillo; en obras, solo el replanteo. */
-    private void plot(Project district, int cz, boolean finished) {
-        int tile = city.industry().siteOf(district);
-        Block[] floor = switch (district) {
-            case CAMPUS -> new Block[] {Blocks.POLISHED_ANDESITE, Blocks.ANDESITE};
-            case INDUSTRIAL_QUARTER -> new Block[] {Blocks.GRAVEL, style.street()};
-            case ARTS_PLAZA -> new Block[] {Blocks.POLISHED_DIORITE, Blocks.CALCITE};
-            case HOLY_SITE -> new Block[] {Blocks.MOSS_BLOCK, Blocks.MOSS_BLOCK};
-            default -> new Block[] {Blocks.POLISHED_GRANITE, Blocks.GRANITE};
-        };
-        for (int x = canvas.pos.getMinBlockX(); x <= canvas.pos.getMaxBlockX(); x++) {
-            for (int z = canvas.pos.getMinBlockZ(); z <= canvas.pos.getMaxBlockZ(); z++) {
-                TerrainShape.Column column = board.shape().column(x, z);
-                if (!board.grid().validRow(column.row()) || board.grid().index(column.col(), column.row()) != tile || column.edge() < 1) {
-                    continue;
-                }
-                boolean rim = column.edge() < 2.1;
-                int y = column.topY();
-                canvas.write(x, y + 1, z, Blocks.AIR.defaultBlockState()); // matojos
-                if (finished) {
-                    canvas.write(x, y, z, (rim ? style.wall() : floor[Math.floorMod(x + z, 2)]).defaultBlockState());
-                } else if (rim) {
-                    canvas.write(x, y, z, Blocks.COARSE_DIRT.defaultBlockState());
-                    if (Math.floorMod(x + z, 3) == 0) {
-                        canvas.write(x, y + 1, z, style.marker().defaultBlockState());
-                    }
-                }
-            }
+    private void plot(Project district, boolean finished) {
+        switch (district) {
+            case CAMPUS -> plot(district, finished, style.wall(), Blocks.POLISHED_ANDESITE, Blocks.ANDESITE);
+            case INDUSTRIAL_QUARTER -> plot(district, finished, style.wall(), Blocks.GRAVEL, style.street());
+            case ARTS_PLAZA -> plot(district, finished, style.wall(), Blocks.POLISHED_DIORITE, Blocks.CALCITE);
+            case HOLY_SITE -> plot(district, finished, style.wall(), Blocks.MOSS_BLOCK);
+            default -> plot(district, finished, style.wall(), Blocks.POLISHED_GRANITE, Blocks.GRANITE);
         }
     }
 
@@ -567,33 +534,5 @@ final class DistrictPainter {
         }
         put(x, y, z + 3, Blocks.DARK_OAK_PLANKS);
         put(x, y + 1, z + 3, Blocks.DARK_OAK_PLANKS);
-    }
-
-    // --- Ayudas ---
-
-    /** Allana un solar. @return la altura a la que se construye */
-    private int clear(int x, int z, int halfWidth, int halfDepth) {
-        int y = board.shape().column(x, z).topY() + 1;
-        for (int dx = -halfWidth; dx <= halfWidth; dx++) {
-            for (int dz = -halfDepth; dz <= halfDepth; dz++) {
-                CityPainter.level(board, canvas, x + dx, y, z + dz, style);
-            }
-        }
-        return y;
-    }
-
-    private void lamp(int x, int z) {
-        stack(x, z, style.fence(), style.fence(), Blocks.LANTERN);
-    }
-
-    private void stack(int x, int z, Block... blocks) {
-        int y = board.shape().column(x, z).surfaceY() + 1;
-        for (Block block : blocks) {
-            put(x, y++, z, block);
-        }
-    }
-
-    private void put(int x, int y, int z, Block block) {
-        canvas.set(x, y, z, block.defaultBlockState());
     }
 }

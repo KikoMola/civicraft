@@ -59,6 +59,8 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Cultura que da cualquier ciudad por turno, a la que se suma 1 por cada tantos habitantes. */
     private static final int BASE_CULTURE = 1;
     private static final int PATRONS = 2;
+    /** La que da cada maravilla en su ciudad, y la que da a la plaza de las artes que tenga al lado. */
+    private static final int WONDER_CULTURE = 2;
     private static final int[] JUKEBOX_CULTURE = {0, 2, 5, 9};
     private static final int MONASTERY_SERMONS = 1;
     /** Cuantos habitantes hacen falta por cada barrio. */
@@ -282,10 +284,10 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     /** Comida que saca quien trabaje una casilla del territorio, con su mejora. */
-    int food(int index, BoardMap map, Faction faction, Research research) {
+    int food(int index, BoardMap map, Nation nation) {
         Improvement improvement = improvementAt(index);
-        return faction.food(map.tile(index)) + (improvement == null ? 0 : improvement.food())
-                + research.food(map.tile(index), improvement);
+        return nation.faction().food(map.tile(index)) + nation.culture().food(map.tile(index)) + (improvement == null ? 0 : improvement.food())
+                + nation.research().food(map.tile(index), improvement);
     }
 
     int production(int index, BoardMap map, Research research) {
@@ -304,12 +306,11 @@ public record City(int owner, int name, int tile, int population, int food, List
      * que mas producen. En una zona no trabaja nadie.
      */
     public List<Integer> worked(BoardMap map, Nation nation) {
-        Faction faction = nation.faction();
         Research research = nation.research();
         return territory.stream()
                 .filter(t -> t != tile && !industry.built().containsValue(t))
-                .filter(t -> food(t, map, faction, research) + production(t, map, research) > 0)
-                .sorted(Comparator.<Integer>comparingInt(t -> -food(t, map, faction, research))
+                .filter(t -> food(t, map, nation) + production(t, map, research) > 0)
+                .sorted(Comparator.<Integer>comparingInt(t -> -food(t, map, nation))
                         .thenComparingInt(t -> -production(t, map, research)).thenComparingInt(t -> t))
                 .limit(population)
                 .toList();
@@ -324,7 +325,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         Faction faction = nation.faction();
         int income = extra + nation.bonus(this) + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
         for (int t : worked(map, nation)) {
-            income += food(t, map, faction, nation.research());
+            income += food(t, map, nation);
         }
         income += GRANARY_FOOD[industry.level(Project.GRANARY)] + HARBOR_FOOD[industry.level(Project.HARBOR)];
         return Math.max(0, income - UPKEEP * population);
@@ -355,22 +356,28 @@ public record City(int owner, int name, int tile, int population, int food, List
     public int emeralds(BoardMap map, Nation nation) {
         int taxes = population / TAXPAYERS;
         int goods = goods(map);
-        return BASE_EMERALDS + taxes + goods + nation.culture().emeralds(taxes, goods, industry.has(Project.MARKET)) + nation.bonus(this) + MARKET_EMERALDS[industry.level(Project.MARKET)]
+        return BASE_EMERALDS + taxes + goods + nation.culture().emeralds(taxes, goods, industry.has(Project.MARKET)) + heritage(nation) + nation.bonus(this) + MARKET_EMERALDS[industry.level(Project.MARKET)]
                 + districtYield(Project.COMMERCIAL_QUARTER, map) + HARBOR_EMERALDS[industry.level(Project.HARBOR)] + nation.faction().mint((int) improvements.stream()
                         .filter(improvement -> improvement.kind() == Improvement.Kind.MINE && !improvement.pillaged()).count());
     }
 
     /** Lo que aporta cada turno a la investigacion de su dueno. */
     public int science(BoardMap map, Nation nation) {
-        return BASE_SCIENCE + population + nation.bonus(this) + LIBRARY_SCIENCE[industry.level(Project.LIBRARY)]
+        return BASE_SCIENCE + population + heritage(nation) + nation.bonus(this) + LIBRARY_SCIENCE[industry.level(Project.LIBRARY)]
                 + (industry.has(Project.LIBRARY) ? nation.research().libraryScience() : 0)
                 + districtYield(Project.CAMPUS, map) + (industry.has(Project.CAMPUS) ? nation.culture().campusScience() : 0);
     }
 
     /** Lo que aporta cada turno a la cultura de su dueno. */
     public int culture(BoardMap map, Nation nation) {
-        return BASE_CULTURE + population / PATRONS + nation.bonus(this) + JUKEBOX_CULTURE[industry.level(Project.JUKEBOX)]
+        return BASE_CULTURE + population / PATRONS + WONDER_CULTURE * industry.wonders() + heritage(nation) + nation.bonus(this) + JUKEBOX_CULTURE[industry.level(Project.JUKEBOX)]
                 + districtYield(Project.ARTS_PLAZA, map) + districtYield(Project.HOLY_SITE, map);
+    }
+
+    /** Lo que dan de mas sus maravillas a un pueblo que sepa lucirlas. */
+    private int heritage(Nation nation) {
+        int each = nation.culture().heritage();
+        return each == 0 ? 0 : each * industry.wonders();
     }
 
     // --- Barrios ---
@@ -393,11 +400,15 @@ public record City(int owner, int name, int tile, int population, int food, List
     /**
      * Lo que daria un barrio en una casilla: 1 y otro tanto por cada cosa buena que tenga al lado. Al campus le vienen
      * bien las montanas; al industrial y a la plaza de las artes, las minas y las granjas de la ciudad; al comercial, sus
-     * otras zonas, y al lugar sagrado, los bosques.
+     * otras zonas, y al lugar sagrado, los bosques. Una maravilla de la ciudad le da a la plaza el doble que una granja.
      */
     public int districtYield(Project district, int site, BoardMap map) {
-        return DISTRICT_YIELD + (int) IntStream.range(0, HexGrid.DIRECTIONS).map(d -> map.grid().neighbor(site, d))
-                .filter(nb -> nb >= 0 && suits(district, nb, map)).count();
+        return DISTRICT_YIELD + IntStream.range(0, HexGrid.DIRECTIONS).map(d -> map.grid().neighbor(site, d))
+                .map(nb -> nb < 0 ? 0 : district == Project.ARTS_PLAZA && isWonder(nb) ? WONDER_CULTURE : suits(district, nb, map) ? 1 : 0).sum();
+    }
+
+    private boolean isWonder(int index) {
+        return industry.built().entrySet().stream().anyMatch(entry -> entry.getValue() == index && entry.getKey().isWonder());
     }
 
     private boolean suits(Project district, int neighbor, BoardMap map) {
@@ -439,12 +450,34 @@ public record City(int owner, int name, int tile, int population, int food, List
         return industry.queue().size() >= Industry.QUEUE_LIMIT ? ProjectProblem.QUEUE_FULL : null;
     }
 
-    /** Casillas del territorio en las que cabe una zona: las que no tienen ni recursos ni obras. Las de mar, pegadas a tierra. */
+    /** Casillas del territorio en las que cabe una zona: las que no tienen ni recursos ni obras. */
     public List<Integer> zoneSites(Project zone, BoardMap map) {
         return territory.stream()
-                .filter(t -> t != tile && (zone.isMarine() ? isShore(t, map) : map.tile(t).isPassable()) && !map.isGateway(t) && !industry.isZone(t)
-                        && map.tile(t).resource() == Resource.NONE && improvementAt(t) == null)
+                .filter(t -> t != tile && !map.isGateway(t) && !industry.isZone(t) && map.tile(t).resource() == Resource.NONE
+                        && improvementAt(t) == null && accepts(t, zone, map))
                 .toList();
+    }
+
+    /** Si una casilla es de las que pide una zona. Las de mar van pegadas a tierra, y cada maravilla quiere un paisaje. */
+    private boolean accepts(int index, Project zone, BoardMap map) {
+        Tile land = map.tile(index);
+        if (zone.isMarine()) {
+            return isShore(index, map);
+        }
+        if (zone == Project.OCEAN_MONUMENT) {
+            return land.isNavigable() && land.terrain() != Terrain.LAKE;
+        }
+        return land.isPassable() && switch (zone) {
+            case DESERT_PYRAMID -> land.terrain() == Terrain.DESERT && land.relief() == Relief.FLAT && land.feature() == Feature.NONE;
+            case JUNGLE_TEMPLE -> land.feature() == Feature.JUNGLE;
+            case WOODLAND_MANSION -> land.feature() == Feature.FOREST;
+            case GREAT_LIBRARY -> industry.has(Project.CAMPUS) && map.grid().distance(index, industry.siteOf(Project.CAMPUS)) == 1;
+            case ANCIENT_CITY -> IntStream.range(0, HexGrid.DIRECTIONS).map(d -> map.grid().neighbor(index, d))
+                    .anyMatch(nb -> nb >= 0 && map.tile(nb).isLand() && map.tile(nb).relief() == Relief.MOUNTAIN);
+            case OMINOUS_CHAMBER -> land.relief() == Relief.HILLS;
+            case NETHERITE_BEACON -> land.relief() == Relief.FLAT && land.feature() == Feature.NONE;
+            default -> true;
+        };
     }
 
     private static boolean isShore(int index, BoardMap map) {

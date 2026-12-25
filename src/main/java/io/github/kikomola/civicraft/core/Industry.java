@@ -36,6 +36,23 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         return built.containsKey(project);
     }
 
+    /** Cuantas maravillas tiene. */
+    public int wonders() {
+        return (int) built.keySet().stream().filter(Project::isWonder).count();
+    }
+
+    /** Lo que lleva hecho de un proyecto, este en la cola o apartado. */
+    public int progress(Project project) {
+        return queue.stream().filter(job -> job.project() == project).mapToInt(Job::progress).findFirst().orElse(shelved.getOrDefault(project, 0));
+    }
+
+    /** Sin nada de un proyecto que ya no podra terminar. */
+    Industry without(Project project) {
+        Map<Project, Integer> rest = new HashMap<>(shelved);
+        rest.remove(project);
+        return new Industry(queue.stream().filter(job -> job.project() != project).toList(), built, rest);
+    }
+
     /** Cuantos niveles tiene de un edificio o una zona, contando desde el primero; 0 si no tiene ninguno. */
     public int level(Project first) {
         int level = 0;
@@ -50,7 +67,8 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         int savings = project.kind != Project.Kind.UNIT ? 0
                 : project.zone() == Project.CAMP && has(Project.ARMORY) ? ARMORY_SAVINGS
                 : project.zone() == Project.SHIPYARD && has(Project.DRY_DOCK) ? DRY_DOCK_SAVINGS : 0;
-        return Math.ceilDiv(project.cost * (100 - savings - culture.savings(project)), 100);
+        int full = project.cost * (100 - savings - culture.savings(project));
+        return Math.ceilDiv(full, culture.halves(project) ? 200 : 100);
     }
 
     /** Lo que le falta a un trabajo. */

@@ -944,7 +944,8 @@ public class BoardScreen extends Screen {
     private void renderNotices(GuiGraphics g, ClientGame game) {
         int y = HINT_Y;
         if (game.placing() != null) {
-            y = banner(g, Component.translatable(game.placing().isDistrict() ? "civicraft.city.place." + game.placing().id() : "civicraft.city.place"), y, Ui.TEAL);
+            y = banner(g, game.placing().isWonder() ? Component.translatable("civicraft.city.place.wonder", Guise.text("civicraft.wonder.site." + game.placing().id()))
+                    : Component.translatable(game.placing().isDistrict() ? "civicraft.city.place." + game.placing().id() : "civicraft.city.place"), y, Ui.TEAL);
         }
         if (game.isBrowsingLand()) {
             y = banner(g, Component.translatable("civicraft.city.land.choose"), y, Ui.EMERALD);

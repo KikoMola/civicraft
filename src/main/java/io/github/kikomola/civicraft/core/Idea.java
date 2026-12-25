@@ -30,7 +30,7 @@ public enum Idea implements Lore<Idea> {
     FESTIVALS(3, 4, List.of(Project.ARTS_PLAZA), THEOLOGY),
 
     // Hierro.
-    NOBILITY(4, 1, List.of(), CENSUS),
+    NOBILITY(4, 1, List.of(Project.WOODLAND_MANSION), CENSUS),
     URBANISM(4, 2, List.of(), CENSUS, GUILDS),
     LOGISTICS(4, 3, List.of(), GUILDS, MERCENARIES),
     SECLUSION(4, 4, List.of(Project.MONASTERY), FESTIVALS),

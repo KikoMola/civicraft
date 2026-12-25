@@ -107,6 +107,13 @@ final class BattleEffects {
         burst(game, tile, ParticleTypes.DRAGON_BREATH, 120, 3);
     }
 
+    /** Se termina una maravilla. */
+    static void unveil(ClientGame game, int tile) {
+        play(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1);
+        burst(game, tile, ParticleTypes.FIREWORK, 160, 4);
+        burst(game, tile, ParticleTypes.TOTEM_OF_UNDYING, 120, 3.5);
+    }
+
     /** Burbujas de una tropa envenenada. */
     static void sicken(ClientGame game, int tile) {
         burst(game, tile, ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0xFF87A363), 3, 1.2);

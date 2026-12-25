@@ -504,6 +504,7 @@ public final class ClientGame {
                 advance = true;
             }
         }
+        reportWonders(previous, next);
         reportCamps(previous, next, battle != null ? battle.impact() : now);
         for (Unit unit : next.units()) {
             // Una unidad que no estaba puede ser nueva o haber salido de la niebla.
@@ -530,6 +531,23 @@ public final class ClientGame {
             }
         }
         callIfAwaited();
+    }
+
+    /** Avisa de las maravillas que termina quien sea. Si se le ha adelantado a quien mira, tambien de lo que recupera. */
+    private void reportWonders(GameState previous, GameState next) {
+        for (Project project : Project.values()) {
+            int owner = project.isWonder() && previous.wonderOwner(project) < 0 ? next.wonderOwner(project) : -1;
+            if (owner < 0) {
+                continue;
+            }
+            int lost = previous.cities().stream().filter(city -> city.owner() == viewer && owner != viewer).mapToInt(city -> city.industry().progress(project)).max().orElse(0);
+            if (owner != viewer) { // de las propias ya se ha avisado, como de cualquier obra
+                notify(Component.translatable(lost > 0 ? "civicraft.notice.wonder_lost" : "civicraft.notice.wonder", playerName(owner),
+                        projectName(project, faction(owner)), lost / GameState.SALVAGE));
+            }
+            next.cities().stream().map(city -> city.industry().built().getOrDefault(project, -1)).filter(tile -> tile >= 0 && next.fog().isVisible(tile))
+                    .findFirst().ifPresentOrElse(tile -> BattleEffects.unveil(this, tile), () -> BattleEffects.play(SoundEvents.BELL_RESONATE, 1));
+        }
     }
 
     /** Avisa de los campamentos que se descubren y de los que se arrasan. */

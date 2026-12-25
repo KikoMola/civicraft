@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.core;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -66,6 +67,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int SPRAWL_PRICE = 3;
     /** Tropas que mantiene cada ciudad sin que cobren. */
     public static final int FREE_TROOPS = 2;
+    /** De cada cuanta produccion se recupera una esmeralda cuando otro termina antes una maravilla. */
+    public static final int SALVAGE = 2;
+    /** Chispas que da la gran biblioteca. */
+    private static final int LIBRARY_SPARKS = 2;
 
     public GameState {
         units = List.copyOf(units);
@@ -211,19 +216,20 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public int food(int index, BoardMap map, Faction faction) {
         Improvement improvement = improvementAt(index);
         Tile tile = tile(index, map);
-        return faction.food(tile) + (improvement == null ? 0 : improvement.food()) + landlord(index).food(tile, improvement);
+        return faction.food(tile) + (improvement == null ? 0 : improvement.food()) + research(landlord(index)).food(tile, improvement)
+                + culture(landlord(index)).food(tile);
     }
 
     public int production(int index, BoardMap map) {
         Improvement improvement = improvementAt(index);
         return tile(index, map).production() + (improvement == null ? 0 : improvement.production())
-                + landlord(index).production(tile(index, map), improvement);
+                + research(landlord(index)).production(tile(index, map), improvement);
     }
 
-    /** Lo que sabe el dueno de una casilla, que es quien le saca partido. */
-    private Research landlord(int tile) {
+    /** El dueno de una casilla, que es quien le saca partido, o -1. */
+    private int landlord(int tile) {
         City city = territoryOf(tile);
-        return city == null ? Research.NONE : research(city.owner());
+        return city == null ? -1 : city.owner();
     }
 
     /** Si una unidad de ese jugador no puede entrar en la casilla por quien la ocupa. */
@@ -478,7 +484,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, cultures, emeralds, camps, roads, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
-            next = next.withCity(next.expanded(next.fed(city, setup, map), setup, map).repaired(next.nation(city.owner(), setup.faction(city.owner()))));
+            City now = next.cityAt(city.tile()); // puede que le hayan quitado una maravilla de las manos
+            next = next.withCity(next.expanded(next.fed(now, setup, map), setup, map).repaired(next.nation(city.owner(), setup.faction(city.owner()))));
             next = next.produce(next.cityAt(city.tile()), setup.faction(city.owner()), map);
             next = next.withCity(next.cityAt(city.tile()).recovering().reloaded());
         }
@@ -489,7 +496,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         List<Research> learned = new ArrayList<>();
         List<Culture> matured = new ArrayList<>();
         for (int player = 0; player < setup.players().size(); player++) {
-            learned.add(research(player).advanced(science(player, setup.faction(player), map)));
+            learned.add(next.research(player).advanced(science(player, setup.faction(player), map)));
             matured.add(culture(player).advanced(culture(player, setup.faction(player), map)));
         }
         return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).withCultures(matured).collected(setup, map).armored(), setup, map);
@@ -503,7 +510,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Puntos de movimiento con los que empieza cada turno una unidad. */
     public int movement(Unit unit) {
-        return research(unit.owner()).movement(unit.type()) + (unit.type().sails && cities.stream()
+        return research(unit.owner()).movement(unit.type()) + culture(unit.owner()).movement(unit.type()) + (unit.type().sails && cities.stream()
                 .anyMatch(city -> city.owner() == unit.owner() && city.industry().has(Project.LIGHTHOUSE)) ? LIGHTHOUSE_MOVEMENT : 0);
     }
 
@@ -671,6 +678,55 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return new GameState(turn, units, cities, nextUnit, research, newCultures, emeralds, camps, roads, fog);
     }
 
+    // --- Maravillas ---
+
+    /** Quien tiene una maravilla, o -1 si nadie la ha terminado. Lo sabe todo el mundo. */
+    public int wonderOwner(Project wonder) {
+        return fog.wonders().getOrDefault(wonder, cities.stream().filter(city -> city.industry().has(wonder)).mapToInt(City::owner).findFirst().orElse(-1));
+    }
+
+    /** Este estado con las maravillas a nombre de quien gobierna ahora sus ciudades. */
+    GameState curated() {
+        Map<Integer, Map<Project, Integer>> holdings = new HashMap<>();
+        for (City city : cities) {
+            city.industry().built().forEach((project, tile) -> {
+                if (project.isWonder()) {
+                    holdings.computeIfAbsent(city.owner(), owner -> new EnumMap<>(Project.class)).put(project, tile);
+                }
+            });
+        }
+        GameState next = this;
+        for (int player = 0; player < Math.max(cultures.size(), 1 + holdings.keySet().stream().mapToInt(Integer::intValue).max().orElse(-1)); player++) {
+            next = next.withCulture(player, culture(player).holding(holdings.getOrDefault(player, Map.of())));
+        }
+        return next;
+    }
+
+    /** Alguien termina una maravilla: los demas dejan la suya a medias y recuperan en esmeraldas parte de lo hecho. */
+    private GameState forestalled(Project wonder) {
+        GameState next = this;
+        for (City city : cities) {
+            int progress = city.industry().progress(wonder);
+            if (city.industry().isQueued(wonder) || progress > 0) {
+                next = next.withCity(city.with(city.industry().without(wonder)))
+                        .withEmeralds(city.owner(), next.emeraldsOf(city.owner()) + progress / SALVAGE);
+            }
+        }
+        return next;
+    }
+
+    /** Las tecnologias a las que da chispa la gran biblioteca: de las que ya se podrian investigar, las mas caras. */
+    private GameState enlightened(int player, World world) {
+        Research research = research(player);
+        GameState next = this;
+        for (Technology technology : Technology.of(world).stream()
+                .filter(technology -> !research.has(technology) && !research.isSparked(technology) && technology.requires().stream().allMatch(research::has))
+                .sorted(Comparator.comparingInt(technology -> -technology.cost())).limit(LIBRARY_SPARKS).toList()) {
+            next = next.sparked(technology, player);
+        }
+        return next;
+    }
+
     // --- Combate ---
 
     /** Si al jugador le queda alguna unidad o ciudad. */
@@ -779,6 +835,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Fuerza de una unidad que lucha desde una casilla. */
     public int strength(Unit unit, int tile, GameSetup setup, BoardMap map) {
         return Strike.strength(unit) + setup.faction(unit.owner()).strength(tile(tile, map)) + culture(unit.owner()).strength(unit.type())
+                + culture(unit.owner()).beacon(unit.type(), tile, map.grid())
                 + (unit.type().trait == UnitType.Trait.TERRITORIAL && isHome(unit.owner(), tile) ? TERRITORIAL_STRENGTH : 0);
     }
 
@@ -1132,6 +1189,14 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return ProjectProblem.MISSING_IDEA;
         }
         ProjectProblem problem = city.problem(project);
+        if (project.isWonder() && !city.industry().has(project)) {
+            if (wonderOwner(project) >= 0) {
+                return ProjectProblem.TAKEN;
+            }
+            if (cities.stream().anyMatch(other -> other.owner() == city.owner() && other.tile() != city.tile() && other.industry().isQueued(project))) {
+                return ProjectProblem.ELSEWHERE;
+            }
+        }
         if (project.isMarine()) {
             return problem == null && city.zoneSites(project, map).isEmpty() ? ProjectProblem.NO_COAST : problem;
         }
@@ -1313,11 +1378,15 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int place = project.kind == Project.Kind.ZONE ? job.tile()
                     : project.zone() == null ? city.tile() : city.industry().built().get(project.zone());
             City built = city.with(rest.build(project, place));
+            if (project.isWonder()) {
+                GameState finished = withCity(built).forestalled(project);
+                return project == Project.GREAT_LIBRARY ? finished.enlightened(city.owner(), map.world()) : finished;
+            }
             return withCity(built.industry().level(Project.WALLS) > city.industry().level(Project.WALLS) ? built.walled()
                     : project == Project.TEMPLE ? built.with(Faith.united(city.owner(), city.population())) : built);
         }
         UnitType type = project.unit(faction);
-        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), 0, Order.NONE, Unit.MAX_HEALTH, research(city.owner()).charges(type) + city.sermons(type), null)
+        Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), 0, Order.NONE, Unit.MAX_HEALTH, research(city.owner()).charges(type) + culture.works(type) + city.sermons(type), null)
                 .wearing(research(city.owner()).armor());
         if (project.zone() == Project.CAMP && city.industry().has(Project.ACADEMY)) {
             recruit = recruit.graduated();

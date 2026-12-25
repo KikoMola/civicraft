@@ -30,7 +30,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         while (all.size() < board.setup().players().size()) {
             all.add(Knowledge.NONE);
         }
-        return new Match(board, state, all, outcome).observed(null);
+        return new Match(board, state.curated(), all, outcome).observed(null);
     }
 
     /** @param before el estado que ya habian mirado, o {@code null}: a quien siga viendo desde los mismos sitios no hace falta calcularselo */
@@ -82,7 +82,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
 
     /** Esta partida en otro estado, una vez que todos lo han mirado. */
     public Match with(GameState next) {
-        return next == state ? this : new Match(board, next.razed(board.map()), knowledge, outcome).observed(state);
+        return next == state ? this : new Match(board, (next.cities() == state.cities() ? next : next.curated()).razed(board.map()), knowledge, outcome).observed(state);
     }
 
     /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo. */

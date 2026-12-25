@@ -472,6 +472,9 @@ final class CityPanel {
             lines.addAll(font.split(Component.translatable("civicraft.city.districts", city.districts(), city.population() / City.CITIZENS_PER_DISTRICT)
                     .withColor(Ui.TEAL & 0xFFFFFF), 170));
         }
+        if (project.isWonder()) {
+            lines.addAll(font.split(Component.translatable("civicraft.wonder").withColor(Ui.TEAL & 0xFFFFFF), 170));
+        }
         if (game.problem(city, project) == null) {
             lines.addAll(font.split(Component.translatable("civicraft.city.shift").withColor(Ui.MUTED & 0xFFFFFF), 170));
         }
@@ -495,6 +498,8 @@ final class CityPanel {
             case MISSING_REQUIREMENT -> Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.requires));
             case MISSING_DISTRICT -> Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.district()));
             case TOO_FEW_CITIZENS -> Component.translatable("civicraft.problem.too_few_citizens", city.citizensForDistrict());
+            case TAKEN -> Component.translatable("civicraft.problem.taken", game.playerName(game.state().wonderOwner(project)));
+            case NO_SITE -> project.isWonder() ? Guise.text("civicraft.wonder.site." + project.id()) : Component.translatable("civicraft.problem.no_site");
             case MISSING_RESOURCE -> Component.translatable("civicraft.problem.missing_requirement", ClientGame.resourceName(project.resource));
             default -> Component.translatable("civicraft.problem." + problem.id());
         };
@@ -567,6 +572,14 @@ final class CityPanel {
             case CATHEDRAL -> Items.BELL;
             case TEMPLE -> Items.CANDLE;
             case CLERIC -> Items.ENCHANTED_BOOK;
+            case DESERT_PYRAMID -> Items.CHISELED_SANDSTONE;
+            case JUNGLE_TEMPLE -> Items.MOSSY_COBBLESTONE;
+            case OCEAN_MONUMENT -> Items.SEA_LANTERN;
+            case WOODLAND_MANSION -> Items.DARK_OAK_DOOR;
+            case GREAT_LIBRARY -> Items.CHISELED_BOOKSHELF;
+            case ANCIENT_CITY -> Items.SCULK_CATALYST;
+            case OMINOUS_CHAMBER -> Items.OMINOUS_TRIAL_KEY;
+            case NETHERITE_BEACON -> Items.BEACON;
             case END_PORTAL -> Items.END_PORTAL_FRAME;
             case ENDER_EYES -> Items.ENDER_EYE;
             case EXPEDITION -> Guise.isEnd() ? Items.SUNFLOWER : Items.DRAGON_HEAD;

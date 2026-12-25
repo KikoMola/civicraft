@@ -215,6 +215,12 @@ final class CityPainter {
                 new DistrictPainter(board, canvas, site.city, style).paint(district, zoneX(tile, site.centerX), zoneZ(tile));
             }
         }
+        for (Project wonder : Project.values()) {
+            int tile = wonder.isWonder() ? site.city.industry().siteOf(wonder) : -1;
+            if (tile >= 0) {
+                new WonderPainter(board, canvas, site.city, style).paint(wonder, zoneX(tile, site.centerX), zoneZ(tile));
+            }
+        }
         if (wall != null) {
             wall.paint(BoardWorld.wool(site.city.owner()));
         }

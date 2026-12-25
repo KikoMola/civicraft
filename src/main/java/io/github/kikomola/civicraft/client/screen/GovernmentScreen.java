@@ -364,6 +364,7 @@ public class GovernmentScreen extends Screen {
             case CITY_PLANNING -> Items.BRICKS;
             case MARKET_DAYS -> Items.CAKE;
             case SCHOLARS -> Items.LECTERN;
+            case LEGACY -> Items.NETHER_STAR;
             case END_FUND -> Items.ENDER_EYE;
         };
         return new ItemStack(item);

@@ -75,13 +75,14 @@ record Page(Enum<?> subject) {
                 groups.add(group("monsters", Barbarians.monsters(world).stream()));
                 yield groups;
             }
-            case BUILDINGS -> List.of(group("zone", projects(Project.Kind.ZONE)), group("building", projects(Project.Kind.BUILDING)),
+            case BUILDINGS -> List.of(group("zone", projects(Project.Kind.ZONE).filter(project -> !project.isWonder())),
+                    group("wonder", projects(Project.Kind.ZONE).filter(Project::isWonder)), group("building", projects(Project.Kind.BUILDING)),
                     group("improvement", Stream.of(Improvement.Kind.values()).filter(kind -> kind != Improvement.Kind.PLATFORM || world.hasSeas())));
             case TECHNOLOGIES -> Stream.iterate(1, era -> era <= Technology.ERAS, era -> era + 1)
                     .map(era -> new Group(Guise.text("civicraft.research.era." + era),
                             pages(Technology.of(world).stream().filter(technology -> technology.era() == era)))).toList();
             case IDEAS -> List.of(group("government", Stream.of(Government.values())), group("war", policies(Policy.Kind.WAR)),
-                    group("economy", policies(Policy.Kind.ECONOMY)), group("idea", Stream.of(Idea.values())));
+                    group("economy", policies(Policy.Kind.ECONOMY)), group("wild", policies(Policy.Kind.WILD)), group("idea", Stream.of(Idea.values())));
             case LAND -> List.of(group("resource", Stream.of(Resource.values()).filter(Page::exists)), group("terrain", Stream.of(Terrain.values())),
                     group("relief", Stream.of(Relief.HILLS, Relief.MOUNTAIN)), group("feature", Stream.of(Feature.values()).filter(Page::exists)));
         };
@@ -117,6 +118,7 @@ record Page(Enum<?> subject) {
             };
             case Improvement.Kind kind -> kind != Improvement.Kind.PLATFORM || world.hasSeas();
             case UnitType type -> !type.sails || world.hasSeas();
+            case Project project -> !project.isNaval() || world.hasSeas();
             default -> true;
         };
     }
@@ -287,7 +289,10 @@ record Page(Enum<?> subject) {
                 yield type.isGregarious() && faction(type) != Faction.BARBARIANS
                         ? List.of(what, Component.translatable("civicraft.unit.herd.of", Strike.HERD).withColor(Ui.MUTED & 0xFFFFFF)) : List.of(what);
             }
-            case Project project -> List.of(Guise.text("civicraft.project." + project.id() + ".desc"));
+            case Project project -> {
+                Component what = Guise.text("civicraft.project." + project.id() + ".desc");
+                yield project.isWonder() ? List.of(what, Component.translatable("civicraft.wonder").withColor(Ui.MUTED & 0xFFFFFF)) : List.of(what);
+            }
             case Improvement.Kind kind -> List.of(Guise.text("civicraft.improvement." + kind.id() + ".desc"));
             case Technology technology -> List.of(Guise.text("civicraft.technology." + technology.id() + ".desc"),
                     ResearchScreen.spark(technology).copy().withColor(Ui.MUTED & 0xFFFFFF));
@@ -318,6 +323,7 @@ record Page(Enum<?> subject) {
             }
             case Project project -> {
                 add(all, "needs", needs(project));
+                add(all, "where", home(project));
                 add(all, "allows", projects(project));
             }
             case Improvement.Kind kind -> {
@@ -370,6 +376,20 @@ record Page(Enum<?> subject) {
                 .filter(need -> need != null));
     }
 
+    /** Donde se levanta una maravilla. */
+    private static List<Page> home(Project wonder) {
+        return switch (wonder) {
+            case DESERT_PYRAMID -> pages(Terrain.DESERT);
+            case JUNGLE_TEMPLE -> pages(Feature.JUNGLE);
+            case OCEAN_MONUMENT -> pages(Terrain.COAST, Terrain.OCEAN);
+            case WOODLAND_MANSION -> pages(Feature.FOREST);
+            case GREAT_LIBRARY -> pages(Project.CAMPUS);
+            case ANCIENT_CITY -> pages(Relief.MOUNTAIN);
+            case OMINOUS_CHAMBER -> pages(Relief.HILLS);
+            default -> List.of();
+        };
+    }
+
     /** Lo que pide un edificio como este. */
     private static List<Page> projects(Project building) {
         return Stream.of(Project.values()).filter(project -> project.requires == building || project.district() == building).flatMap(project -> made(project).stream()).toList();
@@ -394,7 +414,8 @@ record Page(Enum<?> subject) {
             case EXPLORING -> new Enum<?>[] {Topic.WORLD, Technology.CARTOGRAPHY};
             case CITIES -> new Enum<?>[] {UnitType.SETTLER, Project.GRANARY, Project.MILL, Project.GREENHOUSE, Improvement.Kind.FARM, Technology.FISHING, Technology.IRRIGATION};
             case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Project.ARMORY, Project.ACADEMY, Improvement.Kind.MINE, Topic.DISTRICTS, Topic.ECONOMY};
-            case DISTRICTS -> new Enum<?>[] {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.ARTS_PLAZA, Project.HOLY_SITE, Project.LIBRARY, Project.WORKSHOP, Project.MARKET, Relief.MOUNTAIN};
+            case DISTRICTS -> new Enum<?>[] {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.ARTS_PLAZA, Project.HOLY_SITE, Project.LIBRARY, Project.WORKSHOP, Project.MARKET, Relief.MOUNTAIN, Topic.WONDERS};
+            case WONDERS -> Stream.concat(Stream.of(Project.values()).filter(Project::isWonder), Stream.of(Idea.LEGACY, Project.ARTS_PLAZA)).toArray(Enum<?>[]::new);
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
             case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
             case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END, Topic.CULTURE};
@@ -459,6 +480,7 @@ record Page(Enum<?> subject) {
                 case CITIES -> Items.BELL;
                 case PRODUCTION -> Items.CRAFTING_TABLE;
                 case DISTRICTS -> Items.LECTERN;
+                case WONDERS -> Items.BEACON;
                 case LAND -> Items.IRON_SHOVEL;
                 case ECONOMY -> Items.EMERALD;
                 case SCIENCE -> Items.BOOK;
