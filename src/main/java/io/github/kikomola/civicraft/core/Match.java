@@ -43,7 +43,28 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
             next.add(same && before.cities() == state.cities() && before.camps().equals(state.camps()) && before.roads() == state.roads() ? known
                     : known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map()), board.grid().tileCount()));
         }
-        return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size()));
+        return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size())).inspired(before);
+    }
+
+    /** Con las chispas que hayan saltado desde entonces. */
+    private Match inspired(GameState before) {
+        GameState next = state;
+        for (int player = 0; player < knowledge.size(); player++) {
+            if (!state.isAlive(player)) {
+                continue;
+            }
+            Research research = state.research(player);
+            GameState view = view(player);
+            for (Technology technology : Technology.of(board.map().world())) {
+                if (!research.has(technology) && !research.isSparked(technology) && Eureka.of(technology, view, player, board.map()).isLit()) {
+                    next = next.sparked(technology, player);
+                }
+            }
+            if (before != null && Eureka.splurging(before, state, player)) {
+                next = next.sparked(Technology.ENDER_CHESTS, player);
+            }
+        }
+        return next == state ? this : new Match(board, next, knowledge, outcome);
     }
 
     /** Lo que un jugador sabe de como va la partida. */
@@ -272,6 +293,12 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
             return move(unitId, strike.from(), player);
         }
         GameState after = state.apply(strike);
+        if (Eureka.sinking(state, strike)) {
+            after = after.sparked(Technology.MONUMENTS, player);
+        }
+        if (Eureka.breaching(state, strike)) {
+            after = after.sparked(Technology.RESONANCE, player);
+        }
         boolean conquest = strike.captured() && state.cityAt(target) != null;
         return with(conquest ? after.sacked(player, target, board.setup(), board.map()) : after);
     }

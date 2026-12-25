@@ -47,7 +47,7 @@ class TipTest {
 
     /** Un primer turno sin nada que comentar, salvo lo que se anada. */
     private static GameState quiet(City home, Unit... units) {
-        Research busy = new Research(Set.of(), List.of(Technology.MINING), Map.of(), 0);
+        Research busy = new Research(Set.of(), List.of(Technology.MINING), Map.of(), Set.of(), 0);
         return new GameState(1, List.of(units), List.of(home), 0, List.of(busy, busy));
     }
 
@@ -121,7 +121,7 @@ class TipTest {
         GameState war = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, FAR)), List.of(city(0, HOME, 1, BUSY), city(1, FAR + 2, 1, BUSY)), 0,
                 poor.research());
         assertEquals(Tip.SIEGE, next(war));
-        Research tamer = new Research(Set.of(Technology.values()), List.of(), Map.of(), 0);
+        Research tamer = new Research(Set.of(Technology.values()), List.of(), Map.of(), Set.of(), 0);
         GameState pair = quiet(new Unit(0, UnitType.MILITIA, 0, FAR, 2), unit(1, UnitType.MILITIA, 0, FAR + 1));
         assertNull(next(pair));
         assertEquals(Tip.UNITE, next(new GameState(1, pair.units(), pair.cities(), 0, List.of(tamer))));

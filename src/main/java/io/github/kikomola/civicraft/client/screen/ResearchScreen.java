@@ -13,6 +13,7 @@ import org.lwjgl.glfw.GLFW;
 
 import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Guise;
+import io.github.kikomola.civicraft.core.Eureka;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Project;
@@ -23,6 +24,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
@@ -48,6 +50,8 @@ public class ResearchScreen extends Screen {
     }
 
     private static final ItemStack SCIENCE = new ItemStack(Items.BOOK);
+    private static final ItemStack SPARK = new ItemStack(Items.BLAZE_POWDER);
+    private static final int FLAME = 0xF2A33A;
     /** Lado del libro que acompana a un coste. */
     private static final int BOOK = 11;
     /** Lo que hay que arrastrar para que no cuente como un clic. */
@@ -255,7 +259,7 @@ public class ResearchScreen extends Screen {
         }
         int spent = research.progress().getOrDefault(technology, 0) + (current ? research.spare() : 0);
         if (!known && spent > 0) {
-            int bar = nodeWidth * Math.min(spent, technology.cost) / technology.cost;
+            int bar = nodeWidth * Math.min(spent, research.cost(technology)) / research.cost(technology);
             g.fill(x, y + nodeHeight - 3, x + bar, y + nodeHeight, Ui.TEAL);
         }
         Ui.frame(g, x, y, nodeWidth, nodeHeight, known ? GREEN : current || onPath ? Ui.GOLD : place > 0 ? Ui.TEAL : ready ? Ui.BRONZE : Ui.BRONZE_DARK);
@@ -265,7 +269,7 @@ public class ResearchScreen extends Screen {
         int textY = y + nodeHeight / 2 + 2;
         if (!known) {
             int turns = research.turnsFor(technology, science);
-            renderTime(g, technology, turns, x + 24, textY, current ? Ui.GOLD : ready || place > 0 ? Ui.TEAL : LOCKED);
+            renderTime(g, research, technology, turns, x + 24, textY, current ? Ui.GOLD : ready || place > 0 ? Ui.TEAL : LOCKED);
         } else {
             g.drawString(font, "✔", x + 24, textY, GREEN, true);
         }
@@ -298,20 +302,29 @@ public class ResearchScreen extends Screen {
     }
 
     /** Lo que tarda o, sin ciencia para calcularlo, lo que cuesta: el numero y un libro, que con palabras no cabe junto a los iconos. */
-    private void renderTime(GuiGraphics g, Technology technology, int turns, int x, int y, int color) {
-        Component text = time(technology, turns);
+    private void renderTime(GuiGraphics g, Research research, Technology technology, int turns, int x, int y, int color) {
+        Component text = time(research, technology, turns);
         g.drawString(font, text, x, y, color, true);
+        int end = x + font.width(text) + 1;
         if (turns < 0) {
-            g.pose().pushPose();
-            g.pose().translate(x + font.width(text) + 1, y - 1.5F, 0);
-            g.pose().scale(BOOK / 16F, BOOK / 16F, 1);
-            g.renderItem(SCIENCE, 0, 0);
-            g.pose().popPose();
+            renderSmall(g, SCIENCE, end, y);
+            end += BOOK;
+        }
+        if (research.isSparked(technology)) {
+            renderSmall(g, SPARK, end, y);
         }
     }
 
-    private static Component time(Technology technology, int turns) {
-        return turns < 0 ? Component.literal(String.valueOf(technology.cost)) : Component.translatable("civicraft.city.turns", turns);
+    private static void renderSmall(GuiGraphics g, ItemStack item, int x, int y) {
+        g.pose().pushPose();
+        g.pose().translate(x, y - 1.5F, 0);
+        g.pose().scale(BOOK / 16F, BOOK / 16F, 1);
+        g.renderItem(item, 0, 0);
+        g.pose().popPose();
+    }
+
+    private static Component time(Research research, Technology technology, int turns) {
+        return turns < 0 ? Component.literal(String.valueOf(research.cost(technology))) : Component.translatable("civicraft.city.turns", turns);
     }
 
     /** Numero de orden en el plan. */
@@ -345,8 +358,9 @@ public class ResearchScreen extends Screen {
             lines.add(Component.translatable("civicraft.research.known").withColor(GREEN & 0xFFFFFF).getVisualOrderText());
             return lines;
         }
-        lines.add(Component.translatable("civicraft.research.progress", research.progress().getOrDefault(technology, 0), technology.cost)
+        lines.add(Component.translatable("civicraft.research.progress", research.progress().getOrDefault(technology, 0), research.cost(technology))
                 .withColor(Ui.TEAL & 0xFFFFFF).getVisualOrderText());
+        lines.addAll(font.split(spark(game, research, technology), 190));
         List<Technology> before = game.pathTo(technology).stream().filter(t -> t != technology).toList();
         if (!before.isEmpty()) {
             var names = Component.empty();
@@ -356,6 +370,23 @@ public class ResearchScreen extends Screen {
             lines.addAll(font.split(Component.translatable("civicraft.research.before", names).withColor(Ui.MUTED & 0xFFFFFF), 190));
         }
         return lines;
+    }
+
+    /** Lo que la abarata y cuanto lleva hecho quien mira. */
+    private static Component spark(ClientGame game, Research research, Technology technology) {
+        MutableComponent text = spark(technology).copy();
+        if (research.isSparked(technology)) {
+            return Component.literal("✔ ").append(text).withColor(GREEN & 0xFFFFFF);
+        }
+        Eureka eureka = Eureka.of(technology, game.state(), game.viewer(), game.board().map());
+        if (eureka.need() > 1) {
+            text.append(" ").append(Component.translatable("civicraft.research.spark.progress", Math.min(eureka.have(), eureka.need()), eureka.need()));
+        }
+        return text.withColor(FLAME);
+    }
+
+    static Component spark(Technology technology) {
+        return Component.translatable("civicraft.research.spark", Eureka.DISCOUNT, Guise.text("civicraft.technology." + technology.id() + ".spark"));
     }
 
     static Component name(Technology technology) {

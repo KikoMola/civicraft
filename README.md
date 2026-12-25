@@ -268,57 +268,60 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 12 | 35 | 85 | 160 | 260 | 400 | 560 | 900 |
 
-| Edad | Tecnología | Antes | Efecto |
-| --- | --- | --- | --- |
-| Madera | Pesca | | Barcas con cofre, delfines, puertos, plataformas y +1 de comida en costa y lagos |
-| Madera | Ganadería | | Pastos y [monturas](#uniones) |
-| Madera | Alfarería | | Granero |
-| Madera | Senderos | | Las ciudades se unen solas con [caminos](#caminos) |
-| Madera | Minería | | Minas |
-| Madera | Adiestramiento | | Campamento, milicianos y la tropa temprana de la facción |
-| Madera | Hogueras | | Las unidades que descansan recuperan 5 de vida más |
-| Piedra | Carpintería | Pesca | Astillero, guardianes, y los bosques dan +1 de producción |
-| Piedra | Regadío | Ganadería y alfarería | Las granjas dan +1 de comida |
-| Piedra | Escritura | Alfarería | Biblioteca |
-| Piedra | Comercio | Alfarería y senderos | Mercado |
-| Piedra | Cantería | Minería | Murallas |
-| Piedra | Ritos | Hogueras | Templo y clérigos |
-| Cobre | Enseñanza | Escritura | Campus |
-| Cobre | Acuñación | Comercio | Barrio comercial |
-| Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos |
-| Cobre | Molienda | Regadío | Molino |
-| Cobre | Fundición | Cantería y adiestramiento | Cuartel y la tropa pesada de la facción |
-| Cobre | Armaduras | Adiestramiento | +2 de fuerza a todas las tropas |
-| Hierro | Encantamiento | Enseñanza y ritos | Sala de encantamientos |
-| Hierro | Banca | Acuñación y enseñanza | Banco |
-| Hierro | Faros | Cartografía | Faro |
-| Hierro | Silvicultura | Molienda | Aserraderos |
-| Hierro | Herrería | Fundición | Taller y gólems de hierro |
-| Hierro | Fortificación | Armaduras y fundición | Murallas reforzadas y armería |
-| Hierro | Alquimia | Ritos | Allays, y las unidades que descansan recuperan 10 de vida más |
-| Redstone | Monumentos | Faros | Guardianes ancianos |
-| Redstone | Cría selectiva | Silvicultura | Los pastos dan +1 de comida y +1 de producción |
-| Redstone | Imprenta | Encantamiento | Cada biblioteca da +2 de ciencia |
-| Redstone | Raíles | Banca y herrería | Los [caminos](#caminos) llevan vías |
-| Redstone | Redstone | Herrería | Barrio industrial, y las minas dan +1 de producción |
-| Redstone | Resonancia | Fortificación | Wardens |
-| Redstone | Doma de ghasts | Herrería y alquimia | Ghasts y [manadas](#uniones) |
-| Diamante | Astronomía | Imprenta | Observatorio |
-| Diamante | Rutas del bazar | Raíles | Gran bazar |
-| Diamante | Altos hornos | Redstone | Alto horno |
-| Diamante | Diques secos | Monumentos y redstone | Dique seco |
-| Diamante | Invernaderos | Cría selectiva | Invernadero |
-| Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas, y la academia militar |
-| Netherita | Automatización | Altos hornos | Fábrica de redstone |
-| Netherita | Conductos | Diques secos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos |
-| Netherita | Harina de hueso | Invernaderos | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 |
-| Netherita | Cartas estelares | Astronomía | Se descubre el mapa entero, con todas sus ciudades |
-| Netherita | Cofres de ender | Rutas del bazar | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 |
-| Netherita | Netherita | Armas de diamante y altos hornos | Otros +3 de fuerza a las tropas, y las murallas de obsidiana |
-| El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) |
-| El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso |
-| El End | El End | Automatización | La expedición, último paso |
+| Edad | Tecnología | Antes | Efecto | Chispa |
+| --- | --- | --- | --- | --- |
+| Madera | Pesca | | Barcas con cofre, delfines, puertos, plataformas y +1 de comida en costa y lagos | Funda una ciudad junto al agua |
+| Madera | Ganadería | | Pastos y [monturas](#uniones) | Descubre un rebaño |
+| Madera | Alfarería | | Granero | Ten una ciudad con 3 habitantes |
+| Madera | Senderos | | Las ciudades se unen solas con [caminos](#caminos) | Ten 2 ciudades |
+| Madera | Minería | | Minas | Descubre un yacimiento |
+| Madera | Adiestramiento | | Campamento, milicianos y la tropa temprana de la facción | Encuentra tropas ajenas o un campamento de monstruos |
+| Madera | Hogueras | | Las unidades que descansan recuperan 5 de vida más | Ten una unidad herida |
+| Piedra | Carpintería | Pesca | Astillero, guardianes, y los bosques dan +1 de producción | Ten 2 bosques dentro de tus fronteras |
+| Piedra | Regadío | Ganadería y alfarería | Las granjas dan +1 de comida | Construye 2 granjas |
+| Piedra | Escritura | Alfarería | Biblioteca | Conoce a otro pueblo |
+| Piedra | Comercio | Alfarería y senderos | Mercado | Explota 2 recursos distintos |
+| Piedra | Cantería | Minería | Murallas | Construye una mina |
+| Piedra | Ritos | Hogueras | Templo y clérigos | Descubre una montaña |
+| Cobre | Enseñanza | Escritura | Campus | Construye una biblioteca |
+| Cobre | Acuñación | Comercio | Barrio comercial | Reúne 60 esmeraldas |
+| Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos | Explora un tercio del mapa |
+| Cobre | Molienda | Regadío | Molino | Construye un granero |
+| Cobre | Fundición | Cantería y adiestramiento | Cuartel y la tropa pesada de la facción | Explota hierro |
+| Cobre | Armaduras | Adiestramiento | +2 de fuerza a todas las tropas | Ten 3 tropas a la vez |
+| Hierro | Encantamiento | Enseñanza y ritos | Sala de encantamientos | Construye un campus |
+| Hierro | Banca | Acuñación y enseñanza | Banco | Construye 2 mercados |
+| Hierro | Faros | Cartografía | Faro | Construye un puerto |
+| Hierro | Silvicultura | Molienda | Aserraderos | Ten 6 mejoras en pie |
+| Hierro | Herrería | Fundición | Taller y gólems de hierro | Construye 3 minas |
+| Hierro | Fortificación | Armaduras y fundición | Murallas reforzadas y armería | Amuralla 2 ciudades |
+| Hierro | Alquimia | Ritos | Allays, y las unidades que descansan recuperan 10 de vida más | Forma un clérigo |
+| Redstone | Monumentos | Faros | Guardianes ancianos | Hunde un barco ajeno |
+| Redstone | Cría selectiva | Silvicultura | Los pastos dan +1 de comida y +1 de producción | Construye 3 pastos |
+| Redstone | Imprenta | Encantamiento | Cada biblioteca da +2 de ciencia | Construye 3 bibliotecas |
+| Redstone | Raíles | Banca y herrería | Los [caminos](#caminos) llevan vías | Ten 10 casillas de camino |
+| Redstone | Redstone | Herrería | Barrio industrial, y las minas dan +1 de producción | Construye 2 talleres |
+| Redstone | Resonancia | Fortificación | Wardens | Explota sculk o derriba una muralla |
+| Redstone | Doma de ghasts | Herrería y alquimia | Ghasts y [manadas](#uniones) | Une dos unidades |
+| Diamante | Astronomía | Imprenta | Observatorio | Ten un campus junto a una montaña |
+| Diamante | Rutas del bazar | Raíles | Gran bazar | Construye 2 bancos |
+| Diamante | Altos hornos | Redstone | Alto horno | Ten un barrio industrial junto a 2 minas |
+| Diamante | Diques secos | Monumentos y redstone | Dique seco | Ten 3 barcos de guerra a la vez |
+| Diamante | Invernaderos | Cría selectiva | Invernadero | Ten una ciudad con 12 habitantes |
+| Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas, y la academia militar | Construye 2 armerías |
+| Netherita | Automatización | Altos hornos | Fábrica de redstone | Construye 2 altos hornos |
+| Netherita | Conductos | Diques secos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos | Explota prismarina |
+| Netherita | Harina de hueso | Invernaderos | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 | Ten 8 granjas |
+| Netherita | Cartas estelares | Astronomía | Se descubre el mapa entero, con todas sus ciudades | Construye 2 observatorios |
+| Netherita | Cofres de ender | Rutas del bazar | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 | Gasta 200 esmeraldas de una vez |
+| Netherita | Netherita | Armas de diamante y altos hornos | Otros +3 de fuerza a las tropas, y las murallas de obsidiana | Construye una academia militar |
+| El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) | Reúne 40 habitantes entre todas tus ciudades |
+| El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso | Reúne 300 esmeraldas |
+| El End | El End | Automatización | La expedición, último paso | Pon los ojos al portal |
 
+- Cada tecnología tiene una **chispa**: algo concreto que, una vez hecho, la deja un 40 % más barata para siempre,
+  aunque después se pierda. Está en su explicación, con lo que falta para conseguirla, y las que ya han saltado llevan
+  una llama. Si ya se había gastado más de lo que ahora cuesta, lo que sobra pasa a la siguiente.
 - El árbol no cabe entero: se mueve con la rueda, arrastrándolo, con las flechas o pulsando en la franja de abajo.
   Arriba hay un buscador que encuentra por nombre, por efecto y por lo que cada una permite hacer.
 - La armadura la llevan puesta las tropas, no los civiles ni los exploradores, y la ve todo el mundo. Los monstruos se

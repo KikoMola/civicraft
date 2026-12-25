@@ -197,10 +197,12 @@ public final class GameCodecs {
                     .fieldOf("known").forGetter(Research::known),
             TECHNOLOGY.listOf().fieldOf("plan").forGetter(Research::plan),
             Codec.unboundedMap(TECHNOLOGY, Codec.INT).fieldOf("progress").forGetter(Research::progress),
+            TECHNOLOGY.listOf().<Set<Technology>>xmap(HashSet::new, sparks -> sparks.stream().sorted().toList())
+                    .optionalFieldOf("sparks", Set.of()).forGetter(Research::sparks),
             Codec.INT.fieldOf("spare").forGetter(Research::spare),
             // Hasta la 1.1 no estaba, y el arbol era otro.
             Codec.INT.optionalFieldOf("tree", 1).forGetter(research -> TREE)
-    ).apply(i, (known, plan, progress, spare, tree) -> Research.resumed(known, plan, progress, spare, tree < TREE)));
+    ).apply(i, (known, plan, progress, sparks, spare, tree) -> Research.resumed(known, plan, progress, sparks, spare, tree < TREE)));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),
