@@ -1,6 +1,5 @@
 package io.github.kikomola.civicraft.core;
 
-import java.util.List;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.IntStream;
 
@@ -29,7 +28,8 @@ final class Ways {
         grid = map.grid();
         costs = view.movementCosts(unit, map, faction);
         leap = unit.type().trait == UnitType.Trait.TELEPORT ? unit.type().movement : 0;
-        pearls = unit.type().sails ? null : pearls(view, unit.owner(), faction);
+        pearls = faction.throwsPearls() && isLight(unit.type()) ? view.cities().stream().filter(city -> city.owner() == unit.owner())
+                .mapToInt(City::tile).toArray() : NONE;
     }
 
     void from(int tile, Visitor visitor) {
@@ -47,22 +47,28 @@ final class Ways {
                 }
             }
         }
-        if (pearls != null) {
-            for (int far : links(tile, map, pearls)) {
-                visitor.reach(far, costs.applyAsInt(far));
-            }
+        for (int far : links(tile)) {
+            visitor.reach(far, costs.applyAsInt(far));
         }
     }
 
-    /** Las ciudades entre las que se puede pasar lanzando una perla. */
-    static int[] pearls(GameState view, int player, Faction faction) {
-        List<City> own = faction.throwsPearls() ? view.cities().stream().filter(city -> city.owner() == player).toList() : List.of();
-        return own.stream().mapToInt(City::tile).toArray();
+    /** Una perla no puede con una tropa: solo con civiles y exploradores de tierra. */
+    private static boolean isLight(UnitType type) {
+        return !type.sails && (type.isCivilian() || type.isScout());
     }
 
-    /** Las casillas unidas a otra aunque no sean sus vecinas. @param pearls las de {@link #pearls} */
-    static int[] links(int tile, BoardMap map, int[] pearls) {
-        int[] ends = map.isGateway(tile) ? map.gateways() : IntStream.of(pearls).anyMatch(city -> city == tile) ? pearls : NONE;
-        return ends.length < 2 ? NONE : IntStream.of(ends).filter(end -> end != tile).toArray();
+    /** Las casillas unidas a otra aunque no sean sus vecinas. */
+    private int[] links(int tile) {
+        return IntStream.of(pearls).anyMatch(city -> city == tile) ? IntStream.concat(others(pearls, tile), others(gateways(tile, map), tile)).toArray()
+                : gateways(tile, map);
+    }
+
+    /** Los portales a los que lleva el de una casilla. */
+    static int[] gateways(int tile, BoardMap map) {
+        return map.isGateway(tile) ? others(map.gateways(), tile).toArray() : NONE;
+    }
+
+    private static IntStream others(int[] ends, int tile) {
+        return IntStream.of(ends).filter(end -> end != tile);
     }
 }

@@ -8,6 +8,8 @@
   Se para si la golpean, si no puede seguir o si aparece una tropa ajena cerca.
 - **Lista de producción por apartados**: unidades, edificios, zonas y gestas, cada uno plegable. Lo que falta por investigar
   se resume en una línea que se puede abrir.
+- **Endermen**: ya solo se teletransporta su explorador. El porteador anda, y a cambio hace levitar como el shulker. Las
+  perlas entre ciudades propias son para civiles y exploradores; las tropas van andando.
 - **Inglés** repasado de arriba abajo, con los mismos nombres que la
   [wiki en inglés](https://civicraft-wiki.vercel.app/en/).
 - **Español** también para quien tiene Minecraft en el de Argentina, Chile, Ecuador, México, Uruguay o Venezuela. Antes

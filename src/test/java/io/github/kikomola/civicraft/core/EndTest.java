@@ -163,14 +163,20 @@ class EndTest {
     }
 
     @Test
-    void pearlsJoinTheirCities() {
+    void pearlsJoinTheirCitiesForCiviliansAndScouts() {
         int west = GRID.index(2, 2);
         int east = GRID.index(16, 8);
-        GameState state = state(List.of(city(0, west), city(0, east)), unit(0, UnitType.MILITIA, 0, west));
+        GameState state = state(List.of(city(0, west), city(0, east)), unit(0, UnitType.BUILDER, 0, west));
         assertEquals(1, state.reachable(state.unit(0), MAP, Faction.ENDERMEN).get(east).movesLeft());
         assertFalse(state.reachable(state.unit(0), MAP, Faction.BLIZZARD).containsKey(east));
-        GameState lost = state(List.of(city(0, west), city(1, east)), unit(0, UnitType.MILITIA, 0, west));
+        GameState lost = state(List.of(city(0, west), city(1, east)), unit(0, UnitType.BUILDER, 0, west));
         assertFalse(lost.reachable(lost.unit(0), MAP, Faction.ENDERMEN).containsKey(east));
+        for (UnitType type : UnitType.values()) {
+            if (!type.sails) {
+                GameState walker = state(List.of(city(0, west), city(0, east)), unit(0, type, 0, west));
+                assertEquals(type.isCivilian() || type.isScout(), walker.reachable(walker.unit(0), MAP, Faction.ENDERMEN).containsKey(east), type.id());
+            }
+        }
     }
 
     @Test
@@ -208,5 +214,6 @@ class EndTest {
         assertNotNull(fusion);
         assertEquals(UnitType.PORTER, fusion.result().type());
         assertEquals(Fusion.RIDING, fusion.missing());
+        assertEquals(UnitType.Trait.LEVITATION, fusion.result().type().trait, "con las manos ocupadas no se teletransporta");
     }
 }

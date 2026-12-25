@@ -66,14 +66,14 @@ temprana y una pesada. Cada tropa tiene como mucho una rareza.
 - **Teletransporte** (enderman): salta por encima de mares, montañas y tropas. Cuesta 1 por casilla de distancia y tiene
   que caer en tierra libre.
 - **Parásitos** (endermites): al atacar a una unidad recuperan la mitad del daño que le hacen.
-- **Levitación** (shulker): dispara a 2 casillas, y su víctima empieza el turno siguiente con 1 solo de movimiento.
+- **Levitación** (shulker y porteador): dispara a 2 casillas, y su víctima empieza el turno siguiente con 1 solo de movimiento.
 
 El **oro** de los piglins: cada ciudad da 3 por turno, y cada mina sin saquear, 1. En el panel de la ciudad, el lingote
 junto a la tropa que se esté formando la paga por 1 de oro cada punto de producción que falte, y sale al pasar turno. No
 paga civiles, zonas ni edificios, y los rivales no ven cuánto hay.
 
-Las **perlas de ender** de los endermen: quien esté en una de sus ciudades puede pasar a cualquier otra de las suyas
-como si estuviera al lado. Su bombardero no es un ghast, sino una cría de dragón, que hace lo mismo.
+Las **perlas de ender** de los endermen: un civil o un explorador que esté en una de sus ciudades puede pasar a cualquier
+otra de las suyas como si estuviera al lado. Las tropas van andando. Su bombardero no es un ghast, sino una cría de dragón, que hace lo mismo.
 
 Al pasar el ratón por la ficha de una unidad se lee lo que hace.
 
@@ -420,7 +420,7 @@ no se une otra vez.
 | Taiga | Miliciano y lobos | Rastreador | Gana 2 de fuerza por cada 10 de vida que le falten a su presa, hasta 10 |
 | Saqueadores | Patrulla y devastador | Bestia de asedio | Rompe murallas a 2 casillas |
 | Piglins | Hoglin y piglin bruto | Bruto montado | Carga: 4 de fuerza más por casilla recorrida, hasta 8 |
-| Endermen | Enderman y shulker | Porteador | Se teletransporta y dispara a 2 casillas |
+| Endermen | Enderman y shulker | Porteador | Anda, dispara a 2 casillas y hace levitar |
 
 ### Asedio
 
