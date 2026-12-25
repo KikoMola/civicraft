@@ -21,7 +21,9 @@ public record Article(Kind kind, int value) {
         BORDERS(Idea.FIRST_GOVERNMENTS, true),
         CITY(Idea.CENSUS, false),
         /** Declarar la guerra a otro pueblo contra el que ya lucha quien lo pide. */
-        WAR(Idea.MERCENARIES, false);
+        WAR(Idea.MERCENARIES, false),
+        /** Hacerse amigos o aliados. No lo da uno: es de los dos. */
+        BOND(Idea.FIRST_GOVERNMENTS, false);
 
         /** La que tiene que saber quien lo propone. */
         public final Idea idea;
@@ -42,6 +44,20 @@ public record Article(Kind kind, int value) {
         return new Article(Kind.RESOURCE, resource.ordinal());
     }
 
+    public static Article bond(Bond.Kind kind) {
+        return new Article(Kind.BOND, kind.ordinal());
+    }
+
+    /** Lo que los uniria, si es que se trata de eso. */
+    public Bond.Kind bond() {
+        return kind == Kind.BOND && value >= 0 && value < Bond.Kind.values().length ? Bond.Kind.values()[value] : null;
+    }
+
+    /** La idea que tiene que conocer quien lo propone. */
+    public Idea idea() {
+        return bond() == null ? kind.idea : bond().idea;
+    }
+
     /** El recurso del que se trata, si es que es uno. */
     public Resource resource() {
         return value >= 0 && value < Resource.values().length ? Resource.values()[value] : Resource.NONE;
@@ -57,6 +73,7 @@ public record Article(Kind kind, int value) {
             case BORDERS -> 10;
             case CITY -> 250;
             case WAR -> 100;
+            case BOND -> 0;
         };
     }
 }

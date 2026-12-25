@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Look;
+import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
@@ -44,6 +45,8 @@ public class PeoplesScreen extends Screen {
     private int chosen;
     /** Si ya se ha pulsado una vez declarar la guerra, y falta confirmarlo. */
     private boolean armed;
+    /** Lo mismo, con dejar de ser amigos. */
+    private boolean parting;
     private final List<UiButton> tabs = new ArrayList<>();
     private UiButton main;
     private UiButton denounce;
@@ -67,7 +70,7 @@ public class PeoplesScreen extends Screen {
         int y = height - BOTTOM - 7 - BUTTON;
         main = addRenderableWidget(new UiButton(panelX() + 5, y, third, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, true)));
         denounce = addRenderableWidget(new UiButton(panelX() + 9 + third, y, third, BUTTON, Component.translatable("civicraft.peoples.denounce"),
-                UiButton.Style.NORMAL, () -> game.talk(chosen, Parley.DENOUNCE)));
+                UiButton.Style.NORMAL, () -> speakOut(game)));
         other = addRenderableWidget(new UiButton(panelX() + 13 + third * 2, y, third, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, false)));
         haggle = addRenderableWidget(new UiButton(panelX() + 5, y - BUTTON - 5, (int) (panelWidth() * 0.32), BUTTON, Component.empty(), UiButton.Style.NORMAL,
                 () -> minecraft.setScreen(new DealScreen(game.viewer(), chosen))));
@@ -107,7 +110,12 @@ public class PeoplesScreen extends Screen {
         haggle.setMessage(Component.translatable(offered ? "civicraft.peoples.haggle.offered" : "civicraft.peoples.haggle"));
         haggle.setSelected(offered);
         haggle.active = !relation.war() || problem(game) != Relation.Problem.TOO_SOON;
-        denounce.active = game.state().diplomacy().denounceProblem(game.viewer(), chosen) == null;
+        Bond bond = relation.bond();
+        parting &= bond != null;
+        denounce.active = bond != null || game.state().diplomacy().denounceProblem(game.viewer(), chosen) == null;
+        denounce.setMessage(Component.translatable(bond == null ? "civicraft.peoples.denounce" : parting ? "civicraft.peoples.part.sure"
+                : bond.isAlliance() ? "civicraft.peoples.part.allies" : "civicraft.peoples.part.friends"));
+        denounce.setSelected(parting);
         if (relation.war()) {
             boolean asked = relation.isAsking(chosen);
             main.setMessage(Component.translatable(asked ? "civicraft.peoples.sign" : "civicraft.peoples.offer"));
@@ -142,6 +150,19 @@ public class PeoplesScreen extends Screen {
         Diplomacy diplomacy = game.state().diplomacy();
         int turn = game.state().turn();
         return diplomacy.atWar(game.viewer(), chosen) ? diplomacy.peaceProblem(game.viewer(), chosen, turn) : diplomacy.warProblem(game.viewer(), chosen, turn);
+    }
+
+    /** El boton del medio: denunciarlo ante todos o, si es un amigo, dejar de serlo. */
+    private void speakOut(ClientGame game) {
+        Relation relation = relation(game);
+        if (relation == null || relation.bond() == null) {
+            game.talk(chosen, Parley.DENOUNCE);
+        } else if (parting) {
+            parting = false;
+            game.talk(chosen, Parley.PART);
+        } else {
+            parting = true;
+        }
     }
 
     private void press(ClientGame game, boolean first) {
@@ -244,8 +265,8 @@ public class PeoplesScreen extends Screen {
             y = fact(g, "civicraft.peoples.borders.theirs", relation.isOpen(chosen), tx, y, tw);
             y = fact(g, "civicraft.peoples.borders.ours", relation.isOpen(game.viewer()), tx, y, tw) + 3;
             Component advice = advice(game, relation);
-            if (armed && advice != null) {
-                // A punto de declarar la guerra, lo que importa es lo que va a costar.
+            if ((armed || parting) && advice != null) {
+                // A punto de declarar la guerra o de dejar tirado a alguien, lo que importa es lo que va a costar.
                 Ui.paragraph(g, advice, tx, y, tw, Ui.GOLD);
                 return;
             }
@@ -262,6 +283,10 @@ public class PeoplesScreen extends Screen {
                 .map(game::playerName).toList();
         if (game.state().diplomacy().hasTalks() && !foes.isEmpty()) {
             y = Ui.paragraph(g, Component.translatable("civicraft.peoples.foes", ComponentUtils.formatList(foes, Component.literal(", "))), tx, y, tw, Ui.PARCHMENT) + 3;
+        }
+        List<Component> allies = game.state().diplomacy().allies(chosen).stream().filter(ally -> ally != game.viewer() && game.state().isAlive(ally)).map(game::playerName).toList();
+        if (!allies.isEmpty()) {
+            y = Ui.paragraph(g, Component.translatable("civicraft.peoples.allies", ComponentUtils.formatList(allies, Component.literal(", "))), tx, y, tw, Ui.PARCHMENT) + 3;
         }
         Component advice = advice(game, relation);
         if (advice != null) {
@@ -325,6 +350,9 @@ public class PeoplesScreen extends Screen {
             return Component.translatable("civicraft.peoples.total_war");
         }
         int truce = relation.truceLeft(game.state().turn());
+        if (relation.bond() != null) {
+            return Component.translatable("civicraft.peoples.bond", ClientGame.bondName(relation.bond().kind()), relation.bond().until());
+        }
         if (!relation.war()) {
             return truce > 0 ? Component.translatable("civicraft.peoples.truce", truce) : Component.translatable("civicraft.peoples.peace", relation.since());
         }
@@ -341,22 +369,28 @@ public class PeoplesScreen extends Screen {
         if (relation.war() && relation.isAsking(chosen)) {
             return Component.translatable("civicraft.peoples.asks");
         }
+        boolean winning = game.race().standings().get(chosen).journey() > 0;
+        if (parting) {
+            return winning ? Component.translatable("civicraft.peoples.part.excused") : Component.translatable("civicraft.peoples.part.cost", Bond.BETRAYAL, Bond.NOTICE);
+        }
         Relation.Problem problem = problem(game);
         if (problem != null) {
             return switch (problem) {
                 case TOO_SOON -> Component.translatable("civicraft.peoples.problem.too_soon", relation.since() + Relation.FIRST_TALKS);
                 case WAITING -> Component.translatable(relation.isAsking(game.viewer()) ? "civicraft.peoples.problem.waiting" : "civicraft.peoples.problem.refused",
                         relation.stand(chosen).refused() + Relation.OFFER);
-                case TRUCE, UNKNOWN, TOTAL_WAR -> null; // ya se ha dicho arriba
+                case TRUCE, FRIENDS, UNKNOWN, TOTAL_WAR -> null; // ya se ha dicho arriba
             };
         }
         if (!armed || relation.war()) {
             return null;
         }
-        Relation.Cause cause = game.state().diplomacy().cause(game.viewer(), chosen, game.state().turn(), game.race().standings().get(chosen).journey() > 0);
+        Relation.Cause cause = game.state().diplomacy().cause(game.viewer(), chosen, game.state().turn(), winning);
+        List<Component> defenders = game.state().diplomacy().defenders(chosen, game.viewer()).stream().filter(game.state()::isAlive).map(game::playerName).toList();
         return Component.translatable("civicraft.peoples.cause." + cause.name().toLowerCase(Locale.ROOT), cause.grievances)
                 .append(relation.trade().pacts().isEmpty() ? Component.empty() : Component.literal(" ").append(Component.translatable("civicraft.peoples.war.broken", GameState.DEAL_BROKEN)))
-                .append(" ").append(Component.translatable("civicraft.peoples.war.warning"));
+                .append(" ").append(defenders.isEmpty() ? Component.translatable("civicraft.peoples.war.warning")
+                        : Component.translatable("civicraft.peoples.war.defenders", ComponentUtils.formatList(defenders, Component.literal(", "))));
     }
 
     /** Lo que tiene cada uno, lado a lado. */
@@ -416,6 +450,7 @@ public class PeoplesScreen extends Screen {
             super(x, y, LIST, ROW - 2, Component.empty(), Style.NORMAL, () -> {
                 chosen = game.acquaintances().get(index);
                 armed = false;
+                parting = false;
             });
             this.game = game;
             this.index = index;
@@ -437,6 +472,7 @@ public class PeoplesScreen extends Screen {
             Relation relation = game.viewer() < 0 ? null : game.state().diplomacy().between(game.viewer(), player);
             Component state = relation == null ? Component.empty() : Component.translatable(relation.war()
                     ? relation.isAsking(player) ? "civicraft.peoples.tag.asks" : "civicraft.peoples.tag.war"
+                    : relation.bond() != null ? relation.isAllied() ? "civicraft.peoples.tag.allies" : "civicraft.peoples.tag.friends"
                     : relation.truceLeft(game.state().turn()) > 0 ? "civicraft.peoples.tag.truce" : "civicraft.peoples.tag.peace");
             g.drawString(font, Ui.fit(game.playerName(player), width - 18 - font.width(state)), x + 9, y + (height - 8) / 2, on ? Ui.GOLD : Ui.PARCHMENT, true);
             g.drawString(font, state, x + width - 5 - font.width(state), y + (height - 8) / 2,

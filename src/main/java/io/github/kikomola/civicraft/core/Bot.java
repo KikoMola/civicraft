@@ -273,14 +273,16 @@ public final class Bot {
         for (Relation relation : view.diplomacy().relations()) {
             if (relation.involves(player) && match.state().isAlive(relation.other(player))) {
                 int rival = relation.other(player);
-                if (relation.war() && view.diplomacy().peaceProblem(player, rival, view.turn()) == null && envoy.wantsPeace(rival, true)) {
+                if (relation.bond() != null && envoy.betrays(rival)) {
+                    act(match.parley(Parley.PART, player, rival));
+                } else if (relation.war() && view.diplomacy().peaceProblem(player, rival, view.turn()) == null && envoy.wantsPeace(rival, true)) {
                     act(match.parley(Parley.OFFER_PEACE, player, rival));
                 } else if (!relation.war() && envoy.loathes(rival)) {
                     act(match.parley(Parley.DENOUNCE, player, rival));
                 }
             }
         }
-        for (Deal deal : new Broker(match, envoy(), player).deals()) {
+        for (Deal deal : new Broker(match, envoy(), player, ambition).deals()) {
             act(match.offer(deal));
         }
         for (int prey : envoy().prey(healthy(own(unit -> !unit.type().isCivilian() && !unit.type().isScout())))) {

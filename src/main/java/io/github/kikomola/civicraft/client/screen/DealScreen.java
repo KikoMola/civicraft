@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import javax.annotation.Nullable;
 
@@ -13,8 +14,10 @@ import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.Article;
+import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Deal;
+import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Parley;
@@ -25,6 +28,7 @@ import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -37,6 +41,8 @@ public class DealScreen extends Screen {
     private static final int ROW = 17;
     /** Lo que ocupa la respuesta, abajo del todo. */
     private static final int TALK = 62;
+    /** Lo que ocupa lo que es de los dos, entre las columnas y la respuesta. */
+    private static final int BONDS = 20;
     private static final int BUTTON = 18;
     private static final int STEPPER = 13;
     private static final int GREEN = 0xFF9BD05A;
@@ -115,6 +121,10 @@ public class DealScreen extends Screen {
         return height - 8 - TALK;
     }
 
+    private int bondsY() {
+        return talkY() - 4 - BONDS;
+    }
+
     private int columnWidth() {
         return (width - MARGIN * 2 - GAP) / 2;
     }
@@ -128,7 +138,7 @@ public class DealScreen extends Screen {
     }
 
     private int visibleRows() {
-        return Math.max(1, (talkY() - 6 - 4 - rowsTop()) / ROW);
+        return Math.max(1, (bondsY() - 4 - 4 - rowsTop()) / ROW);
     }
 
     // --- Lo que hay sobre la mesa ---
@@ -182,6 +192,10 @@ public class DealScreen extends Screen {
         ours.chosen.addAll(deal.givenBy(ours.giver));
         theirs.chosen.clear();
         theirs.chosen.addAll(deal.givenBy(rival));
+        // Lo que es de los dos, siempre en el mismo sitio.
+        List<Article> shared = theirs.chosen.stream().filter(article -> article.kind() == Article.Kind.BOND).toList();
+        theirs.chosen.removeAll(shared);
+        ours.chosen.addAll(shared);
     }
 
     @Override
@@ -222,6 +236,9 @@ public class DealScreen extends Screen {
         int purse = side == ours ? game.state().emeraldsOf(ours.giver) : game.race().standings().get(rival).might().emeralds();
         List<Line> lines = new ArrayList<>();
         for (Article.Kind kind : Article.Kind.values()) {
+            if (kind == Article.Kind.BOND) {
+                continue; // va aparte
+            }
             if (!state.culture(ours.giver).has(kind.idea)) {
                 // Lo que ha puesto el otro se ve aunque uno no sepa pactarlo.
                 List<Article> placed = side.chosen.stream().filter(article -> article.kind() == kind).toList();
@@ -236,6 +253,7 @@ public class DealScreen extends Screen {
                 case RESOURCE -> Arrays.stream(Resource.values()).filter(resource -> resource.strategic).map(resource -> new Article(kind, resource.ordinal())).toList();
                 case CITY -> state.cities().stream().map(city -> new Article(kind, city.tile())).toList();
                 case WAR -> game.acquaintances().stream().map(foe -> new Article(kind, foe)).toList();
+                case BOND -> List.of();
             };
             for (Article option : options) {
                 if (isCounted(option)) {
@@ -258,6 +276,7 @@ public class DealScreen extends Screen {
                 yield Component.translatable(key, city == null ? Component.literal("?") : game.cityName(city));
             }
             case WAR -> Component.translatable(key, game.playerName(article.value()));
+            case BOND -> ClientGame.bondName(article.bond());
         };
     }
 
@@ -270,7 +289,126 @@ public class DealScreen extends Screen {
             case BORDERS -> new ItemStack(Items.OAK_FENCE_GATE);
             case CITY -> new ItemStack(Items.BELL);
             case WAR -> new ItemStack(Items.IRON_SWORD);
+            case BOND -> icon(article.bond());
         };
+    }
+
+    // --- Lo que es de los dos ---
+
+    static ItemStack icon(Bond.Kind kind) {
+        return new ItemStack(switch (kind) {
+            case FRIENDSHIP -> Items.POPPY;
+            case SCIENCE -> Items.BOOK;
+            case TRADE -> Items.EMERALD;
+            case WAR -> Items.IRON_SWORD;
+            case FAITH -> Items.CANDLE;
+        });
+    }
+
+    /** Lo que se puede proponer ahora: ser amigos y, a quien ya lo es, una alianza. */
+    private List<Bond.Kind> bonds(ClientGame game) {
+        Relation relation = relation(game);
+        return relation == null || relation.war() ? List.of() : relation.bond() == null ? List.of(Bond.Kind.FRIENDSHIP) : Bond.Kind.alliances();
+    }
+
+    @Nullable
+    private Bond.Kind bond() {
+        return ours.chosen.stream().map(Article::bond).filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /** Por que no se puede proponer algo de eso, o {@code null} si se puede. */
+    @Nullable
+    private Component objection(ClientGame game, Bond.Kind kind) {
+        Diplomacy diplomacy = game.state().diplomacy();
+        Relation relation = relation(game);
+        if (!game.state().culture(ours.giver).has(kind.idea)) {
+            return Component.translatable("civicraft.bond.needs", ClientGame.ideaName(kind.idea));
+        }
+        if (relation == null || diplomacy.canBond(ours.giver, rival, kind, game.state().turn())) {
+            return null;
+        }
+        if (relation.isAllied(kind)) {
+            return Component.translatable("civicraft.bond.renew", relation.bond().until() - Bond.RENEWAL);
+        }
+        for (int player : new int[] {ours.giver, rival}) {
+            int ally = diplomacy.ally(player, kind);
+            if (ally >= 0) {
+                return Component.translatable(player == ours.giver ? "civicraft.bond.taken.us" : "civicraft.bond.taken.them", game.playerName(ally));
+            }
+        }
+        return Component.translatable("civicraft.bond.grudge", Bond.GRUDGE);
+    }
+
+    /** El recuadro de cada opcion, de izquierda a derecha. */
+    private int bondsX() {
+        return MARGIN + 7 + font.width(Component.translatable("civicraft.bond.title")) + 8;
+    }
+
+    private int bondWidth(int count) {
+        return Math.min(120, (width - MARGIN - 4 - bondsX()) / Math.max(1, count));
+    }
+
+    @Nullable
+    private Bond.Kind bondAt(ClientGame game, double mouseX, double mouseY) {
+        List<Bond.Kind> bonds = bonds(game);
+        int index = (int) Math.floor((mouseX - bondsX()) / bondWidth(bonds.size()));
+        return mouseY < bondsY() || mouseY >= bondsY() + BONDS || index < 0 || index >= bonds.size() ? null : bonds.get(index);
+    }
+
+    private void renderBonds(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        int y = bondsY();
+        Ui.panel(g, MARGIN, y, width - MARGIN * 2, BONDS);
+        g.drawString(font, Component.translatable("civicraft.bond.title"), MARGIN + 7, y + 6, Ui.GOLD, true);
+        List<Bond.Kind> bonds = bonds(game);
+        if (bonds.isEmpty()) {
+            g.drawString(font, Component.translatable("civicraft.bond.peace"), bondsX(), y + 6, Ui.MUTED, true);
+            return;
+        }
+        Relation relation = relation(game);
+        int w = bondWidth(bonds.size()) - 4;
+        Bond.Kind hovered = bondAt(game, mouseX, mouseY);
+        for (int i = 0; i < bonds.size(); i++) {
+            Bond.Kind kind = bonds.get(i);
+            int x = bondsX() + i * (w + 4);
+            boolean free = objection(game, kind) == null;
+            boolean on = kind == bond();
+            boolean current = relation.isAllied(kind);
+            g.fill(x, y + 3, x + w, y + BONDS - 3, on ? 0xFF3A3520 : free && kind == hovered ? 0xFF26344E : 0x40000000);
+            Ui.frame(g, x, y + 3, w, BONDS - 6, on ? Ui.GOLD : current ? GREEN : free ? Ui.BRONZE : Ui.BRONZE_DARK);
+            g.pose().pushPose();
+            g.pose().translate(x + 3, y + 4, 0);
+            g.pose().scale(0.75F, 0.75F, 1);
+            g.renderItem(icon(kind), 0, 0);
+            g.pose().popPose();
+            g.drawString(font, Ui.fit(Component.translatable("civicraft.bond." + kind.id() + ".short"), w - 22), x + 18, y + 6, on ? Ui.GOLD : current ? GREEN : free ? Ui.PARCHMENT : Ui.MUTED, true);
+        }
+    }
+
+    /** Que da cada cosa y, si no se puede proponer, por que. */
+    private void renderBondHint(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        Bond.Kind kind = bondAt(game, mouseX, mouseY);
+        if (kind == null) {
+            return;
+        }
+        List<Component> lines = new ArrayList<>(List.of(ClientGame.bondName(kind).copy().withColor(Ui.GOLD & 0xFFFFFF)));
+        String key = "civicraft.bond." + kind.id() + ".desc";
+        lines.add(switch (kind) {
+            case FRIENDSHIP, FAITH -> Component.translatable(key);
+            case SCIENCE -> Component.translatable(key, Bond.SCIENCE_BONUS);
+            case TRADE -> Component.translatable(key, Bond.TRADE_BONUS);
+            case WAR -> Component.translatable(key, Bond.WAR_BONUS);
+        });
+        if (kind.isAlliance()) {
+            lines.add(Component.translatable("civicraft.bond.alliance.desc"));
+        }
+        lines.add(Component.translatable("civicraft.bond.term", kind.term).withColor(Ui.MUTED & 0xFFFFFF));
+        Component objection = objection(game, kind);
+        if (objection != null) {
+            lines.add(objection.copy().withColor(RED & 0xFFFFFF));
+        }
+        // Por encima, para no tapar lo que contesta el otro.
+        List<FormattedCharSequence> text = lines.stream().flatMap(line -> font.split(line, 210).stream()).toList();
+        g.renderTooltip(font, text, mouseX, bondsY() - 4 - text.size() * 10 + 12 - 2);
     }
 
     // --- Dibujo ---
@@ -289,6 +427,7 @@ public class DealScreen extends Screen {
         }
         renderSide(g, game, ours, mouseX, mouseY);
         renderSide(g, game, theirs, mouseX, mouseY);
+        renderBonds(g, game, mouseX, mouseY);
         renderTalk(g, game);
     }
 
@@ -314,12 +453,13 @@ public class DealScreen extends Screen {
         g.drawString(font, title, 10, 6, Ui.GOLD, true);
         Component hint = Component.translatable("civicraft.deal.hint");
         g.drawString(font, hint, width - 10 - font.width(hint), 6, Ui.MUTED, true);
+        renderBondHint(g, game, mouseX, mouseY);
     }
 
     private void renderSide(GuiGraphics g, ClientGame game, Side side, int mouseX, int mouseY) {
         int x = columnX(side);
         int w = columnWidth();
-        Ui.panel(g, x, TOP, w, talkY() - 6 - TOP);
+        Ui.panel(g, x, TOP, w, bondsY() - 4 - TOP);
         Component purse = Component.translatable("civicraft.deal.purse", side == ours ? game.state().emeraldsOf(ours.giver) : game.race().standings().get(rival).might().emeralds());
         g.drawString(font, purse, x + w - 9 - font.width(purse), TOP + 7, 0xFF6FE08A, true);
         Ui.heading(g, Component.translatable(side == ours ? "civicraft.deal.ours" : "civicraft.deal.theirs"), x + 9, TOP + 7, w - 26 - font.width(purse));
@@ -414,12 +554,14 @@ public class DealScreen extends Screen {
             Ui.paragraph(g, Component.translatable("civicraft.deal.peace"), left, next, room, Ui.MUTED);
         } else if (ours.chosen.stream().anyMatch(article -> article.kind().lasting) || theirs.chosen.stream().anyMatch(article -> article.kind().lasting)) {
             Ui.paragraph(g, Component.translatable("civicraft.deal.term", Deal.TERM), left, next, room, Ui.MUTED);
+        } else if (bond() != null) {
+            Ui.paragraph(g, Component.translatable("civicraft.bond.term", bond().term), left, next, room, Ui.MUTED);
         }
     }
 
     private Component reply(ClientGame game) {
         Deal offer = offer(game);
-        if (offer != null && offer.matches(deal(game))) {
+        if (offer != null && offer.matches(deal(game)) && (verdict == null || verdict.answer() != Verdict.Answer.IMPOSSIBLE)) {
             return Component.translatable("civicraft.deal.reply.theirs", offer.turn() + Deal.OFFER - game.state().turn());
         }
         if (isBare(game)) {
@@ -429,6 +571,10 @@ public class DealScreen extends Screen {
             return Component.literal("…");
         }
         String key = "civicraft.deal.reply." + verdict.answer().name().toLowerCase(Locale.ROOT);
+        if (verdict.answer() == Verdict.Answer.NEVER && bond() != null) {
+            int trust = game.race().opinionOf(rival).total();
+            return trust < bond().trust ? Component.translatable("civicraft.bond.distrust", bond().trust, trust) : Component.translatable("civicraft.bond.declined");
+        }
         return switch (verdict.answer()) {
             case NO -> Component.translatable(key, -verdict.balance());
             case YES -> Component.translatable(verdict.balance() >= 10 ? key + ".glad" : key);
@@ -462,6 +608,17 @@ public class DealScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         ClientGame game = ClientGame.current();
+        Bond.Kind kind = game == null ? null : bondAt(game, mouseX, mouseY);
+        if (kind != null) {
+            boolean on = kind == bond();
+            if (on || objection(game, kind) == null) {
+                ours.chosen.removeIf(article -> article.kind() == Article.Kind.BOND);
+                ours.put(Article.bond(kind), !on);
+                asking = true;
+                sign.playDownSound(minecraft.getSoundManager());
+            }
+            return true;
+        }
         for (Side side : game == null ? List.<Side>of() : List.of(ours, theirs)) {
             Line line = lineAt(game, side, mouseX, mouseY);
             if (line == null) {
@@ -496,7 +653,7 @@ public class DealScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         ClientGame game = ClientGame.current();
         for (Side side : game == null ? List.<Side>of() : List.of(ours, theirs)) {
-            if (mouseX >= columnX(side) && mouseX < columnX(side) + columnWidth() && mouseY < talkY()) {
+            if (mouseX >= columnX(side) && mouseX < columnX(side) + columnWidth() && mouseY < bondsY()) {
                 Line line = lineAt(game, side, mouseX, mouseY);
                 if (line != null && isCounted(line.article())) {
                     step(side, line, (int) Math.signum(scrollY));

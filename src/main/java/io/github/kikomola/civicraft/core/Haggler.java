@@ -38,6 +38,9 @@ final class Haggler {
      * {@link #NEVER} si no hay precio.
      */
     int balance(Deal deal) {
+        if (deal.bond() != null && !envoy.trusts(rival, deal.bond())) {
+            return NEVER;
+        }
         double out = 0;
         for (Article article : deal.givenBy(player)) {
             double cost = cost(article);
@@ -123,6 +126,7 @@ final class Haggler {
                 yield price * (city != null && city.founder() == rival ? 0.5 : 1) * (war && envoy.edge(rival) < 0.6 ? 0.5 : 1);
             }
             case WAR -> envoy.fee(article.value());
+            case BOND -> 0;
         };
     }
 
@@ -138,6 +142,7 @@ final class Haggler {
                 yield city == null ? 0 : (120 + 25 * city.population()) * (city.founder() == player ? 2 : 1);
             }
             case WAR -> 90;
+            case BOND -> 0;
         };
     }
 

@@ -1,6 +1,7 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -39,12 +40,22 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         List<Knowledge> next = new ArrayList<>();
         for (int player = 0; player < knowledge.size(); player++) {
             Knowledge known = knowledge.get(player);
-            boolean same = before != null && Sight.isUnchanged(player, before, state);
+            int viewer = player;
+            List<Integer> friends = state.diplomacy().allies(player);
+            boolean same = before != null && Sight.isUnchanged(player, before, state) && (before.diplomacy() == state.diplomacy() || friends.equals(before.diplomacy().allies(viewer)))
+                    && friends.stream().allMatch(ally -> Sight.isUnchanged(ally, before, state));
             // Si tampoco ha cambiado ninguna ciudad, no hay nada nuevo que saber.
             next.add(same && before.cities() == state.cities() && before.camps().equals(state.camps()) && before.roads() == state.roads() ? known
-                    : known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map()), board.grid().tileCount()));
+                    : known.observing(player, state, same ? known.visible() : sight(player, friends), board.grid().tileCount()));
         }
         return new Match(board, state.with(introduced(next)), next, outcome != null ? outcome : Victory.reached(state, knowledge.size())).inspired(before);
+    }
+
+    /** Lo que ve un jugador, con lo que le cuentan sus aliados. */
+    private BitSet sight(int player, List<Integer> allies) {
+        BitSet seen = Sight.of(player, state, board.map());
+        allies.forEach(ally -> seen.or(Sight.of(ally, state, board.map())));
+        return seen;
     }
 
     /** Las relaciones con los pueblos que se acaban de encontrar. Basta con que uno vea una unidad o una ciudad del otro. */

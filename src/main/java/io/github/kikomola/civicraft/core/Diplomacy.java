@@ -80,7 +80,8 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
     /** Que impide a un pueblo declararle la guerra a otro con el que esta en paz, o {@code null} si puede. */
     public Relation.Problem warProblem(int player, int rival, int turn) {
         Relation relation = between(player, rival);
-        return relation == null ? Relation.Problem.UNKNOWN : relation.truceLeft(turn) > 0 ? Relation.Problem.TRUCE : null;
+        return relation == null ? Relation.Problem.UNKNOWN : relation.bond() != null ? Relation.Problem.FRIENDS
+                : relation.truceLeft(turn) > 0 ? Relation.Problem.TRUCE : null;
     }
 
     /** Que impide a un pueblo ofrecerle la paz a otro con el que esta en guerra, o {@code null} si puede. */
@@ -104,7 +105,7 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
     public Relation.Problem denounceProblem(int player, int rival) {
         Relation relation = between(player, rival);
         return !hasTalks() ? Relation.Problem.TOTAL_WAR : relation == null ? Relation.Problem.UNKNOWN
-                : relation.war() || relation.stand(player).denounced() > 0 ? Relation.Problem.WAITING : null;
+                : relation.bond() != null ? Relation.Problem.FRIENDS : relation.war() || relation.stand(player).denounced() > 0 ? Relation.Problem.WAITING : null;
     }
 
     /** Lo justificada que estaria una guerra. @param threat si el rival esta a punto de ganar */
@@ -189,6 +190,7 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
         Relation relation = between(deal.from(), deal.to());
         relation = relation.war() ? relation.atPeace(turn) : relation;
         relation = relation.with(relation.trade().signing(deal, turn));
+        relation = deal.bond() == null ? relation : relation.with(Bond.of(deal.bond(), turn));
         for (int player : new int[] {deal.from(), deal.to()}) {
             relation = relation.with(player, relation.stand(player).thanking(deal.favor(player)));
         }
@@ -211,6 +213,70 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
     Stream<Article> pacts(int player, boolean incoming) {
         return relations.stream().filter(relation -> relation.involves(player)).flatMap(relation -> relation.trade().pacts().stream())
                 .filter(pact -> pact.giver() == player != incoming).map(Deal.Pact::article);
+    }
+
+    // --- Amistades y alianzas ---
+
+    /** Los pueblos aliados de uno. */
+    public List<Integer> allies(int player) {
+        return relations.stream().filter(relation -> relation.involves(player) && relation.isAllied()).map(relation -> relation.other(player)).toList();
+    }
+
+    /** El pueblo con el que se tiene una alianza de una clase, o -1. Solo cabe una de cada. */
+    public int ally(int player, Bond.Kind kind) {
+        for (Relation relation : relations) {
+            if (relation.involves(player) && relation.isAllied(kind)) {
+                return relation.other(player);
+            }
+        }
+        return -1;
+    }
+
+    /** Si dos pueblos que se conocen podrian hacerse amigos, o aliados si ya lo son. */
+    public boolean canBond(int one, int other, Bond.Kind kind, int turn) {
+        Relation relation = between(one, other);
+        if (relation == null || relation.war() || !hasTalks()) {
+            return false;
+        }
+        for (Relation.Stand stand : new Relation.Stand[] {relation.first(), relation.second()}) {
+            if (stand.denounced() > 0 || stand.grudge() >= Bond.GRUDGE) {
+                return false;
+            }
+        }
+        Bond bond = relation.bond();
+        if (!kind.isAlliance()) {
+            return bond == null || bond.kind() == kind && bond.isEnding(turn);
+        }
+        return bond != null && (bond.kind() != kind || bond.isEnding(turn))
+                && (ally(one, kind) < 0 || ally(one, kind) == other) && (ally(other, kind) < 0 || ally(other, kind) == one);
+    }
+
+    /** Un pueblo deja de ser amigo o aliado de otro antes de tiempo. @param excused si nadie se lo puede echar en cara */
+    Diplomacy parting(int player, int rival, int turn, boolean excused) {
+        Relation relation = between(player, rival);
+        if (relation == null || relation.bond() == null) {
+            return this;
+        }
+        Diplomacy next = with(relation.parted(excused ? 0 : turn + Bond.NOTICE));
+        return excused ? next : next.wronging(player, rival, Bond.BETRAYAL);
+    }
+
+    /** Los que entran en guerra con quien ataca a otro, por defenderlo: sus aliados, salvo los que tambien sean amigos del atacante. */
+    public List<Integer> defenders(int victim, int attacker) {
+        return allies(victim).stream().filter(ally -> ally != attacker && !atWar(ally, attacker))
+                .filter(ally -> between(ally, attacker) == null || between(ally, attacker).bond() == null).toList();
+    }
+
+    /** Un pueblo entra en guerra con otro que ha atacado a su aliado. Aqui no hay tregua que valga. */
+    Diplomacy defending(int ally, int attacker, int turn) {
+        Diplomacy next = meeting(ally, attacker, turn);
+        return next.with(next.between(ally, attacker).atWar(-1, turn));
+    }
+
+    /** Dos pueblos que van a pelearse cierran las fronteras. */
+    Diplomacy barring(int one, int other) {
+        Relation relation = between(one, other);
+        return relation == null ? this : with(relation.barred());
     }
 
     /** Un pueblo denuncia a otro ante todos. */

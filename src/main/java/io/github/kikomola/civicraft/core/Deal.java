@@ -2,6 +2,8 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Lo que un pueblo le propone a otro. Si estan en guerra, firmarlo es tambien firmar la paz.
@@ -29,8 +31,10 @@ public record Deal(int from, int to, int turn, List<Article> gives, List<Article
     }
 
     public Deal {
-        gives = List.copyOf(gives);
-        asks = List.copyOf(asks);
+        // Lo que es de los dos se apunta siempre en el mismo lado.
+        List<Article> shared = asks.stream().filter(article -> article.kind() == Article.Kind.BOND).toList();
+        gives = Stream.concat(gives.stream(), shared.stream()).toList();
+        asks = asks.stream().filter(article -> article.kind() != Article.Kind.BOND).toList();
     }
 
     /** El mismo trato, contado por el otro. */
@@ -43,13 +47,19 @@ public record Deal(int from, int to, int turn, List<Article> gives, List<Article
         return player == from ? gives : asks;
     }
 
+    /** En lo que se convertirian los dos al firmarlo, o {@code null} si no va de eso. */
+    public Bond.Kind bond() {
+        return gives.stream().map(Article::bond).filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
     public boolean isEmpty() {
         return gives.isEmpty() && asks.isEmpty();
     }
 
     /** Si dice lo mismo que otro, lo proponga quien lo proponga. */
     public boolean matches(Deal other) {
-        return other != null && new HashSet<>(givenBy(from)).equals(new HashSet<>(other.givenBy(from))) && new HashSet<>(givenBy(to)).equals(new HashSet<>(other.givenBy(to)));
+        Deal same = other == null || other.from == from ? other : other.mirrored();
+        return same != null && same.to == to && new HashSet<>(gives).equals(new HashSet<>(same.gives)) && new HashSet<>(asks).equals(new HashSet<>(same.asks));
     }
 
     /** La simpatia que gana uno de los dos por lo que sale ganando. */

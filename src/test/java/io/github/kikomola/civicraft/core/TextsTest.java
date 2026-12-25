@@ -115,6 +115,12 @@ class TextsTest {
         for (Opinion.Motive motive : Opinion.Motive.values()) {
             keys.add("opinion." + motive.id());
         }
+        for (Article.Kind kind : Article.Kind.values()) {
+            keys.add("deal." + kind.id() + ".any");
+        }
+        for (Bond.Kind kind : Bond.Kind.values()) {
+            keys.addAll(List.of("bond." + kind.id(), "bond." + kind.id() + ".short", "bond." + kind.id() + ".desc"));
+        }
         for (Opinion.Mood mood : Opinion.Mood.values()) {
             keys.add("mood." + mood.id());
         }

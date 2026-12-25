@@ -9,6 +9,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ import javax.annotation.Nullable;
 import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
+import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Deal;
@@ -1367,6 +1369,39 @@ public final class ClientGame {
         return after.first().denounced() > before.first().denounced() ? after.low() : after.second().denounced() > before.second().denounced() ? after.high() : -1;
     }
 
+    /** Alguien entra en una guerra que no ha declarado ninguno de los dos: defiende a un aliado al que acaban de atacar. */
+    private Component rally(Diplomacy next, Relation war) {
+        for (int ally : new int[] {war.low(), war.high()}) {
+            int attacker = war.other(ally);
+            for (int victim : state.diplomacy().allies(ally)) {
+                Relation cause = next.between(victim, attacker);
+                if (cause != null && cause.war() && cause.aggressor() == attacker && !state.atWar(victim, attacker)) {
+                    return ally == viewer ? Component.translatable("civicraft.notice.war.defends.own", playerName(attacker), playerName(victim))
+                            : Component.translatable("civicraft.notice.war.defends", playerName(ally), playerName(attacker), playerName(victim));
+                }
+            }
+        }
+        return Component.translatable("civicraft.notice.war", playerName(war.low()), playerName(war.high()));
+    }
+
+    /** Dos pueblos se hacen amigos o aliados, o dejan de serlo. */
+    private void reportBond(Relation before, Relation relation, boolean mine) {
+        Bond bond = relation.bond();
+        Bond old = before.bond();
+        boolean faded = bond == null || !bond.isAlliance() && old != null && old.isAlliance();
+        String key = "civicraft.notice.bond." + (faded ? old.isAlliance() ? bond == null ? "broken" : "faded" : "ended" : "made") + (mine ? ".own" : "");
+        Bond.Kind kind = faded ? old.kind() : bond.kind();
+        notify(mine ? Component.translatable(key, bondName(kind), playerName(relation.other(viewer)))
+                : Component.translatable(key, bondName(kind), playerName(relation.low()), playerName(relation.high())));
+        if (mine) {
+            BattleEffects.play(faded ? SoundEvents.VILLAGER_NO : SoundEvents.VILLAGER_CELEBRATE, 1);
+        }
+    }
+
+    public static Component bondName(Bond.Kind kind) {
+        return Component.translatable("civicraft.bond." + kind.id());
+    }
+
     /** Avisa de a quien se ha encontrado y de lo que cambia entre los pueblos. {@link #state} es todavia el anterior. */
     private void reportDiplomacy(Diplomacy next) {
         for (Relation relation : next.relations()) {
@@ -1381,10 +1416,9 @@ public final class ClientGame {
                     notify(Component.translatable("civicraft.notice.met", peopleName(rival)));
                 }
             } else if (relation.war() && !before.war()) {
-                int victim = relation.other(relation.aggressor());
-                notify(relation.aggressor() == viewer ? Component.translatable("civicraft.notice.war.own", playerName(victim))
-                        : victim == viewer ? Component.translatable("civicraft.notice.war.us", playerName(relation.aggressor()))
-                        : Component.translatable("civicraft.notice.war", playerName(relation.aggressor()), playerName(victim)));
+                notify(relation.aggressor() < 0 ? rally(next, relation) : relation.aggressor() == viewer ? Component.translatable("civicraft.notice.war.own", playerName(rival))
+                        : mine ? Component.translatable("civicraft.notice.war.us", playerName(rival))
+                        : Component.translatable("civicraft.notice.war", playerName(relation.aggressor()), playerName(relation.other(relation.aggressor()))));
                 if (mine) {
                     BattleEffects.play(SoundEvents.RAID_HORN.value(), 1);
                 }
@@ -1394,6 +1428,8 @@ public final class ClientGame {
                 if (mine) {
                     BattleEffects.play(SoundEvents.BELL_RESONATE, 1);
                 }
+            } else if (!Objects.equals(before.bond(), relation.bond())) {
+                reportBond(before, relation, mine);
             } else if (denouncer(before, relation) >= 0) {
                 int denouncer = denouncer(before, relation);
                 int accused = relation.other(denouncer);
