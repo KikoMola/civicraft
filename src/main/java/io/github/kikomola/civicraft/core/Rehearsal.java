@@ -125,7 +125,7 @@ public record Rehearsal(Cast cast, Board board) {
 
     public static Rehearsal of(Cast cast) {
         // El tamano y la forma no se usan: el mapa no sale del generador.
-        GameSetup setup = new GameSetup(cast.world, MapSize.TINY, MapShape.PANGAEA, 0, List.of(cast.lead.faction, cast.rival.faction), Skill.RELAXED, false);
+        GameSetup setup = new GameSetup(cast.world, MapSize.TINY, MapShape.PANGAEA, 0, List.of(cast.lead.faction, cast.rival.faction), Skill.RELAXED, false, true);
         BoardMap map = scenery(cast.decor());
         return new Rehearsal(cast, new Board(setup, map, new TerrainShape(map)));
     }
@@ -321,7 +321,7 @@ public record Rehearsal(Cast cast, Board board) {
 
     /** @param journey turnos que le faltan por llegar a la expedicion de la ciudad, si la ha enviado */
     private static Race race(Victory.Outcome outcome, int journey) {
-        return new Race(List.of(new Race.Standing(true, -1, 0, -1, 0), new Race.Standing(true, -1, journey > 0 ? Victory.LAUNCHED : 0, -1, journey)), outcome);
+        return new Race(List.of(new Race.Standing(true, -1, 0, -1, 0, Race.HIDDEN), new Race.Standing(true, -1, journey > 0 ? Victory.LAUNCHED : 0, -1, journey, Race.HIDDEN)), outcome);
     }
 
     // --- Reparto ---

@@ -9,10 +9,12 @@ public enum Tip {
     FOUND(Topic.START),
     /** Un campamento o un monstruo a la vista. */
     MONSTERS(Topic.BARBARIANS),
-    /** Alguien de otro pueblo cerca de una tropa. */
+    /** Una tropa de un pueblo con el que se esta en guerra, cerca de una propia. */
     FIGHT(Topic.COMBAT),
     LAVA(Topic.WORLD),
     HURT(Topic.COMBAT),
+    /** Otro pueblo que se deja hablar. */
+    MEET(Topic.DIPLOMACY),
     PRODUCE(Topic.PRODUCTION),
     RESEARCH(Topic.SCIENCE),
     EXPLORE(Topic.EXPLORING),
@@ -62,10 +64,11 @@ public enum Tip {
         return switch (this) {
             case FOUND -> cities(state, player).findAny().isEmpty() && units(state, player).anyMatch(unit -> unit.type() == UnitType.SETTLER);
             case MONSTERS -> !state.camps().isEmpty() || units(state, Barbarians.OWNER).findAny().isPresent();
-            case FIGHT -> troops(state, player).anyMatch(unit -> state.units().stream().anyMatch(other -> other.owner() != player
+            case FIGHT -> troops(state, player).anyMatch(unit -> state.units().stream().anyMatch(other -> state.atWar(player, other.owner())
                     && other.owner() != Barbarians.OWNER && !other.type().isCivilian() && map.grid().distance(unit.tile(), other.tile()) <= NEARBY));
             case LAVA -> units(state, player).anyMatch(unit -> state.isScorched(unit, unit.tile(), map));
             case HURT -> units(state, player).anyMatch(unit -> unit.health() <= WEAK);
+            case MEET -> state.diplomacy().hasTalks() && state.diplomacy().relations().stream().anyMatch(relation -> relation.involves(player));
             case PRODUCE -> !state.idleCities(player).isEmpty();
             case RESEARCH -> state.needsResearch(player);
             case EXPLORE -> units(state, player).anyMatch(unit -> unit.type().isScout() && unit.needsOrders());
@@ -75,7 +78,7 @@ public enum Tip {
             case UNITE -> units(state, player).anyMatch(unit -> state.fusions(unit, map).stream().anyMatch(fusion -> fusion.missing() == null));
             case SAIL -> units(state, player).anyMatch(unit -> unit.type().isTransport() && unit.cargo() == null);
             case SIEGE -> troops(state, player).anyMatch(unit -> state.cities().stream()
-                    .anyMatch(city -> city.owner() != player && map.grid().distance(unit.tile(), city.tile()) <= NEARBY));
+                    .anyMatch(city -> state.atWar(player, city.owner()) && map.grid().distance(unit.tile(), city.tile()) <= NEARBY));
             case GATEWAY -> units(state, player).anyMatch(unit -> map.grid().within(unit.tile(), NEARBY).stream()
                     .anyMatch(tile -> map.isGateway(tile) && state.fog().isExplored(tile)));
             case BUY -> cities(state, player).anyMatch(city -> state.price(city, faction) > 0 && state.price(city, faction) <= state.emeraldsOf(player));

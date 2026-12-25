@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class NetherTest {
     private static final HexGrid GRID = new HexGrid(16, 11);
     private static final GameSetup SETUP = new GameSetup(World.NETHER, MapSize.TINY, MapShape.PANGAEA, 0,
-            List.of(Faction.PIGLINS, Faction.BLIZZARD), Skill.RUTHLESS, true);
+            List.of(Faction.PIGLINS, Faction.BLIZZARD), Skill.RUTHLESS, true, true);
     private static final int SHORE = GRID.index(5, 5);
     private static final int LAVA = GRID.index(6, 5);
     private static final int INLAND = GRID.index(3, 5);

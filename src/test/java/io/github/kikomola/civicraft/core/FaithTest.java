@@ -71,15 +71,15 @@ class FaithTest {
 
     @Test
     void sermonsStartWithUnbelievers() {
-        assertEquals(faith(2, 2), city(1, HOME, 5, faith(0, 2)).preached(0).faith());
-        assertEquals(faith(2, 3), city(1, HOME, 5, faith(0, 5)).preached(0).faith());
-        assertEquals(faith(5), city(1, HOME, 5, faith(4)).preached(0).faith());
+        assertEquals(faith(2, 2), city(1, HOME, 5, faith(0, 2)).preached(0, false).faith());
+        assertEquals(faith(2, 3), city(1, HOME, 5, faith(0, 5)).preached(0, false).faith());
+        assertEquals(faith(5), city(1, HOME, 5, faith(4)).preached(0, false).faith());
     }
 
     @Test
     void aTempleOfAnotherFaithResists() {
-        assertEquals(faith(1, 4), city(1, HOME, 5, faith(0, 5), Project.TEMPLE).preached(0).faith());
-        assertEquals(faith(2, 2), city(1, HOME, 5, faith(0, 2), Project.TEMPLE).preached(0).faith(), "sin fe que defender");
+        assertEquals(faith(1, 4), city(1, HOME, 5, faith(0, 5), Project.TEMPLE).preached(0, false).faith());
+        assertEquals(faith(2, 2), city(1, HOME, 5, faith(0, 2), Project.TEMPLE).preached(0, false).faith(), "sin fe que defender");
     }
 
     @Test

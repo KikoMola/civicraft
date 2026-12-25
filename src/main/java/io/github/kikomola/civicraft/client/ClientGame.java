@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.function.IntToLongFunction;
 
 import javax.annotation.Nullable;
@@ -21,6 +22,7 @@ import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Eureka;
 import io.github.kikomola.civicraft.core.Explorer;
 import io.github.kikomola.civicraft.core.Faction;
@@ -31,10 +33,12 @@ import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Parley;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Rehearsal;
+import io.github.kikomola.civicraft.core.Relation;
 import io.github.kikomola.civicraft.core.Nation;
 import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Culture;
@@ -54,6 +58,7 @@ import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.client.screen.EndScreen;
 import io.github.kikomola.civicraft.client.screen.FusionScreen;
+import io.github.kikomola.civicraft.client.screen.PeoplesScreen;
 import io.github.kikomola.civicraft.client.screen.PlayersScreen;
 import io.github.kikomola.civicraft.client.screen.GovernmentScreen;
 import io.github.kikomola.civicraft.client.screen.IdeaScreen;
@@ -128,9 +133,9 @@ public final class ClientGame {
         }
     }
 
-    /** Lo que se decide fuera del tablero: que investigar, que idea madurar y con que gobierno y cartas. */
+    /** Lo que se decide fuera del tablero: que investigar, que idea madurar, con que gobierno y cartas, y que contestar a los demas. */
     public enum Council {
-        SCIENCE, CULTURE, GOVERNMENT
+        SCIENCE, CULTURE, GOVERNMENT, DIPLOMACY
     }
 
     private final Board board;
@@ -404,6 +409,7 @@ public final class ClientGame {
                 : !scouts.isEmpty() ? unveiling(scouts, next) : tile -> now);
         reportRace(nextRace, next, battle != null ? battle.impact() : now);
         reportFaith(next, newViewer);
+        reportDiplomacy(next.diplomacy());
         race = nextRace;
         GameState previous = state;
         Unit active = selected();
@@ -977,6 +983,9 @@ public final class ClientGame {
             if (state.needsPolicy(viewer)) {
                 pending.add(new Pending(Council.GOVERNMENT));
             }
+            if (suitor() >= 0) {
+                pending.add(new Pending(Council.DIPLOMACY));
+            }
         }
         return pending;
     }
@@ -1040,13 +1049,20 @@ public final class ClientGame {
         return viewer >= 0 && table.seats().get(viewer).ready();
     }
 
-    /** Como llamar a un jugador: por el nombre de quien lo lleva o, si no hay nadie, por su numero. */
+    /** Como llamar a un jugador: por el nombre de quien lo lleva o, si no hay nadie, por el de su pueblo. */
     public Component playerName(int player) {
         if (player == Barbarians.OWNER) {
             return Component.translatable("civicraft.board.barbarians");
         }
         Table.Seat seat = table.seats().get(player);
-        return seat.isFree() ? Component.translatable("civicraft.board.rival", player + 1) : Component.literal(seat.name());
+        return seat.isFree() ? peopleName(player) : Component.literal(seat.name());
+    }
+
+    /** El nombre de un pueblo, con su numero si hay otro igual. */
+    public Component peopleName(int player) {
+        Component name = Component.translatable("civicraft.faction." + faction(player).id() + ".short");
+        boolean twins = board.setup().players().stream().filter(faction -> faction == faction(player)).count() > 1;
+        return twins ? Component.translatable("civicraft.board.twin", name, player + 1) : name;
     }
 
     /** Si quien mira puede cambiarse a un sitio. */
@@ -1279,7 +1295,92 @@ public final class ClientGame {
                 case SCIENCE -> new ResearchScreen();
                 case CULTURE -> new IdeaScreen();
                 case GOVERNMENT -> new GovernmentScreen();
+                case DIPLOMACY -> new PeoplesScreen(suitor(), false);
             });
+        }
+    }
+
+    // --- Los demas pueblos ---
+
+    /** Quien espera una respuesta de quien mira, o -1. */
+    public int suitor() {
+        return viewer < 0 ? -1 : state.diplomacy().enemies(viewer).stream().filter(rival -> race.isAlive(rival) && state.diplomacy().between(viewer, rival).isAsking(rival)).findFirst().orElse(-1);
+    }
+
+    /** Los pueblos que conoce quien mira y siguen en la partida; quien solo observa los conoce a todos. */
+    public List<Integer> acquaintances() {
+        return IntStream.range(0, race.standings().size()).filter(player -> player != viewer && race.isAlive(player)
+                && (viewer < 0 || state.diplomacy().haveMet(viewer, player))).boxed().toList();
+    }
+
+    public void openPeoples() {
+        Minecraft.getInstance().setScreen(new PeoplesScreen(suitor(), false));
+    }
+
+    public void talk(int rival, Parley word) {
+        PacketDistributor.sendToServer(new Payloads.Talk(rival, word));
+    }
+
+    /** A quien habria que declararle la guerra para atacar con la unidad seleccionada lo que hay en una casilla, o -1 si no es eso lo que lo impide. */
+    public int peacefulTarget(int tile) {
+        Unit unit = selected();
+        City city = tile < 0 ? null : state.cityAt(tile);
+        Unit victim = tile < 0 ? null : state.unitAt(tile);
+        int rival = city != null ? city.owner() : victim != null ? victim.owner() : viewer;
+        if (unit == null || unit.owner() != viewer || rival == viewer || state.atWar(viewer, rival) || strikes().containsKey(tile)) {
+            return -1;
+        }
+        GameState war = state.with(state.diplomacy().inWar(viewer, rival));
+        return war.strike(unit, tile, board.setup(), board.map()) == null ? -1 : rival;
+    }
+
+    /** Quien no deja entrar en una casilla a la unidad seleccionada, o -1. */
+    public int gatekeeper(int tile) {
+        Unit unit = selected();
+        City land = tile < 0 ? null : state.territoryOf(tile);
+        return unit != null && unit.owner() == viewer && land != null && state.isBarred(unit, unit.tile(), tile) ? land.owner() : -1;
+    }
+
+    /** Avisa de a quien se ha encontrado y de lo que cambia entre los pueblos. {@link #state} es todavia el anterior. */
+    private void reportDiplomacy(Diplomacy next) {
+        for (Relation relation : next.relations()) {
+            Relation before = state.diplomacy().between(relation.low(), relation.high());
+            if (relation.equals(before) || !race.isAlive(relation.low()) || !race.isAlive(relation.high())) {
+                continue;
+            }
+            boolean mine = relation.involves(viewer);
+            int rival = mine ? relation.other(viewer) : -1;
+            if (before == null) {
+                if (mine) {
+                    notify(Component.translatable("civicraft.notice.met", peopleName(rival)));
+                }
+            } else if (relation.war() && !before.war()) {
+                int victim = relation.other(relation.aggressor());
+                notify(relation.aggressor() == viewer ? Component.translatable("civicraft.notice.war.own", playerName(victim))
+                        : victim == viewer ? Component.translatable("civicraft.notice.war.us", playerName(relation.aggressor()))
+                        : Component.translatable("civicraft.notice.war", playerName(relation.aggressor()), playerName(victim)));
+                if (mine) {
+                    BattleEffects.play(SoundEvents.RAID_HORN.value(), 1);
+                }
+            } else if (!relation.war() && before.war()) {
+                notify(mine ? Component.translatable("civicraft.notice.peace.own", playerName(rival), Relation.TRUCE)
+                        : Component.translatable("civicraft.notice.peace", playerName(relation.low()), playerName(relation.high())));
+                if (mine) {
+                    BattleEffects.play(SoundEvents.BELL_RESONATE, 1);
+                }
+            } else if (mine) {
+                Relation.Stand stand = relation.stand(rival);
+                Relation.Stand old = before.stand(rival);
+                if (stand.asked() > 0 && old.asked() == 0) {
+                    notify(Component.translatable("civicraft.notice.peace.offer", playerName(rival)));
+                    BattleEffects.play(SoundEvents.BELL_BLOCK, 1);
+                } else if (stand.refused() > old.refused()) {
+                    notify(Component.translatable("civicraft.notice.peace.refused", playerName(rival)));
+                    BattleEffects.play(SoundEvents.VILLAGER_NO, 1);
+                } else if (stand.opens() != old.opens()) {
+                    notify(Component.translatable(stand.opens() ? "civicraft.notice.borders.open" : "civicraft.notice.borders.closed", playerName(rival)));
+                }
+            }
         }
     }
 
@@ -1684,6 +1785,8 @@ public final class ClientGame {
             PacketDistributor.sendToServer(new Payloads.Fire(selectedCity, tile));
         } else if (strikes().containsKey(tile)) {
             PacketDistributor.sendToServer(new Payloads.Attack(selected, tile));
+        } else if (peacefulTarget(tile) >= 0) {
+            Minecraft.getInstance().setScreen(new PeoplesScreen(peacefulTarget(tile), true));
         } else if (reachable().containsKey(tile) || landings().contains(tile) || !propose(tile) && journeyTo(tile) != null) {
             PacketDistributor.sendToServer(new Payloads.MoveUnit(selected, tile));
         }

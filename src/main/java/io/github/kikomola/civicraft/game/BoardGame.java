@@ -21,6 +21,7 @@ import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Government;
 import io.github.kikomola.civicraft.core.Idea;
+import io.github.kikomola.civicraft.core.Parley;
 import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
@@ -323,6 +324,18 @@ public final class BoardGame extends SavedData {
     public boolean decree(int player, Policy policy, boolean enact) {
         begin();
         return replace(state().decree(policy, enact, player));
+    }
+
+    /** Un jugador le dice algo a otro. Si a ese no lo lleva nadie, contesta en el momento. */
+    public boolean talk(int player, int rival, Parley word) {
+        begin();
+        if (player == Table.OBSERVER || !state().isAlive(player) || !state().isAlive(rival) || !replace(state().parley(word, player, rival, board().map()))) {
+            return false;
+        }
+        if (table.seats().get(rival).isFree()) {
+            Bot.answer(match, rival).forEach(this::replace);
+        }
+        return true;
     }
 
     // --- Lo que se cuenta de la ultima accion ---

@@ -40,6 +40,7 @@ public class FactionScreen extends Screen {
     private final GameDraft draft;
     private final List<UiButton> skills = new ArrayList<>();
     private UiButton barbarians;
+    private UiButton totalWar;
     private int rivalsTop;
 
     FactionScreen(SetupScreen parent, GameDraft draft) {
@@ -73,13 +74,18 @@ public class FactionScreen extends Screen {
             skills.add(choice);
         }
         choose(draft.rivals);
-        addRenderableWidget(new UiButton(MARGIN, height - 26, 80, 18, Component.translatable("gui.back"),
+        addRenderableWidget(new UiButton(MARGIN, height - 26, 60, 18, Component.translatable("gui.back"),
                 UiButton.Style.NORMAL, this::onClose));
-        barbarians = addRenderableWidget(new UiButton(MARGIN + 86, height - 26, Math.min(150, width - MARGIN * 2 - 80 - 130 - 12), 18,
+        int choice = Math.min(120, (width - MARGIN * 2 - 60 - 120 - 18) / 2);
+        barbarians = addRenderableWidget(new UiButton(MARGIN + 66, height - 26, choice, 18,
                 Component.empty(), UiButton.Style.NORMAL, () -> allow(!draft.barbarians)));
         barbarians.setTooltip(Tooltip.create(Component.translatable("civicraft.barbarians.desc")));
         allow(draft.barbarians);
-        addRenderableWidget(new UiButton(width - MARGIN - 130, height - 26, 130, 18,
+        totalWar = addRenderableWidget(new UiButton(MARGIN + 72 + choice, height - 26, choice, 18,
+                Component.empty(), UiButton.Style.NORMAL, () -> rage(!draft.totalWar)));
+        totalWar.setTooltip(Tooltip.create(Component.translatable("civicraft.total_war.desc")));
+        rage(draft.totalWar);
+        addRenderableWidget(new UiButton(width - MARGIN - 120, height - 26, 120, 18,
                 Component.translatable("civicraft.faction.start"), UiButton.Style.PRIMARY, this::startGame));
     }
 
@@ -96,6 +102,12 @@ public class FactionScreen extends Screen {
         draft.barbarians = camps;
         barbarians.setSelected(camps);
         barbarians.setMessage(Component.translatable(camps ? "civicraft.barbarians.on" : "civicraft.barbarians.off"));
+    }
+
+    private void rage(boolean everyone) {
+        draft.totalWar = everyone;
+        totalWar.setSelected(everyone);
+        totalWar.setMessage(Component.translatable(everyone ? "civicraft.total_war.on" : "civicraft.total_war.off"));
     }
 
     @Override

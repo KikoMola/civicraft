@@ -39,6 +39,9 @@ public final class ServerSettings {
     private static final ModConfigSpec.BooleanValue BARBARIANS = BUILDER
             .comment("Campamentos de monstruos en tierra de nadie", "Monster camps in the wilderness")
             .define("barbarians", false);
+    private static final ModConfigSpec.BooleanValue TOTAL_WAR = BUILDER
+            .comment("Todos contra todos hasta el final, sin diplomacia", "Everyone against everyone to the end, with no diplomacy")
+            .define("totalWar", false);
     private static final ModConfigSpec.LongValue SEED = BUILDER
             .comment("0: al azar / random")
             .defineInRange("seed", 0L, Long.MIN_VALUE, Long.MAX_VALUE);
@@ -60,7 +63,7 @@ public final class ServerSettings {
             factions.add(faction(i < names.size() ? names.get(i) : RANDOM, random));
         }
         return new GameSetup(loaded ? WORLD.get() : World.OVERWORLD, size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions,
-                loaded ? RIVALS.get() : Skill.NORMAL, loaded && BARBARIANS.get());
+                loaded ? RIVALS.get() : Skill.NORMAL, loaded && BARBARIANS.get(), loaded && TOTAL_WAR.get());
     }
 
     private static Faction faction(String name, Random random) {

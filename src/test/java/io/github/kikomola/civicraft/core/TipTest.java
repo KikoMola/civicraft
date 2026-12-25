@@ -92,6 +92,8 @@ class TipTest {
         assertEquals(Tip.IMPROVE, next(quiet(builder, militia, unit(2, UnitType.SETTLER, 1, GRID.index(6, 8)))), "un colono no es un peligro");
         assertEquals(Tip.MONSTERS, next(quiet(builder, unit(2, UnitType.ZOMBIE, Barbarians.OWNER, FAR))));
         assertEquals(Tip.HURT, next(quiet(builder, new Unit(3, UnitType.MILITIA, 0, FAR, 0, Order.NONE, 40))));
+        GameState met = quiet(builder, militia, unit(2, UnitType.MILITIA, 1, GRID.index(6, 8))).with(Diplomacy.PEACE.meeting(0, 1, 1));
+        assertEquals(Tip.MEET, next(met), "en paz no es un peligro");
         GameState camp = quiet(builder);
         assertEquals(Tip.MONSTERS, next(camp.with(List.of(new Camp(FAR, 0)), camp.units(), 0)));
     }

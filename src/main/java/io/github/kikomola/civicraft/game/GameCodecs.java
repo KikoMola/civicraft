@@ -18,6 +18,7 @@ import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Culture;
+import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Faith;
 import io.github.kikomola.civicraft.core.Fog;
@@ -37,6 +38,7 @@ import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Research;
+import io.github.kikomola.civicraft.core.Relation;
 import io.github.kikomola.civicraft.core.Road;
 import io.github.kikomola.civicraft.core.Skill;
 import io.github.kikomola.civicraft.core.Strike;
@@ -73,7 +75,8 @@ public final class GameCodecs {
             enumCodec(Faction.class).listOf(1, 8).fieldOf("players").forGetter(GameSetup::players),
             // Las partidas de antes de poder elegirlo eran asi.
             enumCodec(Skill.class).optionalFieldOf("rivals", Skill.RUTHLESS).forGetter(GameSetup::rivals),
-            Codec.BOOL.optionalFieldOf("barbarians", false).forGetter(GameSetup::barbarians)
+            Codec.BOOL.optionalFieldOf("barbarians", false).forGetter(GameSetup::barbarians),
+            Codec.BOOL.optionalFieldOf("total_war", false).forGetter(GameSetup::totalWar)
     ).apply(i, GameSetup::new));
 
     public static final Codec<Unit> UNIT = Codec.recursive("Unit", self -> RecordCodecBuilder.create(i -> i.group(
@@ -232,6 +235,28 @@ public final class GameCodecs {
             Codec.unboundedMap(PROJECT, Codec.INT).optionalFieldOf("wonders", Map.of()).forGetter(Culture::wonders)
     ).apply(i, Culture::new));
 
+    private static final Codec<Relation.Stand> STAND = RecordCodecBuilder.create(i -> i.group(
+            Codec.BOOL.optionalFieldOf("opens", false).forGetter(Relation.Stand::opens),
+            Codec.INT.optionalFieldOf("asked", 0).forGetter(Relation.Stand::asked),
+            Codec.INT.optionalFieldOf("refused", 0).forGetter(Relation.Stand::refused)
+    ).apply(i, Relation.Stand::new));
+
+    private static final Codec<Relation> RELATION = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("low").forGetter(Relation::low),
+            Codec.INT.fieldOf("high").forGetter(Relation::high),
+            Codec.BOOL.fieldOf("war").forGetter(Relation::war),
+            Codec.INT.optionalFieldOf("aggressor", -1).forGetter(Relation::aggressor),
+            Codec.INT.fieldOf("since").forGetter(Relation::since),
+            Codec.INT.optionalFieldOf("truce", 0).forGetter(Relation::truce),
+            STAND.fieldOf("first").forGetter(Relation::first),
+            STAND.fieldOf("second").forGetter(Relation::second)
+    ).apply(i, Relation::new));
+
+    private static final Codec<Diplomacy> DIPLOMACY = RecordCodecBuilder.create(i -> i.group(
+            enumCodec(Diplomacy.Footing.class).fieldOf("footing").forGetter(Diplomacy::footing),
+            RELATION.listOf().fieldOf("relations").forGetter(Diplomacy::relations)
+    ).apply(i, Diplomacy::new));
+
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),
             UNIT.listOf().fieldOf("units").forGetter(GameState::units),
@@ -242,9 +267,11 @@ public final class GameCodecs {
             // Se llama asi desde que solo las tenian los piglins, y eran de oro.
             Codec.INT.listOf().optionalFieldOf("gold", List.of()).forGetter(GameState::emeralds),
             CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps),
-            ROAD.listOf().optionalFieldOf("roads", List.of()).forGetter(GameState::roads)
-    ).apply(i, (turn, units, cities, next, research, cultures, emeralds, camps, roads) ->
-            new GameState(turn, units, cities, next, research, cultures, emeralds, camps, roads, Fog.CLEAR)));
+            ROAD.listOf().optionalFieldOf("roads", List.of()).forGetter(GameState::roads),
+            // Hasta la 1.2 no se hablaba nadie: esas partidas siguen en guerra, pero ya pueden firmar la paz.
+            DIPLOMACY.optionalFieldOf("diplomacy", Diplomacy.WAR).forGetter(GameState::diplomacy)
+    ).apply(i, (turn, units, cities, next, research, cultures, emeralds, camps, roads, diplomacy) ->
+            new GameState(turn, units, cities, next, research, cultures, emeralds, camps, roads, diplomacy, Fog.CLEAR)));
 
     public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),
@@ -252,12 +279,19 @@ public final class GameCodecs {
             Codec.INT.fieldOf("turn").forGetter(Victory.Outcome::turn)
     ).apply(i, Victory.Outcome::new));
 
+    private static final Codec<Race.Might> MIGHT = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("cities").forGetter(Race.Might::cities),
+            Codec.INT.fieldOf("army").forGetter(Race.Might::army),
+            Codec.INT.fieldOf("lore").forGetter(Race.Might::lore)
+    ).apply(i, Race.Might::new));
+
     private static final Codec<Race.Standing> STANDING = RecordCodecBuilder.create(i -> i.group(
             Codec.BOOL.fieldOf("alive").forGetter(Race.Standing::alive),
             Codec.INT.fieldOf("capital").forGetter(Race.Standing::capital),
             Codec.INT.fieldOf("steps").forGetter(Race.Standing::steps),
             Codec.INT.fieldOf("religion").forGetter(Race.Standing::religion),
-            Codec.INT.fieldOf("journey").forGetter(Race.Standing::journey)
+            Codec.INT.fieldOf("journey").forGetter(Race.Standing::journey),
+            MIGHT.fieldOf("might").forGetter(Race.Standing::might)
     ).apply(i, Race.Standing::new));
 
     public static final Codec<Race> RACE = RecordCodecBuilder.create(i -> i.group(

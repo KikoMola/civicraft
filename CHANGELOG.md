@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 1.3.0
+
+En preparación.
+
+- **Diplomacia**: los pueblos ya no están siempre en guerra. Se encuentran en paz, y con N se les declara la guerra, se
+  les ofrece la paz o se les abre la frontera. Tras una guerra hay 10 turnos de tregua.
+- **Fronteras**: mientras estén cerradas, en la tierra de otro solo entran exploradores y clérigos. Cada pueblo decide a
+  quién se las abre y cuándo, también en paz.
+- **Guerra total**: una opción al crear la partida para jugar como hasta ahora, todos contra todos. Las partidas de
+  antes siguen en guerra, pero ya se puede firmar la paz.
+- **Rivales** que eligen sus guerras: atacan a quien ven débil o a punto de ganar, y piden la paz cuando les va mal.
+- **Clérigos**: convencen a uno menos donde les cierran la frontera, y en paz solo los puede echar quien está en su
+  tierra.
+
 ## 1.2.0
 
 Un árbol de ocho edades, cultura, gobiernos, maravillas, dragones y una carrera al End por hitos. Las partidas de antes

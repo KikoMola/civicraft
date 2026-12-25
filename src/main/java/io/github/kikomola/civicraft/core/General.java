@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.core;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -77,6 +78,8 @@ final class General {
     private final List<Faction> factions;
     private final int player;
     private final BoardMap map;
+    /** La tierra de quienes no dejan pasar a su ejercito. */
+    private final BitSet barred;
 
     /** @param factions la de cada jugador */
     General(GameState view, Race race, List<Faction> factions, int player, BoardMap map) {
@@ -85,6 +88,7 @@ final class General {
         this.factions = factions;
         this.player = player;
         this.map = map;
+        barred = view.barred(new Unit(-1, UnitType.MILITIA, player, 0, 0));
     }
 
     /** Las tropas de un ejercito que bastan para una campana por tierra, las mas cercanas al objetivo. */
@@ -99,7 +103,7 @@ final class General {
         Campaign best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (City target : army.isEmpty() ? List.<City>of() : view.cities()) {
-            if (target.owner() == player || except.contains(target.tile())) {
+            if (!view.atWar(player, target.owner()) || except.contains(target.tile())) {
                 continue;
             }
             int[] steps = approaches(target);
@@ -145,7 +149,7 @@ final class General {
         Campaign best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (City target : recruits.isEmpty() && aboard.isEmpty() || homes.isEmpty() ? List.<City>of() : view.cities()) {
-            if (target.owner() == player || except.contains(target.tile())) {
+            if (!view.atWar(player, target.owner()) || except.contains(target.tile())) {
                 continue;
             }
             int[] steps = approaches(target);
@@ -186,7 +190,7 @@ final class General {
         for (int land = 0; land < steps.length; land++) {
             for (int d = 0; d < HexGrid.DIRECTIONS && isBeach(steps, land); d++) {
                 int nb = grid.neighbor(land, d);
-                if (nb >= 0 && sea[nb] < 0 && view.fog().isExplored(nb) && map.tile(nb).isNavigable() && view.canEnter(boat, nb, map)) {
+                if (nb >= 0 && sea[nb] < 0 && view.fog().isExplored(nb) && map.tile(nb).isNavigable() && !barred.get(nb) && view.canEnter(boat, nb, map)) {
                     sea[nb] = 0;
                     queue.add(nb);
                 }
@@ -199,7 +203,7 @@ final class General {
             }
             for (int d = 0; d < HexGrid.DIRECTIONS && sea[tile] < LONGEST_VOYAGE; d++) {
                 int nb = grid.neighbor(tile, d);
-                if (nb >= 0 && sea[nb] < 0 && view.fog().isExplored(nb) && map.tile(nb).isNavigable() && view.canEnter(boat, nb, map)) {
+                if (nb >= 0 && sea[nb] < 0 && view.fog().isExplored(nb) && map.tile(nb).isNavigable() && !barred.get(nb) && view.canEnter(boat, nb, map)) {
                     sea[nb] = sea[tile] + 1;
                     queue.add(nb);
                 }
@@ -233,7 +237,7 @@ final class General {
             // Por los portales se pasa en los dos sentidos.
             for (int nb : IntStream.concat(IntStream.range(0, HexGrid.DIRECTIONS).map(d -> grid.neighbor(tile, d)),
                     IntStream.of(Ways.gateways(tile, map))).toArray()) {
-                if (nb >= 0 && steps[nb] == Integer.MAX_VALUE && view.fog().isExplored(nb) && map.tile(nb).isPassable()) {
+                if (nb >= 0 && steps[nb] == Integer.MAX_VALUE && view.fog().isExplored(nb) && map.tile(nb).isPassable() && !barred.get(nb)) {
                     City city = view.cityAt(nb);
                     if (city == null || city.owner() == player) {
                         steps[nb] = steps[tile] + 1;

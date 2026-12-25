@@ -15,6 +15,7 @@ import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Government;
 import io.github.kikomola.civicraft.core.Idea;
+import io.github.kikomola.civicraft.core.Parley;
 import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.game.GameCodecs;
@@ -266,6 +267,20 @@ public final class Payloads {
 
         @Override
         public Type<Decree> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: decirle algo a otro pueblo. */
+    public record Talk(int rival, Parley word) implements CustomPacketPayload {
+        public static final Type<Talk> TYPE = new Type<>(CiviCraft.id("talk"));
+        public static final StreamCodec<ByteBuf, Talk> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Talk::rival,
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Parley.class)), Talk::word,
+                Talk::new);
+
+        @Override
+        public Type<Talk> type() {
             return TYPE;
         }
     }

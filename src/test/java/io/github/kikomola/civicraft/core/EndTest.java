@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class EndTest {
     private static final HexGrid GRID = new HexGrid(20, 11);
     private static final GameSetup SETUP = new GameSetup(World.END, MapSize.TINY, MapShape.PANGAEA, 0,
-            List.of(Faction.ENDERMEN, Faction.BLIZZARD), Skill.RUTHLESS, true);
+            List.of(Faction.ENDERMEN, Faction.BLIZZARD), Skill.RUTHLESS, true, true);
     /** Dos islas, con el vacio de la columna 8 a la 12, y un portal en cada una. */
     private static final int WEST = GRID.index(5, 5);
     private static final int EAST = GRID.index(15, 5);
@@ -118,7 +118,7 @@ class EndTest {
 
     @Test
     void explorersCrossTheGateways() {
-        GameSetup setup = new GameSetup(World.END, MapSize.SMALL, MapShape.ARCHIPELAGO, 3, List.of(Faction.TAIGA, Faction.ENDERMEN), Skill.RUTHLESS, false);
+        GameSetup setup = new GameSetup(World.END, MapSize.SMALL, MapShape.ARCHIPELAGO, 3, List.of(Faction.TAIGA, Faction.ENDERMEN), Skill.RUTHLESS, false, true);
         BoardMap map = MapGenerator.generate(World.END, setup.size(), setup.shape(), setup.seed());
         Match match = Match.start(new Board(setup, map, new TerrainShape(map)));
         for (Unit unit : match.state().units()) {

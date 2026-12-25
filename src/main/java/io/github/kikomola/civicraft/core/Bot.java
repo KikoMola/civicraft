@@ -107,7 +107,15 @@ public final class Bot {
         return List.copyOf(bot.deeds);
     }
 
+    /** Contesta en el momento a lo que le hayan propuesto, sin esperar a su turno. */
+    public static List<Deed> answer(Match match, int player) {
+        Bot bot = new Bot(match, player, match.board().setup().rivals());
+        bot.reply();
+        return List.copyOf(bot.deeds);
+    }
+
     private void play() {
+        parley();
         shoot();
         wage();
         shoot(); // a quien se haya dejado ver mientras tanto
@@ -220,6 +228,47 @@ public final class Bot {
         return true;
     }
 
+    // --- Diplomacia ---
+
+    private Envoy envoy() {
+        return new Envoy(view, match.race(player), match.board().setup(), player, map, ambition, skill);
+    }
+
+    /** Dice que si o que no a quien le haya ofrecido la paz. */
+    private void reply() {
+        for (Relation relation : view.diplomacy().relations()) {
+            if (!relation.involves(player)) {
+                continue;
+            }
+            int rival = relation.other(player);
+            if (!relation.war()) {
+                act(match.state().parley(envoy().welcomes(rival) ? Parley.OPEN_BORDERS : Parley.CLOSE_BORDERS, player, rival, map));
+            } else if (relation.isAsking(rival)) {
+                act(envoy().wantsPeace(rival, false) ? match.state().parley(Parley.OFFER_PEACE, player, rival, map) : match.state().parley(Parley.REFUSE_PEACE, player, rival, map));
+            }
+        }
+    }
+
+    /** Habla con los demas antes de mover a nadie: contesta, pide la paz si le hace falta y, si le conviene, declara una guerra. */
+    private void parley() {
+        if (!view.diplomacy().hasTalks()) {
+            return;
+        }
+        reply();
+        Envoy envoy = envoy();
+        for (Relation relation : view.diplomacy().relations()) {
+            if (relation.involves(player) && match.state().isAlive(relation.other(player))) {
+                int rival = relation.other(player);
+                if (relation.war() && view.diplomacy().peaceProblem(player, rival, view.turn()) == null && envoy.wantsPeace(rival, true)) {
+                    act(match.state().parley(Parley.OFFER_PEACE, player, rival, map));
+                }
+            }
+        }
+        for (int prey : envoy().prey(healthy(own(unit -> !unit.type().isCivilian() && !unit.type().isScout())))) {
+            act(match.state().parley(Parley.DECLARE_WAR, player, prey, map));
+        }
+    }
+
     // --- Lo que tiene ---
 
     private List<Unit> own(Predicate<Unit> kind) {
@@ -256,7 +305,7 @@ public final class Bot {
     // --- Civiles ---
 
     private boolean isDangerous(int tile) {
-        return view.units().stream().anyMatch(unit -> unit.owner() != player && !unit.type().isCivilian()
+        return view.units().stream().anyMatch(unit -> view.atWar(unit.owner(), player) && !unit.type().isCivilian()
                 && grid.distance(unit.tile(), tile) <= DANGER);
     }
 
@@ -634,7 +683,7 @@ public final class Bot {
         Set<Integer> spots = new HashSet<>(view.reachable(allay, map, faction).keySet());
         spots.removeIf(tile -> view.unitAt(tile) != null);
         spots.add(allay.tile());
-        int best = spots.stream().filter(tile -> view.units().stream().noneMatch(unit -> unit.owner() != player
+        int best = spots.stream().filter(tile -> view.units().stream().noneMatch(unit -> view.atWar(unit.owner(), player)
                         && !unit.type().isCivilian() && grid.distance(unit.tile(), tile) <= 1))
                 .max(Comparator.<Integer>comparingDouble(tile -> comfort(tile, troops)).thenComparingInt(tile -> tile == allay.tile() ? 1 : 0)
                         .thenComparingInt(tile -> -tile)).orElse(allay.tile());
@@ -666,7 +715,7 @@ public final class Bot {
         spots.add(thief.tile());
         int prey = spots.stream().filter(tile -> {
             City land = view.territoryOf(tile);
-            Improvement loot = land == null || land.owner() == player ? null : land.improvementAt(tile);
+            Improvement loot = land == null || !view.atWar(land.owner(), player) ? null : land.improvementAt(tile);
             return loot != null && !loot.pillaged() && !isDangerous(tile) && (tile == thief.tile() || view.unitAt(tile) == null)
                     && (tile == thief.tile() ? thief.movesLeft() : reachable.get(tile).movesLeft()) > 0;
         }).min(Comparator.<Integer>comparingInt(tile -> grid.distance(tile, thief.tile())).thenComparingInt(tile -> tile)).orElse(-1);
@@ -728,7 +777,7 @@ public final class Bot {
                 continue;
             }
             int missing = city.population() / 2 + 1 - city.faith().of(player);
-            int sermons = Math.ceilDiv(missing, city.sermon(player));
+            int sermons = Math.ceilDiv(missing, city.sermon(player, view.isGuarded(city, player)));
             for (int tile : grid.within(city.tile(), Faith.EARSHOT)) {
                 if (routes.reaches(tile) && (view.unitAt(tile) == null || tile == cleric.tile())) {
                     double score = (city.owner() == player ? 10 : 0) - sermons - 2.0 * routes.cost(tile) / cleric.type().movement;
@@ -785,7 +834,7 @@ public final class Bot {
                 int reach = based ? unit.type().range : unit.type().movement + unit.type().range;
                 boolean raiding = afield || based && isAtWar(); // no le hace falta que nadie salga de casa
                 for (Unit rival : view.units()) {
-                    if (rival.owner() != player && view.cityAt(rival.tile()) == null
+                    if ((view.atWar(rival.owner(), player) || isMissionary(rival)) && view.cityAt(rival.tile()) == null
                             && grid.distance(unit.tile(), rival.tile()) <= reach && (raiding && !unit.type().isScout() || isIntruder(unit, rival)
                             || rival.owner() == Barbarians.OWNER && !unit.type().isScout())) {
                         Strike strike = match.strike(unit.id(), rival.tile(), player);
@@ -797,7 +846,7 @@ public final class Bot {
                     }
                 }
                 for (City city : view.cities()) {
-                    if (city.owner() != player && grid.distance(unit.tile(), city.tile()) <= reach && (raiding || !based)) {
+                    if (view.atWar(city.owner(), player) && grid.distance(unit.tile(), city.tile()) <= reach && (raiding || !based)) {
                         Strike strike = match.strike(unit.id(), city.tile(), player);
                         double score = strike == null ? 0 : merit(strike, unit, sieges.contains(city.tile()));
                         if (score > bestScore) {
@@ -837,6 +886,12 @@ public final class Bot {
         City land = view.territoryOf(rival.tile());
         return land != null && land.owner() == player || rival.type().isCivilian() && rival.type() != UnitType.CLERIC
                 || !unit.type().isScout() && grid.distance(unit.tile(), rival.tile()) <= 1;
+    }
+
+    /** Si es un clerigo ajeno en tierra propia: a esos se los echa hasta en tiempo de paz. */
+    private boolean isMissionary(Unit rival) {
+        City land = rival.type() == UnitType.CLERIC && rival.owner() != player ? view.territoryOf(rival.tile()) : null;
+        return land != null && land.owner() == player;
     }
 
     /** Lo que se gana con un ataque a otra unidad frente a lo que cuesta; si no es positivo, no compensa. */
@@ -924,7 +979,7 @@ public final class Bot {
         if (now == null || now.movesLeft() <= 0 || isWounded(now) || !isAtWar()) {
             return;
         }
-        ToIntFunction<Integer> gap = tile -> view.cities().stream().filter(city -> city.owner() != player)
+        ToIntFunction<Integer> gap = tile -> view.cities().stream().filter(city -> view.atWar(city.owner(), player))
                 .mapToInt(city -> grid.distance(tile, city.tile())).min().orElse(0);
         int here = gap.applyAsInt(now.tile());
         // Al lado del enemigo no pinta nada: basta con tenerlo a tiro.
@@ -1005,9 +1060,13 @@ public final class Bot {
         return goTo(unit, view.unitAt(camp.tile()) == null ? Set.of(camp.tile()) : ring(camp.tile(), 1, unit.type().range));
     }
 
-    /** Si ya va a por ciudades ajenas: le ha llegado la hora, o han empezado los demas. */
+    /** Si ya va a por ciudades ajenas: esta en guerra con alguien y le ha llegado la hora, o han empezado los demas. */
     private boolean isAtWar() {
-        return view.turn() > skill.truce || view.cities().stream().anyMatch(city -> city.owner() == player ? city.health() < City.MAX_HEALTH
+        Diplomacy diplomacy = view.diplomacy();
+        if (diplomacy.hasTalks() && diplomacy.enemies(player).stream().noneMatch(match.state()::isAlive)) {
+            return false;
+        }
+        return diplomacy.footing() == Diplomacy.Footing.PEACE || view.turn() > skill.truce || view.cities().stream().anyMatch(city -> city.owner() == player ? city.health() < City.MAX_HEALTH
                 : city.founder() == player);
     }
 

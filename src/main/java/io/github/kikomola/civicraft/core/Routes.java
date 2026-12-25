@@ -35,9 +35,10 @@ final class Routes {
         HexGrid grid = map.grid();
         BitSet blocked = new BitSet(grid.tileCount());
         BitSet rivals = new BitSet(grid.tileCount());
-        // Una tropa cuenta con abrirse paso, y un clerigo, con colarse; los demas dan el rodeo que haga falta.
-        view.units().stream().filter(other -> other.owner() != unit.owner()).map(Unit::tile)
-                .forEach(unit.type().isCivilian() && unit.type() != UnitType.CLERIC || unit.type().isScout() ? blocked::set : rivals::set);
+        // Una tropa cuenta con abrirse paso entre sus enemigos, y un clerigo, con colarse; los demas dan el rodeo que haga falta.
+        boolean pushy = unit.type() == UnitType.CLERIC || !unit.type().isCivilian() && !unit.type().isScout();
+        view.units().stream().filter(other -> other.owner() != unit.owner()).forEach(other ->
+                (pushy && (unit.type() == UnitType.CLERIC || view.atWar(other.owner(), unit.owner())) ? rivals : blocked).set(other.tile()));
         if (unit.type().isCivilian()) {
             // Los barbaros no perdonan a quien pase cerca.
             view.units().stream().filter(other -> other.owner() == Barbarians.OWNER).forEach(other -> grid.within(other.tile(), LAIR).forEach(blocked::set));

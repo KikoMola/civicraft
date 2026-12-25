@@ -421,7 +421,8 @@ record Page(Enum<?> subject) {
             case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END, Topic.CULTURE};
             case CULTURE -> new Enum<?>[] {Project.JUKEBOX, Project.THEATER, Project.MUSEUM, Project.ARTS_PLAZA, Project.HOLY_SITE, Idea.VILLAGE_CODE, Idea.FIRESIDE_TALES, Topic.GOVERNMENT};
             case GOVERNMENT -> new Enum<?>[] {Government.TRIBE, Government.AUTOCRACY, Government.OLIGARCHY, Government.REPUBLIC, Idea.FIRST_GOVERNMENTS, Idea.KINGDOMS, Idea.BUREAUCRACY, Topic.CULTURE};
-            case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, UnitType.WITCH, UnitType.BREEZE, UnitType.EVOKER, Technology.ARCHERY, Technology.BREWING, Technology.ARMOR};
+            case DIPLOMACY -> new Enum<?>[] {Topic.COMBAT, Topic.RELIGION, Topic.RIVALS, UnitType.CLERIC};
+            case COMBAT -> new Enum<?>[] {Topic.DIPLOMACY, Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, UnitType.WITCH, UnitType.BREEZE, UnitType.EVOKER, Technology.ARCHERY, Technology.BREWING, Technology.ARMOR};
             case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, Technology.ARCHERY, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN, Topic.AIRCRAFT};
             case AIRCRAFT -> new Enum<?>[] {UnitType.DRAGON, UnitType.WITHER, Project.ROOST, Technology.INVOCATION, Technology.SOUL_RITES, Technology.END_CRYSTALS, UnitType.GHAST};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
@@ -433,7 +434,7 @@ record Page(Enum<?> subject) {
                 case NETHER -> new Enum<?>[] {Topic.BOATS, UnitType.STRIDER, Terrain.COAST};
                 case END -> new Enum<?>[] {Feature.GATEWAY, Faction.ENDERMEN};
             };
-            case RIVALS -> new Enum<?>[] {Topic.VICTORY, Topic.TURNS};
+            case RIVALS -> new Enum<?>[] {Topic.DIPLOMACY, Topic.VICTORY, Topic.TURNS};
             case BARBARIANS -> Barbarians.monsters(Guise.world()).toArray(Enum<?>[]::new);
         };
         return pages(Stream.of(subjects).filter(Page::exists));
@@ -487,6 +488,7 @@ record Page(Enum<?> subject) {
                 case SCIENCE -> Items.BOOK;
                 case CULTURE -> Items.MUSIC_DISC_CAT;
                 case GOVERNMENT -> Items.BELL;
+                case DIPLOMACY -> Items.WRITABLE_BOOK;
                 case COMBAT -> Items.IRON_SWORD;
                 case SIEGE -> Items.STONE_BRICK_WALL;
                 case AIRCRAFT -> Items.DRAGON_BREATH;
