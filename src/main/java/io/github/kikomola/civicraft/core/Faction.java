@@ -23,7 +23,7 @@ public enum Faction {
     RAIDERS(0x8E9BA8, UnitType.PATROL, UnitType.VINDICATOR, UnitType.RAVAGER),
     /** Piglins de los bosques carmesies y de las junglas. Sacan oro de sus ciudades y sus minas, y con el pagan a sus tropas. */
     PIGLINS(0xB5324A, UnitType.STRIDER, UnitType.HOGLIN, UnitType.PIGLIN_BRUTE),
-    /** Endermen. No son de ningun sitio: les da igual por donde andar, y con sus perlas van de una ciudad suya a otra. */
+    /** Endermen. No son de ningun sitio: el terreno los frena menos que a nadie, y con sus perlas van de una ciudad suya a otra. */
     ENDERMEN(0x9A5FD0, UnitType.ENDERMAN, UnitType.ENDERMITES, UnitType.SHULKER),
     /** Los monstruos de los campamentos. No los lleva nadie; ver {@link Barbarians}. */
     BARBARIANS(0x6F7A68, UnitType.SPIDER, UnitType.ZOMBIE, UnitType.CREEPER);
@@ -37,10 +37,11 @@ public enum Faction {
     /** Parte de la comida habitual que necesita para crecer quien crece antes. */
     private static final double FERTILITY = 0.75;
     /** Y la que necesita quien anda siempre de campamento en campamento. */
-    private static final double ROUGH_LIFE = 1.25;
+    private static final double ROUGH_LIFE = 1.15;
     private static final int WOODCRAFT = 5;
     private static final int SPOILS = 6;
     private static final int SACK = 20;
+    private static final int STALL = 2;
 
     public final int accentColor;
     /** Explora desde el primer turno. */
@@ -80,9 +81,12 @@ public enum Faction {
         return tile.isPassable() && isHomeland(tile) ? Math.max(HOMELAND_FOOD, tile.soil()) + tile.resource().food : tile.food();
     }
 
-    /** Todas las facciones: en su terreno de origen, entrar en una casilla cuesta siempre 1. Los endermen, en cualquiera. */
+    /** Todas las facciones: en su terreno de origen, entrar en una casilla cuesta siempre 1. A los endermen, 1 menos en cualquiera. */
     public int movementCost(Tile tile) {
-        return this == ENDERMEN || isHomeland(tile) ? 1 : tile.movementCost();
+        if (this == ENDERMEN) {
+            return Math.max(1, tile.movementCost() - 1);
+        }
+        return isHomeland(tile) ? 1 : tile.movementCost();
     }
 
     // --- Habilidades ---
@@ -146,9 +150,9 @@ public enum Faction {
         return this == PIGLINS ? Math.ceilDiv(price, 2) : price;
     }
 
-    /** Esmeraldas que sacan de sus minas quienes saben a quien vender lo que sale de ellas. @param mines las que tiene en marcha */
+    /** Esmeraldas que sacan de cada ciudad y de sus minas quienes saben a quien venderlo todo. @param mines las que tiene en marcha */
     int mint(int mines) {
-        return this == PIGLINS ? mines : 0;
+        return this == PIGLINS ? STALL + mines : 0;
     }
 
     public String id() {

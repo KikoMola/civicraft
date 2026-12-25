@@ -42,10 +42,10 @@ public record Rehearsal(Cast cast, Board board) {
         /** Arrasa un campamento. */
         RAZE,
         PREACH,
-        /** La ciudad de enfrente termina lo que tiene al lado. */
-        RAISE,
         /** La ciudad de enfrente manda su expedicion por el portal. */
-        DEPART;
+        DEPART,
+        /** La ciudad de enfrente termina lo que tiene al lado. */
+        RAISE;
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -185,8 +185,8 @@ public record Rehearsal(Cast cast, Board board) {
             case LEVITATE -> still(alone().lifted());
             case RAZE -> raze();
             case PREACH -> preach();
-            case RAISE -> raise();
             case DEPART -> depart();
+            case RAISE -> raise();
         };
     }
 

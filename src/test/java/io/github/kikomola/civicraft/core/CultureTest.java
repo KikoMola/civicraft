@@ -188,7 +188,7 @@ class CultureTest {
         assertEquals(30, industry.cost(Project.CAMP, economy), "el campamento no es un barrio");
         assertEquals(9, industry.cost(Project.MILITIA, economy));
         assertEquals(8, industry.cost(Project.SCOUT, economy), "un explorador no es una tropa");
-        assertEquals(255, industry.cost(Project.END_PORTAL, economy));
+        assertEquals(298, industry.cost(Project.END_PORTAL, economy));
         assertEquals(8, industry.cost(Project.CLERIC, ruled(Government.THEOCRACY)));
         assertEquals(15, industry.cost(Project.LIBRARY, ruled(Government.REPUBLIC, Policy.CRAFTSMEN)));
         City home = city(0, HOME, 4, Map.of());

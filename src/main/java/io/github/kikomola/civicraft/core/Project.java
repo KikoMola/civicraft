@@ -96,10 +96,10 @@ public enum Project {
     /** Las que luchan cerca de el, mas todavia. */
     NETHERITE_BEACON(Kind.ZONE, 350, null),
     /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
-    END_PORTAL(Kind.ZONE, 300, null),
-    ENDER_EYES(Kind.BUILDING, 500, END_PORTAL),
+    END_PORTAL(Kind.ZONE, 350, null),
+    ENDER_EYES(Kind.BUILDING, 550, END_PORTAL),
     /** Terminarla gana la partida. */
-    EXPEDITION(Kind.BUILDING, 800, ENDER_EYES);
+    EXPEDITION(Kind.BUILDING, 900, ENDER_EYES);
 
     public enum Kind {
         /** Se puede repetir. */

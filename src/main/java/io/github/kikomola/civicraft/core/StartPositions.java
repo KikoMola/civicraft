@@ -25,6 +25,8 @@ public final class StartPositions {
     private static final int OPTION_GAP = 2;
     /** Lo que se resiste una faccion a salir fuera de su terreno. */
     private static final int HOMESICKNESS = 8;
+    /** Lo que suele sumar salir en terreno propio, entre la casilla y las de al lado. */
+    private static final int AT_HOME = 22;
     private static final int ROUNDS = 6;
 
     private StartPositions() {
@@ -140,7 +142,9 @@ public final class StartPositions {
             double closeness = 1 - Math.min(1, grid.distance(home, other) / idealGap);
             score -= other == home ? 0 : 60 * closeness * closeness;
         }
-        return score + HOMESICKNESS * homeland(map.tile(home), faction) + ROOM * room(map, starts, home);
+        // Quien no tiene terreno propio no lo echa de menos: si no, para compensar se llevaria mas tierra que nadie.
+        score += faction.hasHomeland() ? HOMESICKNESS * homeland(map.tile(home), faction) : AT_HOME;
+        return score + ROOM * room(map, starts, home);
     }
 
     /** Las casillas transitables que quedan cerca de una salida y mas lejos de todas las demas. */

@@ -199,7 +199,9 @@ public final class BoardGame extends SavedData {
             return;
         }
         closing = table;
-        for (int player = 0; player < table.seats().size(); player++) {
+        int seats = table.seats().size();
+        for (int i = 0; i < seats; i++) {
+            int player = (i + state().turn()) % seats; // cada turno empieza una distinta: mover antes ayuda
             if (table.seats().get(player).isFree() && state().isAlive(player)) {
                 playAlone(player);
             }
