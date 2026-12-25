@@ -29,6 +29,8 @@ final class Steward {
     private static final List<Project> RACE = List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION);
     /** Con menos ciudades, en tierra no debe de quedar sitio: hay que buscarlo al otro lado del mar. */
     private static final int CRAMPED = 3;
+    /** Turnos que esta dispuesta una ciudad a dedicar a una maravilla. */
+    private static final int PATIENCE = 14;
     /** A que distancia de otro pueblo conviene amurallarse. */
     private static final int BORDER = 9;
 
@@ -166,7 +168,8 @@ final class Steward {
             case CENSUS -> 2 + 2 * cities.size();
             case MERCENARIES -> conquering ? 14 : 5;
             case FESTIVALS, FAIRS, DRAMA, ENLIGHTENMENT, ARCHAEOLOGY -> 3 + 3 * cities.size();
-            case NOBILITY, LEGACY -> 2;
+            case NOBILITY -> 6;
+            case LEGACY -> 2 + 6 * view.culture(player).wonders().size();
             case URBANISM -> 10;
             case LOGISTICS -> 6;
             case SECLUSION, LITURGY -> preaching ? 30 : 3;
@@ -220,6 +223,7 @@ final class Steward {
             case SCHOLARS -> 2 * built(Project.CAMPUS);
             case END_FUND -> cities.stream().anyMatch(city -> city.industry().queue().stream()
                     .anyMatch(job -> job.project().theme() == Project.Theme.FEATS)) ? 30 : 0;
+            case LEGACY -> 3 * view.culture(player).wonders().size();
         };
     }
 
@@ -319,6 +323,9 @@ final class Steward {
         if (ambition == Ambition.FAITH) {
             wishes.addAll(List.of(Project.MONASTERY, Project.CATHEDRAL));
         }
+        if (threats == 0) {
+            wishes.addAll(wonders(city));
+        }
         wishes.addAll(List.of(Project.MILL, Project.ARMORY, Project.OBSERVATORY, Project.FACTORY, Project.GRAND_BAZAAR,
                 Project.MUSEUM, Project.ACADEMY, Project.GREENHOUSE));
         if (isBorder(city)) {
@@ -344,9 +351,29 @@ final class Steward {
                         - (district == Project.CAMPUS && ambition == Ambition.SCIENCE || district == Project.HOLY_SITE && ambition == Ambition.FAITH ? 2 : 0))).toList();
     }
 
-    /** La ciudad en la que construir el camino al End: la que ya lo haya empezado o la que mas produzca. */
-    private City spaceport() {
-        return cities.stream().max(Comparator.<City>comparingInt(city -> city.industry().siteOf(Project.END_PORTAL) >= 0 ? 1 : 0)
+    /** Las maravillas que podria terminar pronto. De una en una: mas a la vez, y otro las acabaria antes. */
+    private List<Project> wonders(City city) {
+        if (cities.stream().flatMap(other -> other.industry().queue().stream()).anyMatch(job -> job.project().isWonder())) {
+            return List.of();
+        }
+        Nation nation = view.nation(player, faction);
+        return Stream.of(Project.values()).filter(project -> project.isWonder() && appeals(project)
+                && city.turnsFor(city.industry().cost(project, nation.culture()) - city.industry().progress(project), map, nation) <= PATIENCE).toList();
+    }
+
+    /** Si una maravilla le sirve de algo, mas alla de la cultura que da. */
+    private boolean appeals(Project wonder) {
+        return switch (wonder) {
+            case JUNGLE_TEMPLE -> landscape(tile -> tile.feature() == Feature.JUNGLE) > 2;
+            case OCEAN_MONUMENT -> fleet > 0;
+            case ANCIENT_CITY -> view.sources(player, Resource.SCULK, map) > 0;
+            default -> true;
+        };
+    }
+
+    /** La ciudad en la que construir el camino al End: la que ya lo haya empezado o, de las que tienen donde, la que mas produzca. */
+    City spaceport() {
+        return cities.stream().max(Comparator.<City>comparingInt(city -> city.industry().siteOf(Project.END_PORTAL) >= 0 ? 2 : city.zoneSites(Project.END_PORTAL, map).isEmpty() ? 0 : 1)
                 .thenComparingInt(city -> city.production(map, view.nation(player, faction)))
                 .thenComparingInt(city -> -city.tile())).orElse(null);
     }
@@ -437,9 +464,9 @@ final class Steward {
 
     /** Casilla para una zona: la que menos da de las que valen, o -1. En los barrios cuenta mas lo que tengan al lado. */
     private int zoneSite(City city, Project zone) {
-        Research research = view.research(player);
+        Nation nation = view.nation(player, faction);
         return city.zoneSites(zone, map).stream().min(Comparator.<Integer>comparingInt(
-                tile -> 2 * city.food(tile, map, faction, research) + city.production(tile, map, research)
+                tile -> 2 * city.food(tile, map, nation) + city.production(tile, map, nation.research())
                         - (zone.isDistrict() ? 3 * city.districtYield(zone, tile, map) : 0))
                 .thenComparingInt(tile -> tile)).orElse(-1);
     }

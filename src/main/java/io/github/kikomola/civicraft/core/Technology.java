@@ -30,10 +30,10 @@ public enum Technology implements Lore<Technology> {
     IRRIGATION(2, 2, List.of(), List.of(), HUSBANDRY, POTTERY),
     WRITING(2, 3, List.of(Project.LIBRARY), List.of(), POTTERY),
     TRADE(2, 4, List.of(Project.MARKET), List.of(), POTTERY, TRAILS),
-    MASONRY(2, 5, List.of(Project.WALLS), List.of(), MINING),
+    MASONRY(2, 5, List.of(Project.WALLS, Project.DESERT_PYRAMID), List.of(), MINING),
     /** Las ciudades amuralladas y los cuarteles disparan a quien se acerque. */
     ARCHERY(2, 6, List.of(), List.of(), DRILL),
-    RITES(2, 7, List.of(Project.TEMPLE, Project.CLERIC), List.of(), CAMPFIRES),
+    RITES(2, 7, List.of(Project.TEMPLE, Project.CLERIC, Project.JUNGLE_TEMPLE), List.of(), CAMPFIRES),
 
     // Cobre.
     /** Las unidades ven mas lejos y las barcas se atreven con el oceano. */
@@ -57,16 +57,16 @@ public enum Technology implements Lore<Technology> {
     BREWING(4, 7, List.of(Project.ALLAY), List.of(), HERBALISM),
 
     // Redstone.
-    MONUMENTS(5, 1, List.of(Project.ELDER_GUARDIAN), List.of(), LIGHTHOUSES),
+    MONUMENTS(5, 1, List.of(Project.ELDER_GUARDIAN, Project.OCEAN_MONUMENT), List.of(), LIGHTHOUSES),
     /** Los pastos dan mas de todo. */
     BREEDING(5, 2, List.of(), List.of(), FORESTRY),
     /** Las bibliotecas dan mas ciencia. */
-    PRINTING(5, 3, List.of(), List.of(), ENCHANTING),
+    PRINTING(5, 3, List.of(Project.GREAT_LIBRARY), List.of(), ENCHANTING),
     /** Los caminos entre ciudades llevan vias. */
     RAILWAYS(5, 4, List.of(), List.of(), BANKING, FORGING),
     /** Las minas dan mas produccion. */
     REDSTONE(5, 5, List.of(Project.INDUSTRIAL_QUARTER), List.of(), FORGING),
-    RESONANCE(5, 6, List.of(Project.WARDEN), List.of(), FORTIFICATION),
+    RESONANCE(5, 6, List.of(Project.WARDEN, Project.ANCIENT_CITY), List.of(), FORTIFICATION),
     TAMING(5, 7, List.of(Project.GHAST), List.of(), FORGING, BREWING),
 
     // Diamante.
@@ -76,7 +76,7 @@ public enum Technology implements Lore<Technology> {
     BAZAARS(6, 4, List.of(Project.GRAND_BAZAAR), List.of(), RAILWAYS),
     BLAST_FURNACES(6, 5, List.of(Project.BLAST_FURNACE), List.of(), REDSTONE),
     DIAMOND(6, 6, List.of(Project.ACADEMY), List.of(), REDSTONE, RESONANCE),
-    TRIAL_CHAMBERS(6, 7, List.of(Project.BREEZE), List.of(), TAMING),
+    TRIAL_CHAMBERS(6, 7, List.of(Project.BREEZE, Project.OMINOUS_CHAMBER), List.of(), TAMING),
 
     // Netherita.
     /** Los barcos andan mas y ven mas lejos. */
@@ -88,7 +88,7 @@ public enum Technology implements Lore<Technology> {
     /** Terminar algo ya cuesta menos esmeraldas. */
     ENDER_CHESTS(7, 4, List.of(), List.of(), BAZAARS),
     AUTOMATION(7, 5, List.of(Project.FACTORY), List.of(), BLAST_FURNACES),
-    NETHERITE(7, 6, List.of(Project.OBSIDIAN_WALLS), List.of(), DIAMOND, BLAST_FURNACES),
+    NETHERITE(7, 6, List.of(Project.OBSIDIAN_WALLS, Project.NETHERITE_BEACON), List.of(), DIAMOND, BLAST_FURNACES),
     INVOCATION(7, 7, List.of(Project.EVOKER), List.of(), TRIAL_CHAMBERS, ASTRONOMY),
 
     // El End: un paso de la victoria cientifica cada una, y cada una al final de una rama distinta.

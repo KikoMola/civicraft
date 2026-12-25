@@ -15,10 +15,11 @@ reglas, explicadas para jugar, están en la [wiki](https://civicraft-wiki.vercel
 
 Hecho: creación de partida ([mundo](#mundos), forma, tamaño, jugadores, semilla), [facciones](#facciones) con tropas y
 habilidades propias, mapa cilíndrico con polos, cámara de tablero, minimapa, movimiento de unidades, turnos, guardado,
-ciudades que crecen, recursos y constructores, producción con colas, zonas y tropas, combate, conquista de ciudades,
-murallas, unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar, científica y
-religiosa, [multijugador](#multijugador), [rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la
-victoria, [bárbaros](#bárbaros) para quien los quiera y una [enciclopedia](#ayuda) con consejos para quien empieza.
+ciudades que crecen, recursos y constructores, producción con colas, zonas, [maravillas](#maravillas) y tropas, combate,
+conquista de ciudades, murallas, unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar,
+científica y religiosa, [multijugador](#multijugador), [rivales que lleva la máquina](#rivales), que hacen la guerra y
+buscan la victoria, [bárbaros](#bárbaros) para quien los quiera y una [enciclopedia](#ayuda) con consejos para quien
+empieza.
 
 ## Facciones
 
@@ -281,9 +282,9 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Piedra | Regadío | Ganadería y alfarería | Las granjas dan +1 de comida | Construye 2 granjas |
 | Piedra | Escritura | Alfarería | Biblioteca | Conoce a otro pueblo |
 | Piedra | Comercio | Alfarería y senderos | Mercado | Explota 2 recursos distintos |
-| Piedra | Cantería | Minería | Murallas | Construye una mina |
+| Piedra | Cantería | Minería | Murallas y pirámide del desierto | Construye una mina |
 | Piedra | Tiro con arco | Adiestramiento | Las ciudades amuralladas y los cuarteles [disparan](#disparos) | Vence a una tropa |
-| Piedra | Ritos | Hogueras | Templo y clérigos | Descubre una montaña |
+| Piedra | Ritos | Hogueras | Templo, clérigos y templo de la selva | Descubre una montaña |
 | Cobre | Enseñanza | Escritura | Campus | Construye una biblioteca |
 | Cobre | Acuñación | Comercio | Barrio comercial | Reúne 60 esmeraldas |
 | Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos | Explora un tercio del mapa |
@@ -298,12 +299,12 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Hierro | Herrería | Fundición | Taller y gólems de hierro | Construye 3 minas |
 | Hierro | Fortificación | Armaduras y fundición | Murallas reforzadas y armería | Amuralla 2 ciudades |
 | Hierro | Alquimia | Herbología | Allays, y las unidades que descansan recuperan 10 de vida más | Forma una bruja |
-| Redstone | Monumentos | Faros | Guardianes ancianos | Hunde un barco ajeno |
+| Redstone | Monumentos | Faros | Guardianes ancianos y monumento oceánico | Hunde un barco ajeno |
 | Redstone | Cría selectiva | Silvicultura | Los pastos dan +1 de comida y +1 de producción | Construye 3 pastos |
-| Redstone | Imprenta | Encantamiento | Cada biblioteca da +2 de ciencia | Construye 3 bibliotecas |
+| Redstone | Imprenta | Encantamiento | Cada biblioteca da +2 de ciencia, y la gran biblioteca | Construye 3 bibliotecas |
 | Redstone | Raíles | Banca y herrería | Los [caminos](#caminos) llevan vías | Ten 10 casillas de camino |
 | Redstone | Redstone | Herrería | Barrio industrial, y las minas dan +1 de producción | Construye 2 talleres |
-| Redstone | Resonancia | Fortificación | Wardens | Explota sculk o derriba una muralla |
+| Redstone | Resonancia | Fortificación | Wardens y ciudad antigua | Explota sculk o derriba una muralla |
 | Redstone | Doma de ghasts | Herrería y alquimia | Ghasts y [manadas](#uniones) | Une dos unidades |
 | Diamante | Astronomía | Imprenta | Observatorio | Ten un campus junto a una montaña |
 | Diamante | Rutas del bazar | Raíles | Gran bazar | Construye 2 bancos |
@@ -311,13 +312,13 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Diamante | Diques secos | Monumentos y redstone | Dique seco | Ten 3 barcos de guerra a la vez |
 | Diamante | Invernaderos | Cría selectiva | Invernadero | Ten una ciudad con 12 habitantes |
 | Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas, y la academia militar | Construye 2 armerías |
-| Diamante | Cámaras del desafío | Doma de ghasts | Breezes | Vence a una tropa más fuerte que la tuya, atacando o al defenderte |
+| Diamante | Cámaras del desafío | Doma de ghasts | Breezes y cámara ominosa | Vence a una tropa más fuerte que la tuya, atacando o al defenderte |
 | Netherita | Automatización | Altos hornos | Fábrica de redstone | Construye 2 altos hornos |
 | Netherita | Conductos | Diques secos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos | Explota prismarina |
 | Netherita | Harina de hueso | Invernaderos | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 | Ten 8 granjas |
 | Netherita | Cartas estelares | Astronomía | Se descubre el mapa entero, con todas sus ciudades | Construye 2 observatorios |
 | Netherita | Cofres de ender | Rutas del bazar | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 | Gasta 200 esmeraldas de una vez |
-| Netherita | Netherita | Armas de diamante y altos hornos | Otros +3 de fuerza a las tropas, y las murallas de obsidiana | Construye una academia militar |
+| Netherita | Netherita | Armas de diamante y altos hornos | Otros +3 de fuerza a las tropas, las murallas de obsidiana y el faro de netherita | Construye una academia militar |
 | Netherita | Invocación | Cámaras del desafío y astronomía | Invocadores | Ten un warden o un ghast |
 | El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) | Reúne 40 habitantes entre todas tus ciudades |
 | El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso | Reúne 300 esmeraldas |
@@ -361,7 +362,7 @@ de debajo del de las tecnologías, y se maneja igual. Tiene cuatro ramas: el est
 | Cobre | Gremios | 52 | colonización | Carta Maestros de gremio |
 | Cobre | Mercenarios | 52 | levas | Carta Soldada |
 | Cobre | Festivales | 52 | teología | Plaza de las artes |
-| Hierro | Nobleza | 105 | censo | Abre camino a lo que viene detrás |
+| Hierro | Nobleza | 105 | censo | Mansión del bosque |
 | Hierro | Urbanismo | 105 | censo y gremios | Carta Planificación |
 | Hierro | Logística | 105 | gremios y mercenarios | Carta Logística |
 | Hierro | Clausura | 105 | festivales | Monasterio |
@@ -373,7 +374,7 @@ de debajo del de las tecnologías, y se maneja igual. Tiene cuatro ramas: el est
 | Diamante | Ilustración | 290 | ferias y drama | Carta Mecenas del saber |
 | Diamante | Guardia real | 290 | reinos y asedios | Carta Guardia real |
 | Diamante | Liturgia | 290 | drama | Catedral |
-| Netherita | Legado | 430 | burocracia | Abre camino a lo que viene detrás |
+| Netherita | Legado | 430 | burocracia | Carta Legado |
 | Netherita | Carrera al End | 430 | ilustración | Carta Fondo de la expedición |
 | Netherita | Guerra total | 430 | guardia real | Carta Botín de guerra |
 | Netherita | Arqueología | 430 | ilustración y liturgia | Museo |
@@ -415,6 +416,7 @@ comodines, en los que cabe cualquier carta.
 | Días de feria | Economía | Ferias | +2 esmeraldas en cada ciudad con mercado |
 | Mecenas del saber | Economía | Ilustración | +2 de ciencia en cada ciudad con campus |
 | Fondo de la expedición | Economía | Carrera al End | Lo que lleva a la victoria científica cuesta un 15 % menos |
+| Legado | Comodín | Legado | Cada [maravilla](#maravillas) da a su ciudad 1 más de ciencia, de cultura y de esmeraldas |
 
 - Llenar un hueco vacío es gratis siempre. Quitar una carta, solo en el turno en que se descubre una idea; en otro
   momento cuesta un turno entero sin las ventajas del gobierno ni de las cartas.
@@ -557,10 +559,36 @@ cuentan, y uno en obras ya ocupa su sitio. Cada uno da 1 por turno y otro tanto 
 | Campus | Ciencia | Montaña al lado, sea de quien sea | Sala de encantamientos y observatorio |
 | Barrio industrial | Producción | Mina de la ciudad al lado, si no está saqueada | Alto horno y fábrica de redstone |
 | Barrio comercial | Esmeraldas | Zona terminada de la ciudad al lado, sea o no un barrio | Banco y gran bazar |
-| Plaza de las artes | Cultura | Granja de la ciudad al lado, si no está saqueada | Teatro y museo |
+| Plaza de las artes | Cultura | Granja de la ciudad al lado, si no está saqueada. Cada maravilla suya, 2 | Teatro y museo |
 | Lugar sagrado | Cultura | Bosque al lado sin ninguna zona encima | Monasterio y catedral |
 
 Al colocarlo se ve en cada casilla lo que daría, con las mejores en dorado. Después no se puede mover.
+
+### Maravillas
+
+Son ocho estructuras de Minecraft, y de cada una solo hay una en toda la partida. Se encargan como cualquier zona, en
+una casilla de la ciudad sin recurso ni mejora, y cada una pide su paisaje:
+
+| Maravilla | Coste | La abre | Va en | Ventaja para todo el pueblo |
+| --- | --- | --- | --- | --- |
+| Pirámide del desierto | 90 | Cantería | Desierto llano | Los constructores que formes hacen una obra más |
+| Templo de la selva | 90 | Ritos | Selva | Las selvas de tus ciudades dan 1 de comida más |
+| Monumento oceánico | 200 | Monumentos | Mar | Tus barcos tienen 1 de movimiento más |
+| Mansión del bosque | 160 | Nobleza (idea) | Bosque | Un hueco comodín más en tu gobierno |
+| Gran biblioteca | 200 | Imprenta | Junto al campus | Al terminarla, 2 tecnologías que ya puedas investigar reciben su chispa |
+| Ciudad antigua | 220 | Resonancia | Junto a una montaña | Los warden te cuestan la mitad |
+| Cámara ominosa | 260 | Cámaras del desafío | Colina | Todas tus tropas tienen 2 de fuerza más |
+| Faro de netherita | 350 | Netherita | Terreno llano sin vegetación | Tus tropas tienen 4 de fuerza más a 6 casillas o menos |
+
+- Se la queda quien la termine antes, y de eso se entera todo el mundo. A los demás se les van las obras, y recuperan
+  1 esmeralda por cada 2 de producción que llevaran.
+- Cada una da además 2 de cultura por turno a su ciudad. No cuentan como barrio y no se pueden comprar con esmeraldas.
+- Un pueblo solo puede levantar cada una en una ciudad a la vez, pero puede haber varios pueblos compitiendo.
+- Quien toma la ciudad se queda con la maravilla y con su ventaja.
+- La gran biblioteca elige las dos tecnologías más caras de las que se pueden investigar.
+- En el Nether y en El End, cada una va en el paisaje que hace las veces del suyo. En El End no hay monumento.
+
+Mientras se construye se ve la planta baja, con sus andamios. El haz del faro es del color de su dueño.
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 

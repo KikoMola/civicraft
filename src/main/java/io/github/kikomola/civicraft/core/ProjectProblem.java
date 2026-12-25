@@ -24,6 +24,10 @@ public enum ProjectProblem {
     MISSING_RESOURCE,
     /** Ya esta construido o en la cola y solo puede haber uno. */
     ALREADY_THERE,
+    /** Es una maravilla y ya la ha terminado alguien. */
+    TAKEN,
+    /** Es una maravilla y ya la esta levantando otra ciudad propia. */
+    ELSEWHERE,
     /** Un colono se lleva un habitante y la ciudad solo tiene uno. */
     TOO_SMALL,
     QUEUE_FULL;

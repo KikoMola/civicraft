@@ -2,7 +2,9 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Lo que un jugador sabe de la partida: que ve, que ha explorado y como eran las ciudades y donde estaban
@@ -87,8 +89,14 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
             cultures.add(i == player ? state.culture(player) : Culture.NONE);
             emeralds.add(i == player ? state.emeraldsOf(player) : 0);
         }
+        Map<Project, Integer> wonders = new EnumMap<>(Project.class);
+        for (int i = 0; i < state.cultures().size(); i++) {
+            for (Project wonder : state.cultures().get(i).wonders().keySet()) {
+                wonders.put(wonder, i);
+            }
+        }
         return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile()) && !isHidden(u, player, state, grid))
                 .map(u -> u.owner() != player && u.order() == Order.TRAVEL ? u.with(Order.NONE) : u).toList(), // adonde van es cosa suya
-                cities, state.nextUnit(), own, cultures, emeralds, camps, roads, new Fog(explored, visible));
+                cities, state.nextUnit(), own, cultures, emeralds, camps, roads, new Fog(explored, visible, wonders));
     }
 }

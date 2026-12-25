@@ -32,7 +32,8 @@ public class GovernmentScreen extends Screen {
     private static final int SLOT = 24;
     private static final int SLOT_GAP = 3;
     /** Lo que ocupan los huecos y lo que se dice de ellos, por encima de las cartas. */
-    private static final int HAND = 44;
+    private static final int HAND = 40;
+    private static final int HEADING = 12;
     private static final int GREEN = TreeScreen.GREEN;
     private static final int LOCKED = 0xFF77746A;
     private static final int RED = 0xFFF0806A;
@@ -56,16 +57,13 @@ public class GovernmentScreen extends Screen {
         governmentRow = Math.min(36, (height - TOP - BOTTOM - 12) / Government.values().length);
         cardsX = SIDE + leftWidth + 12;
         cardWidth = Math.min(210, (width - SIDE - cardsX - 6) / 2);
-        cardRow = Math.min(24, (height - TOP - HAND - BOTTOM - 12) / Math.max(cards(Policy.Kind.WAR).size(), others().size()));
+        int room = height - TOP - HAND - BOTTOM - HEADING;
+        int first = cards(Policy.Kind.WAR).size() + cards(Policy.Kind.WILD).size();
+        cardRow = Math.min(24, Math.min(room / cards(Policy.Kind.ECONOMY).size(), (room + BOTTOM / 2 - HEADING) / first));
     }
 
     private static List<Policy> cards(Policy.Kind kind) {
         return Stream.of(Policy.values()).filter(policy -> policy.kind == kind).toList();
-    }
-
-    /** Las que van en la segunda columna: todas menos las de guerra. */
-    private static List<Policy> others() {
-        return Stream.of(Policy.values()).filter(policy -> policy.kind != Policy.Kind.WAR).toList();
     }
 
     @Override
@@ -96,8 +94,8 @@ public class GovernmentScreen extends Screen {
         }
         renderHand(g, culture);
         Policy hovered = policyAt(mouseX, mouseY);
-        for (Policy.Kind kind : List.of(Policy.Kind.WAR, Policy.Kind.ECONOMY)) {
-            Ui.heading(g, kindName(kind), kind == Policy.Kind.WAR ? cardsX : cardsX + cardWidth + 6, TOP + HAND, cardWidth);
+        for (Policy.Kind kind : Policy.Kind.values()) {
+            Ui.heading(g, kindName(kind), headingX(kind), headingY(kind), cardWidth);
         }
         for (Policy policy : Policy.values()) {
             renderCard(g, culture, policy, policy == hovered);
@@ -209,12 +207,21 @@ public class GovernmentScreen extends Screen {
 
     // --- Cartas ---
 
+    /** Las de economia, a la derecha; las que valen para cualquier hueco, debajo de las de guerra, que son menos. */
+    private int headingX(Policy.Kind kind) {
+        return kind == Policy.Kind.ECONOMY ? cardsX + cardWidth + 6 : cardsX;
+    }
+
+    private int headingY(Policy.Kind kind) {
+        return TOP + HAND + (kind == Policy.Kind.WILD ? HEADING + cards(Policy.Kind.WAR).size() * cardRow : 0);
+    }
+
     private int cardX(Policy policy) {
-        return policy.kind == Policy.Kind.WAR ? cardsX : cardsX + cardWidth + 6;
+        return headingX(policy.kind);
     }
 
     private int cardY(Policy policy) {
-        return TOP + HAND + 12 + (policy.kind == Policy.Kind.WAR ? cards(Policy.Kind.WAR) : others()).indexOf(policy) * cardRow;
+        return headingY(policy.kind) + HEADING + cards(policy.kind).indexOf(policy) * cardRow;
     }
 
     private void renderCard(GuiGraphics g, Culture culture, Policy policy, boolean lit) {
@@ -364,6 +371,7 @@ public class GovernmentScreen extends Screen {
             case CITY_PLANNING -> Items.BRICKS;
             case MARKET_DAYS -> Items.CAKE;
             case SCHOLARS -> Items.LECTERN;
+            case LEGACY -> Items.NETHER_STAR;
             case END_FUND -> Items.ENDER_EYE;
         };
         return new ItemStack(item);

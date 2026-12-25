@@ -4,17 +4,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Las ideas de un jugador y como se gobierna. Inmutable.
+ * Las ideas de un jugador, como se gobierna y las maravillas de las que presume. Inmutable.
  *
  * @param study      las ideas que conoce y las que esta madurando
  * @param government su gobierno
  * @param policies   las cartas que tiene puestas
  * @param unrest     turnos que faltan para que el gobierno y las cartas surtan efecto. Cambiar cuesta uno
  * @param open       si este turno puede quitar cartas sin que le cueste nada: porque acaba de descubrir algo o porque ya esta cambiando
+ * @param wonders    las maravillas que hay en sus ciudades, las levantara quien las levantara, con la casilla de cada una
  */
-public record Culture(Study<Idea> study, Government government, List<Policy> policies, int unrest, boolean open) {
+public record Culture(Study<Idea> study, Government government, List<Policy> policies, int unrest, boolean open, Map<Project, Integer> wonders) {
     public static final Culture NONE = knowing(List.of());
     /** Turnos sin gobierno al cambiarlo, o al quitar cartas cuando no toca. */
     static final int UNREST = 1;
@@ -41,9 +43,22 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     private static final int AUTOCRACY_YIELD = 2;
     private static final int SCHOLARS_SCIENCE = 2;
     private static final int MARKET_DAYS_EMERALDS = 2;
+    // Lo que dan las maravillas.
+    private static final int PYRAMID_WORKS = 1;
+    private static final int TEMPLE_FOOD = 1;
+    private static final int MONUMENT_MOVEMENT = 1;
+    private static final int CHAMBER_STRENGTH = 2;
+    private static final int BEACON_STRENGTH = 4;
+    /** Hasta donde alcanza el faro, en casillas. */
+    static final int BEACON_RANGE = 6;
 
     public Culture {
         policies = List.copyOf(policies);
+        wonders = Map.copyOf(wonders);
+    }
+
+    Culture(Study<Idea> study, Government government, List<Policy> policies, int unrest, boolean open) {
+        this(study, government, policies, unrest, open, Map.of());
     }
 
     /** Quien conoce estas ideas y sigue siendo una tribu. */
@@ -78,13 +93,13 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     }
 
     private Culture with(Study<Idea> newStudy) {
-        return newStudy == study ? this : new Culture(newStudy, government, policies, unrest, open);
+        return newStudy == study ? this : new Culture(newStudy, government, policies, unrest, open, wonders);
     }
 
     /** Tras un turno. Al descubrir algo se pueden cambiar las cartas. */
     Culture advanced(int points) {
         Study<Idea> next = study.advanced(points);
-        return new Culture(next, government, policies, Math.max(0, unrest - 1), next.known().size() > study.known().size());
+        return new Culture(next, government, policies, Math.max(0, unrest - 1), next.known().size() > study.known().size(), wonders);
     }
 
     // --- Gobierno ---
@@ -94,7 +109,7 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
         return switch (kind) {
             case WAR -> government.war;
             case ECONOMY -> government.economy;
-            case WILD -> government.wild + (has(Idea.BUREAUCRACY) ? 1 : 0);
+            case WILD -> government.wild + (has(Idea.BUREAUCRACY) ? 1 : 0) + (holds(Project.WOODLAND_MANSION) ? 1 : 0);
         };
     }
 
@@ -127,13 +142,13 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     /** Pone una carta en un hueco vacio, que siempre se puede, o devuelve esta misma cultura si no es legal. */
     Culture enacting(Policy policy) {
         return !allows(policy) || policies.contains(policy) || !hasRoomFor(policy) ? this
-                : new Culture(study, government, plus(policy), unrest, open);
+                : new Culture(study, government, plus(policy), unrest, open, wonders);
     }
 
     /** Quita una carta. Si no acaba de descubrir nada, cuesta lo mismo que cambiar de gobierno. */
     Culture repealing(Policy policy) {
         return !policies.contains(policy) ? this
-                : new Culture(study, government, policies.stream().filter(card -> card != policy).toList(), open ? unrest : UNREST, true);
+                : new Culture(study, government, policies.stream().filter(card -> card != policy).toList(), open ? unrest : UNREST, true, wonders);
     }
 
     /** Cambia de gobierno. Se quedan las cartas que quepan. */
@@ -141,11 +156,21 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
         if (next == government || !allows(next)) {
             return this;
         }
-        Culture changed = new Culture(study, next, List.of(), UNREST, true);
-        for (Policy policy : policies) {
-            changed = changed.enacting(policy);
+        return new Culture(study, next, List.of(), UNREST, true, wonders).enacting(policies);
+    }
+
+    /** Pone las cartas que quepan. */
+    private Culture enacting(List<Policy> cards) {
+        Culture next = this;
+        for (Policy policy : cards) {
+            next = next.enacting(policy);
         }
-        return changed;
+        return next;
+    }
+
+    /** Con las maravillas que hay ahora en sus ciudades. Si con la que pierde se va un hueco, se cae la carta que ya no quepa. */
+    Culture holding(Map<Project, Integer> holdings) {
+        return holdings.equals(wonders) ? this : new Culture(study, government, List.of(), unrest, open, holdings).enacting(policies);
     }
 
     /** Si el gobierno y las cartas surten efecto. */
@@ -169,6 +194,43 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
 
     private int with(Government other, int bonus) {
         return applies(other) ? bonus : 0;
+    }
+
+    // --- Maravillas ---
+
+    /** Si tiene una maravilla. A diferencia de las cartas, se notan aunque el gobierno este cambiando. */
+    boolean holds(Project wonder) {
+        return wonders.containsKey(wonder);
+    }
+
+    /** Obras de mas que hacen sus constructores. */
+    int works(UnitType type) {
+        return type == UnitType.BUILDER && holds(Project.DESERT_PYRAMID) ? PYRAMID_WORKS : 0;
+    }
+
+    /** Comida de mas que da una casilla de sus ciudades. */
+    int food(Tile tile) {
+        return tile.feature() == Feature.JUNGLE && holds(Project.JUNGLE_TEMPLE) ? TEMPLE_FOOD : 0;
+    }
+
+    /** Movimiento de mas de sus unidades. */
+    int movement(UnitType type) {
+        return type.sails && holds(Project.OCEAN_MONUMENT) ? MONUMENT_MOVEMENT : 0;
+    }
+
+    /** Si forma a la mitad de coste. */
+    boolean halves(Project project) {
+        return project == Project.WARDEN && holds(Project.ANCIENT_CITY);
+    }
+
+    /** Fuerza de mas de una tropa por luchar desde una casilla que ilumina el faro. */
+    int beacon(UnitType type, int tile, HexGrid grid) {
+        return type.isTroop() && holds(Project.NETHERITE_BEACON) && grid.distance(wonders.get(Project.NETHERITE_BEACON), tile) <= BEACON_RANGE ? BEACON_STRENGTH : 0;
+    }
+
+    /** Lo que da cada maravilla de ciencia, de cultura y de esmeraldas, ademas de lo suyo. */
+    int heritage() {
+        return with(Policy.LEGACY, 1);
     }
 
     // --- Ventajas ---
@@ -213,7 +275,8 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
 
     /** Fuerza de mas de una unidad, ataque o se defienda. */
     int strength(UnitType type) {
-        return type.isTroop() && !type.isRanged() ? with(Government.OLIGARCHY, OLIGARCHY_STRENGTH) : 0;
+        return (type.isTroop() && !type.isRanged() ? with(Government.OLIGARCHY, OLIGARCHY_STRENGTH) : 0)
+                + (type.isTroop() && holds(Project.OMINOUS_CHAMBER) ? CHAMBER_STRENGTH : 0);
     }
 
     /** Fuerza de mas al luchar contra un jugador, o contra los barbaros. */

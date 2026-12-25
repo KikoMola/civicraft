@@ -38,7 +38,10 @@ public enum Policy {
     /** Mas ciencia por campus. */
     SCHOLARS(Kind.ECONOMY, Idea.ENLIGHTENMENT),
     /** Los pasos hacia El End, mas baratos. */
-    END_FUND(Kind.ECONOMY, Idea.END_RACE);
+    END_FUND(Kind.ECONOMY, Idea.END_RACE),
+
+    /** Cada maravilla da de todo un poco. */
+    LEGACY(Kind.WILD, Idea.LEGACY);
 
     /** Los huecos en los que cabe. */
     public enum Kind {

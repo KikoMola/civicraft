@@ -4,6 +4,7 @@ import java.util.BitSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.LongStream;
@@ -185,8 +186,9 @@ public final class GameCodecs {
     /** Quien observa lo ve todo, y entonces no hay casillas que enumerar. */
     public static final Codec<Fog> FOG = RecordCodecBuilder.create(i -> i.group(
             TILES.optionalFieldOf("explored").forGetter(fog -> Optional.ofNullable(fog.explored())),
-            TILES.optionalFieldOf("visible").forGetter(fog -> Optional.ofNullable(fog.visible()))
-    ).apply(i, (explored, visible) -> new Fog(explored.orElse(null), visible.orElse(null))));
+            TILES.optionalFieldOf("visible").forGetter(fog -> Optional.ofNullable(fog.visible())),
+            Codec.unboundedMap(PROJECT, Codec.INT).optionalFieldOf("wonders", Map.of()).forGetter(Fog::wonders)
+    ).apply(i, (explored, visible, wonders) -> new Fog(explored.orElse(null), visible.orElse(null), wonders)));
 
     private static final Codec<Table.Seat> SEAT = RecordCodecBuilder.create(i -> i.group(
             UUIDUtil.CODEC.optionalFieldOf("person").forGetter(seat -> Optional.ofNullable(seat.person())),
@@ -225,7 +227,8 @@ public final class GameCodecs {
             enumCodec(Government.class).fieldOf("government").forGetter(Culture::government),
             enumCodec(Policy.class).listOf().fieldOf("policies").forGetter(Culture::policies),
             Codec.INT.optionalFieldOf("unrest", 0).forGetter(Culture::unrest),
-            Codec.BOOL.optionalFieldOf("open", false).forGetter(Culture::open)
+            Codec.BOOL.optionalFieldOf("open", false).forGetter(Culture::open),
+            Codec.unboundedMap(PROJECT, Codec.INT).optionalFieldOf("wonders", Map.of()).forGetter(Culture::wonders)
     ).apply(i, Culture::new));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(

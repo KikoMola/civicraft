@@ -23,12 +23,15 @@
   fábrica de redstone, banco y gran bazar. Se levantan en su barrio.
 - **Cultura**: un segundo árbol, el de las **ideas**, que avanza con la cultura que dan las ciudades. Son 28, en cuatro
   ramas: el estado, la economía, la guerra y las artes.
-- **Gobiernos y cartas**: siete formas de gobierno, cada una con su ventaja y sus huecos, y 17 cartas que se ponen en
+- **Gobiernos y cartas**: siete formas de gobierno, cada una con su ventaja y sus huecos, y 18 cartas que se ponen en
   ellos. Llenar un hueco es gratis; quitar una carta, solo al descubrir una idea. Cambiar de gobierno cuesta un turno
   sin ventajas.
 - **Gramola, teatro y museo**, que dan cultura, y **monasterio y catedral**, que mejoran el templo: más sermones y una
   fe que llega más lejos.
 - **Dos barrios más**: la plaza de las artes, que quiere granjas al lado, y el lugar sagrado, que quiere bosques.
+- **Maravillas**: ocho estructuras de Minecraft, como el monumento oceánico, la ciudad antigua o un faro de netherita.
+  De cada una solo hay una en toda la partida: la primera ciudad que la termina se la queda, y a los demás se les
+  devuelve parte en esmeraldas. Cada una pide su paisaje y tiene su ventaja. Al tomar la ciudad, cambian de dueño.
 - **Lista de producción más corta**: lo ya construido pasa a una fila de iconos, y de lo que tiene niveles solo sale el
   siguiente.
 - **Tecnologías que mejoran lo que ya hay**: hogueras, cría selectiva, imprenta, conductos, harina de hueso, cartas
@@ -36,6 +39,7 @@
 - **La victoria científica ya no pide saberlo todo**: el portal, los ojos y la expedición tienen cada uno su tecnología
   al final de una rama.
 - **Máquinas en islas pequeñas**: las que se quedan con una sola ciudad aprenden antes a pescar y salen al mar.
+- **Las máquinas llevan el portal del End a una ciudad con sitio** cuando la que más produce no tiene dónde ponerlo.
 - Las partidas de antes siguen valiendo: lo que ya se sabía se conserva. La cultura empieza de cero.
 
 ## 1.1.0
