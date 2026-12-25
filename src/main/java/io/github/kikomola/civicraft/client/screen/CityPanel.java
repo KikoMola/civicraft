@@ -504,6 +504,7 @@ final class CityPanel {
             case TAKEN -> Component.translatable("civicraft.problem.taken", game.playerName(game.state().wonderOwner(project)));
             case NO_SITE -> project.isWonder() ? Guise.text("civicraft.wonder.site." + project.id()) : Component.translatable("civicraft.problem.no_site");
             case MISSING_RESOURCE -> Component.translatable("civicraft.problem.missing_requirement", ClientGame.resourceName(project.resource));
+            case ENOUGH -> Component.translatable("civicraft.problem.enough", project.unit(game.faction(city.owner())).limit());
             default -> Component.translatable("civicraft.problem." + problem.id());
         };
     }
@@ -537,6 +538,9 @@ final class CityPanel {
             case WITCH -> Items.BREWING_STAND;
             case BREEZE -> Items.WIND_CHARGE;
             case EVOKER -> Items.TOTEM_OF_UNDYING;
+            case ROOST -> Items.CRYING_OBSIDIAN;
+            case DRAGON -> Items.DRAGON_BREATH;
+            case WITHER -> Items.NETHER_STAR;
             case HARBOR -> Items.BARREL;
             case SHIPYARD -> Guise.isNether() ? Items.STONECUTTER : Items.OAK_BOAT;
             case BOAT -> Guise.isNether() ? Items.SADDLE : Look.of(faction).boatItem();
@@ -585,7 +589,7 @@ final class CityPanel {
             case NETHERITE_BEACON -> Items.BEACON;
             case END_PORTAL -> Items.END_PORTAL_FRAME;
             case ENDER_EYES -> Items.ENDER_EYE;
-            case EXPEDITION -> Guise.isEnd() ? Items.SUNFLOWER : Items.DRAGON_HEAD;
+            case EXPEDITION -> Guise.isEnd() ? Items.SUNFLOWER : Items.DRAGON_BREATH;
         };
     }
 

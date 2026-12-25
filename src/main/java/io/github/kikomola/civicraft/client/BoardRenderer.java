@@ -115,6 +115,8 @@ final class BoardRenderer {
 
     // --- Unidades ---
 
+    /** A cuantos bloques del suelo vuela quien sale de un nido. */
+    private static final double ALTITUDE = 9;
     /** Flechas que dispara a la vez una ciudad. */
     private static final int VOLLEY = 5;
 
@@ -180,7 +182,7 @@ final class BoardRenderer {
         }
         UnitType type = battle.attacker == null ? null : battle.attacker.type();
         double spread = type == null ? 1.6 * ((index * 2) % VOLLEY - VOLLEY / 2) : 0;
-        double height = type == null ? 12 : type == UnitType.GHAST ? 9 : 5;
+        double height = type == null ? 12 : type == UnitType.WITHER ? ALTITUDE + 4 : type == UnitType.GHAST ? 9 : 5;
         Vec3 at = position(game, battle.along(t)).add(spread, Mth.lerp(t, height, 4) + 6 * t * (1 - t), 0);
         // Hacia donde vuela visto en pantalla: a una flecha se le nota.
         Vec3 path = position(game, battle.along(1)).subtract(position(game, battle.along(0))).add(0, 4 - height + 6 * (1 - 2 * t), 0);
@@ -344,7 +346,10 @@ final class BoardRenderer {
         }
         double x = Mth.lerp(segment.t(), from.x, board.grid().nearestCopyX(to.x, from.x));
         double z = Mth.lerp(segment.t(), from.z, to.z);
-        return new Vec3(x, game.surface().at(x, z), z);
+        // En vuelo no sube y baja con cada casa que tiene debajo.
+        double ground = segment.lift() > 0 && !segment.walking() ? Mth.lerp(segment.t(), game.surface().at(from.x, from.z), game.surface().at(to.x, to.z))
+                : game.surface().at(x, z);
+        return new Vec3(x, ground + segment.lift() * ALTITUDE, z);
     }
 
     /** Si va de una casilla a otra que no es vecina suya: por un portal, con una perla o de un salto. */

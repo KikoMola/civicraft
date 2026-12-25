@@ -688,6 +688,10 @@ public class BoardScreen extends Screen {
             lines.add(Component.translatable(strike.from() == game.selectedCity().tile() ? "civicraft.strike.from_walls" : "civicraft.strike.from_barracks")
                     .withColor(Ui.PARCHMENT));
         } else {
+            Unit guard = game.state().interceptor(game.selected(), strike.target(), game.board().map());
+            if (guard != null) {
+                lines.add(Component.translatable("civicraft.strike.guarded", ClientGame.unitName(guard)).withColor(RED));
+            }
             lines.add(Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"
                     : strike.taken() == 0 ? "civicraft.strike.unharmed" : "civicraft.strike.takes",
                     strike.taken(), game.selected().health()).withColor(strike.taken() == 0 ? Ui.PARCHMENT : RED));

@@ -3,6 +3,7 @@ package io.github.kikomola.civicraft.core;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -229,6 +230,11 @@ public record Rehearsal(Cast cast, Board board) {
         boolean half = cast.decor().leadAtSea != cast.decor().rivalAtSea;
         Unit unit = lead(false).movedTo(GRID.index(half ? 1 : 3, STAGE), STAMINA);
         GameState before = state(List.of(unit), List.of(), List.of());
+        if (cast.lead.unit.isAircraft()) {
+            // Aqui no hay nidos de los que salir ni a los que ir: basta con verlo volar.
+            List<Integer> flight = IntStream.rangeClosed(3, MARK + 1).mapToObj(col -> GRID.index(col, STAGE)).toList();
+            return new Scene(before, state(List.of(unit.movedTo(flight.getLast(), 0)), List.of(), List.of()), NO_RACE, null, List.of(new Trail(LEAD, flight)));
+        }
         Map<Integer, GameState.Step> reachable = before.reachable(unit, board.map(), cast.lead.faction);
         int goal = GRID.index(half ? SHORE - 1 : MARK + 1, STAGE);
         return !reachable.containsKey(goal) ? null : new Scene(before, state(List.of(unit.movedTo(goal, 0)), List.of(), List.of()), NO_RACE, null,

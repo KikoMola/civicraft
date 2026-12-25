@@ -41,6 +41,8 @@ final class BattleEffects {
             case EVOKER -> play(SoundEvents.EVOKER_PREPARE_ATTACK, 1);
             case WARDEN -> play(SoundEvents.WARDEN_SONIC_CHARGE, 1);
             case GHAST -> play(isDragon(game, battle) ? SoundEvents.ENDER_DRAGON_GROWL : SoundEvents.GHAST_WARN, isDragon(game, battle) ? 1.5F : 1);
+            case DRAGON -> play(SoundEvents.ENDER_DRAGON_GROWL, 0.9F);
+            case WITHER -> play(SoundEvents.WITHER_AMBIENT, 1);
             case GOAT -> play(SoundEvents.GOAT_PREPARE_RAM, 1);
             case COWS -> play(SoundEvents.COW_AMBIENT, 0.7F);
             case WOLVES, TRACKER -> play(SoundEvents.WOLF_GROWL, 1);
@@ -184,7 +186,7 @@ final class BattleEffects {
             case PARROT -> SoundEvents.PARROT_IMITATE_RAVAGER;
             case DOLPHIN -> SoundEvents.DOLPHIN_ATTACK;
             case WARDEN -> SoundEvents.WARDEN_SONIC_BOOM;
-            case GHAST, CREEPER -> SoundEvents.GENERIC_EXPLODE.value();
+            case GHAST, CREEPER, DRAGON, WITHER -> SoundEvents.GENERIC_EXPLODE.value();
             case GUARDIAN, ELDER_GUARDIAN -> SoundEvents.TRIDENT_HIT;
             default -> SoundEvents.PLAYER_ATTACK_SWEEP;
         }, 1);
@@ -211,6 +213,19 @@ final class BattleEffects {
                 burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
                 burst(game, target, isDragon(game, battle) ? ParticleTypes.DRAGON_BREATH : ParticleTypes.FLAME, 40, 2);
                 burst(game, target, ParticleTypes.LARGE_SMOKE, 30, 2.5);
+            }
+            case DRAGON -> {
+                // La rafaga coge la casilla entera.
+                play(SoundEvents.ENDER_DRAGON_SHOOT, 0.9F);
+                burst(game, target, ParticleTypes.EXPLOSION, 24, 4);
+                burst(game, target, ParticleTypes.DRAGON_BREATH, 220, 4);
+                burst(game, target, ParticleTypes.LARGE_SMOKE, 50, 4);
+            }
+            case WITHER -> {
+                play(SoundEvents.WITHER_SHOOT, 1);
+                burst(game, target, ParticleTypes.EXPLOSION, 12, 2.5);
+                burst(game, target, ParticleTypes.SMOKE, 80, 2.5);
+                burst(game, target, ParticleTypes.SOUL_FIRE_FLAME, 40, 2);
             }
             case BEES -> {
                 burst(game, target, ParticleTypes.CRIT, 25, 2);
@@ -266,7 +281,7 @@ final class BattleEffects {
             burst(game, battle.second.tile(), ParticleTypes.POOF, 25, 1.5);
         }
         if (battle.strike.attackerFalls()) {
-            burst(game, battle.strike.from(), ParticleTypes.POOF, 25, 1.5);
+            burst(game, battle.isSortie() ? battle.strike.target() : battle.strike.from(), ParticleTypes.POOF, 25, 1.5);
         }
     }
 

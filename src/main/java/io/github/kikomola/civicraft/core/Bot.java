@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -777,13 +778,18 @@ public final class Bot {
             Strike best = null;
             double bestScore = 0;
             for (Unit unit : own(u -> !u.type().isCivilian() && u.movesLeft() > 0)) {
-                int reach = unit.type().movement + unit.type().range;
+                boolean based = unit.type().isAircraft();
+                if (based && isWounded(unit)) {
+                    continue; // que se reponga en su nido
+                }
+                int reach = based ? unit.type().range : unit.type().movement + unit.type().range;
+                boolean raiding = afield || based && isAtWar(); // no le hace falta que nadie salga de casa
                 for (Unit rival : view.units()) {
                     if (rival.owner() != player && view.cityAt(rival.tile()) == null
-                            && grid.distance(unit.tile(), rival.tile()) <= reach && (afield && !unit.type().isScout() || isIntruder(unit, rival)
+                            && grid.distance(unit.tile(), rival.tile()) <= reach && (raiding && !unit.type().isScout() || isIntruder(unit, rival)
                             || rival.owner() == Barbarians.OWNER && !unit.type().isScout())) {
                         Strike strike = match.strike(unit.id(), rival.tile(), player);
-                        double score = strike == null ? 0 : merit(strike, unit, rival, afield || rival.owner() == Barbarians.OWNER ? BOLD : CAREFUL);
+                        double score = strike == null ? 0 : merit(strike, unit, rival, raiding || rival.owner() == Barbarians.OWNER ? BOLD : CAREFUL);
                         if (score > bestScore) {
                             best = strike;
                             bestScore = score;
@@ -791,7 +797,7 @@ public final class Bot {
                     }
                 }
                 for (City city : view.cities()) {
-                    if (city.owner() != player && grid.distance(unit.tile(), city.tile()) <= reach) {
+                    if (city.owner() != player && grid.distance(unit.tile(), city.tile()) <= reach && (raiding || !based)) {
                         Strike strike = match.strike(unit.id(), city.tile(), player);
                         double score = strike == null ? 0 : merit(strike, unit, sieges.contains(city.tile()));
                         if (score > bestScore) {
@@ -863,7 +869,7 @@ public final class Bot {
             return strike.taken() == 0 ? strike.dealt() / 2.0 : 0; // desde lejos no cuesta nada
         }
         // Antes los que no reciben respuesta, y al final los mas castigados.
-        return strike.attackerFalls() ? 1 : strike.taken() == 0 ? 200 + strike.dealt() : 100 + strike.dealt() + unit.health() / 10.0;
+        return strike.attackerFalls() ? unit.type().isAircraft() ? 0 : 1 : strike.taken() == 0 ? 200 + strike.dealt() : 100 + strike.dealt() + unit.health() / 10.0;
     }
 
     /** Unas tropas y lo que van a hacer juntas. @param campaign {@code null} si nada */
@@ -882,6 +888,8 @@ public final class Bot {
     private void wage() {
         List<Unit> free = new ArrayList<>(own(unit -> !unit.type().isCivilian() && !unit.type().isScout()));
         garrison(free);
+        List<Unit> based = free.stream().filter(unit -> unit.type().isAircraft()).toList();
+        free.removeAll(based);
         free.sort(Comparator.comparing(unit -> unit.type().isRanged()));
         List<Front> fronts = fronts(free);
         Set<Integer> sieges = new HashSet<>();
@@ -897,6 +905,7 @@ public final class Bot {
         fight(sieges, away);
         fronts.forEach(this::deploy);
         fight(sieges, away);
+        based.forEach(this::rebase);
         for (Unit unit : free) {
             Unit now = view.unit(unit.id());
             if (now == null || raid(now)) {
@@ -907,6 +916,21 @@ public final class Bot {
                 act(match.state().work(now.id(), player, match.board().setup(), map));
             }
         }
+    }
+
+    /** Lleva a un dragon o un wither que no haya encontrado a quien atacar al nido mas cercano a las ciudades de los demas. */
+    private void rebase(Unit unit) {
+        Unit now = view.unit(unit.id());
+        if (now == null || now.movesLeft() <= 0 || isWounded(now) || !isAtWar()) {
+            return;
+        }
+        ToIntFunction<Integer> gap = tile -> view.cities().stream().filter(city -> city.owner() != player)
+                .mapToInt(city -> grid.distance(tile, city.tile())).min().orElse(0);
+        int here = gap.applyAsInt(now.tile());
+        // Al lado del enemigo no pinta nada: basta con tenerlo a tiro.
+        view.reachable(now, map, faction).keySet().stream().filter(tile -> here > now.type().range && gap.applyAsInt(tile) < here)
+                .min(Comparator.<Integer>comparingInt(gap).thenComparingInt(tile -> tile))
+                .ifPresent(tile -> act(match.march(now.id(), tile, player)));
     }
 
     /** Un frente por cada ciudad a la que se puede ir a pie, empezando por la mejor, y si no hay ninguna, al otro lado del mar. */

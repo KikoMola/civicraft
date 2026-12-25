@@ -41,6 +41,12 @@ public record Journey(List<Leg> legs) {
         if (goal == unit.tile() || !boards && (friends.contains(goal) || blocked.contains(goal) || !view.fog().isExplored(goal) || !view.canEnter(unit, goal, map))) {
             return null;
         }
+        if (unit.type().isAircraft()) {
+            // De nido en nido, y de una vez.
+            GameState.Step landing = view.reachable(unit, map, faction).get(goal);
+            return landing == null ? null
+                    : new Journey(landing.walk().stream().skip(1).map(step -> new Leg(step.tile(), 1, 0, step.tile() == goal)).toList());
+        }
         int full = view.movement(unit);
         int[] best = new int[map.grid().tileCount()];
         Arrays.fill(best, Integer.MAX_VALUE);

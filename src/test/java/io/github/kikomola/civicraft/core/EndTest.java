@@ -172,7 +172,7 @@ class EndTest {
         GameState lost = state(List.of(city(0, west), city(1, east)), unit(0, UnitType.BUILDER, 0, west));
         assertFalse(lost.reachable(lost.unit(0), MAP, Faction.ENDERMEN).containsKey(east));
         for (UnitType type : UnitType.values()) {
-            if (!type.sails) {
+            if (!type.sails && !type.isAircraft()) { // esos, siempre, y volando
                 GameState walker = state(List.of(city(0, west), city(0, east)), unit(0, type, 0, west));
                 assertEquals(type.isCivilian() || type.isScout(), walker.reachable(walker.unit(0), MAP, Faction.ENDERMEN).containsKey(east), type.id());
             }

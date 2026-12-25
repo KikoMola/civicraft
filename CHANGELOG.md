@@ -3,13 +3,16 @@
 ## Sin publicar
 
 - **Árbol de tecnologías nuevo**: ocho edades, de la madera a El End, con siete ramas. La pantalla se mueve de lado y
-  tiene un buscador. Por ahora son 52 tecnologías en vez de 18.
+  tiene un buscador. Son 54 tecnologías en vez de 18.
 - **Chispas**: cada tecnología tiene algo concreto que la inspira, como construir 2 granjas o hundir un barco. Al
   hacerlo, cuesta un 40 % menos para siempre. El árbol dice cuál es y cuánto falta.
 - **Las ciudades disparan**: con tiro con arco, cada ciudad amurallada y cada cuartel atacan una vez por turno a la
   tropa que elijas, a 2 casillas como mucho. Se elige con la ciudad seleccionada, y antes se ve el daño que hará.
 - **Tres tropas nuevas** para todos los pueblos: la bruja, que envenena a 2 casillas; el breeze, que empuja de lejos, y
   el invocador, cuyos colmillos muerden también a quien esté detrás del objetivo.
+- **Dragones y withers**: viven en un nido, una zona nueva, y atacan sin moverse de él: salen, descargan y vuelven. El
+  dragón bombardea a 10 casillas y solo puedes tener uno. Los withers atacan a 5, puedes tener tres, y salen al paso de
+  los ghasts, withers y dragones que ataquen algo que tengan cerca.
 - **Armaduras**: con ellas, y después con diamante y netherita, todas las tropas son más fuertes. La llevan puesta, así
   que los demás la ven venir.
 - **Caminos**: con los senderos, las ciudades se unen solas, casilla a casilla, y por ellos cada paso cuesta 1. Con los

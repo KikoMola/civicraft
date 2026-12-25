@@ -81,6 +81,8 @@ public record Eureka(int have, int need) {
             case STRONGHOLDS -> new Eureka(sum.own().mapToInt(City::population).sum(), 40);
             case ENDER_EYES -> new Eureka(view.emeraldsOf(player), 300);
             case THE_END -> sum.built(1, Project.ENDER_EYES);
+            case SOUL_RITES -> sum.units(2, unit -> unit.type() == UnitType.EVOKER);
+            case END_CRYSTALS -> sum.built(1, Project.ROOST);
         };
     }
 

@@ -166,12 +166,12 @@ public record City(int owner, int name, int tile, int population, int food, List
     /**
      * Fuerza con la que se defiende.
      *
-     * @param garrison unidad que hay dentro, o {@code null}
+     * @param garrison unidad que hay dentro, o {@code null}. Un dragon posado en la plaza no la defiende
      * @param nation   el pueblo que la gobierna
      */
     public int strength(Unit garrison, Nation nation) {
         return BASE_STRENGTH + nation.faction().cityStrength() + nation.culture().cityStrength() + Math.min(population / 2, 10) + (walls > 0 ? WALL_STRENGTH : 0)
-                + (garrison == null ? 0 : garrison.type().strength / 2);
+                + (garrison == null || garrison.type().isAircraft() ? 0 : garrison.type().strength / 2);
     }
 
     City hurt(int damage) {

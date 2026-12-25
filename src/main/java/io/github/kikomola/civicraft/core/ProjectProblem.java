@@ -28,6 +28,8 @@ public enum ProjectProblem {
     TAKEN,
     /** Es una maravilla y ya la esta levantando otra ciudad propia. */
     ELSEWHERE,
+    /** El jugador ya tiene, o ha encargado, todas las que puede. */
+    ENOUGH,
     /** Un colono se lleva un habitante y la ciudad solo tiene uno. */
     TOO_SMALL,
     QUEUE_FULL;
