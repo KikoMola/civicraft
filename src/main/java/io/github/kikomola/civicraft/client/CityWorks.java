@@ -16,7 +16,6 @@ import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.world.BoardBuilder;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -62,7 +61,7 @@ final class CityWorks {
     }
 
     /** Las casas de aldea vienen en el propio juego, tambien cuando el mundo es de otro ordenador. */
-    private static StructureTemplate template(ResourceLocation id) {
+    static StructureTemplate template(ResourceLocation id) {
         var resource = Minecraft.getInstance().getVanillaPackResources()
                 .getResource(PackType.SERVER_DATA, id.withPath(path -> "structure/" + path + ".nbt"));
         if (resource == null) {
@@ -103,7 +102,7 @@ final class CityWorks {
             return;
         }
         delayed.removeIf(work -> {
-            boolean due = Util.getMillis() >= work.due;
+            boolean due = Clock.now() >= work.due;
             if (due) {
                 enqueue(level, work);
             }

@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.function.IntToLongFunction;
@@ -30,6 +31,7 @@ import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
 import io.github.kikomola.civicraft.core.Race;
+import io.github.kikomola.civicraft.core.Rehearsal;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Sight;
@@ -49,7 +51,6 @@ import io.github.kikomola.civicraft.client.screen.ResearchScreen;
 import io.github.kikomola.civicraft.client.screen.VictoryScreen;
 import io.github.kikomola.civicraft.network.Payloads;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -85,7 +86,7 @@ public final class ClientGame {
     /** Unidad en marcha: casillas por las que pasa y momento en que empezo. */
     private record Walk(List<Integer> path, long start) {
         double progress() {
-            return (Util.getMillis() - start) / (double) Battle.MILLIS_PER_TILE;
+            return (Clock.now() - start) / (double) Battle.MILLIS_PER_TILE;
         }
 
         boolean finished() {
@@ -162,7 +163,7 @@ public final class ClientGame {
     /** Si se ven los iconos de los recursos sobre el tablero. */
     private boolean showResources = true;
     /** Ultima vez que paso algo o que el jugador toco algo. */
-    private long lastActivity = Util.getMillis();
+    private long lastActivity = Clock.now();
     /** La seleccion debe saltar a lo siguiente pendiente en cuanto acaben las animaciones. */
     private boolean advance = true;
     /** Los que lleva abierta la partida. */
@@ -186,8 +187,8 @@ public final class ClientGame {
     /** Hasta cuando no dar otro, tras cerrar uno. */
     private long tipPause;
 
-    private ClientGame(Payloads.Sync message) {
-        this.board = Board.of(message.setup());
+    private ClientGame(Board board, Payloads.Sync message) {
+        this.board = board;
         this.state = message.state();
         this.race = message.race();
         this.table = message.table();
@@ -200,10 +201,10 @@ public final class ClientGame {
         flatMap.pierce();
         minimap.veil(state.fog());
         this.works = new CityWorks(this);
-        works.rebuild(new GameState(0, List.of(), List.of()), state, Util.getMillis()); // por si algun chunk ha llegado antes
+        works.rebuild(new GameState(0, List.of(), List.of()), state, Clock.now()); // por si algun chunk ha llegado antes
         focusOnOwn();
         if (race.outcome() != null && race.outcome().turn() == state.turn()) {
-            finale = Util.getMillis() + FINALE_MILLIS; // se dejo justo al acabar
+            finale = Clock.now() + FINALE_MILLIS; // se dejo justo al acabar
         }
     }
 
@@ -236,10 +237,46 @@ public final class ClientGame {
     static void receive(Payloads.Sync message) {
         if (current == null || !current.board.setup().equals(message.setup())) {
             clear();
-            current = new ClientGame(message);
+            current = new ClientGame(Board.of(message.setup()), message);
         } else {
             current.accept(message);
         }
+    }
+
+    /** Monta una partida de mentira para el {@link Playground}: no la lleva ningun servidor. */
+    static ClientGame rehearse(Board board, GameState state) {
+        clear();
+        current = new ClientGame(board, sync(board, state, Rehearsal.NO_RACE, Payloads.Events.NONE));
+        current.select(null);
+        return current;
+    }
+
+    private static Payloads.Sync sync(Board board, GameState state, Race race, Payloads.Events events) {
+        return new Payloads.Sync(board.setup(), state, race, Table.of(board.setup().players().size()), 0, events);
+    }
+
+    /** Vuelve de golpe al principio de una escena. */
+    void rewind(GameState start) {
+        battle = null;
+        walks.clear();
+        births.clear();
+        notices.clear();
+        race = Rehearsal.NO_RACE;
+        finale = -1;
+        state = start;
+        select(null);
+    }
+
+    /** Representa una escena que ya esta en su principio. */
+    void perform(Rehearsal.Scene scene) {
+        update(sync(board, scene.after(), scene.race(), new Payloads.Events(Optional.ofNullable(scene.assault()), scene.trails())));
+        select(null);
+    }
+
+    /** Si queda alguien por llegar, por caer o por salir de la tierra. */
+    boolean isActing() {
+        return battle != null || walks.values().stream().anyMatch(walk -> !walk.finished())
+                || state.units().stream().anyMatch(unit -> emerging(unit) >= 0);
     }
 
     /** Un ataque no puede empezar mientras se ve otro, ni el turno siguiente, y lo que venga detras de ellos, tampoco. */
@@ -294,7 +331,7 @@ public final class ClientGame {
         }
         minimap.veil(next.fog());
         if (newViewer != viewer) {
-            works.rebuild(state, next, Util.getMillis());
+            works.rebuild(state, next, Clock.now());
             battle = null;
             walks.clear();
             state = next;
@@ -310,7 +347,7 @@ public final class ClientGame {
         }
         Strike strike = events.assault().map(Assault::strike).orElse(null);
         events.assault().ifPresent(this::stage);
-        long now = Util.getMillis();
+        long now = Clock.now();
         Map<Walk, Unit> scouts = new HashMap<>();
         for (Unit unit : next.units()) {
             Unit passenger = unit.cargo();
@@ -426,7 +463,7 @@ public final class ClientGame {
             // Una unidad que no estaba puede ser nueva o haber salido de la niebla.
             boolean created = unit.id() >= previous.nextUnit();
             if (created && unit.type() == UnitType.WARDEN) {
-                births.put(unit.id(), Util.getMillis());
+                births.put(unit.id(), Clock.now());
                 BattleEffects.emerge(this, unit.tile());
                 if (unit.owner() == viewer) {
                     // Que el jugador no se pierda como sale de la tierra.
@@ -523,7 +560,7 @@ public final class ClientGame {
             boolean sermon = state.turn() == next.turn() && before.owner() == city.owner();
             if (sermon) {
                 BattleEffects.sermon(this, city.tile());
-                workedAt = Util.getMillis();
+                workedAt = Clock.now();
             }
             int religion = city.religion();
             int gained = city.faith().of(newViewer) - before.faith().of(newViewer);
@@ -592,7 +629,7 @@ public final class ClientGame {
     }
 
     private void notify(Component text) {
-        notify(text, Util.getMillis());
+        notify(text, Clock.now());
     }
 
     private void notify(Component text, long when) {
@@ -620,10 +657,10 @@ public final class ClientGame {
                 camera.lookAt(strike.target());
             }
         }
-        long when = battle != null ? battle.impact() : Util.getMillis();
+        long when = battle != null ? battle.impact() : Clock.now();
         if (suffered) {
             alarmTile = strike.target();
-            alarmTime = Util.getMillis();
+            alarmTime = Clock.now();
             if (!strike.captured()) {
                 notify(Component.translatable(city != null ? "civicraft.notice.attacked" : strike.targetFalls() ? "civicraft.notice.slain"
                                 : defender.type() == UnitType.CLERIC ? "civicraft.notice.shooed" : "civicraft.notice.attacked",
@@ -670,7 +707,7 @@ public final class ClientGame {
 
     /** Casilla propia atacada hace un momento que debe parpadear ahora en el minimapa, o -1. */
     public int alarm() {
-        long elapsed = Util.getMillis() - alarmTime;
+        long elapsed = Clock.now() - alarmTime;
         return elapsed < ALARM_MILLIS && elapsed % 600 < 380 ? alarmTile : -1;
     }
 
@@ -727,7 +764,7 @@ public final class ClientGame {
         if (birth == null) {
             return -1;
         }
-        long elapsed = Util.getMillis() - birth;
+        long elapsed = Clock.now() - birth;
         if (elapsed >= UnitModels.EMERGE_MILLIS) {
             births.remove(unit.id());
             return -1;
@@ -808,7 +845,7 @@ public final class ClientGame {
 
     /** El jugador ha tocado algo: el paso automatico vuelve a esperar. */
     public void touch() {
-        lastActivity = Util.getMillis();
+        lastActivity = Clock.now();
     }
 
     /** Lo que aun reclama la atencion del jugador este turno. */
@@ -903,7 +940,7 @@ public final class ClientGame {
     public void tick() {
         if (finale >= 0) {
             touch();
-            if (Util.getMillis() >= finale) {
+            if (Clock.now() >= finale) {
                 finale = -1;
                 select(null);
                 Minecraft.getInstance().setScreen(new EndScreen(this));
@@ -911,11 +948,10 @@ public final class ClientGame {
             return;
         }
         if (++ticks % 12 == 0) {
-            state().units().stream().filter(unit -> unit.poison() > 0).forEach(unit -> BattleEffects.sicken(this, unit.tile()));
-            state().units().stream().filter(Unit::adrift).forEach(unit -> BattleEffects.lift(this, unit.tile()));
+            ail();
             advise();
         }
-        if (battle != null || Util.getMillis() - workedAt < WORK_MILLIS || walks.values().stream().anyMatch(walk -> !walk.finished())) {
+        if (battle != null || Clock.now() - workedAt < WORK_MILLIS || walks.values().stream().anyMatch(walk -> !walk.finished())) {
             touch();
             return;
         }
@@ -927,9 +963,15 @@ public final class ClientGame {
                 selectNext();
             }
         }
-        if (endingAlone() && Util.getMillis() - lastActivity > AUTO_TURN_MILLIS) {
+        if (endingAlone() && Clock.now() - lastActivity > AUTO_TURN_MILLIS) {
             endTurn();
         }
+    }
+
+    /** Lo que se les nota a quienes estan envenenados o flotando. */
+    void ail() {
+        state.units().stream().filter(unit -> unit.poison() > 0).forEach(unit -> BattleEffects.sicken(this, unit.tile()));
+        state.units().stream().filter(Unit::adrift).forEach(unit -> BattleEffects.lift(this, unit.tile()));
     }
 
     // --- Consejos ---
@@ -946,7 +988,7 @@ public final class ClientGame {
             tip = null;
             return;
         }
-        long now = Util.getMillis();
+        long now = Clock.now();
         if (tip != null && (!tip.applies(state, viewer, board.setup(), board.map()) || state.turn() >= tipTurn + TIP_TURNS)) {
             if (now - tipTime > TIP_MILLIS) {
                 ClientSettings.setRead(tip);
@@ -973,7 +1015,7 @@ public final class ClientGame {
         if (tip != null) {
             ClientSettings.setRead(tip);
             tip = null;
-            tipPause = Util.getMillis() + TIP_PAUSE_MILLIS;
+            tipPause = Clock.now() + TIP_PAUSE_MILLIS;
         }
     }
 
@@ -1006,7 +1048,7 @@ public final class ClientGame {
 
     /** Avisos aun visibles, del mas antiguo al mas nuevo. */
     public List<Notice> notices() {
-        long now = Util.getMillis();
+        long now = Clock.now();
         notices.removeIf(notice -> now - notice.time() > NOTICE_MILLIS);
         return notices.stream().filter(notice -> notice.time() <= now).toList();
     }

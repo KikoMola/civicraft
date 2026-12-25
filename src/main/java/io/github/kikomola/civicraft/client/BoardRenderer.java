@@ -21,7 +21,6 @@ import io.github.kikomola.civicraft.core.Terrain;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -120,7 +119,7 @@ final class BoardRenderer {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         PoseStack pose = new PoseStack();
         double reach = game.camera().distance() * 1.6;
-        float now = Util.getMillis() % 3_600_000L / 1000F;
+        float now = Clock.now() % 3_600_000L / 1000F;
         for (Battle.Actor actor : game.actors()) {
             Unit unit = actor.unit();
             if (actor.fall() > 0 && unit.type() == UnitType.CREEPER) {
@@ -167,7 +166,7 @@ final class BoardRenderer {
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {
                 pose.pushPose();
                 pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
-                pose.mulPose(Minecraft.getInstance().gameRenderer.getMainCamera().rotation());
+                pose.mulPose(game.camera().rotation());
                 UnitModels.projectile(pose, buffers, battle.attacker.type());
                 pose.popPose();
             });
@@ -210,7 +209,7 @@ final class BoardRenderer {
         PoseStack pose = new PoseStack();
         Board board = game.board();
         double reach = game.camera().distance() * 1.4;
-        double now = Util.getMillis() % 3_600_000L / 1000.0;
+        double now = Clock.now() % 3_600_000L / 1000.0;
         for (int tile = 0; tile < board.grid().tileCount(); tile++) {
             Resource resource = board.map().tile(tile).resource();
             if (!resource.isLivestock() && resource != Resource.FISH || !game.fog().isUncovered(tile)
@@ -420,7 +419,7 @@ final class BoardRenderer {
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {
                 ribbon.hexagon(x, at.z, 0.30, 0.40, 6, 0xFF000000 | color);
                 if (active) {
-                    double pulse = 0.46 + 0.03 * Math.sin(Util.getMillis() / 200.0);
+                    double pulse = 0.46 + 0.03 * Math.sin(Clock.now() / 200.0);
                     ribbon.hexagon(x, at.z, pulse, pulse + 0.05, 6, 0xFFFFF2C0);
                 }
             });

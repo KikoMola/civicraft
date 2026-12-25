@@ -8,7 +8,6 @@ import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
-import net.minecraft.Util;
 
 /**
  * Representacion de un ataque: el atacante se acerca, golpea y el objetivo lo encaja. El estado de la partida ya
@@ -30,7 +29,7 @@ final class Battle {
     @Nullable
     final City city;
     private final List<Integer> approach;
-    private final long start = Util.getMillis();
+    private final long start = Clock.now();
     private boolean aimed;
     private boolean landed;
 
@@ -97,16 +96,16 @@ final class Battle {
     }
 
     boolean isOver() {
-        return Util.getMillis() >= end();
+        return Clock.now() >= end();
     }
 
     boolean hasLanded() {
-        return Util.getMillis() >= impact();
+        return Clock.now() >= impact();
     }
 
     /** Verdadero una sola vez, cuando el atacante ya esta en su sitio y empieza el gesto. */
     boolean justAimed() {
-        if (aimed || Util.getMillis() < inPosition()) {
+        if (aimed || Clock.now() < inPosition()) {
             return false;
         }
         aimed = true;
@@ -124,7 +123,7 @@ final class Battle {
 
     /** Tiempo desde el impacto hasta el final, de 0 a 1. */
     float aftermath() {
-        return Math.clamp((float) (Util.getMillis() - impact()) / rest(), 0, 1);
+        return Math.clamp((float) (Clock.now() - impact()) / rest(), 0, 1);
     }
 
     private boolean hasBeam() {
@@ -133,7 +132,7 @@ final class Battle {
 
     /** Lo cargado que esta el rayo de un guardian, de 0 a 1, o -1 si no hay rayo. Tras el impacto aun dura un instante. */
     float beam() {
-        double t = (Util.getMillis() - inPosition()) / (double) windup();
+        double t = (Clock.now() - inPosition()) / (double) windup();
         return hasBeam() && !isPeaceful() && t > 0.08 && t < 1.12 ? (float) Math.min(1, t) : -1;
     }
 
@@ -142,12 +141,12 @@ final class Battle {
         if (hasBeam()) {
             return -1;
         }
-        double t = (Util.getMillis() - impact() + FLIGHT) / (double) FLIGHT;
+        double t = (Clock.now() - impact() + FLIGHT) / (double) FLIGHT;
         return attacker.type().isRanged() && !isPeaceful() && t > 0 && t < 1 ? t : -1;
     }
 
     Actor attackerNow() {
-        long now = Util.getMillis();
+        long now = Clock.now();
         if (now < inPosition()) {
             double progress = (double) (now - start) / MILLIS_PER_TILE;
             int leg = Math.min((int) progress, approach.size() - 2);
@@ -168,7 +167,7 @@ final class Battle {
     Actor defenderNow() {
         float after = aftermath();
         boolean falls = city != null ? strike.captured() : strike.targetFalls();
-        boolean facing = Util.getMillis() >= inPosition();
+        boolean facing = Clock.now() >= inPosition();
         if (strike.pushedTo() >= 0 && after > 0) {
             // Retrocede sin dejar de mirar a quien le ha empujado.
             return new Actor(defender, strike.pushedTo(), defender.tile(), 1 - Math.min(1, after * 2), false, 0, strike.dealt() > 0 && after < 0.3, 0);

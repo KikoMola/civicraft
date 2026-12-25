@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 
 /**
  * Camara cenital inclinada que mira al norte. Mueve al jugador (espectador) para que el servidor cargue
@@ -56,6 +57,23 @@ public final class BoardCamera {
         z = targetZ;
     }
 
+    /** Coloca la camara de golpe sobre un punto. */
+    void jumpTo(double worldX, double worldZ, double from) {
+        targetX = x = worldX;
+        targetZ = z = clampZ(worldZ);
+        targetDistance = distance = Math.min(from, maxDistance());
+    }
+
+    /** Se coloca igual que otra. */
+    void copy(BoardCamera other) {
+        x = other.x;
+        z = other.z;
+        distance = other.distance;
+        targetX = other.targetX;
+        targetZ = other.targetZ;
+        targetDistance = other.targetDistance;
+    }
+
     /** Desliza la camara hasta una casilla por el lado mas corto. */
     public void lookAt(int tile) {
         int col = board.grid().col(tile);
@@ -66,6 +84,11 @@ public final class BoardCamera {
     public void lookAt(double worldX, double worldZ) {
         targetX = board.grid().nearestCopyX(worldX, x);
         targetZ = clampZ(worldZ);
+    }
+
+    /** Adonde se dirige. */
+    Vec3 target() {
+        return new Vec3(targetX, 0, targetZ);
     }
 
     public void pan(double dx, double dz) {
@@ -101,6 +124,11 @@ public final class BoardCamera {
 
     public float pitch() {
         return (float) PITCH;
+    }
+
+    /** El giro de la camara, para poner de cara a ella lo que es plano. */
+    public Quaternionf rotation() {
+        return new Quaternionf().rotationX((float) -Math.toRadians(PITCH));
     }
 
     /** Direccion del rayo que pasa por un punto de la pantalla (0 a 1 en cada eje). */

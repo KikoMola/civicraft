@@ -63,7 +63,8 @@ public final class BoardBiomeSource extends BiomeSource {
         return biomes.getOrThrow(biomeOf(board.setup().world(), board.map().tile(cell.col(), cell.row())));
     }
 
-    private static ResourceKey<Biome> biomeOf(World world, Tile tile) {
+    /** El bioma que le toca a una casilla. */
+    public static ResourceKey<Biome> biomeOf(World world, Tile tile) {
         return switch (world) {
             case OVERWORLD -> overworld(tile);
             case NETHER -> nether(tile);
