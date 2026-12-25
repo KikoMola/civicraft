@@ -12,10 +12,12 @@ final class Envoy {
     /** Turnos que aguanta una guerra antes de que le pese. */
     private static final double STAMINA = 12;
     /** Lo que tienen que pesar los motivos para firmar la paz si se la ofrecen, y para pedirla. */
-    private static final double RELIEF = 1;
+    static final double RELIEF = 1;
     private static final double PLEA = 1.5;
     /** Los agravios que quitan tantas ganas de paz como las que da una derrota. */
     private static final double GRUDGE = 60;
+    /** Lo que pide por ir a la guerra contra alguien de su talla. */
+    private static final double FEE = 120;
 
     private final GameState view;
     private final Race race;
@@ -36,7 +38,7 @@ final class Envoy {
     }
 
     /** Lo fuerte que es uno mismo frente a otro: 1 si estan a la par. */
-    private double edge(int rival) {
+    double edge(int rival) {
         return (race.standings().get(player).might().army() + 20.0) / (race.standings().get(rival).might().army() + 20.0);
     }
 
@@ -54,9 +56,14 @@ final class Envoy {
 
     /** @param pleading si es uno mismo quien da el paso */
     boolean wantsPeace(int rival, boolean pleading) {
+        return weariness(rival) >= (pleading ? PLEA : RELIEF);
+    }
+
+    /** Las ganas que tiene de dejar una guerra. Con quien hay que pararle los pies, ninguna. */
+    double weariness(int rival) {
         Relation relation = view.diplomacy().between(player, rival);
         if (isWinning(rival) || relation == null) {
-            return false;
+            return Double.NEGATIVE_INFINITY;
         }
         double reasons = (view.turn() - relation.since()) / STAMINA - Math.log(edge(rival)) / Math.log(2);
         // Cada guerra mas pesa, y cada ciudad que se ha perdido, tambien.
@@ -65,7 +72,7 @@ final class Envoy {
         reasons -= view.cities().stream().filter(city -> city.owner() == rival && isBesieged(city)).count() * 2;
         reasons -= ambition == Ambition.CONQUEST ? 1 : 0;
         reasons -= relation.stand(player).grudge() / GRUDGE;
-        return reasons >= (pleading ? PLEA : RELIEF);
+        return reasons;
     }
 
     /** Si las tropas propias ya estan haciendo caer una ciudad. */
@@ -77,7 +84,23 @@ final class Envoy {
     /** Si deja pasar a otro por su tierra: a quien le deja pasar a el, si se fia de el, y a quien le cae bien. */
     boolean welcomes(int guest) {
         Opinion.Mood mood = opinion(guest).mood();
-        return mood.compareTo(Opinion.Mood.KIND) >= 0 || mood != Opinion.Mood.HOSTILE && view.diplomacy().between(player, guest).stand(guest).opens();
+        return mood.compareTo(Opinion.Mood.KIND) >= 0 || mood != Opinion.Mood.HOSTILE && view.diplomacy().between(player, guest).isOpen(guest);
+    }
+
+    /** Lo que cobra por meterse en una guerra contra alguien, en esmeraldas, o -1 si no lo haria por nada. */
+    double fee(int foe) {
+        if (view.diplomacy().warProblem(player, foe, view.turn()) != null) {
+            return -1;
+        }
+        double taste = switch (opinion(foe).mood()) {
+            case HOSTILE -> 0.5;
+            case WARY -> 0.8;
+            case NEUTRAL -> 1;
+            case KIND -> 2;
+            case FRIENDLY -> -1;
+        };
+        long busy = view.diplomacy().enemies(player).stream().filter(race::isAlive).count();
+        return isWinning(foe) ? 10 : taste < 0 ? -1 : Math.clamp(FEE * taste * (1 + busy) / edge(foe), 40, 500);
     }
 
     /** Si le conviene denunciar a alguien antes de atacarlo, para que los demas no se lo tengan en cuenta. Un conquistador no se entretiene. */

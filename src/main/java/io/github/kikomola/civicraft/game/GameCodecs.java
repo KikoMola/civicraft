@@ -14,10 +14,12 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import io.github.kikomola.civicraft.core.Article;
 import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Culture;
+import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Faith;
@@ -49,11 +51,14 @@ import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.core.Verdict;
 import io.github.kikomola.civicraft.core.Victory;
 import net.minecraft.core.UUIDUtil;
 
 /** Serializacion de las clases del nucleo, para guardar la partida y enviarla por red. */
 public final class GameCodecs {
+    /** Lo que cabe a cada lado de un trato. */
+    private static final int MAX_ARTICLES = 64;
     private GameCodecs() {
     }
 
@@ -241,9 +246,36 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("asked", 0).forGetter(Relation.Stand::asked),
             Codec.INT.optionalFieldOf("refused", 0).forGetter(Relation.Stand::refused),
             Codec.INT.optionalFieldOf("denounced", 0).forGetter(Relation.Stand::denounced),
-            Codec.INT.optionalFieldOf("grudge", 0).forGetter(Relation.Stand::grudge)
+            Codec.INT.optionalFieldOf("grudge", 0).forGetter(Relation.Stand::grudge),
+            Codec.INT.optionalFieldOf("favor", 0).forGetter(Relation.Stand::favor)
     ).apply(i, Relation.Stand::new));
 
+    private static final Codec<Article> ARTICLE = RecordCodecBuilder.create(i -> i.group(
+            enumCodec(Article.Kind.class).fieldOf("kind").forGetter(Article::kind),
+            Codec.INT.optionalFieldOf("value", 0).forGetter(Article::value)
+    ).apply(i, Article::new));
+    public static final Codec<Deal> DEAL = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("from").forGetter(Deal::from),
+            Codec.INT.fieldOf("to").forGetter(Deal::to),
+            Codec.INT.fieldOf("turn").forGetter(Deal::turn),
+            ARTICLE.listOf(0, MAX_ARTICLES).fieldOf("gives").forGetter(Deal::gives),
+            ARTICLE.listOf(0, MAX_ARTICLES).fieldOf("asks").forGetter(Deal::asks)
+    ).apply(i, Deal::new));
+    public static final Codec<Verdict> VERDICT = RecordCodecBuilder.create(i -> i.group(
+            DEAL.fieldOf("deal").forGetter(Verdict::deal),
+            enumCodec(Verdict.Answer.class).fieldOf("answer").forGetter(Verdict::answer),
+            Codec.INT.fieldOf("balance").forGetter(Verdict::balance)
+    ).apply(i, Verdict::new));
+    private static final Codec<Deal.Pact> PACT = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("giver").forGetter(Deal.Pact::giver),
+            ARTICLE.fieldOf("article").forGetter(Deal.Pact::article),
+            Codec.INT.fieldOf("until").forGetter(Deal.Pact::until)
+    ).apply(i, Deal.Pact::new));
+    private static final Codec<Relation.Trade> TRADE = RecordCodecBuilder.create(i -> i.group(
+            DEAL.optionalFieldOf("offer").forGetter(trade -> Optional.ofNullable(trade.offer())),
+            PACT.listOf().optionalFieldOf("pacts", List.of()).forGetter(Relation.Trade::pacts),
+            Codec.INT.optionalFieldOf("signed", 0).forGetter(Relation.Trade::signed)
+    ).apply(i, (offer, pacts, signed) -> new Relation.Trade(offer.orElse(null), pacts, signed)));
     private static final Codec<Relation> RELATION = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("low").forGetter(Relation::low),
             Codec.INT.fieldOf("high").forGetter(Relation::high),
@@ -252,7 +284,8 @@ public final class GameCodecs {
             Codec.INT.fieldOf("since").forGetter(Relation::since),
             Codec.INT.optionalFieldOf("truce", 0).forGetter(Relation::truce),
             STAND.fieldOf("first").forGetter(Relation::first),
-            STAND.fieldOf("second").forGetter(Relation::second)
+            STAND.fieldOf("second").forGetter(Relation::second),
+            TRADE.optionalFieldOf("trade", Relation.Trade.NONE).forGetter(Relation::trade)
     ).apply(i, Relation::new));
 
     private static final Codec<Diplomacy> DIPLOMACY = RecordCodecBuilder.create(i -> i.group(
@@ -285,7 +318,8 @@ public final class GameCodecs {
     private static final Codec<Race.Might> MIGHT = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("cities").forGetter(Race.Might::cities),
             Codec.INT.fieldOf("army").forGetter(Race.Might::army),
-            Codec.INT.fieldOf("lore").forGetter(Race.Might::lore)
+            Codec.INT.fieldOf("lore").forGetter(Race.Might::lore),
+            Codec.INT.fieldOf("emeralds").forGetter(Race.Might::emeralds)
     ).apply(i, Race.Might::new));
 
     private static final Codec<Race.Standing> STANDING = RecordCodecBuilder.create(i -> i.group(

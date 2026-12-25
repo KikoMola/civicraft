@@ -2,6 +2,8 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * Como se llevan entre si los pueblos. Solo hay relacion entre los que ya se conocen. Los barbaros no hablan con nadie.
@@ -66,7 +68,7 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
             return false;
         }
         Relation relation = between(owner, visitor);
-        return relation == null || !relation.stand(owner).opens();
+        return relation == null || !relation.isOpen(owner);
     }
 
     private static boolean isWild(int one, int other) {
@@ -163,6 +165,52 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
             return this;
         }
         return with(relation.with(player, relation.stand(player).opening(open)));
+    }
+
+    /** Un pueblo le propone un trato a otro. Sustituye a cualquier otro que hubiera sobre la mesa. */
+    Diplomacy offering(Deal deal) {
+        Relation relation = between(deal.from(), deal.to());
+        return with(relation.with(relation.trade().offering(deal)));
+    }
+
+    /** Un pueblo no acepta el trato que le propone otro, o retira el suyo. */
+    Diplomacy declining(int player, int rival, int turn) {
+        Relation relation = between(player, rival);
+        Deal offer = relation == null ? null : relation.trade().offer();
+        if (offer == null) {
+            return this;
+        }
+        Diplomacy next = with(relation.with(relation.trade().offering(null)));
+        return offer.from() == player ? next : next.with(next.between(player, rival).with(player, relation.stand(player).refusing(turn)));
+    }
+
+    /** Dos pueblos cierran un trato. Si estaban en guerra, desde ahora estan en paz. */
+    Diplomacy signing(Deal deal, int turn) {
+        Relation relation = between(deal.from(), deal.to());
+        relation = relation.war() ? relation.atPeace(turn) : relation;
+        relation = relation.with(relation.trade().signing(deal, turn));
+        for (int player : new int[] {deal.from(), deal.to()}) {
+            relation = relation.with(player, relation.stand(player).thanking(deal.favor(player)));
+        }
+        return with(relation);
+    }
+
+    /** Sin los pactos que ya no se pueden cumplir. */
+    Diplomacy without(Predicate<Deal.Pact> broken) {
+        Diplomacy next = this;
+        for (Relation relation : relations) {
+            Relation.Trade trade = relation.trade();
+            if (trade.pacts().stream().anyMatch(broken)) {
+                next = next.with(relation.with(new Relation.Trade(trade.offer(), trade.pacts().stream().filter(broken.negate()).toList(), trade.signed())));
+            }
+        }
+        return next;
+    }
+
+    /** Lo que un pueblo recibe de los demas cada turno por lo pactado o, si no, lo que les da. */
+    Stream<Article> pacts(int player, boolean incoming) {
+        return relations.stream().filter(relation -> relation.involves(player)).flatMap(relation -> relation.trade().pacts().stream())
+                .filter(pact -> pact.giver() == player != incoming).map(Deal.Pact::article);
     }
 
     /** Un pueblo denuncia a otro ante todos. */

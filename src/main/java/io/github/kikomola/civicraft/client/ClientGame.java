@@ -22,6 +22,7 @@ import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Eureka;
 import io.github.kikomola.civicraft.core.Explorer;
@@ -55,11 +56,13 @@ import io.github.kikomola.civicraft.core.Tip;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.core.Verdict;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.client.screen.EndScreen;
 import io.github.kikomola.civicraft.client.screen.FusionScreen;
 import io.github.kikomola.civicraft.client.screen.PeoplesScreen;
 import io.github.kikomola.civicraft.client.screen.PlayersScreen;
+import io.github.kikomola.civicraft.client.screen.DealScreen;
 import io.github.kikomola.civicraft.client.screen.GovernmentScreen;
 import io.github.kikomola.civicraft.client.screen.IdeaScreen;
 import io.github.kikomola.civicraft.client.screen.ResearchScreen;
@@ -1302,9 +1305,16 @@ public final class ClientGame {
 
     // --- Los demas pueblos ---
 
-    /** Quien espera una respuesta de quien mira, o -1. */
+    /** Quien espera una respuesta de quien mira, sobre la paz o sobre un trato, o -1. */
     public int suitor() {
-        return viewer < 0 ? -1 : state.diplomacy().enemies(viewer).stream().filter(rival -> race.isAlive(rival) && state.diplomacy().between(viewer, rival).isAsking(rival)).findFirst().orElse(-1);
+        return viewer < 0 ? -1 : state.diplomacy().relations().stream().filter(relation -> relation.involves(viewer)).map(relation -> relation.other(viewer))
+                .filter(rival -> race.isAlive(rival) && (state.diplomacy().between(viewer, rival).isAsking(rival) || isOffering(rival))).findFirst().orElse(-1);
+    }
+
+    /** Si otro pueblo le ha propuesto un trato a quien mira. */
+    public boolean isOffering(int rival) {
+        Relation relation = state.diplomacy().between(viewer, rival);
+        return relation != null && relation.trade().offer() != null && relation.trade().offer().from() == rival;
     }
 
     /** Los pueblos que conoce quien mira y siguen en la partida; quien solo observa los conoce a todos. */
@@ -1315,6 +1325,17 @@ public final class ClientGame {
 
     public void openPeoples() {
         Minecraft.getInstance().setScreen(new PeoplesScreen(suitor(), false));
+    }
+
+    public void bargain(Deal deal, Verdict.Request request) {
+        PacketDistributor.sendToServer(new Payloads.Bargain(deal, request));
+    }
+
+    /** Llega lo que contesta el otro. */
+    static void answer(Verdict verdict) {
+        if (Minecraft.getInstance().screen instanceof DealScreen table) {
+            table.hear(verdict);
+        }
     }
 
     public void talk(int rival, Parley word) {
@@ -1382,6 +1403,15 @@ public final class ClientGame {
                 if (accused == viewer) {
                     BattleEffects.play(SoundEvents.VILLAGER_NO, 0.8F);
                 }
+            } else if (mine && (relation.trade().signed() > before.trade().signed() || !before.trade().pacts().containsAll(relation.trade().pacts()))) {
+                notify(Component.translatable("civicraft.notice.deal.signed", playerName(rival)));
+                BattleEffects.play(SoundEvents.VILLAGER_YES, 1);
+            } else if (mine && relation.trade().offer() != null && !relation.trade().offer().equals(before.trade().offer()) && relation.trade().offer().from() == rival) {
+                notify(Component.translatable("civicraft.notice.deal.offer", playerName(rival)));
+                BattleEffects.play(SoundEvents.BELL_BLOCK, 1);
+            } else if (mine && before.trade().offer() != null && before.trade().offer().from() == viewer && relation.trade().offer() == null) {
+                notify(Component.translatable("civicraft.notice.deal.refused", playerName(rival)));
+                BattleEffects.play(SoundEvents.VILLAGER_NO, 1);
             } else if (mine) {
                 Relation.Stand stand = relation.stand(rival);
                 Relation.Stand old = before.stand(rival);
@@ -1391,8 +1421,8 @@ public final class ClientGame {
                 } else if (stand.refused() > old.refused()) {
                     notify(Component.translatable("civicraft.notice.peace.refused", playerName(rival)));
                     BattleEffects.play(SoundEvents.VILLAGER_NO, 1);
-                } else if (stand.opens() != old.opens()) {
-                    notify(Component.translatable(stand.opens() ? "civicraft.notice.borders.open" : "civicraft.notice.borders.closed", playerName(rival)));
+                } else if (relation.isOpen(rival) != before.isOpen(rival)) {
+                    notify(Component.translatable(relation.isOpen(rival) ? "civicraft.notice.borders.open" : "civicraft.notice.borders.closed", playerName(rival)));
                 }
             }
         }

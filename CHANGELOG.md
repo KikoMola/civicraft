@@ -12,6 +12,8 @@ En preparación.
   denuncia 5 turnos antes la guerra cuesta menos, y con causa justa, nada.
 - **Líderes con carácter**: cada uno dice qué piensa de ti y por qué, y tiene algo que le gusta y algo que le molesta,
   siempre a la vista.
+- **Tratos**: una mesa de negociar en la que se ofrecen y se piden esmeraldas, recursos, mapas, paso por la frontera,
+  ciudades y ayuda en una guerra. La máquina dice si acepta y cuánto le falta, y también propone los suyos.
 - **Guerra total**: una opción al crear la partida para jugar como hasta ahora, todos contra todos. Las partidas de
   antes siguen en guerra, pero ya se puede firmar la paz.
 - **Rivales** que eligen sus guerras: atacan a quien ven débil o a punto de ganar, y piden la paz cuando les va mal.

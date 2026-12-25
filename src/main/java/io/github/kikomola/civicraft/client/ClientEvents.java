@@ -54,6 +54,7 @@ public final class ClientEvents {
 
     public static void register(IEventBus modEventBus) {
         CiviCraft.SyncReceiver.current = ClientGame::receive;
+        CiviCraft.AnswerReceiver.current = ClientGame::answer;
         modEventBus.addListener((EntityRenderersEvent.AddLayers event) -> UnitModels.bake(event.getEntityModels()));
         modEventBus.addListener(FogLayer::register);
         modEventBus.addListener((RegisterDimensionSpecialEffectsEvent event) ->

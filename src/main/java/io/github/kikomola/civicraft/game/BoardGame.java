@@ -10,6 +10,7 @@ import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Bot;
+import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Deed;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Knowledge;
@@ -23,6 +24,7 @@ import io.github.kikomola.civicraft.core.Government;
 import io.github.kikomola.civicraft.core.Idea;
 import io.github.kikomola.civicraft.core.Parley;
 import io.github.kikomola.civicraft.core.Policy;
+import io.github.kikomola.civicraft.core.Verdict;
 import io.github.kikomola.civicraft.core.Victory;
 import io.github.kikomola.civicraft.world.BoardChunkGenerator;
 import net.minecraft.core.HolderLookup;
@@ -329,13 +331,33 @@ public final class BoardGame extends SavedData {
     /** Un jugador le dice algo a otro. Si a ese no lo lleva nadie, contesta en el momento. */
     public boolean talk(int player, int rival, Parley word) {
         begin();
-        if (player == Table.OBSERVER || !state().isAlive(player) || !state().isAlive(rival) || !replace(state().parley(word, player, rival, board().map()))) {
+        if (player == Table.OBSERVER || !state().isAlive(player) || !state().isAlive(rival) || !replace(match.parley(word, player, rival))) {
             return false;
         }
         if (table.seats().get(rival).isFree()) {
             Bot.answer(match, rival).forEach(this::replace);
         }
         return true;
+    }
+
+    /** Un jugador le propone un trato a otro, o le pregunta que le parece. Las personas contestan cuando les toca; la maquina, en el momento. */
+    public Verdict bargain(int player, Deal deal, Verdict.Request request) {
+        begin();
+        int rival = deal.to();
+        if (player == Table.OBSERVER || deal.from() != player || rival < 0 || rival >= table.seats().size() || !state().isAlive(player) || !state().isAlive(rival)) {
+            return new Verdict(deal, Verdict.Answer.IMPOSSIBLE, 0);
+        }
+        Verdict verdict = match.considered(deal, !table.seats().get(rival).isFree(), request == Verdict.Request.EVEN);
+        if (request != Verdict.Request.SIGN || verdict.answer() != Verdict.Answer.YES && verdict.answer() != Verdict.Answer.PERSON) {
+            return verdict;
+        }
+        Match next = match.offer(deal);
+        if (verdict.answer() == Verdict.Answer.YES) {
+            replace(next.state().diplomacy().between(player, rival).trade().offer() == null ? next : next.parley(Parley.ACCEPT_DEAL, rival, player));
+            return new Verdict(deal, Verdict.Answer.SIGNED, 0);
+        }
+        replace(next);
+        return verdict;
     }
 
     // --- Lo que se cuenta de la ultima accion ---

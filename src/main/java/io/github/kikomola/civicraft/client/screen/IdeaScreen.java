@@ -2,10 +2,12 @@ package io.github.kikomola.civicraft.client.screen;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.core.Article;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Government;
 import io.github.kikomola.civicraft.core.Idea;
@@ -69,6 +71,7 @@ public class IdeaScreen extends TreeScreen<Idea> {
         ResearchScreen.available(idea.projects).forEach(project -> icons.add(new ItemStack(CityPanel.icon(project, faction))));
         idea.governments().forEach(government -> icons.add(GovernmentScreen.icon(government)));
         idea.policies().forEach(policy -> icons.add(GovernmentScreen.icon(policy)));
+        articles(idea).forEach(kind -> icons.add(DealScreen.icon(new Article(kind, 0))));
         return icons;
     }
 
@@ -81,7 +84,17 @@ public class IdeaScreen extends TreeScreen<Idea> {
         for (Policy policy : idea.policies()) {
             lines.add(Component.translatable("civicraft.culture.policy", GovernmentScreen.name(policy), GovernmentScreen.effect(policy)));
         }
+        lines.addAll(deals(idea));
         return lines;
+    }
+
+    /** Lo que se puede poner en un trato gracias a una idea. */
+    private static Stream<Article.Kind> articles(Idea idea) {
+        return Stream.of(Article.Kind.values()).filter(kind -> kind.idea == idea);
+    }
+
+    static List<Component> deals(Idea idea) {
+        return articles(idea).<Component>map(kind -> Component.translatable("civicraft.culture.deal", Component.translatable("civicraft.deal." + kind.id() + ".any"))).toList();
     }
 
     @Nullable

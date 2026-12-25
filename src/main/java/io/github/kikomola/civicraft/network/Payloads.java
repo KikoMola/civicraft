@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Assault;
+import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Fog;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.GameState;
@@ -18,6 +19,7 @@ import io.github.kikomola.civicraft.core.Idea;
 import io.github.kikomola.civicraft.core.Parley;
 import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Trail;
+import io.github.kikomola.civicraft.core.Verdict;
 import io.github.kikomola.civicraft.game.GameCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -272,6 +274,31 @@ public final class Payloads {
     }
 
     /** Cliente a servidor: decirle algo a otro pueblo. */
+    /** Un trato con otro pueblo, y lo que se quiere que haga con el. */
+    public record Bargain(Deal deal, Verdict.Request request) implements CustomPacketPayload {
+        public static final Type<Bargain> TYPE = new Type<>(CiviCraft.id("bargain"));
+        public static final StreamCodec<ByteBuf, Bargain> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.DEAL), Bargain::deal,
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Verdict.Request.class)), Bargain::request,
+                Bargain::new);
+
+        @Override
+        public Type<Bargain> type() {
+            return TYPE;
+        }
+    }
+
+    /** Lo que contesta el otro. */
+    public record Answer(Verdict verdict) implements CustomPacketPayload {
+        public static final Type<Answer> TYPE = new Type<>(CiviCraft.id("answer"));
+        public static final StreamCodec<ByteBuf, Answer> CODEC = ByteBufCodecs.fromCodec(GameCodecs.VERDICT).map(Answer::new, Answer::verdict);
+
+        @Override
+        public Type<Answer> type() {
+            return TYPE;
+        }
+    }
+
     public record Talk(int rival, Parley word) implements CustomPacketPayload {
         public static final Type<Talk> TYPE = new Type<>(CiviCraft.id("talk"));
         public static final StreamCodec<ByteBuf, Talk> CODEC = StreamCodec.composite(

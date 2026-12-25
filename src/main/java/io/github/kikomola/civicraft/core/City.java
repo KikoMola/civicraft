@@ -195,6 +195,11 @@ public record City(int owner, int name, int tile, int population, int food, List
                 industry.seized(), founder, MAX_HEALTH / 2, walls, improvements, 0, faith, 0, List.of());
     }
 
+    /** Cedida a otro pueblo en un trato: sigue como estaba, pero deja lo que estuviera haciendo. */
+    City ceded(int player) {
+        return new City(player, name, tile, population, food, territory, industry.seized(), founder, health, walls, improvements, fatigue, faith, expansion, fired);
+    }
+
     /** Lo que aguanta su muralla entera, o la que tendria si aun no la tiene. */
     public int maxWalls() {
         return WALLS[Math.max(1, industry.level(Project.WALLS))];

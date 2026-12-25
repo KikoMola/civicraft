@@ -119,6 +119,56 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return next == state ? this : new Match(board, (next.cities() == state.cities() ? next : next.curated()).razed(board.map()), knowledge, outcome).observed(state);
     }
 
+    /** Un pueblo le dice algo a otro. Si es que si a un trato con mapas, tambien se los reparten. */
+    public Match parley(Parley word, int player, int rival) {
+        Relation relation = state.diplomacy().between(player, rival);
+        Deal deal = relation == null || word != Parley.ACCEPT_DEAL ? null : relation.trade().offer();
+        GameState next = state.parley(word, player, rival, board.map());
+        if (next == state || deal == null) {
+            return with(next);
+        }
+        List<Knowledge> all = new ArrayList<>(knowledge);
+        for (int teller : new int[] {deal.from(), deal.to()}) {
+            if (deal.givenBy(teller).stream().anyMatch(article -> article.kind() == Article.Kind.MAPS)) {
+                int listener = teller == deal.from() ? deal.to() : deal.from();
+                all.set(listener, knowledge.get(listener).sharing(knowledge.get(teller)));
+            }
+        }
+        return new Match(board, state, all, outcome).with(next);
+    }
+
+    /** Un pueblo le propone un trato a otro. Si es lo mismo que le habia propuesto el, queda cerrado. */
+    public Match offer(Deal deal) {
+        Relation relation = state.diplomacy().between(deal.from(), deal.to());
+        Deal standing = relation == null ? null : relation.trade().offer();
+        return standing != null && standing.from() == deal.to() && standing.matches(deal) ? parley(Parley.ACCEPT_DEAL, deal.from(), deal.to())
+                : with(state.offered(deal, board.map()));
+    }
+
+    /**
+     * Lo que le parece un trato a quien se lo proponen, si lo lleva la maquina: las esmeraldas que le sobran, o las que le
+     * faltan si es negativo. {@link Integer#MIN_VALUE} si no lo firmaria a ningun precio.
+     */
+    public int appraise(Deal deal) {
+        return !state.isFeasible(deal, board.map()) ? Haggler.NEVER : Bot.haggler(this, deal.to(), deal.from()).balance(deal);
+    }
+
+    /** Lo que contesta el otro a un trato, sin firmar nada todavia. @param person si lo lleva una persona @param even si se le pide que ponga el precio */
+    public Verdict considered(Deal deal, boolean person, boolean even) {
+        Match next = offer(deal);
+        Relation relation = next.state.diplomacy().between(deal.from(), deal.to());
+        if (next == this) {
+            return new Verdict(deal, Verdict.Answer.IMPOSSIBLE, 0);
+        }
+        if (relation.trade().offer() == null || person) {
+            return new Verdict(deal, relation.trade().offer() == null ? Verdict.Answer.YES : Verdict.Answer.PERSON, 0);
+        }
+        Haggler haggler = Bot.haggler(this, deal.to(), deal.from());
+        Deal fair = even && haggler.balance(deal) != Haggler.NEVER ? haggler.evened(deal) : deal;
+        int balance = state.isFeasible(fair, board.map()) ? haggler.balance(fair) : Haggler.NEVER;
+        return new Verdict(fair, balance == Haggler.NEVER ? Verdict.Answer.NEVER : balance < 0 ? Verdict.Answer.NO : Verdict.Answer.YES, balance == Haggler.NEVER ? 0 : balance);
+    }
+
     /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo. */
     public GameState view(int player) {
         return player == Table.OBSERVER || player == Barbarians.OWNER ? state : knowledge.get(player).view(player, state, board.grid());

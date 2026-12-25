@@ -12,6 +12,7 @@ import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Opinion;
 import io.github.kikomola.civicraft.core.Parley;
 import io.github.kikomola.civicraft.core.Race;
@@ -35,7 +36,7 @@ public class PeoplesScreen extends Screen {
     /** El ancho de una columna de la tabla que compara a los dos pueblos. */
     private static final int COLUMN = 44;
     /** Lo que ocupa lo que piensa el lider, debajo de su retrato. */
-    private static final int THOUGHTS = 84;
+    private static final int THOUGHTS = 60;
     private static final int GREEN = 0xFF9BD05A;
     private static final int RED = 0xFFE08A7A;
 
@@ -47,6 +48,7 @@ public class PeoplesScreen extends Screen {
     private UiButton main;
     private UiButton denounce;
     private UiButton other;
+    private UiButton haggle;
 
     /** @param chosen de quien se quiere hablar, o -1 @param armed si es para declararle la guerra */
     public PeoplesScreen(int chosen, boolean armed) {
@@ -61,12 +63,14 @@ public class PeoplesScreen extends Screen {
         if (game == null) {
             return;
         }
-        int third = (panelWidth() - 18 - 8) / 3;
+        int third = (panelWidth() - 10 - 8) / 3;
         int y = height - BOTTOM - 7 - BUTTON;
-        main = addRenderableWidget(new UiButton(panelX() + 9, y, third, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, true)));
-        denounce = addRenderableWidget(new UiButton(panelX() + 13 + third, y, third, BUTTON, Component.translatable("civicraft.peoples.denounce"),
+        main = addRenderableWidget(new UiButton(panelX() + 5, y, third, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, true)));
+        denounce = addRenderableWidget(new UiButton(panelX() + 9 + third, y, third, BUTTON, Component.translatable("civicraft.peoples.denounce"),
                 UiButton.Style.NORMAL, () -> game.talk(chosen, Parley.DENOUNCE)));
-        other = addRenderableWidget(new UiButton(panelX() + 17 + third * 2, y, third, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, false)));
+        other = addRenderableWidget(new UiButton(panelX() + 13 + third * 2, y, third, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, false)));
+        haggle = addRenderableWidget(new UiButton(panelX() + 5, y - BUTTON - 5, (int) (panelWidth() * 0.32), BUTTON, Component.empty(), UiButton.Style.NORMAL,
+                () -> minecraft.setScreen(new DealScreen(game.viewer(), chosen))));
         refresh(game);
     }
 
@@ -95,9 +99,14 @@ public class PeoplesScreen extends Screen {
         Relation relation = relation(game);
         main.visible = other.visible = relation != null && game.state().diplomacy().hasTalks() && game.state().isAlive(game.viewer());
         denounce.visible = main.visible && !relation.war();
+        haggle.visible = main.visible;
         if (!main.visible) {
             return;
         }
+        boolean offered = relation.trade().offer() != null && relation.trade().offer().from() == chosen;
+        haggle.setMessage(Component.translatable(offered ? "civicraft.peoples.haggle.offered" : "civicraft.peoples.haggle"));
+        haggle.setSelected(offered);
+        haggle.active = !relation.war() || problem(game) != Relation.Problem.TOO_SOON;
         denounce.active = game.state().diplomacy().denounceProblem(game.viewer(), chosen) == null;
         if (relation.war()) {
             boolean asked = relation.isAsking(chosen);
@@ -106,9 +115,9 @@ public class PeoplesScreen extends Screen {
             other.setMessage(Component.translatable("civicraft.peoples.refuse"));
             other.visible = asked;
         } else {
-            boolean open = relation.stand(game.viewer()).opens();
+            boolean open = relation.isOpen(game.viewer());
             main.setMessage(Component.translatable(open ? "civicraft.peoples.borders.close" : "civicraft.peoples.borders.open"));
-            main.active = true;
+            main.active = !relation.isBound(game.viewer());
             other.setMessage(Component.translatable(armed ? "civicraft.peoples.war.sure" : "civicraft.peoples.war"));
             other.setSelected(armed);
             other.active = problem(game) == null;
@@ -205,7 +214,7 @@ public class PeoplesScreen extends Screen {
         int sw = (int) (panelWidth() * 0.32);
         boolean person = !game.table().seats().get(chosen).isFree();
         boolean thinks = !person && relation(game) != null && game.state().diplomacy().hasTalks();
-        int sh = h - 14 - BUTTON - (thinks ? THOUGHTS : 0);
+        int sh = h - 19 - BUTTON * 2 - (thinks ? THOUGHTS : 0);
         Look.of(faction).sky(g, sx, sy, sw, sh);
         g.enableScissor(sx, sy, sx + sw, sy + sh);
         Diorama.leader(g, faction, sx + sw * 0.52F, sy + sh * 0.76F, Math.min(sw / 4.6F, sh / 5.6F), Util.getMillis() % 3_600_000L / 1000F);
@@ -232,8 +241,8 @@ public class PeoplesScreen extends Screen {
             y = renderGrudges(g, relation.stand(chosen).grudge(), relation.stand(game.viewer()).grudge(), tx, y - 3, tw);
         }
         if (relation != null && !relation.war()) {
-            y = fact(g, "civicraft.peoples.borders.theirs", relation.stand(chosen).opens(), tx, y, tw);
-            y = fact(g, "civicraft.peoples.borders.ours", relation.stand(game.viewer()).opens(), tx, y, tw) + 3;
+            y = fact(g, "civicraft.peoples.borders.theirs", relation.isOpen(chosen), tx, y, tw);
+            y = fact(g, "civicraft.peoples.borders.ours", relation.isOpen(game.viewer()), tx, y, tw) + 3;
             Component advice = advice(game, relation);
             if (armed && advice != null) {
                 // A punto de declarar la guerra, lo que importa es lo que va a costar.
@@ -279,7 +288,7 @@ public class PeoplesScreen extends Screen {
 
     /** Los motivos de lo que piensa el lider, con el raton encima. */
     private void renderReasons(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
-        int bottom = height - BOTTOM - 9 - BUTTON;
+        int bottom = height - BOTTOM - 14 - BUTTON * 2;
         if (chosen < 0 || mouseX < panelX() + 5 || mouseX >= panelX() + 5 + (int) (panelWidth() * 0.32) || mouseY < bottom - THOUGHTS || mouseY >= bottom
                 || !game.table().seats().get(chosen).isFree() || game.race().opinions().isEmpty()) {
             return;
@@ -346,6 +355,7 @@ public class PeoplesScreen extends Screen {
         }
         Relation.Cause cause = game.state().diplomacy().cause(game.viewer(), chosen, game.state().turn(), game.race().standings().get(chosen).journey() > 0);
         return Component.translatable("civicraft.peoples.cause." + cause.name().toLowerCase(Locale.ROOT), cause.grievances)
+                .append(relation.trade().pacts().isEmpty() ? Component.empty() : Component.literal(" ").append(Component.translatable("civicraft.peoples.war.broken", GameState.DEAL_BROKEN)))
                 .append(" ").append(Component.translatable("civicraft.peoples.war.warning"));
     }
 
