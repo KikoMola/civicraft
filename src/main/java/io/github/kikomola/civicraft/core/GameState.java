@@ -73,6 +73,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public static final int SALVAGE = 2;
     /** Chispas que da la gran biblioteca. */
     private static final int LIBRARY_SPARKS = 2;
+    /** Ciencia que gana quien ha abierto el portal, en porcentaje de la de todas sus ciudades. */
+    public static final int EYES_SCIENCE = 10;
 
     public GameState {
         units = List.copyOf(units);
@@ -175,6 +177,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Capital de un jugador, la gobierne quien la gobierne: la primera ciudad que fundo. {@code null} si no tiene. */
     City capital(int player) {
         return cities.stream().filter(city -> city.founder() == player).findFirst().orElse(null);
+    }
+
+    /** Las capitales de todos los que han fundado alguna ciudad. */
+    List<City> capitals() {
+        return cities.stream().filter(city -> capital(city.founder()) == city).toList();
     }
 
     /** Un pueblo tal y como es ahora. Si ha perdido la ciudad que fundo primero, su capital es la mas antigua que le quede. */
@@ -515,6 +522,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             next = next.produce(next.cityAt(city.tile()), setup.faction(city.owner()), map);
             next = next.withCity(next.cityAt(city.tile()).recovering().reloaded());
         }
+        // La que sale este turno no anda todavia.
+        for (City city : cities) {
+            City now = next.cityAt(city.tile());
+            next = city.industry().isTravelling() ? next.withCity(now.with(now.industry().nearing())) : next;
+        }
         if (next.turn % Faith.SPREAD_TURNS == 0) {
             next = next.spreadingFaith(map);
         }
@@ -581,7 +593,19 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Ciencia que reune un jugador por turno. */
     public int science(int player, Faction faction, BoardMap map) {
         Nation nation = nation(player, faction);
-        return cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(map, nation)).sum();
+        int total = cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(map, nation)).sum();
+        return total + (holds(player, Project.ENDER_EYES) ? total * EYES_SCIENCE / 100 : 0);
+    }
+
+    /** Si alguna ciudad de un jugador tiene algo construido. */
+    boolean holds(int player, Project project) {
+        return cities.stream().anyMatch(city -> city.owner() == player && city.industry().has(project));
+    }
+
+    /** La ciudad de un jugador de la que salio la expedicion a la que menos le falta por llegar, o {@code null}. */
+    public City launchpad(int player) {
+        return cities.stream().filter(city -> city.owner() == player && city.industry().isTravelling())
+                .min(Comparator.<City>comparingInt(city -> city.industry().journey()).thenComparingInt(City::tile)).orElse(null);
     }
 
     /** Si un jugador reune ciencia y no ha decidido en que emplearla. */
@@ -1229,6 +1253,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return count;
     }
 
+    /** Si son suministros y no hay a quien mandarselos. */
+    private boolean isPointless(Project project, int player) {
+        return project == Project.SUPPLIES && launchpad(player) == null;
+    }
+
     private boolean lacksResource(Project project, int player, BoardMap map) {
         return project.resource != Resource.NONE && sources(player, project.resource, map) == 0;
     }
@@ -1254,6 +1283,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         if (isEnough(project, city.owner())) {
             return ProjectProblem.ENOUGH;
+        }
+        if (isPointless(project, city.owner())) {
+            return ProjectProblem.NOT_TRAVELLING;
         }
         if (project.isMarine()) {
             return problem == null && city.zoneSites(project, map).isEmpty() ? ProjectProblem.NO_COAST : problem;
@@ -1425,13 +1457,14 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 : withCity(city.with(tile, city.expansion())).withEmeralds(player, emeraldsOf(player) - price);
     }
 
-    /** Un turno de trabajo en el primer puesto de la cola. Lo que se queda sin su recurso se aparta, con lo avanzado. */
+    /** Un turno de trabajo en el primer puesto de la cola. Lo que se queda sin su recurso, o ya no sirve, se aparta con lo avanzado. */
     private GameState produce(City city, Faction faction, BoardMap map) {
-        if (!city.industry().queue().isEmpty() && lacksResource(city.industry().queue().getFirst().project(), city.owner(), map)) {
+        Project first = city.industry().queue().isEmpty() ? null : city.industry().queue().getFirst().project();
+        if (first != null && (lacksResource(first, city.owner(), map) || isPointless(first, city.owner()))) {
             City shelved = city.with(city.industry().remove(0));
             return withCity(shelved).produce(shelved, faction, map);
         }
-        if (city.industry().queue().isEmpty()) {
+        if (first == null) {
             return this;
         }
         Culture culture = culture(city.owner());
@@ -1444,6 +1477,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         Industry rest = city.industry().finishFirst(leftover, culture);
         Project project = job.project();
+        if (project == Project.SUPPLIES) {
+            GameState sent = withCity(city.with(rest));
+            City gate = sent.launchpad(city.owner());
+            return sent.withCity(gate.with(gate.industry().nearing()));
+        }
         if (project.kind != Project.Kind.UNIT) {
             int place = project.kind == Project.Kind.ZONE ? job.tile()
                     : project.zone() == null ? city.tile() : city.industry().built().get(project.zone());

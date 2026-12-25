@@ -106,7 +106,10 @@ class RehearsalTest {
         assertNull(with(role(Faction.SIROCCO, UnitType.CLERIC), MILITIA, false).play(Act.PREACH));
         Scene sermon = with(role(Faction.SIROCCO, UnitType.CLERIC), TOWN, false).play(Act.PREACH);
         assertNotEquals(sermon.before().cities().getFirst().faith(), sermon.after().cities().getFirst().faith());
-        assertEquals(Victory.SCIENTIFIC, with(MILITIA, TOWN, false).play(Act.DEPART).race().outcome().victory());
+        Race leaving = with(MILITIA, TOWN, false).play(Act.DEPART).race();
+        assertNull(leaving.outcome());
+        assertEquals(Industry.JOURNEY, leaving.standings().get(1).journey());
+        assertEquals(Victory.SCIENTIFIC, with(MILITIA, TOWN, false).play(Act.ARRIVE).race().outcome().victory());
         assertTrue(with(MILITIA, MILITIA, false).play(Act.RAZE).after().camps().isEmpty());
         assertNull(with(role(Faction.BARBARIANS, UnitType.ZOMBIE), MILITIA, false).play(Act.RAZE));
     }
@@ -128,7 +131,7 @@ class RehearsalTest {
                 assertTrue(works.industry().isQueued(landmark) && !works.industry().has(landmark), world + " " + landmark);
                 assertTrue(done.industry().has(landmark) && !done.looksLike(works), world + " " + landmark);
                 assertEquals(landmark.isNaval(), rehearsal.board().map().tile(done.industry().siteOf(landmark)).isNavigable(), world + " " + landmark);
-                assertTrue(rehearsal.acts().containsAll(List.of(Act.ATTACK, Act.MARCH, Act.DEPART)), world + " " + landmark);
+                assertTrue(rehearsal.acts().containsAll(List.of(Act.ATTACK, Act.MARCH, Act.DEPART, Act.ARRIVE)), world + " " + landmark);
             }
         }
         assertNull(with(MILITIA, TOWN, false).play(Act.RAISE));

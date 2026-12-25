@@ -117,19 +117,86 @@ class VictoryTest {
         assertNull(state.capital(2));
     }
 
+    /** Una ciudad con el portal abierto y algo en la cola a falta de un punto. */
+    private static City gate(int owner, int tile, Project first) {
+        Industry last = new Industry(List.of(new Industry.Job(first, -1, first.cost - 1)),
+                Map.of(Project.END_PORTAL, tile + 1, Project.ENDER_EYES, tile + 1), Map.of());
+        return new City(owner, 0, tile, 1, 0, List.of(tile, tile + 1), last, owner, City.MAX_HEALTH, 0);
+    }
+
+    /** La misma, con la expedicion ya de camino. */
+    private static City launched(int owner, int tile) {
+        City gate = gate(owner, tile, Project.LIBRARY);
+        return gate.with(gate.industry().with(List.of()).build(Project.EXPEDITION, tile + 1));
+    }
+
+    private static Match race(City... cities) {
+        return Match.resume(BOARD, new GameState(7, List.of(), List.of(cities), 0, List.of(SCHOLAR, SCHOLAR)), List.of(), null);
+    }
+
     @Test
-    void theExpeditionWins() {
-        List<Research> known = List.of(SCHOLAR, Research.NONE);
-        Industry last = new Industry(List.of(new Industry.Job(Project.EXPEDITION, -1, Project.EXPEDITION.cost - 1)),
-                Map.of(Project.END_PORTAL, HOME + 1, Project.ENDER_EYES, HOME + 1), Map.of());
-        City launching = new City(0, 0, HOME, 1, 0, List.of(HOME, HOME + 1), last, 0, City.MAX_HEALTH, 0);
-        Match match = Match.resume(BOARD, new GameState(7, List.of(), List.of(launching, city(1, 1, RIVAL)), 0, known), List.of(), null);
+    void theExpeditionWinsWhenItArrives() {
+        Match match = race(gate(0, HOME, Project.EXPEDITION), city(1, 1, RIVAL));
         assertEquals(3, match.race(1).standings().get(0).steps(), "los rivales se enteran");
-        assertNull(match.outcome());
-        Match won = match.endTurn().match();
-        assertEquals(new Victory.Outcome(0, Victory.SCIENTIFIC, 8), won.outcome());
-        assertEquals(Victory.STEPS, won.race(1).standings().get(0).steps());
-        assertEquals(HOME + 1, won.state().cityAt(HOME).industry().built().get(Project.EXPEDITION), "va en el portal");
+        match = match.endTurn().match();
+        assertNull(match.outcome(), "salir no es llegar");
+        assertEquals(HOME + 1, match.state().cityAt(HOME).industry().built().get(Project.EXPEDITION), "va en el portal");
+        for (int left = Industry.JOURNEY; left > 0; left--) {
+            assertEquals(Victory.LAUNCHED, match.race(1).standings().get(0).steps());
+            assertEquals(left, match.race(1).standings().get(0).journey(), "y saben cuanto le falta");
+            assertNull(match.outcome());
+            match = match.endTurn().match();
+        }
+        assertEquals(new Victory.Outcome(0, Victory.SCIENTIFIC, 8 + Industry.JOURNEY), match.outcome());
+        assertEquals(Victory.STEPS, match.race(1).standings().get(0).steps());
+        assertEquals(0, match.race(1).standings().get(0).journey());
+    }
+
+    @Test
+    void suppliesFromAnyCityShortenTheJourney() {
+        Industry packing = new Industry(List.of(new Industry.Job(Project.SUPPLIES, -1, Project.SUPPLIES.cost - 1)), Map.of(), Map.of());
+        Match match = race(launched(0, HOME), city(0, 0, COLONY).with(packing), city(1, 1, RIVAL)).endTurn().match();
+        assertEquals(Industry.JOURNEY - 2, match.state().cityAt(HOME).industry().journey(), "el turno que pasa y el que se ahorra");
+        assertFalse(match.state().cityAt(COLONY).industry().has(Project.SUPPLIES), "no quedan en la ciudad");
+        assertNull(match.state().problem(match.state().cityAt(COLONY), Project.SUPPLIES, MAP), "se pueden mandar mas");
+    }
+
+    @Test
+    void suppliesNeedAnExpeditionOnItsWay() {
+        GameState state = race(gate(0, HOME, Project.EXPEDITION), launched(1, RIVAL)).state();
+        assertEquals(ProjectProblem.NOT_TRAVELLING, state.problem(state.cityAt(HOME), Project.SUPPLIES, MAP), "la de otro no cuenta");
+        GameState lost = race(gate(0, HOME, Project.SUPPLIES), city(1, 1, RIVAL)).endTurn().match().state();
+        assertTrue(lost.cityAt(HOME).industry().queue().isEmpty());
+        assertEquals(Project.SUPPLIES.cost - 1, lost.cityAt(HOME).industry().progress(Project.SUPPLIES), "se apartan, por si sale otra");
+    }
+
+    @Test
+    void takingTheCityLosesTheExpeditionButNotThePortal() {
+        City taken = launched(0, HOME).capturedBy(1);
+        assertFalse(taken.industry().has(Project.EXPEDITION));
+        assertFalse(taken.industry().isTravelling());
+        assertTrue(taken.industry().has(Project.ENDER_EYES));
+        assertEquals(3, Victory.steps(1, race(taken, city(1, 1, RIVAL)).state()), "le falta enviar la suya");
+    }
+
+    @Test
+    void thePortalShowsEveryCapital() {
+        City portal = city(0, 0, HOME, City.MAX_HEALTH, Project.END_PORTAL);
+        assertTrue(race(portal, city(1, 1, RIVAL)).sees(0, RIVAL));
+        assertFalse(race(portal, city(1, 1, RIVAL)).sees(1, HOME), "a los demas no les ensena nada");
+        assertFalse(race(city(0, 0, HOME), city(1, 1, RIVAL)).sees(0, RIVAL));
+    }
+
+    @Test
+    void anOpenPortalIsSeenByEveryoneAndHelpsScience() {
+        City shut = city(0, 0, HOME, City.MAX_HEALTH, Project.END_PORTAL);
+        City open = city(0, 0, HOME, City.MAX_HEALTH, Project.END_PORTAL, Project.ENDER_EYES);
+        assertTrue(race(open, city(1, 1, RIVAL)).sees(1, HOME));
+        City crowd = shut.grown(30, 0);
+        City bright = open.grown(30, 0);
+        int before = race(crowd, city(1, 1, RIVAL)).state().science(0, Faction.SIROCCO, MAP);
+        assertEquals(before + before * GameState.EYES_SCIENCE / 100, race(bright, city(1, 1, RIVAL)).state().science(0, Faction.SIROCCO, MAP));
+        assertTrue(before >= 10);
     }
 
     @Test

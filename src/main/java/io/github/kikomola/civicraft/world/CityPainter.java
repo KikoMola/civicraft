@@ -400,12 +400,13 @@ final class CityPainter {
 
     /**
      * Portal del End al norte de su casilla, para que las unidades quepan delante. Mientras se construye faltan
-     * marcos; con los ojos puestos se abre, y al volver la expedicion queda el huevo del dragon.
+     * marcos; con los ojos puestos se abre. Mientras la expedicion esta fuera la espera su
+     * campamento, y al volver queda el huevo del dragon.
      */
     private void portal(Canvas canvas, Site site, Style style) {
         int cx = site.portalX;
         int cz = site.portalZ;
-        int pz = cz - 4;
+        int pz = cz - BoardBuilder.PORTAL_SETBACK;
         int tile = site.city.industry().siteOf(Project.END_PORTAL);
         boolean finished = site.city.industry().has(Project.END_PORTAL);
         boolean open = site.city.industry().has(Project.ENDER_EYES);
@@ -450,7 +451,12 @@ final class CityPainter {
             stack(canvas, cx - 4, cz + 1, Blocks.STONE_BRICKS);
             stack(canvas, cx + 4, cz + 1, Blocks.OBSIDIAN);
         }
-        if (site.city.industry().has(Project.EXPEDITION)) {
+        if (site.city.industry().isTravelling()) {
+            stack(canvas, cx + 5, cz + 1, Blocks.CAMPFIRE);
+            stack(canvas, cx + 4, cz + 2, Blocks.BARREL, Blocks.BARREL);
+            stack(canvas, cx - 5, cz + 1, Blocks.BARREL, Blocks.LANTERN);
+        }
+        if (site.city.industry().hasArrived()) {
             stack(canvas, cx + 5, cz + 1, Blocks.BEDROCK, Blocks.BEDROCK, Blocks.DRAGON_EGG);
             stack(canvas, cx - 5, cz + 1, Blocks.END_STONE, Blocks.CHORUS_FLOWER);
         }

@@ -101,6 +101,21 @@ final class BattleEffects {
         burst(game, tile, ParticleTypes.ENCHANT, 90, 4);
     }
 
+    /** Se abre un portal, con doce ojos puestos. */
+    static void opening(ClientGame game, int tile) {
+        play(SoundEvents.END_PORTAL_SPAWN, 1.2F);
+        burst(game, tile, ParticleTypes.PORTAL, 160, 3.5);
+        burst(game, tile, ParticleTypes.END_ROD, 70, 2);
+    }
+
+    /** Vuelve quien habia cruzado el portal. */
+    static void homecoming(ClientGame game, int tile) {
+        play(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1);
+        burst(game, tile, ParticleTypes.REVERSE_PORTAL, 200, 3.5);
+        burst(game, tile, ParticleTypes.FIREWORK, 180, 4);
+        burst(game, tile, ParticleTypes.TOTEM_OF_UNDYING, 120, 3.5);
+    }
+
     /** La expedicion cruza el portal. */
     static void departure(ClientGame game, int tile) {
         play(SoundEvents.END_PORTAL_SPAWN, 1);

@@ -45,6 +45,7 @@ public record Rehearsal(Cast cast, Board board) {
         PREACH,
         /** La ciudad de enfrente manda su expedicion por el portal. */
         DEPART,
+        ARRIVE,
         /** La ciudad de enfrente termina lo que tiene al lado. */
         RAISE;
 
@@ -120,7 +121,7 @@ public record Rehearsal(Cast cast, Board board) {
         }
     }
 
-    public static final Race NO_RACE = race(null);
+    public static final Race NO_RACE = race(null, 0);
 
     public static Rehearsal of(Cast cast) {
         // El tamano y la forma no se usan: el mapa no sale del generador.
@@ -186,7 +187,8 @@ public record Rehearsal(Cast cast, Board board) {
             case LEVITATE -> still(alone().lifted());
             case RAZE -> raze();
             case PREACH -> preach();
-            case DEPART -> depart();
+            case DEPART -> expedition(false);
+            case ARRIVE -> expedition(true);
             case RAISE -> raise();
         };
     }
@@ -304,19 +306,22 @@ public record Rehearsal(Cast cast, Board board) {
         return new Scene(before, idle());
     }
 
-    private Scene depart() {
+    /** @param arriving si es el final del viaje en vez del principio */
+    private Scene expedition(boolean arriving) {
         if (!cast.rival.isCity()) {
             return null;
         }
         int gate = cast.landmark == null || cast.landmark == Project.END_PORTAL ? LOT : GRID.index(MARK + 1, STAGE);
         Industry ready = Industry.EMPTY.build(Project.END_PORTAL, gate).build(Project.ENDER_EYES, gate);
-        return new Scene(state(List.of(), cities(ready), List.of()), state(List.of(), cities(ready.build(Project.EXPEDITION, gate)), List.of()),
-                race(new Victory.Outcome(RIVAL, Victory.SCIENTIFIC, 1)), null, List.of());
+        Industry gone = ready.build(Project.EXPEDITION, gate);
+        Industry back = new Industry(gone.queue(), gone.built(), gone.shelved());
+        return new Scene(state(List.of(), cities(arriving ? gone : ready), List.of()), state(List.of(), cities(arriving ? back : gone), List.of()),
+                arriving ? race(new Victory.Outcome(RIVAL, Victory.SCIENTIFIC, 1), 0) : race(null, gone.journey()), null, List.of());
     }
 
-    private static Race race(Victory.Outcome outcome) {
-        Race.Standing standing = new Race.Standing(true, -1, 0, -1);
-        return new Race(List.of(standing, standing), outcome);
+    /** @param journey turnos que le faltan por llegar a la expedicion de la ciudad, si la ha enviado */
+    private static Race race(Victory.Outcome outcome, int journey) {
+        return new Race(List.of(new Race.Standing(true, -1, 0, -1, 0), new Race.Standing(true, -1, journey > 0 ? Victory.LAUNCHED : 0, -1, journey)), outcome);
     }
 
     // --- Reparto ---

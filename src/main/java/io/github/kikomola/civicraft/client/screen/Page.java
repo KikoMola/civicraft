@@ -76,7 +76,7 @@ record Page(Enum<?> subject) {
                 yield groups;
             }
             case BUILDINGS -> List.of(group("zone", projects(Project.Kind.ZONE).filter(project -> !project.isWonder())),
-                    group("wonder", projects(Project.Kind.ZONE).filter(Project::isWonder)), group("building", projects(Project.Kind.BUILDING)),
+                    group("wonder", projects(Project.Kind.ZONE).filter(Project::isWonder)), group("building", Stream.concat(projects(Project.Kind.BUILDING), projects(Project.Kind.ERRAND))),
                     group("improvement", Stream.of(Improvement.Kind.values()).filter(kind -> kind != Improvement.Kind.PLATFORM || world.hasSeas())));
             case TECHNOLOGIES -> Stream.iterate(1, era -> era <= Technology.ERAS, era -> era + 1)
                     .map(era -> new Group(Guise.text("civicraft.research.era." + era),
@@ -427,7 +427,7 @@ record Page(Enum<?> subject) {
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
             case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.LIGHTHOUSE, Project.SHIPYARD, Project.DRY_DOCK, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
             case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Project.MONASTERY, Project.CATHEDRAL, Technology.RITES, Topic.VICTORY};
-            case VICTORY -> new Enum<?>[] {Topic.SIEGE, Topic.RELIGION, Technology.STRONGHOLDS, Technology.ENDER_EYES, Technology.THE_END, Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
+            case VICTORY -> new Enum<?>[] {Topic.SIEGE, Topic.RELIGION, Technology.STRONGHOLDS, Technology.ENDER_EYES, Technology.THE_END, Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION, Project.SUPPLIES};
             case WORLD -> switch (Guise.world()) {
                 case OVERWORLD -> new Enum<?>[] {Topic.EXPLORING, Topic.BOATS};
                 case NETHER -> new Enum<?>[] {Topic.BOATS, UnitType.STRIDER, Terrain.COAST};

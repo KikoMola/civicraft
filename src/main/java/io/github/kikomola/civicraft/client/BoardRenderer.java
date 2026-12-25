@@ -16,15 +16,18 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Improvement;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Terrain;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
+import io.github.kikomola.civicraft.world.BoardBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -47,6 +50,8 @@ final class BoardRenderer {
     private static final int EDGE_PARTS = 4;
     /** Medio lado del estanque de un portal. */
     private static final double POOL = 3.1;
+    /** El color de la luz que sale de un portal del End abierto. */
+    private static final int PORTAL_LIGHT = 0xFFB06CFF;
 
     private BoardRenderer() {
     }
@@ -237,6 +242,30 @@ final class BoardRenderer {
             UnitModels.beam(pose, buffers, type, (float) length / UNIT_SCALE, battle.beam(), now);
             pose.popPose();
         });
+    }
+
+    // --- Portales ---
+
+    /** La luz que sale de los portales abiertos. La ve todo el mundo, por encima de la niebla. */
+    static void portals(ClientGame game, Vec3 eye) {
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        PoseStack pose = new PoseStack();
+        double reach = game.camera().distance() * 1.6;
+        long now = Clock.now();
+        for (City city : game.shownCities()) {
+            if (!city.industry().has(Project.ENDER_EYES)) {
+                continue;
+            }
+            Vec3 center = tileCenter(game.board(), city.industry().siteOf(Project.END_PORTAL)).add(0, 0, -BoardBuilder.PORTAL_SETBACK);
+            int floor = game.board().shape().column(Mth.floor(center.x), Mth.floor(center.z)).topY() + 1;
+            forEachCopy(game.board(), center.x, eye.x, reach, x -> {
+                pose.pushPose();
+                pose.translate(x - eye.x, floor + 0.75 - eye.y, center.z - eye.z);
+                BeaconRenderer.renderBeaconBeam(pose, buffers, BeaconRenderer.BEAM_LOCATION, now % 50 / 50F, 1, now / 50, 0, 256, PORTAL_LIGHT, 0.5F, 0.9F);
+                pose.popPose();
+            });
+        }
+        buffers.endBatch();
     }
 
     // --- Animales de los recursos ---

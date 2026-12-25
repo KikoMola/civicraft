@@ -272,6 +272,9 @@ final class Steward {
         if (hasLairs() && troops() < cities.size() + SWEEPERS) {
             wishes.addAll(List.of(Project.HEAVY, Project.VANGUARD, Project.MILITIA, Project.CAMP));
         }
+        if (view.launchpad(player) != null) {
+            wishes.add(Project.SUPPLIES); // lo unico que falta para ganar
+        }
         if (settle) {
             wishes.add(Project.SETTLER);
         }

@@ -322,7 +322,7 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Netherita | Invocación | Cámaras del desafío y astronomía | Invocadores y [nido](#dragones-y-withers) | Ten un warden o un ghast |
 | El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) | Reúne 40 habitantes entre todas tus ciudades |
 | El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso | Reúne 300 esmeraldas |
-| El End | El End | Automatización | La expedición, último paso | Pon los ojos al portal |
+| El End | El End | Automatización | La expedición, último paso, y sus suministros | Pon los ojos al portal |
 | El End | Rito de las almas | Netherita e invocación | [Withers](#dragones-y-withers) | Ten 2 invocadores a la vez |
 | El End | Cristales del End | Invocación | El [dragón](#dragones-y-withers) | Construye un nido |
 
@@ -530,9 +530,10 @@ ya construido queda arriba, en una fila de iconos.
 | Gramola | 20 | 7 | | +2 de cultura |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
-| Portal del End | 350 | 117 | Una casilla propia | Primer paso de la victoria científica |
-| Ojos de ender | 550 | 184 | Portal del End | Abren el portal |
-| Expedición al End | 900 | 300 | Ojos de ender | Gana la partida |
+| Portal del End | 350 | 117 | Una casilla propia | Primer paso de la [victoria científica](#victoria): enseña las capitales de todos |
+| Ojos de ender | 550 | 184 | Portal del End | Abren el portal: +10 % de ciencia, y todos ven dónde está |
+| Expedición al End | 500 | 167 | Ojos de ender | Gana la partida al llegar, 10 turnos después |
+| Suministros | 300 | 100 | Una expedición de camino | Llega un turno antes. Se pueden repetir, desde cualquier ciudad |
 
 Algunos se mejoran después. La lista enseña solo el nivel que toca, y las cifras son lo que dan en total, no lo que
 suman:
@@ -774,13 +775,20 @@ Gana quien antes cumpla una de estas condiciones. La corona junto a las tecnolog
 - **Científica:** hallar una fortaleza, levantar un portal, llenarlo de ojos de ender y enviar la expedición. Cada cosa
   pide su tecnología, y juntas necesitan menos de la mitad del árbol. Los tres proyectos van en la misma ciudad y el
   portal ocupa una casilla de su territorio. En una partida en El End es al revés: el portal lleva a la Superficie.
+  Cada hito tiene lo suyo:
+  - El **portal** enseña las capitales de todos los pueblos mientras se tenga.
+  - Los **ojos** lo abren: la ciencia sube un 10 %, pero el portal echa un rayo de luz y todos ven esa ciudad.
+  - La **expedición** no gana al terminarla: sale de viaje y tarda 10 turnos en llegar. Cada envío de suministros le
+    ahorra uno, y lo puede preparar cualquier ciudad del jugador. Arriba, en la partida, sale lo que le falta a cada
+    una; al pulsarlo, la cámara va a su portal.
 - **Religiosa:** que más de la mitad de las ciudades de cada pueblo, el propio incluido, siga tu fe. Se perdona a un
   pueblo si quedan entre 4 y 7, y a dos si quedan 8. Los pueblos eliminados no cuentan, pero a uno que aún no tiene
   ciudades no se le puede convertir.
 
 De la carrera al End se entera todo el mundo: hay un aviso cada vez que un rival da un paso. Quien toma la ciudad se
-queda con el portal, pero no puede seguir hasta saber lo que hace falta. También se avisa cuando a la fe de un rival le
-falta un solo pueblo. Las capitales rivales no aparecen hasta que se exploran.
+queda con el portal, pero no puede seguir hasta saber lo que hace falta. La expedición que hubiera de camino se pierde.
+También se avisa cuando a la fe de un rival le falta un solo pueblo. Las capitales rivales no aparecen hasta que se
+exploran o se levanta el portal.
 
 Al acabar se puede seguir jugando, pero el resultado ya no cambia. Quien se queda sin ciudades ni unidades ha perdido y
 puede seguir mirando. Las reglas están en `core/Victory.java`.

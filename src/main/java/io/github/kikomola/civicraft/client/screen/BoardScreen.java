@@ -29,6 +29,7 @@ import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.Lore;
 import io.github.kikomola.civicraft.core.Idea;
@@ -945,9 +946,35 @@ public class BoardScreen extends Screen {
         }
     }
 
+    /** El cartel de una expedicion que esta de camino. Al pulsarlo se va a su portal. */
+    private record Voyage(int top, int bottom, int portal) {
+    }
+
+    /** Lo ancho de un cartel que se puede pulsar, a cada lado del centro. */
+    private static final int VOYAGE_HALF = 90;
+    private final List<Voyage> voyages = new ArrayList<>();
+
+    @Nullable
+    private Voyage voyageAt(double mouseX, double mouseY) {
+        return Math.abs(mouseX - width / 2.0) > VOYAGE_HALF ? null
+                : voyages.stream().filter(voyage -> mouseY >= voyage.top() && mouseY < voyage.bottom()).findFirst().orElse(null);
+    }
+
     private void renderNotices(GuiGraphics g, ClientGame game) {
         // Sin ciudad abierta, debajo de los botones de las ideas y del gobierno.
         int y = game.viewer() >= 0 && CityPanel.own(game) == null ? Math.max(HINT_Y, CULTURE_Y + RESEARCH_HEIGHT + 3) : HINT_Y;
+        voyages.clear();
+        for (int player = 0; player < game.race().standings().size() && game.race().outcome() == null; player++) {
+            City gate = game.state().launchpad(player);
+            if (gate == null) {
+                continue;
+            }
+            boolean own = player == game.viewer();
+            int top = y;
+            y = banner(g, own ? Component.translatable("civicraft.board.journey.own", gate.industry().journey())
+                    : Component.translatable("civicraft.board.journey", game.playerName(player), gate.industry().journey()), y, own ? Ui.TEAL : RED);
+            voyages.add(new Voyage(top, y - 2, gate.industry().siteOf(Project.END_PORTAL)));
+        }
         if (game.placing() != null) {
             y = banner(g, game.placing().isWonder() ? Component.translatable("civicraft.city.place.wonder", Guise.text("civicraft.wonder.site." + game.placing().id()))
                     : Component.translatable(game.placing().isDistrict() ? "civicraft.city.place." + game.placing().id() : "civicraft.city.place"), y, Ui.TEAL);
@@ -1069,7 +1096,7 @@ public class BoardScreen extends Screen {
         ClientGame game = ClientGame.current();
         return overMinimap(mouseX, mouseY)
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
-                || plateAt(mouseX, mouseY) != null
+                || plateAt(mouseX, mouseY) != null || voyageAt(mouseX, mouseY) != null
                 || overResearch(game, mouseX, mouseY) || overCulture(game, mouseX, mouseY) || overGovernment(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
                 || overPlayers(game, mouseX, mouseY) || overEmeralds(game, mouseX, mouseY) || tips.contains(mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
@@ -1145,6 +1172,9 @@ public class BoardScreen extends Screen {
             game.openPlayers();
         } else if (button == 0 && overEmeralds(game, mouseX, mouseY)) {
             minecraft.setScreen(new GuideScreen(null, new Page(Topic.ECONOMY)));
+        } else if (button == 0 && voyageAt(mouseX, mouseY) != null) {
+            game.camera().lookAt(voyageAt(mouseX, mouseY).portal());
+            panned = true;
         } else if (button == 0 && tips.click(game, mouseX, mouseY)) {
             panned = true;
         } else if (button == 0 && cityPanel.click(game, mouseX, mouseY)) {

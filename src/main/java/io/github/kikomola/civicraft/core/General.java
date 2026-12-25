@@ -38,6 +38,8 @@ final class General {
 
     /** Tropas que hacen falta, ademas de dos por cada una que defienda, para tomar una ciudad a base de insistir. */
     private static final int HORDE = 8;
+    /** Las que bastan si es la ultima ocasion de parar a su dueno. */
+    private static final int LAST_STAND = 3;
     /** A que distancia de una ciudad estan las tropas que la defenderan. */
     private static final int RELIEF = 6;
     /** Lo que quita las ganas de un asedio asi. */
@@ -109,9 +111,13 @@ final class General {
             int losses = losses(target, within(army, target, steps, THEATRE));
             double score = prize(target) - 4.0 * steps[base.tile()] - 5.0 * losses + MOMENTUM * Math.min(HOST, within(army, target, steps, CAMP_FAR).size())
                     + (City.MAX_HEALTH - target.health()) / 10.0;
-            if (losses < 0 && score - RELUCTANCE > bestScore && within(army, target, steps, THEATRE).size() >= HORDE + 2 * defenders(target)) {
-                bestScore = score - RELUCTANCE;
-                best = new Campaign(target, base, steps, within(army, target, steps, CAMP_FAR).size() >= HORDE ? Stage.STORM : Stage.MARCH);
+            // A quien esta a punto de ganar se le ataca con lo que haya: no hay tiempo de juntar mas.
+            boolean urgent = target.industry().isTravelling();
+            double reluctance = urgent ? 0 : RELUCTANCE;
+            int horde = urgent ? LAST_STAND : HORDE;
+            if (losses < 0 && score - reluctance > bestScore && within(army, target, steps, THEATRE).size() >= horde + (urgent ? 0 : 2 * defenders(target))) {
+                bestScore = score - reluctance;
+                best = new Campaign(target, base, steps, within(army, target, steps, CAMP_FAR).size() >= horde ? Stage.STORM : Stage.MARCH);
             }
             if (losses >= 0 && score > bestScore) {
                 bestScore = score;
@@ -247,8 +253,9 @@ final class General {
 
     /** Lo que se gana con una ciudad. Un portal en marcha es lo mas urgente: puede ser el final. */
     private double prize(City city) {
-        boolean portal = city.industry().siteOf(Project.END_PORTAL) >= 0;
-        return city.population() / 2.0 + (race.isCapital(city.tile()) ? 30 : 0) + (portal ? 40 : 0);
+        Industry works = city.industry();
+        int portal = works.isTravelling() ? 120 : works.has(Project.ENDER_EYES) ? 60 : works.siteOf(Project.END_PORTAL) >= 0 ? 40 : 0;
+        return city.population() / 2.0 + (race.isCapital(city.tile()) ? 30 : 0) + portal;
     }
 
     /** Las bajas que costaria tomar una ciudad, jugando el asedio turno a turno, o -1 si no caeria. */

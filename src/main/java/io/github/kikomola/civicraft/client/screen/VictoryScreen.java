@@ -25,7 +25,7 @@ public class VictoryScreen extends Screen {
     private static final int ROW = 13;
     private static final int GREEN = 0xFF9BD05A;
     private static final int RED = 0xFFE08A7A;
-    private static final Item[] STEPS = {Items.ENCHANTED_BOOK, Items.END_PORTAL_FRAME, Items.ENDER_EYE, Items.DRAGON_HEAD};
+    private static final Item[] STEPS = {Items.ENCHANTED_BOOK, Items.END_PORTAL_FRAME, Items.ENDER_EYE, Items.CHEST_MINECART, Items.DRAGON_HEAD};
 
     public VictoryScreen() {
         super(Component.translatable("civicraft.victory.title"));
@@ -126,8 +126,12 @@ public class VictoryScreen extends Screen {
             g.pose().popPose();
             g.drawString(font, Guise.text("civicraft.victory.step." + (step + 1)), x + 17, y,
                     done ? GREEN : step == own ? Ui.PARCHMENT : Ui.MUTED, true);
+            int journey = game.viewer() < 0 ? 0 : standings.get(game.viewer()).journey();
             if (done) {
                 g.drawString(font, "✔", x + w - 8, y, GREEN, true);
+            } else if (step == Victory.LAUNCHED && journey > 0) {
+                Component left = Component.translatable("civicraft.city.turns", journey);
+                g.drawString(font, left, x + w - font.width(left), y, Ui.GOLD, true);
             }
             y += ROW;
         }
@@ -147,6 +151,12 @@ public class VictoryScreen extends Screen {
                 int px = tight ? left + 13 + step * size : x + w - (Victory.STEPS - step) * size + 2;
                 g.fill(px, y, px + size - 2, y + 8, step < standing.steps() ? Ui.TEAL : 0xFF0A101C);
                 Ui.frame(g, px, y, size - 2, 8, step < standing.steps() ? Ui.TEAL : Ui.BRONZE_DARK);
+                if (step == Victory.LAUNCHED && standing.journey() > 0) {
+                    // Los turnos que le faltan, en el hueco de la llegada.
+                    Component turns = Component.literal(String.valueOf(standing.journey()));
+                    float scale = Ui.smallTextScale();
+                    Ui.scaled(g, turns, (int) (px + (size - 2 - font.width(turns) * scale) / 2 + 0.5F), y + 2, scale, Ui.GOLD);
+                }
             }
             y += tight && player % 2 == 0 ? 0 : ROW;
         }

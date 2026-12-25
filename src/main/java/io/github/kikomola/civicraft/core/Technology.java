@@ -94,7 +94,7 @@ public enum Technology implements Lore<Technology> {
     // El End: un paso de la victoria cientifica cada una, y cada una al final de una rama distinta.
     STRONGHOLDS(8, 3, List.of(Project.END_PORTAL), List.of(), STAR_CHARTS),
     ENDER_EYES(8, 4, List.of(Project.ENDER_EYES), List.of(), ENDER_CHESTS),
-    THE_END(8, 5, List.of(Project.EXPEDITION), List.of(), AUTOMATION),
+    THE_END(8, 5, List.of(Project.EXPEDITION, Project.SUPPLIES), List.of(), AUTOMATION),
     // Y las dos armas mas grandes, para quien prefiera ganar por las malas.
     SOUL_RITES(8, 6, List.of(Project.WITHER), List.of(), NETHERITE, INVOCATION),
     END_CRYSTALS(8, 7, List.of(Project.DRAGON), List.of(), INVOCATION);

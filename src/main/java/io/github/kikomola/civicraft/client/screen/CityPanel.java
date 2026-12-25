@@ -590,6 +590,7 @@ final class CityPanel {
             case END_PORTAL -> Items.END_PORTAL_FRAME;
             case ENDER_EYES -> Items.ENDER_EYE;
             case EXPEDITION -> Guise.isEnd() ? Items.SUNFLOWER : Items.DRAGON_BREATH;
+            case SUPPLIES -> Items.CHEST_MINECART;
         };
     }
 
