@@ -41,6 +41,25 @@ public final class Sight {
                 }
             }
         }
+        seen.or(beyond(player, state, map.grid()));
+        return seen;
+    }
+
+    /**
+     * Lo que se ve sin tener a nadie alli: por un portal propio se asoma uno a las capitales de los demas, y la luz de uno
+     * abierto la ve todo el mundo, sea de quien sea.
+     */
+    private static BitSet beyond(int player, GameState state, HexGrid grid) {
+        BitSet seen = new BitSet();
+        if (state.holds(player, Project.END_PORTAL)) {
+            state.capitals().forEach(capital -> grid.within(capital.tile(), 1).forEach(seen::set));
+        }
+        for (City city : state.cities()) {
+            if (city.industry().has(Project.ENDER_EYES)) {
+                seen.set(city.tile());
+                seen.set(city.industry().siteOf(Project.END_PORTAL));
+            }
+        }
         return seen;
     }
 

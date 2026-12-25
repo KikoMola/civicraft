@@ -30,6 +30,8 @@ public enum ProjectProblem {
     ELSEWHERE,
     /** El jugador ya tiene, o ha encargado, todas las que puede. */
     ENOUGH,
+    /** No hay ninguna expedicion de camino a la que ayudar. */
+    NOT_TRAVELLING,
     /** Un colono se lleva un habitante y la ciudad solo tiene uno. */
     TOO_SMALL,
     QUEUE_FULL;

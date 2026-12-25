@@ -11,8 +11,11 @@ import java.util.Map;
  * @param queue   trabajos por orden; solo avanza el primero
  * @param built   zonas y edificios terminados, con la casilla en la que estan
  * @param shelved avance de los trabajos retirados de la cola, por si se retoman
+ * @param journey turnos que le faltan por llegar a la expedicion que salio de aqui; 0 si no hay ninguna de camino
  */
-public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project, Integer> shelved) {
+public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project, Integer> shelved, int journey) {
+    /** Turnos que tarda en llegar una expedicion a la que nadie manda suministros. */
+    public static final int JOURNEY = 10;
     public static final int QUEUE_LIMIT = 5;
     /** Lo que se ahorra una ciudad en tropas con armeria y en barcos de guerra con dique seco, en porcentaje. */
     public static final int ARMORY_SAVINGS = 20;
@@ -32,6 +35,36 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         shelved = Map.copyOf(shelved);
     }
 
+    public Industry(List<Job> queue, Map<Project, Integer> built, Map<Project, Integer> shelved) {
+        this(queue, built, shelved, 0);
+    }
+
+    // --- La expedicion ---
+
+    /** Si salio de aqui una expedicion que aun no ha llegado. */
+    public boolean isTravelling() {
+        return journey > 0;
+    }
+
+    /** Si la que salio de aqui ya ha llegado. */
+    public boolean hasArrived() {
+        return has(Project.EXPEDITION) && journey == 0;
+    }
+
+    /** Con la expedicion un turno mas cerca. */
+    Industry nearing() {
+        return new Industry(queue, built, shelved, Math.max(0, journey - 1));
+    }
+
+    /** Lo que encuentra quien toma la ciudad: ni trabajos a medias ni la expedicion, que se queda sin puerta por la que volver. */
+    Industry seized() {
+        Map<Project, Integer> left = new HashMap<>(built);
+        left.remove(Project.EXPEDITION);
+        return new Industry(List.of(), left, Map.of());
+    }
+
+    // --- Obras ---
+
     public boolean has(Project project) {
         return built.containsKey(project);
     }
@@ -50,7 +83,7 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
     Industry without(Project project) {
         Map<Project, Integer> rest = new HashMap<>(shelved);
         rest.remove(project);
-        return new Industry(queue.stream().filter(job -> job.project() != project).toList(), built, rest);
+        return new Industry(queue.stream().filter(job -> job.project() != project).toList(), built, rest, journey);
     }
 
     /** Cuantos niveles tiene de un edificio o una zona, contando desde el primero; 0 si no tiene ninguno. */
@@ -93,7 +126,7 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
     }
 
     Industry with(List<Job> newQueue) {
-        return new Industry(newQueue, built, shelved);
+        return new Industry(newQueue, built, shelved, journey);
     }
 
     Industry add(Project project, int tile) {
@@ -101,7 +134,7 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         jobs.add(new Job(project, tile, shelved.getOrDefault(project, 0)));
         Map<Project, Integer> rest = new HashMap<>(shelved);
         rest.remove(project);
-        return new Industry(jobs, built, rest);
+        return new Industry(jobs, built, rest, journey);
     }
 
     Industry remove(int index) {
@@ -111,7 +144,7 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         if (job.progress() > 0) {
             saved.merge(job.project(), job.progress(), Math::max);
         }
-        return new Industry(jobs, built, saved);
+        return new Industry(jobs, built, saved, journey);
     }
 
     /** Adelanta un puesto un trabajo de la cola. */
@@ -138,7 +171,7 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
     Industry build(Project project, int tile) {
         Map<Project, Integer> next = new HashMap<>(built);
         next.put(project, tile);
-        return new Industry(queue, next, shelved);
+        return new Industry(queue, next, shelved, project == Project.EXPEDITION ? JOURNEY : journey);
     }
 
     /** Sin un edificio ni los niveles que tenia encima. Si se estaba mejorando, eso se aparta con lo avanzado. */
@@ -149,6 +182,6 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         }
         Map<Project, Integer> next = new HashMap<>(left.built);
         next.remove(project);
-        return new Industry(left.queue, next, left.shelved);
+        return new Industry(left.queue, next, left.shelved, project == Project.EXPEDITION ? 0 : left.journey);
     }
 }

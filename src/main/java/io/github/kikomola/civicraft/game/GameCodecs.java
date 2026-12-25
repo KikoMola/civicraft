@@ -107,7 +107,8 @@ public final class GameCodecs {
     private static final Codec<Industry> INDUSTRY = RecordCodecBuilder.create(i -> i.group(
             JOB.listOf().fieldOf("queue").forGetter(Industry::queue),
             Codec.unboundedMap(PROJECT, Codec.INT).fieldOf("built").forGetter(Industry::built),
-            Codec.unboundedMap(PROJECT, Codec.INT).fieldOf("shelved").forGetter(Industry::shelved)
+            Codec.unboundedMap(PROJECT, Codec.INT).fieldOf("shelved").forGetter(Industry::shelved),
+            Codec.INT.optionalFieldOf("journey", 0).forGetter(Industry::journey)
     ).apply(i, Industry::new));
 
     private static final Codec<Improvement> IMPROVEMENT = RecordCodecBuilder.create(i -> i.group(
@@ -255,7 +256,8 @@ public final class GameCodecs {
             Codec.BOOL.fieldOf("alive").forGetter(Race.Standing::alive),
             Codec.INT.fieldOf("capital").forGetter(Race.Standing::capital),
             Codec.INT.fieldOf("steps").forGetter(Race.Standing::steps),
-            Codec.INT.fieldOf("religion").forGetter(Race.Standing::religion)
+            Codec.INT.fieldOf("religion").forGetter(Race.Standing::religion),
+            Codec.INT.fieldOf("journey").forGetter(Race.Standing::journey)
     ).apply(i, Race.Standing::new));
 
     public static final Codec<Race> RACE = RecordCodecBuilder.create(i -> i.group(

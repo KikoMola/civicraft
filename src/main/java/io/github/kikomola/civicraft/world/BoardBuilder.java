@@ -20,6 +20,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
  * conoce su jugador, tal y como los recuerda.
  */
 public final class BoardBuilder {
+    /** Lo que se aparta un portal del centro de su casilla, hacia el norte. */
+    public static final int PORTAL_SETBACK = 4;
     /** Cuanto puede alejarse un bloque de una ciudad del centro de su casilla. */
     public static final int REACH = CityPainter.RADIUS;
     /** Hasta donde llega lo que se construye. */

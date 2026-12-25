@@ -102,8 +102,10 @@ public enum Project {
     /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
     END_PORTAL(Kind.ZONE, 350, null),
     ENDER_EYES(Kind.BUILDING, 550, END_PORTAL),
-    /** Terminarla gana la partida. */
-    EXPEDITION(Kind.BUILDING, 900, ENDER_EYES);
+    /** Al terminarla sale de viaje, y gana la partida cuando llega. */
+    EXPEDITION(Kind.BUILDING, 500, ENDER_EYES),
+    /** Le ahorran un turno de viaje. Los prepara cualquier ciudad mientras haya una expedicion en camino. */
+    SUPPLIES(Kind.ERRAND, 300, null);
 
     public enum Kind {
         /** Se puede repetir. */
@@ -111,7 +113,9 @@ public enum Project {
         /** Una por ciudad, en una casilla que elige el jugador. */
         ZONE,
         /** Uno por ciudad. */
-        BUILDING
+        BUILDING,
+        /** Se puede repetir y no deja nada en la ciudad. */
+        ERRAND
     }
 
     /** Como se agrupan en la lista de una ciudad. */
@@ -211,6 +215,11 @@ public enum Project {
         };
     }
 
+    /** Si solo puede haber uno en cada ciudad. */
+    boolean isUnique() {
+        return kind == Kind.ZONE || kind == Kind.BUILDING;
+    }
+
     /** Si es una tropa, de tierra, de mar o de aire. */
     boolean isTroop() {
         return kind == Kind.UNIT && (zone() == CAMP || zone() == SHIPYARD || zone() == ROOST);
@@ -236,6 +245,7 @@ public enum Project {
             case UNIT -> Theme.UNITS;
             case ZONE -> Theme.ZONES;
             case BUILDING -> Theme.BUILDINGS;
+            case ERRAND -> Theme.FEATS;
         };
     }
 

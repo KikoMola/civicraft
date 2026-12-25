@@ -13,8 +13,10 @@ public enum Victory {
 
     /** Lo que hay que construir para la victoria cientifica, por orden. */
     private static final Project[] RACE = {Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
-    /** Pasos hasta la victoria cientifica: la tecnologia y lo que permite construir. */
-    public static final int STEPS = 1 + RACE.length;
+    /** Pasos hasta la victoria cientifica: la tecnologia, lo que permite construir y que la expedicion llegue. */
+    public static final int STEPS = 1 + RACE.length + 1;
+    /** Los que lleva dados quien tiene una expedicion de camino. */
+    public static final int LAUNCHED = STEPS - 1;
 
     /** Como ha acabado la partida. @param turn turno en el que se gano */
     public record Outcome(int winner, Victory victory, int turn) {
@@ -96,7 +98,7 @@ public enum Victory {
             while (city.owner() == player && built < RACE.length && city.industry().has(RACE[built])) {
                 built++;
             }
-            best = Math.max(best, built);
+            best = Math.max(best, built == RACE.length && city.industry().hasArrived() ? built + 1 : built);
         }
         return 1 + best;
     }

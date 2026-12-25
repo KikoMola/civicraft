@@ -208,6 +208,7 @@ public final class ClientEvents {
             game.fog().draw(eye, event.getModelViewMatrix(), event.getProjectionMatrix());
             RenderSystem.getModelViewStack().pushMatrix().mul(event.getModelViewMatrix());
             RenderSystem.applyModelViewMatrix();
+            BoardRenderer.portals(game, eye);
             BoardRenderer.overlays(game, eye);
             RenderSystem.getModelViewStack().popMatrix();
             RenderSystem.applyModelViewMatrix();

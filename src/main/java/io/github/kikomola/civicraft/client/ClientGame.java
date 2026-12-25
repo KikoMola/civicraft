@@ -579,16 +579,31 @@ public final class ClientGame {
         }
     }
 
-    /** Avisa de quien ha caido y de quien se acerca a la victoria cientifica, y prepara el final si lo hay. */
+    /** Avisa de quien ha caido y de cada paso hacia la victoria cientifica, y prepara el final si lo hay. */
     private void reportRace(Race next, GameState nextState, long when) {
-        for (int player = 0; player < next.standings().size(); player++) {
+        for (int i = 0; i < next.standings().size(); i++) {
+            int player = i;
             if (race.isAlive(player) && !next.isAlive(player)) {
                 notify(Component.translatable("civicraft.notice.eliminated", playerName(player)), when);
             }
             int steps = next.standings().get(player).steps();
-            if (player != viewer && steps > race.standings().get(player).steps() && steps < Victory.STEPS) {
-                notify(Guise.text("civicraft.notice.race." + steps, playerName(player)), when);
-                BattleEffects.play(SoundEvents.END_PORTAL_FRAME_FILL, 0.7F);
+            Race.Standing before = race.standings().get(player);
+            int journey = next.standings().get(player).journey();
+            if (steps > before.steps() && steps < Victory.STEPS && (player != viewer || steps > 1)) {
+                notify(player == viewer ? Guise.text("civicraft.notice.race.own." + steps, GameState.EYES_SCIENCE)
+                        : Guise.text("civicraft.notice.race." + steps, playerName(player), journey), when);
+                City gate = nextState.launchpad(player);
+                if (steps == Victory.LAUNCHED && gate != null) {
+                    BattleEffects.departure(this, gate.industry().siteOf(Project.END_PORTAL));
+                } else if (steps == Victory.LAUNCHED - 1) {
+                    nextState.cities().stream().filter(city -> city.owner() == player && city.industry().has(Project.ENDER_EYES)).findFirst()
+                            .ifPresent(city -> BattleEffects.opening(this, city.industry().siteOf(Project.END_PORTAL)));
+                } else {
+                    BattleEffects.play(SoundEvents.END_PORTAL_FRAME_FILL, 0.7F);
+                }
+            } else if (before.journey() > 0 && journey == 0 && steps < Victory.STEPS) {
+                notify(player == viewer ? Component.translatable("civicraft.notice.race.own.lost") : Component.translatable("civicraft.notice.race.lost", playerName(player)), when);
+                BattleEffects.play(SoundEvents.BEACON_DEACTIVATE, 1);
             }
         }
         long peoples = next.standings().stream().filter(Race.Standing::alive).count();
@@ -606,10 +621,10 @@ public final class ClientGame {
         if (decided && next.outcome().victory() == Victory.SCIENTIFIC) {
             for (City city : nextState.cities()) {
                 int portal = city.industry().siteOf(Project.END_PORTAL);
-                if (city.industry().has(Project.EXPEDITION) && city.owner() == next.outcome().winner() && fog.isUncovered(portal)) {
+                if (city.industry().hasArrived() && city.owner() == next.outcome().winner() && fog.isUncovered(portal)) {
                     select(null);
                     camera.lookAt(portal);
-                    BattleEffects.departure(this, portal);
+                    BattleEffects.homecoming(this, portal);
                 }
             }
         }

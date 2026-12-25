@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.IntStream;
 
 /**
@@ -185,11 +184,11 @@ public record City(int owner, int name, int tile, int population, int food, List
                 walls == 0 ? 0 : Math.min(maxWalls(), walls + WALL_REPAIR * pace * nation.culture().wallRepair()), improvements, fatigue, faith, expansion, fired);
     }
 
-    /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, pero no lo construido. */
+    /** Cambia de manos: huye un habitante y se pierde lo que estaba en marcha, y con ello la expedicion, pero no lo construido. */
     City capturedBy(int player) {
         int left = Math.max(1, population - 1);
         return new City(player, name, tile, left, Math.min(food, foodToGrow(left) - 1), territory,
-                new Industry(List.of(), industry.built(), Map.of()), founder, MAX_HEALTH / 2, walls, improvements, 0, faith, 0, List.of());
+                industry.seized(), founder, MAX_HEALTH / 2, walls, improvements, 0, faith, 0, List.of());
     }
 
     /** Lo que aguanta su muralla entera, o la que tendria si aun no la tiene. */
@@ -432,7 +431,7 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Que impide encargar este proyecto, sin contar recursos ni tecnologias, o {@code null} si nada. */
     ProjectProblem problem(Project project) {
-        if (project.kind != Project.Kind.UNIT && (industry.has(project) || industry.isQueued(project))) {
+        if (project.isUnique() && (industry.has(project) || industry.isQueued(project))) {
             return ProjectProblem.ALREADY_THERE;
         }
         if (project.requires != null && !industry.has(project.requires)) {
@@ -488,7 +487,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     /** Si se ve igual que otra: misma bandera, muralla, casas, zonas, edificios y mejoras. */
     public boolean looksLike(City other) {
         return owner == other.owner && wallStage() == other.wallStage() && population == other.population && territory.equals(other.territory)
-                && industry.built().equals(other.industry.built()) && Arrays.stream(Project.values())
+                && industry.built().equals(other.industry.built()) && industry.isTravelling() == other.industry.isTravelling() && Arrays.stream(Project.values())
                 .allMatch(project -> project.kind != Project.Kind.ZONE || industry.siteOf(project) == other.industry.siteOf(project))
                 && improvements.equals(other.improvements);
     }

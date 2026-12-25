@@ -39,6 +39,10 @@
   siguiente.
 - **Tecnologías que mejoran lo que ya hay**: hogueras, cría selectiva, imprenta, conductos, harina de hueso, cartas
   estelares y cofres de ender.
+- **La victoria científica va por hitos**, y cada uno se nota. El portal del End enseña las capitales de todos. Los ojos
+  de ender lo abren: suben la ciencia un 10 % y sueltan un rayo que todos ven. La expedición es más barata, pero al
+  terminarla sale de viaje y tarda 10 turnos en llegar. Los suministros le ahorran un turno cada uno. Si te toman la
+  ciudad, se pierde: hay tiempo de pararla.
 - **La victoria científica ya no pide saberlo todo**: el portal, los ojos y la expedición tienen cada uno su tecnología
   al final de una rama.
 - **Campo de pruebas más completo**: a la ciudad de enfrente se le puede poner al lado cualquier zona, barrio o

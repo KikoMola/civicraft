@@ -220,6 +220,7 @@ public final class Playground implements AutoCloseable {
         landscape.drawBeams(eye, reach, buffers);
         landscape.drawWater(eye, reach, view, projection);
         Sparks.draw(game, eye);
+        BoardRenderer.portals(game, eye);
         BoardRenderer.overlays(game, eye);
 
         mc.gameRenderer.setPanoramicMode(false);

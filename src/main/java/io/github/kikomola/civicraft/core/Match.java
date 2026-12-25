@@ -72,10 +72,11 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         List<Race.Standing> standings = new ArrayList<>();
         for (int other = 0; other < knowledge.size(); other++) {
             City capital = state.capital(other);
+            City launchpad = state.launchpad(other);
             boolean known = capital != null
                     && (player == Table.OBSERVER || knowledge.get(player).memoryOf(capital.tile()) != null);
             standings.add(new Race.Standing(state.isAlive(other), known ? capital.tile() : -1, Victory.steps(other, state),
-                    state.religionOf(other)));
+                    state.religionOf(other), launchpad == null ? 0 : launchpad.industry().journey()));
         }
         return new Race(standings, outcome);
     }
