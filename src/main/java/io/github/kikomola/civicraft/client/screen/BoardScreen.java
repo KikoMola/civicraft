@@ -375,8 +375,8 @@ public class BoardScreen extends Screen {
         boolean waiting = game.state().needsResearch(game.viewer());
         g.fill(MARGIN, RESEARCH_Y, MARGIN + PANEL_WIDTH, RESEARCH_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
         if (current != null) {
-            int spent = Math.min(current.cost, research.progress().getOrDefault(current, 0) + research.spare());
-            g.fill(MARGIN + 1, RESEARCH_Y + RESEARCH_HEIGHT - 3, MARGIN + 1 + (PANEL_WIDTH - 2) * spent / current.cost,
+            int spent = Math.min(research.cost(current), research.progress().getOrDefault(current, 0) + research.spare());
+            g.fill(MARGIN + 1, RESEARCH_Y + RESEARCH_HEIGHT - 3, MARGIN + 1 + (PANEL_WIDTH - 2) * spent / research.cost(current),
                     RESEARCH_Y + RESEARCH_HEIGHT - 1, Ui.TEAL);
         }
         Ui.frame(g, MARGIN, RESEARCH_Y, PANEL_WIDTH, RESEARCH_HEIGHT, lit || waiting ? Ui.GOLD : Ui.BRONZE);

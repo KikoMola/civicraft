@@ -70,7 +70,7 @@ final class Steward {
         for (Technology technology : Technology.of(map.world())) {
             List<Technology> path = research.pathTo(technology);
             double worth = path.stream().mapToDouble(this::worth).sum();
-            double score = worth / Math.max(1, path.stream().mapToInt(t -> t.cost - research.progress().getOrDefault(t, 0)).sum());
+            double score = worth / Math.max(1, path.stream().mapToInt(research::remaining).sum());
             if (!path.isEmpty() && worth(technology) > 0 && score > bestScore) {
                 best = technology;
                 bestScore = score;

@@ -37,9 +37,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Fuerza que gana quien coge carrerilla por cada casilla que recorre hasta su objetivo, y hasta cuanta. */
     private static final int CHARGE_STRENGTH = 4;
     private static final int MOST_CHARGE = 8;
-    /** Fuerza que gana quien ataca por cada otra tropa propia pegada a su objetivo, y hasta cuanta. */
     /** Lo que andan de mas los barcos de quien tiene un faro. */
     private static final int LIGHTHOUSE_MOVEMENT = 1;
+    /** Fuerza que gana quien ataca por cada otra tropa propia pegada a su objetivo, y hasta cuanta. */
     static final int SIEGE_STRENGTH = 3;
     static final int MOST_SIEGE = 6;
     /** Fuerza que gana quien sigue un rastro de sangre por cada diez de vida que le falten a su presa, y hasta cuanta. */
@@ -552,11 +552,21 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (player < 0 || after == before) {
             return this;
         }
+        return withResearch(player, after);
+    }
+
+    private GameState withResearch(int player, Research after) {
         List<Research> all = new ArrayList<>();
         for (int i = 0; i < Math.max(research.size(), player + 1); i++) {
             all.add(i == player ? after : research(i));
         }
         return withResearch(all);
+    }
+
+    /** Este estado con una chispa mas para un jugador, o el mismo si no le sirve de nada. */
+    GameState sparked(Technology technology, int player) {
+        Research after = research(player).sparked(technology);
+        return after == research(player) ? this : withResearch(player, after);
     }
 
     /** Para partidas anteriores a las tecnologias: cada jugador conoce las que hacen falta para tener lo que ya tiene. */

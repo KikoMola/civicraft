@@ -15,10 +15,11 @@ import java.util.Set;
  * @param known    tecnologias que conoce
  * @param plan     las que va a investigar, por orden; solo avanza la primera
  * @param progress ciencia ya dedicada a las que no conoce. No se pierde al cambiar de plan
+ * @param sparks   las que le cuestan menos porque ya ha hecho lo que las inspira ({@link Eureka})
  * @param spare    ciencia que no se ha dedicado a nada; se suma en cuanto haya un plan
  */
-public record Research(Set<Technology> known, List<Technology> plan, Map<Technology, Integer> progress, int spare) {
-    public static final Research NONE = new Research(Set.of(), List.of(), Map.of(), 0);
+public record Research(Set<Technology> known, List<Technology> plan, Map<Technology, Integer> progress, Set<Technology> sparks, int spare) {
+    public static final Research NONE = new Research(Set.of(), List.of(), Map.of(), Set.of(), 0);
     private static final int FISHING_FOOD = 1;
     private static final int IRRIGATION_FOOD = 1;
     private static final int BONE_MEAL_FOOD = 1;
@@ -40,13 +41,14 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         known = Set.copyOf(known);
         plan = List.copyOf(plan);
         progress = Map.copyOf(progress);
+        sparks = Set.copyOf(sparks);
     }
 
     /** Quien conoce estas tecnologias y, por tanto, las que hacen falta para llegar a ellas. */
     public static Research knowing(Collection<Technology> technologies) {
         Set<Technology> all = new HashSet<>();
         technologies.forEach(technology -> all.addAll(technology.lineage()));
-        return new Research(all, List.of(), Map.of(), 0);
+        return new Research(all, List.of(), Map.of(), Set.of(), 0);
     }
 
     /**
@@ -54,7 +56,7 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
      *
      * @param old si es de antes de que el arbol tuviera ocho edades. Entonces algunas cosas venian con otra tecnologia
      */
-    public static Research resumed(Set<Technology> known, List<Technology> plan, Map<Technology, Integer> progress, int spare, boolean old) {
+    public static Research resumed(Set<Technology> known, List<Technology> plan, Map<Technology, Integer> progress, Set<Technology> sparks, int spare, boolean old) {
         Set<Technology> all = new HashSet<>(known);
         if (old && known.contains(Technology.WRITING)) {
             all.add(Technology.RITES);
@@ -62,17 +64,44 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         if (old && known.contains(Technology.THE_END)) {
             all.addAll(List.of(Technology.STRONGHOLDS, Technology.ENDER_EYES));
         }
-        Research research = new Research(knowing(all).known, List.of(), Map.of(), 0);
+        Research research = new Research(knowing(all).known, List.of(), Map.of(), sparks, 0);
         for (Technology technology : plan) {
             research = research.planning(technology, true);
         }
         Map<Technology, Integer> begun = new HashMap<>(progress);
         begun.keySet().removeAll(research.known);
-        return new Research(research.known, research.plan, begun, spare);
+        return new Research(research.known, research.plan, begun, sparks, spare);
     }
 
     public boolean has(Technology technology) {
         return known.contains(technology);
+    }
+
+    // --- Chispas ---
+
+    /** Si ya ha hecho lo que la inspira. */
+    public boolean isSparked(Technology technology) {
+        return sparks.contains(technology);
+    }
+
+    /** Ciencia que le cuesta a el. */
+    public int cost(Technology technology) {
+        return isSparked(technology) ? Math.ceilDiv(technology.cost * (100 - Eureka.DISCOUNT), 100) : technology.cost;
+    }
+
+    /** Ciencia que le falta para una, sin contar las que hagan falta antes. */
+    public int remaining(Technology technology) {
+        return Math.max(0, cost(technology) - progress.getOrDefault(technology, 0));
+    }
+
+    /** Lo mismo con una chispa mas. */
+    Research sparked(Technology technology) {
+        if (has(technology) || isSparked(technology)) {
+            return this;
+        }
+        Set<Technology> all = new HashSet<>(sparks);
+        all.add(technology);
+        return new Research(known, plan, progress, all, spare);
     }
 
     /** Si se sabe producir un proyecto. */
@@ -118,7 +147,7 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         }
         List<Technology> next = new ArrayList<>(append ? plan : List.of());
         pathTo(technology).stream().filter(t -> !next.contains(t)).forEach(next::add);
-        return next.equals(plan) ? this : new Research(known, next, progress, spare);
+        return next.equals(plan) ? this : new Research(known, next, progress, sparks, spare);
     }
 
     /** Lo aprendido con la ciencia de un turno. Lo que sobra al terminar una tecnologia pasa a la siguiente. */
@@ -129,7 +158,7 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         Map<Technology, Integer> done = new HashMap<>(progress);
         while (!next.isEmpty() && points > 0) {
             Technology technology = next.getFirst();
-            int missing = technology.cost - done.getOrDefault(technology, 0);
+            int missing = cost(technology) - done.getOrDefault(technology, 0); // con una chispa puede ser negativo: lo que sobra se recupera
             if (points < missing) {
                 done.merge(technology, points, Integer::sum);
                 points = 0;
@@ -140,13 +169,13 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
                 done.remove(technology);
             }
         }
-        return new Research(learned, next, done, points);
+        return new Research(learned, next, done, sparks, points);
     }
 
     /** Ciencia que falta para conocer una tecnologia, contando las que van antes en el plan o hacen falta para ella. */
     private int missing(Technology technology) {
         List<Technology> path = plan.contains(technology) ? plan.subList(0, plan.indexOf(technology) + 1) : pathTo(technology);
-        int points = path.stream().mapToInt(t -> t.cost - progress.getOrDefault(t, 0)).sum();
+        int points = path.stream().mapToInt(t -> cost(t) - progress.getOrDefault(t, 0)).sum();
         return Math.max(0, points - spare);
     }
 

@@ -20,6 +20,7 @@ import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.Eureka;
 import io.github.kikomola.civicraft.core.Explorer;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.FoundingProblem;
@@ -416,6 +417,16 @@ public final class ClientGame {
                 notify(Component.translatable("civicraft.notice.discovered", technologyName(technology)));
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.ENCHANTMENT_TABLE_USE, 1));
             }
+        }
+        MutableComponent sparks = Component.empty();
+        for (Technology technology : Technology.values()) {
+            if (next.research(viewer).isSparked(technology) && !previous.research(viewer).isSparked(technology)) {
+                sparks.append(sparks.getSiblings().isEmpty() ? "" : ", ").append(technologyName(technology));
+            }
+        }
+        if (!sparks.getSiblings().isEmpty()) {
+            notify(Component.translatable("civicraft.notice.spark", sparks, Eureka.DISCOUNT));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.FIRECHARGE_USE, 1.4F, 0.4F));
         }
         for (City city : next.cities()) {
             City before = previous.cityAt(city.tile());

@@ -265,7 +265,8 @@ record Page(Enum<?> subject) {
             }
             case Project project -> List.of(Guise.text("civicraft.project." + project.id() + ".desc"));
             case Improvement.Kind kind -> List.of(Guise.text("civicraft.improvement." + kind.id() + ".desc"));
-            case Technology technology -> List.of(Guise.text("civicraft.technology." + technology.id() + ".desc"));
+            case Technology technology -> List.of(Guise.text("civicraft.technology." + technology.id() + ".desc"),
+                    ResearchScreen.spark(technology).copy().withColor(Ui.MUTED & 0xFFFFFF));
             case Terrain terrain when terrain.water || terrain == Terrain.POLAR_ICE -> List.of(Guise.text("civicraft.terrain." + terrain.id() + ".desc"));
             case Relief relief -> List.of(Guise.text("civicraft.relief." + relief.id() + ".desc"));
             case Feature feature -> List.of(Guise.text("civicraft.feature." + feature.id() + ".desc"));

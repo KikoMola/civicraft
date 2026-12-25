@@ -296,17 +296,17 @@ class ResearchTest {
     @Test
     void savedResearchFitsTheNewTree() {
         Research old = Research.resumed(Set.of(Technology.POTTERY, Technology.WRITING, Technology.MINING, Technology.MASONRY, Technology.DRILL, Technology.SMELTING,
-                Technology.REDSTONE), List.of(Technology.RESONANCE), Map.of(Technology.RESONANCE, 50, Technology.SMELTING, 3), 4, true);
+                Technology.REDSTONE), List.of(Technology.RESONANCE), Map.of(Technology.RESONANCE, 50, Technology.SMELTING, 3), Set.of(), 4, true);
         assertTrue(old.allows(Project.TEMPLE), "el templo venia con la escritura");
         assertTrue(old.allows(Project.WORKSHOP), "y el taller, con la redstone");
         assertEquals(List.of(Technology.ARMOR, Technology.FORTIFICATION, Technology.RESONANCE), old.plan(), "con lo que ahora va antes");
         assertEquals(Map.of(Technology.RESONANCE, 50), old.progress());
         assertEquals(4, old.spare());
-        Research scientist = Research.resumed(Set.of(Technology.THE_END), List.of(), Map.of(), 0, true);
+        Research scientist = Research.resumed(Set.of(Technology.THE_END), List.of(), Map.of(), Set.of(), 0, true);
         for (Project step : List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION)) {
             assertTrue(scientist.allows(step));
         }
-        Research today = Research.resumed(Set.of(Technology.POTTERY, Technology.WRITING), List.of(Technology.CARTOGRAPHY), Map.of(), 0, false);
+        Research today = Research.resumed(Set.of(Technology.POTTERY, Technology.WRITING), List.of(Technology.CARTOGRAPHY), Map.of(), Set.of(), 0, false);
         assertFalse(today.allows(Project.TEMPLE));
         assertEquals(List.of(Technology.FISHING, Technology.CARPENTRY, Technology.CARTOGRAPHY), today.plan(), "con lo que hoy hace falta");
     }
