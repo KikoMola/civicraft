@@ -117,7 +117,7 @@ class TipTest {
         Industry troops = new Industry(List.of(new Industry.Job(Project.VANGUARD, -1, 5)), Map.of(), Map.of());
         GameState poor = quiet(city(0, HOME, 1, troops));
         assertNull(next(poor));
-        assertEquals(Tip.BUY, next(new GameState(1, poor.units(), poor.cities(), 0, poor.research(), List.of(50), List.of(), Fog.CLEAR)));
+        assertEquals(Tip.BUY, next(new GameState(1, poor.units(), poor.cities(), 0, poor.research(), List.of(50), List.of(), List.of(), Fog.CLEAR)));
         GameState war = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, FAR)), List.of(city(0, HOME, 1, BUSY), city(1, FAR + 2, 1, BUSY)), 0,
                 poor.research());
         assertEquals(Tip.SIEGE, next(war));

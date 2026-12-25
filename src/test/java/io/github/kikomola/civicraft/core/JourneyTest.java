@@ -46,7 +46,7 @@ class JourneyTest {
     private static Match match(Board board, Unit... units) {
         java.util.BitSet all = new java.util.BitSet();
         all.set(0, GRID.tileCount());
-        Knowledge wise = new Knowledge(all, new java.util.BitSet(), List.of(), List.of());
+        Knowledge wise = new Knowledge(all, new java.util.BitSet(), List.of(), List.of(), List.of());
         return Match.resume(board, new GameState(1, List.of(units), List.of()), List.of(wise, wise), null);
     }
 

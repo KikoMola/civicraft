@@ -40,7 +40,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
             Knowledge known = knowledge.get(player);
             boolean same = before != null && Sight.isUnchanged(player, before, state);
             // Si tampoco ha cambiado ninguna ciudad, no hay nada nuevo que saber.
-            next.add(same && before.cities() == state.cities() && before.camps().equals(state.camps()) ? known
+            next.add(same && before.cities() == state.cities() && before.camps().equals(state.camps()) && before.roads() == state.roads() ? known
                     : known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map()), board.grid().tileCount()));
         }
         return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size()));

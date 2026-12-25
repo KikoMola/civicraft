@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,6 +16,7 @@ import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Road;
 import io.github.kikomola.civicraft.world.BoardBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -94,6 +96,10 @@ final class CityWorks {
         Stream.concat(before.camps().stream().filter(camp -> now.campAt(camp.tile()) == null),
                 now.camps().stream().filter(camp -> before.campAt(camp.tile()) == null))
                 .forEach(camp -> delayed.add(new Delayed(when, camp.tile(), pos -> builder.touches(camp, pos))));
+        if (before.roads() != now.roads()) {
+            Set<Road> old = new HashSet<>(before.roads());
+            now.roads().stream().filter(road -> !old.contains(road)).forEach(road -> delayed.add(new Delayed(when, road.tile(), pos -> builder.touches(road, pos))));
+        }
     }
 
     void tick() {
@@ -114,7 +120,7 @@ final class CityWorks {
             it.remove();
             LevelChunk chunk = level.getChunkSource().getChunk(pos.x, pos.z, false);
             if (chunk != null) {
-                builder.build(chunk, citiesAt(pos), campsAt(pos), (at, state) -> level.setBlock(at, state, FLAGS));
+                builder.build(chunk, citiesAt(pos), campsAt(pos), roadsAt(pos), (at, state) -> level.setBlock(at, state, FLAGS));
                 budget--;
             }
         }
@@ -151,15 +157,20 @@ final class CityWorks {
         return game.state().camps().stream().filter(camp -> builder.touches(camp, pos)).toList();
     }
 
+    private List<Road> roadsAt(ChunkPos pos) {
+        return game.state().roads().stream().filter(road -> builder.touches(road, pos)).toList();
+    }
+
     /** Viste un chunk recien llegado antes de que se dibuje. */
     void dress(ClientLevel level, LevelChunk chunk) {
         List<City> cities = citiesAt(chunk.getPos());
         List<Camp> camps = campsAt(chunk.getPos());
-        if (cities.isEmpty() && camps.isEmpty()) {
+        List<Road> roads = roadsAt(chunk.getPos());
+        if (cities.isEmpty() && camps.isEmpty() && roads.isEmpty()) {
             return;
         }
         List<BlockPos> lit = new ArrayList<>();
-        builder.build(chunk, cities, camps, (pos, state) -> {
+        builder.build(chunk, cities, camps, roads, (pos, state) -> {
             BlockState old = chunk.getBlockState(pos);
             chunk.setBlockState(pos, state, false);
             if (LightEngine.hasDifferentLightProperties(level, pos, old, state)) {

@@ -271,23 +271,26 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Madera | Pesca | | Barcas con cofre, delfines, puertos, plataformas y +1 de comida en costa y lagos |
 | Madera | Ganadería | | Pastos y [monturas](#uniones) |
 | Madera | Alfarería | | Granero |
+| Madera | Senderos | | Las ciudades se unen solas con [caminos](#caminos) |
 | Madera | Minería | | Minas |
 | Madera | Adiestramiento | | Campamento, milicianos y la tropa temprana de la facción |
 | Madera | Hogueras | | Las unidades que descansan recuperan 5 de vida más |
 | Piedra | Carpintería | Pesca | Astillero, guardianes, y los bosques dan +1 de producción |
 | Piedra | Regadío | Ganadería y alfarería | Las granjas dan +1 de comida |
 | Piedra | Escritura | Alfarería | Biblioteca |
-| Piedra | Comercio | Alfarería | Mercado |
+| Piedra | Comercio | Alfarería y senderos | Mercado |
 | Piedra | Cantería | Minería | Murallas |
 | Piedra | Ritos | Hogueras | Templo y clérigos |
 | Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos |
 | Cobre | Fundición | Cantería y adiestramiento | Cuartel y la tropa pesada de la facción |
 | Cobre | Armaduras | Adiestramiento | +2 de fuerza a todas las tropas |
+| Hierro | Silvicultura | Regadío | Aserraderos |
 | Hierro | Herrería | Fundición | Taller y gólems de hierro |
 | Hierro | Alquimia | Ritos | Allays, y las unidades que descansan recuperan 10 de vida más |
 | Redstone | Monumentos | Cartografía | Guardianes ancianos |
-| Redstone | Cría selectiva | Regadío | Los pastos dan +1 de comida y +1 de producción |
+| Redstone | Cría selectiva | Silvicultura | Los pastos dan +1 de comida y +1 de producción |
 | Redstone | Imprenta | Escritura | Cada biblioteca da +2 de ciencia |
+| Redstone | Raíles | Comercio y herrería | Los [caminos](#caminos) llevan vías |
 | Redstone | Redstone | Herrería | Las minas dan +1 de producción |
 | Redstone | Resonancia | Herrería | Wardens |
 | Redstone | Doma de ghasts | Herrería y alquimia | Ghasts y [manadas](#uniones) |
@@ -295,7 +298,7 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Netherita | Conductos | Monumentos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos |
 | Netherita | Harina de hueso | Cría selectiva | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 |
 | Netherita | Cartas estelares | Imprenta | Se descubre el mapa entero, con todas sus ciudades |
-| Netherita | Cofres de ender | Comercio | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 |
+| Netherita | Cofres de ender | Raíles | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 |
 | Netherita | Netherita | Armas de diamante | Otros +3 de fuerza a las tropas |
 | El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) |
 | El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso |
@@ -316,13 +319,26 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 
 La lista está en `core/Technology.java`.
 
+## Caminos
+
+Nadie los construye: se abren solos. Con los **senderos**, cada ciudad añade un tramo por turno hacia la más cercana de
+las que su jugador fundó antes, hasta quedar unidas. Eligen el terreno más fácil, aprovechan lo que ya esté abierto y no
+cruzan tierras ajenas, mares ni montañas. Si harían falta más de 12 tramos nuevos, no se intenta.
+
+- De un tramo a otro se paga 1 de movimiento, sea cual sea el terreno. Las ciudades cuentan como camino.
+- Los puede usar cualquiera, también quien viene a atacar.
+- Con los **raíles**, los tramos nuevos llevan vías y los viejos se van cambiando, uno por ciudad y turno. Entre dos
+  ciudades propias unidas por ellas, una unidad de tierra viaja por 1 de movimiento, por lejos que estén. No se
+  pasa si hay alguna unidad ajena a la vista sobre la vía.
+- Los propios se conocen siempre; de los ajenos se recuerda lo que se vio.
+
 ## Recursos y mejoras
 
-Las granjas se saben hacer desde el principio; las minas y los pastos piden su tecnología. Un constructor mejora hasta 3
+Las granjas se saben hacer desde el principio; las demás mejoras piden su tecnología. Un constructor mejora hasta 3
 casillas del territorio propio y se gasta con la última. Cada obra ocupa su turno. En cada casilla solo cabe una mejora:
 la de su recurso o, si no tiene, una mina en colinas y una granja en pradera, llanura o la tierra natal de la facción.
-Donde hay bosque, selva, pantano u oasis no se construye. Las plataformas se levantan desde una
-[barca](#barcos) con el constructor a bordo.
+En bosques y selvas solo cabe un aserradero, que deja los árboles en pie, y en pantanos y oasis no se construye nada.
+Las plataformas se levantan desde una [barca](#barcos) con el constructor a bordo.
 
 | Mejora | Efecto | Dónde |
 | --- | --- | --- |
@@ -330,6 +346,7 @@ Donde hay bosque, selva, pantano u oasis no se construye. Las plataformas se lev
 | Pasto | +1 de comida y +1 de producción | Cerdos, vacas, ovejas y gallinas |
 | Mina | +1 de producción | Hierro, sculk, lágrimas de ghast y colinas |
 | Plataforma | +1 de comida | Pescado y prismarina |
+| Aserradero | +2 de producción | Bosques y selvas |
 
 | Recurso | La casilla da, además | Dónde aparece |
 | --- | --- | --- |

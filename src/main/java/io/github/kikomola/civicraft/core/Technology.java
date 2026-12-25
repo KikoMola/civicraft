@@ -17,6 +17,8 @@ public enum Technology {
     FISHING(1, 1, List.of(Project.BOAT, Project.DOLPHIN, Project.HARBOR), List.of(Improvement.Kind.PLATFORM)),
     HUSBANDRY(1, 2, List.of(), List.of(Improvement.Kind.PASTURE)),
     POTTERY(1, 3, List.of(Project.GRANARY), List.of()),
+    /** Las ciudades se unen solas con caminos. */
+    TRAILS(1, 4, List.of(), List.of()),
     MINING(1, 5, List.of(), List.of(Improvement.Kind.MINE)),
     DRILL(1, 6, List.of(Project.CAMP, Project.MILITIA, Project.VANGUARD), List.of()),
     /** Las unidades que descansan se curan antes. */
@@ -28,7 +30,7 @@ public enum Technology {
     /** Las granjas dan mas comida. */
     IRRIGATION(2, 2, List.of(), List.of(), HUSBANDRY, POTTERY),
     WRITING(2, 3, List.of(Project.LIBRARY), List.of(), POTTERY),
-    TRADE(2, 4, List.of(Project.MARKET), List.of(), POTTERY),
+    TRADE(2, 4, List.of(Project.MARKET), List.of(), POTTERY, TRAILS),
     MASONRY(2, 5, List.of(Project.WALLS), List.of(), MINING),
     RITES(2, 7, List.of(Project.TEMPLE, Project.CLERIC), List.of(), CAMPFIRES),
 
@@ -40,6 +42,7 @@ public enum Technology {
     ARMOR(3, 6, List.of(), List.of(), DRILL),
 
     // Hierro.
+    FORESTRY(4, 2, List.of(), List.of(Improvement.Kind.SAWMILL), IRRIGATION),
     FORGING(4, 5, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), SMELTING),
     /** Ademas, las unidades se curan aun antes. */
     BREWING(4, 7, List.of(Project.ALLAY), List.of(), RITES),
@@ -47,9 +50,11 @@ public enum Technology {
     // Redstone.
     MONUMENTS(5, 1, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
     /** Los pastos dan mas de todo. */
-    BREEDING(5, 2, List.of(), List.of(), IRRIGATION),
+    BREEDING(5, 2, List.of(), List.of(), FORESTRY),
     /** Las bibliotecas dan mas ciencia. */
     PRINTING(5, 3, List.of(), List.of(), WRITING),
+    /** Los caminos entre ciudades llevan vias. */
+    RAILWAYS(5, 4, List.of(), List.of(), TRADE, FORGING),
     /** Las minas dan mas produccion. */
     REDSTONE(5, 5, List.of(), List.of(), FORGING),
     RESONANCE(5, 6, List.of(Project.WARDEN), List.of(), FORGING),
@@ -66,7 +71,7 @@ public enum Technology {
     /** Descubre el mapa entero. */
     STAR_CHARTS(7, 3, List.of(), List.of(), PRINTING),
     /** Terminar algo ya cuesta menos esmeraldas. */
-    ENDER_CHESTS(7, 4, List.of(), List.of(), TRADE),
+    ENDER_CHESTS(7, 4, List.of(), List.of(), RAILWAYS),
     NETHERITE(7, 6, List.of(), List.of(), DIAMOND),
 
     // El End: un paso de la victoria cientifica cada una, y cada una al final de una rama distinta.

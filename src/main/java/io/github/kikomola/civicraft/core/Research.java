@@ -202,6 +202,16 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         return has(Technology.PRINTING) ? PRINTING_SCIENCE : 0;
     }
 
+    /** Si sus ciudades se unen con caminos. */
+    boolean opensRoads() {
+        return has(Technology.TRAILS);
+    }
+
+    /** Si los caminos de sus ciudades llevan vias. */
+    boolean laysRails() {
+        return has(Technology.RAILWAYS);
+    }
+
     /** Si conoce el mapa entero, hasta donde nadie ha puesto un pie. */
     boolean seesEverything() {
         return has(Technology.STAR_CHARTS);

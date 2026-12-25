@@ -55,7 +55,7 @@ public final class BoardChunkGenerator extends ChunkGenerator {
     /** Como deberia estar un chunk. */
     Canvas.InMemory terrain(ChunkPos pos) {
         Canvas.InMemory canvas = new Canvas.InMemory(pos);
-        painter.paint(canvas, List.of());
+        painter.paint(canvas, List.of(), RoadPainter.Layout.NONE);
         return canvas;
     }
 
@@ -68,7 +68,7 @@ public final class BoardChunkGenerator extends ChunkGenerator {
     public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random,
             StructureManager structures, ChunkAccess chunk) {
         return CompletableFuture.supplyAsync(() -> {
-            painter.paint(new Canvas.OfChunk(chunk), List.of()); // las ciudades las pone cada cliente
+            painter.paint(new Canvas.OfChunk(chunk), List.of(), RoadPainter.Layout.NONE); // las ciudades las pone cada cliente
             return chunk;
         }, Util.backgroundExecutor());
     }

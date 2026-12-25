@@ -382,6 +382,9 @@ public class ResearchScreen extends Screen {
             case REDSTONE -> Items.REDSTONE;
             case RESONANCE -> Items.ECHO_SHARD;
             case CAMPFIRES -> Items.CAMPFIRE;
+            case TRAILS -> Items.LEATHER_BOOTS;
+            case FORESTRY -> Items.IRON_AXE;
+            case RAILWAYS -> Items.RAIL;
             case RITES -> Items.CANDLE;
             case ARMOR -> Items.CHAINMAIL_CHESTPLATE;
             case FORGING -> Items.ANVIL;
@@ -422,6 +425,7 @@ public class ResearchScreen extends Screen {
             case MINE -> Items.RAW_IRON;
             case PASTURE -> Items.PORKCHOP;
             case PLATFORM -> Items.COD;
+            case SAWMILL -> Items.STONECUTTER;
         };
     }
 
