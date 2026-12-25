@@ -27,6 +27,7 @@ import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.Fusion;
 import io.github.kikomola.civicraft.core.GameState;
+import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Order;
@@ -718,9 +719,12 @@ public final class ClientGame {
         if (attacker != null) {
             walks.remove(attacker.id());
         }
+        // Si no se ve al wither que le ha salido al paso, al menos se ve lo que le ha hecho.
+        Unit guard = attacker == null || strike.taken() == 0 ? null : state.interceptor(attacker, strike.target(), board.map());
         // Lo que hagan otros entre si solo se representa si se esta mirando.
         if (!skipping && (own || camera.shows(strike.target()))) {
-            battle = new Battle(strike, attacker, owner, defender, strike.behind() < 0 ? null : state.unitAt(strike.behind()), city, assault.approach());
+            battle = new Battle(strike, attacker, owner, defender, strike.behind() < 0 ? null : state.unitAt(strike.behind()), city,
+                    guard == defender ? null : guard, board.grid().distance(strike.from(), strike.target()), assault.approach());
             if (suffered && isReady() && !camera.shows(strike.target())) {
                 camera.lookAt(strike.target());
             }
@@ -735,6 +739,9 @@ public final class ClientGame {
                         attacker != null ? unitName(attacker) : battery != null ? cityName(battery) : Component.translatable("civicraft.notice.unseen_city"),
                         city != null ? cityName(city) : unitName(defender)), when);
             }
+        }
+        if (own && guard != null) {
+            notify(Component.translatable(strike.attackerFalls() ? "civicraft.notice.downed" : "civicraft.notice.intercepted", unitName(guard), unitName(attacker)), when);
         }
         if (strike.captured()) {
             Component prize = city != null ? cityName(city) : unitName(defender);
@@ -820,6 +827,9 @@ public final class ClientGame {
             if (battle.second != null) {
                 actors.add(battle.secondNow());
             }
+            if (battle.guard != null) {
+                actors.add(battle.guardNow());
+            }
             if (battle.defender != null) {
                 Unit after = state.unit(battle.defender.id());
                 if (!battle.hasLanded() || !battle.strike.captured() || battle.city != null) {
@@ -884,7 +894,13 @@ public final class ClientGame {
             marks.add(new DamageMark(battle.strike.behind(), battle.strike.splash(), t));
         }
         if (battle.strike.taken() > 0 && battle.attacker.type() != UnitType.CREEPER) {
-            marks.add(new DamageMark(battle.strike.from(), battle.strike.taken(), t));
+            int at = battle.strike.from();
+            if (battle.isSortie()) {
+                // Le dan alli, no en su nido: la cifra sale a un paso de la otra.
+                HexGrid grid = board.map().grid();
+                at = grid.within(battle.strike.target(), 1).stream().min(Comparator.comparingInt(tile -> grid.distance(tile, battle.strike.from()))).orElseThrow();
+            }
+            marks.add(new DamageMark(at, battle.strike.taken(), t));
         }
         return marks;
     }
@@ -1680,9 +1696,8 @@ public final class ClientGame {
         Walk walk = walks.get(unit.id());
         if (walk != null) {
             double progress = walk.progress();
-            int leg = (int) progress;
-            if (leg < walk.path().size() - 1) {
-                return new Battle.Actor(unit, walk.path().get(leg), walk.path().get(leg + 1), progress - leg, true, 0, false, 0);
+            if (progress < walk.path().size() - 1) {
+                return Battle.Actor.travelling(unit, walk.path(), progress);
             }
             walks.remove(unit.id());
         }

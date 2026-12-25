@@ -209,6 +209,10 @@ final class CityPainter {
                 new HarborPainter(board, canvas, site.city, style).paint(zone, zoneX(tile, site.centerX), zoneZ(tile));
             }
         }
+        int roost = site.city.industry().siteOf(Project.ROOST);
+        if (roost >= 0) {
+            new RoostPainter(board, canvas, site.city, style).paint(zoneX(roost, site.centerX), zoneZ(roost));
+        }
         for (Project district : DistrictPainter.ALL) {
             int tile = site.city.industry().siteOf(district);
             if (tile >= 0) {

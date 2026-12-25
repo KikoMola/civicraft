@@ -58,6 +58,10 @@ public enum UnitType {
     WARDEN(2, 30, 1, 2, 1.5, Medium.LAND, Trait.NONE),
     /** Bombardero: vuela sobre mares y montanas, pero no puede tomar nada. */
     GHAST(4, 25, 2, 3, 0.8, Medium.AIR, Trait.NONE),
+    /** El bombardero mas grande: sale de su nido, descarga a mucha distancia y vuelve a el. Solo hay uno por pueblo. */
+    DRAGON(12, 55, 10, 3, 1, Medium.AIR, Trait.NONE),
+    /** El caza: tambien ataca sin dejar su nido, y ademas sale al paso de quienes atacan volando cerca de el. */
+    WITHER(10, 45, 5, 3, 0.4, Medium.AIR, Trait.NONE),
     /** Vuela junto a las tropas y las cura. No lucha. */
     ALLAY(3, 0, 0, 2, 0, Medium.AIR, Trait.NONE),
     /** Tira pociones: la primera tropa a distancia que tienen todos. */
@@ -229,6 +233,20 @@ public enum UnitType {
         return !flies && !isRanged();
     }
 
+    /** Si vive en un nido: ataca desde el y solo se posa en otro. */
+    public boolean isAircraft() {
+        return this == DRAGON || this == WITHER;
+    }
+
+    /** Cuantas puede tener a la vez un pueblo. */
+    public int limit() {
+        return switch (this) {
+            case DRAGON -> 1;
+            case WITHER -> 3;
+            default -> Integer.MAX_VALUE;
+        };
+    }
+
     /** Si puede llevar a otra unidad a bordo. */
     public boolean isTransport() {
         return this == BOAT;
@@ -244,7 +262,7 @@ public enum UnitType {
 
     /** Si con otra igual puede formar una manada. */
     public boolean isGregarious() {
-        return isTroop() && !isMount();
+        return isTroop() && !isMount() && !isAircraft();
     }
 
     public String id() {

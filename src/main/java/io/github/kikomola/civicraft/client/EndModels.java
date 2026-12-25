@@ -17,7 +17,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Los endermen, sus companeros y los monstruos del End. */
 final class EndModels {
     private static final float ENDERMAN_SIZE = 0.8F;
-    private static final float DRAGON_SIZE = 0.3F;
+    private static final float HATCHLING_SIZE = 0.3F;
+    private static final float DRAGON_SIZE = 0.52F;
 
     private static ModelPart enderman;
     private static ModelPart shulker;
@@ -172,12 +173,31 @@ final class EndModels {
 
     /** Una cria de dragon con su jinete. */
     static void dragonRider(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        pose.pushPose();
+        flying(pose, buffers, stance, HATCHLING_SIZE, 1.7F);
+        BlockState cloth = BoardWorld.wool(stance.player()).defaultBlockState();
+        UnitModels.box(pose, buffers, cloth, 0, 0.3F, -0.35F, 0.5F, 0.35F, 0.5F);
+        pose.translate(0, 0.38F, -0.35F);
+        pose.scale(0.7F, 0.7F, 0.7F);
+        figure(pose, buffers, "rider", 0, stance.time(), 0);
+        pose.popPose();
+    }
+
+    /** El dragon ya crecido. No lo monta nadie: solo lleva una manta de su pueblo. */
+    static void dragon(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        pose.pushPose();
+        flying(pose, buffers, stance, DRAGON_SIZE, 1.9F);
+        UnitModels.box(pose, buffers, BoardWorld.wool(stance.player()).defaultBlockState(), 0, 0.42F, -0.6F, 0.95F, 0.5F, 0.9F);
+        pose.popPose();
+    }
+
+    /** Un dragon que bate las alas sin moverse del sitio. Deja la postura a su altura y mirando hacia donde mira. */
+    private static void flying(PoseStack pose, MultiBufferSource buffers, Stance stance, float size, float height) {
         dragon.getAllParts().forEach(ModelPart::resetPose);
         float beat = stance.time() * (3 + 3 * stance.walk());
         float lift = (float) Math.pow(Mth.sin(beat - 1) + 1, 2) * 0.05F + 0.1F * Mth.sin(beat - 1);
-        pose.pushPose();
-        pose.translate(0, 1.7F - 0.3F * lift, 0);
-        UnitModels.beginModel(pose, stance.yaw(), DRAGON_SIZE);
+        pose.translate(0, height - 0.3F * lift, 0);
+        UnitModels.beginModel(pose, stance.yaw(), size);
         ModelPart neck = dragon.getChild("neck");
         ModelPart head = dragon.getChild("head");
         dragon.getChild("left_wing").getAllParts().forEach(part -> part.visible = true);
@@ -202,12 +222,6 @@ final class EndModels {
         neck.visible = true;
         pose.popPose();
         pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));
-        BlockState cloth = BoardWorld.wool(stance.player()).defaultBlockState();
-        UnitModels.box(pose, buffers, cloth, 0, 0.3F, -0.35F, 0.5F, 0.35F, 0.5F);
-        pose.translate(0, 0.38F, -0.35F);
-        pose.scale(0.7F, 0.7F, 0.7F);
-        figure(pose, buffers, "rider", 0, stance.time(), 0);
-        pose.popPose();
     }
 
     private static void leg(ModelPart leg, String name, float hip, float knee) {

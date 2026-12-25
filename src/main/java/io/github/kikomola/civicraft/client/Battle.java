@@ -21,6 +21,11 @@ final class Battle {
     private static final long AFTERMATH = 900;
     /** Lo que tarda un proyectil en llegar. */
     private static final long FLIGHT = 450;
+    /** Lo que tarda en ponerse en marcha quien sale de un nido, y lo que tarda por casilla. */
+    private static final long TAKEOFF = 700;
+    private static final long CRUISE = 130;
+    /** A que distancia de su objetivo dispara un wither, en casillas. El dragon le pasa por encima. */
+    private static final double STANDOFF = 1.7;
     /** Lo que duran fuera los colmillos de un invocador. */
     private static final long FANGS = 700;
 
@@ -38,19 +43,27 @@ final class Battle {
     /** La ciudad atacada antes del golpe, si el objetivo es una ciudad. */
     @Nullable
     final City city;
+    /** El wither que sale al paso de quien ataca, si hay alguno. */
+    @Nullable
+    final Unit guard;
+    /** Casillas que hay entre quien ataca y su objetivo. */
+    private final int reach;
     private final List<Integer> approach;
     private final long start = Clock.now();
     private boolean aimed;
     private boolean landed;
 
     /** @param approach casillas hasta la posicion de ataque, incluida la de salida */
-    Battle(Strike strike, @Nullable Unit attacker, int owner, @Nullable Unit defender, @Nullable Unit second, @Nullable City city, List<Integer> approach) {
+    Battle(Strike strike, @Nullable Unit attacker, int owner, @Nullable Unit defender, @Nullable Unit second, @Nullable City city, @Nullable Unit guard, int reach,
+            List<Integer> approach) {
         this.strike = strike;
         this.attacker = attacker;
         this.owner = owner;
         this.defender = defender;
         this.second = second;
         this.city = city;
+        this.guard = guard;
+        this.reach = Math.max(1, reach);
         this.approach = approach;
     }
 
@@ -60,7 +73,7 @@ final class Battle {
 
     /** Si una unidad toma parte y hay que dibujarla como estaba. */
     boolean involves(Unit unit) {
-        return Stream.of(attacker, defender, second).anyMatch(one -> one != null && one.id() == unit.id());
+        return Stream.of(attacker, defender, second, guard).anyMatch(one -> one != null && one.id() == unit.id());
     }
 
     /** Capturar a un civil no lleva golpe. */
@@ -73,9 +86,19 @@ final class Battle {
         return defender != null && city == null && defender.type() == UnitType.CLERIC && strike.pushedTo() >= 0;
     }
 
+    /** Si quien ataca sale de su nido, descarga y vuelve a el. */
+    boolean isSortie() {
+        return attacker != null && attacker.type().isAircraft() && !isPeaceful();
+    }
+
+    /** Hasta donde llega del camino a su objetivo, de 0 a 1. */
+    private double stop() {
+        return is(UnitType.DRAGON) ? 1 : Math.max(0, 1 - STANDOFF / reach);
+    }
+
     /** Milisegundos desde que el atacante llega a su sitio hasta que alcanza al objetivo. */
     private long windup() {
-        return isPeaceful() ? 450 : attacker == null ? 800 : switch (attacker.type()) {
+        return isSortie() ? TAKEOFF + CRUISE * reach : isPeaceful() ? 450 : attacker == null ? 800 : switch (attacker.type()) {
             case WARDEN -> 1900;
             case GHAST -> 1100;
             // El rayo va cambiando de color segun se carga.
@@ -109,9 +132,9 @@ final class Battle {
         return inPosition() + windup();
     }
 
-    /** El warden necesita mas para terminar su animacion. */
+    /** El warden necesita mas para terminar su animacion, y quien ha salido de un nido tiene que volver. */
     private long rest() {
-        return is(UnitType.WARDEN) ? AFTERMATH + 300 : AFTERMATH;
+        return isSortie() ? TAKEOFF + CRUISE * reach : is(UnitType.WARDEN) ? AFTERMATH + 300 : AFTERMATH;
     }
 
     private long end() {
@@ -166,7 +189,7 @@ final class Battle {
 
     /** Lo mismo con otro que saliera antes. @param lead milisegundos que le saca */
     double projectile(long lead) {
-        if (hasBeam() || is(UnitType.EVOKER)) {
+        if (hasBeam() || is(UnitType.EVOKER) || is(UnitType.DRAGON)) {
             return -1;
         }
         double t = (Clock.now() + lead - impact() + FLIGHT) / (double) FLIGHT;
@@ -185,7 +208,41 @@ final class Battle {
 
     /** Quien dispara, o la casilla de la que sale el disparo, puesto en un punto del camino hasta el objetivo. */
     Actor along(double t) {
-        return new Actor(attacker != null ? attacker : defender, strike.from(), strike.target(), t, false, 0, false, 0);
+        double way = isSortie() ? stop() + (1 - stop()) * t : t;
+        return new Actor(attacker != null ? attacker : defender, strike.from(), strike.target(), way, false, 0, false, 0);
+    }
+
+    /** Quien ha salido de su nido: va, descarga y vuelve. Si lo derriban, cae alli mismo. */
+    private Actor sortie() {
+        double ahead = Math.clamp((double) (Clock.now() - inPosition()) / windup(), 0, 1);
+        float after = aftermath();
+        float shot = Math.clamp((Clock.now() - impact() + 350) / 700F, 0, 1);
+        boolean hurt = strike.taken() > 0 && after > 0 && after < 0.2;
+        if (after == 0) {
+            return new Actor(attacker, strike.from(), strike.target(), stop() * smooth(ahead), false, shot, hurt, 0, altitude(ahead));
+        }
+        if (strike.attackerFalls()) {
+            return new Actor(attacker, strike.from(), strike.target(), stop(), false, 0, hurt, after, 1 - after);
+        }
+        return new Actor(attacker, strike.target(), strike.from(), 1 - stop() + stop() * smooth(after), false, after < 0.2 ? shot : 0, hurt, 0, altitude(1 - after));
+    }
+
+    /** El wither que le sale al paso: se adelanta, dispara y vuelve. */
+    Actor guardNow() {
+        double ahead = Math.clamp((double) (Clock.now() - inPosition()) / windup(), 0, 1);
+        float after = aftermath();
+        double t = 0.55 * smooth(after == 0 ? Math.max(0, 2 * ahead - 1) : 1 - after);
+        float shot = Math.clamp((Clock.now() - impact() + 350) / 700F, 0, 1);
+        return new Actor(guard, guard.tile(), strike.target(), t, false, after < 0.3 ? shot : 0, false, 0, (float) Math.min(1, 3 * t));
+    }
+
+    private static double smooth(double t) {
+        return t * t * (3 - 2 * t);
+    }
+
+    /** Cuanto se ha elevado quien vuela de un sitio a otro, de 0 a 1. @param t lo que lleva del viaje, o lo que le queda */
+    private static float altitude(double t) {
+        return (float) smooth(Math.min(1, 4 * t));
     }
 
     /** La otra victima: solo se entera cuando llega el golpe. */
@@ -196,10 +253,12 @@ final class Battle {
 
     Actor attackerNow() {
         long now = Clock.now();
+        if (isSortie()) {
+            return sortie();
+        }
         if (now < inPosition()) {
             double progress = (double) (now - start) / MILLIS_PER_TILE;
-            int leg = Math.min((int) progress, approach.size() - 2);
-            return new Actor(attacker, approach.get(leg), approach.get(leg + 1), progress - leg, true, 0, false, 0);
+            return Actor.travelling(attacker, approach, progress);
         }
         float after = aftermath();
         float swing = isPeaceful() ? 0 : Math.clamp((float) (now - inPosition()) / gesture(), 0, 1);
@@ -233,8 +292,20 @@ final class Battle {
      * @param strike avance de su gesto de ataque, de 0 (ninguno) a 1
      * @param hurt   si acaba de encajar un golpe
      * @param fall   avance de su caida, de 0 (en pie) a 1
+     * @param lift   cuanto se ha elevado del suelo si vive en un nido, de 0 a 1
      */
-    record Actor(Unit unit, int from, int to, double t, boolean walking, float strike, boolean hurt, float fall) {
+    record Actor(Unit unit, int from, int to, double t, boolean walking, float strike, boolean hurt, float fall, float lift) {
+        Actor(Unit unit, int from, int to, double t, boolean walking, float strike, boolean hurt, float fall) {
+            this(unit, from, to, t, walking, strike, hurt, fall, 0);
+        }
+
+        /** De una casilla a la siguiente de su camino. @param leg por que paso va, con decimales */
+        static Actor travelling(Unit unit, List<Integer> path, double progress) {
+            int leg = Math.min((int) progress, path.size() - 2);
+            float lift = unit.type().isAircraft() ? (float) smooth(Math.min(1, Math.min(progress, path.size() - 1 - progress))) : 0;
+            return new Actor(unit, path.get(leg), path.get(leg + 1), progress - leg, true, 0, false, 0, lift);
+        }
+
         static Actor idle(Unit unit) {
             return new Actor(unit, unit.tile(), unit.tile(), 0, false, 0, false, 0);
         }

@@ -319,10 +319,12 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Netherita | Cartas estelares | Astronomía | Se descubre el mapa entero, con todas sus ciudades | Construye 2 observatorios |
 | Netherita | Cofres de ender | Rutas del bazar | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 | Gasta 200 esmeraldas de una vez |
 | Netherita | Netherita | Armas de diamante y altos hornos | Otros +3 de fuerza a las tropas, las murallas de obsidiana y el faro de netherita | Construye una academia militar |
-| Netherita | Invocación | Cámaras del desafío y astronomía | Invocadores | Ten un warden o un ghast |
+| Netherita | Invocación | Cámaras del desafío y astronomía | Invocadores y [nido](#dragones-y-withers) | Ten un warden o un ghast |
 | El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) | Reúne 40 habitantes entre todas tus ciudades |
 | El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso | Reúne 300 esmeraldas |
 | El End | El End | Automatización | La expedición, último paso | Pon los ojos al portal |
+| El End | Rito de las almas | Netherita e invocación | [Withers](#dragones-y-withers) | Ten 2 invocadores a la vez |
+| El End | Cristales del End | Invocación | El [dragón](#dragones-y-withers) | Construye un nido |
 
 - Cada tecnología tiene una **chispa**: algo concreto que, una vez hecho, la deja un 40 % más barata para siempre,
   aunque después se pierda. Está en su explicación, con lo que falta para conseguirla, y las que ya han saltado llevan
@@ -505,6 +507,9 @@ ya construido queda arriba, en una fila de iconos.
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
 | Breeze | 40 | 14 | Cuartel | Empuja a 2 casillas |
 | Invocador | 54 | 18 | Cuartel | Muerde a dos tropas en fila |
+| Nido | 120 | 40 | Una casilla propia | Zona en la que viven el dragón y los withers |
+| Wither | 160 | 54 | Nido | Caza volador, a 5 casillas. Hasta 3 a la vez |
+| Dragón | 320 | 107 | Nido | Bombardero, a 10 casillas. Solo uno a la vez |
 | Allay | 18 | 6 | | Cura 10 de vida por turno a las tropas propias de al lado |
 | Puerto | 26 | 9 | Una casilla propia de costa | Salida al mar para una ciudad de interior, +2 de comida y +1 esmeralda |
 | Astillero | 34 | 12 | Una casilla propia de costa | Permite los guardianes, también es salida al mar y da +2 de producción |
@@ -630,6 +635,8 @@ y con clic derecho se ataca. Se ataca una vez por turno, y eso gasta todo el mov
 | Bruja | 18 | 2 casillas | 2 |
 | Breeze | 28 | 2 casillas | 3 |
 | Invocador | 32 | 2 casillas | 2 |
+| Wither | 45 | 5 casillas | 10, entre nidos |
+| Dragón | 55 | 10 casillas | 12, entre nidos |
 | Delfín | 8 | Cuerpo a cuerpo | 6 |
 | Guardián | 22 | 2 casillas | 5 |
 | Guardián anciano | 35 | 3 casillas | 3 |
@@ -704,6 +711,21 @@ no se une otra vez.
 
 La 1.21.1 no tiene los ghasts domesticables de la 1.21.6, así que se dibuja el ghast clásico con un arnés del color del
 jugador y alguien de su pueblo encima.
+
+### Dragones y withers
+
+Son lo último de la rama de las criaturas, y no andan por el tablero: tienen su sitio en un **nido**, una zona que se
+levanta en una casilla propia. Se posan en ella, en las seis de alrededor o en el centro de una ciudad de su dueño.
+
+- **Atacan sin mudarse**: salen, descargan y vuelven, una vez por turno. El **dragón** es el bombardero, con 10 casillas
+  de alcance; el **wither** es el caza, con 5. Alguien tiene que ver el objetivo, que no puede responder.
+- Cada jugador puede tener **un dragón y tres withers** a la vez, contando los que estén en cola.
+- **Intercepción**: cuando un ghast, un wither o un dragón ataca algo que esté a 5 casillas o menos de un wither rival,
+  este le sale al paso y le hace el daño que le toque por fuerza. La descarga llega igual, pero quien la lleva puede no
+  volver. Si se sabe que hay un wither cerca, se avisa antes de atacar.
+- Cambiar de nido o de ciudad les cuesta el turno entero. Vuelan por encima de todo, a 1 de movimiento por casilla.
+- **Posados son vulnerables**: se defienden con 15 de fuerza menos, y no refuerzan la ciudad en la que estén.
+- A las murallas, el dragón les hace todo su daño y el wither 0,4. Ninguno toma ciudades ni forma manadas.
 
 ## Barcos
 

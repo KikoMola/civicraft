@@ -123,7 +123,8 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
                 return match.with(match.state.boarding(unitId, tile));
             }
             Unit other = state.unitAt(tile);
-            boolean passing = other != null && other.owner() == player;
+            // Volando se pasa por encima de cualquiera, pero no hay donde parar hasta el nido.
+            boolean passing = other != null && other.owner() == player || unit.type().isAircraft() && tile != destination;
             if (!passing && state.isTaken(tile, player)) {
                 return match.with(rest.previous() == null ? state : match.state.placing(unitId, rest.tile(), rest.movesLeft()));
             }
@@ -333,7 +334,9 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
     private Strike plannedStrike(int unitId, int target, int player) {
         GameState view = view(player);
         Unit unit = view.unit(unitId);
-        return unit == null || unit.owner() != player ? null : view.strike(unit, target, board.setup(), board.map());
+        Strike strike = unit == null || unit.owner() != player ? null : view.strike(unit, target, board.setup(), board.map());
+        // Quien intercepta lo hace aunque no se le hubiera visto.
+        return strike == null ? null : state.intercepted(strike, board.setup(), board.map());
     }
 
     private boolean ambushed(Strike strike, int player) {

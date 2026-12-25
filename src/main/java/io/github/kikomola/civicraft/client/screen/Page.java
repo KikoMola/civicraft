@@ -422,7 +422,8 @@ record Page(Enum<?> subject) {
             case CULTURE -> new Enum<?>[] {Project.JUKEBOX, Project.THEATER, Project.MUSEUM, Project.ARTS_PLAZA, Project.HOLY_SITE, Idea.VILLAGE_CODE, Idea.FIRESIDE_TALES, Topic.GOVERNMENT};
             case GOVERNMENT -> new Enum<?>[] {Government.TRIBE, Government.AUTOCRACY, Government.OLIGARCHY, Government.REPUBLIC, Idea.FIRST_GOVERNMENTS, Idea.KINGDOMS, Idea.BUREAUCRACY, Topic.CULTURE};
             case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, UnitType.WITCH, UnitType.BREEZE, UnitType.EVOKER, Technology.ARCHERY, Technology.BREWING, Technology.ARMOR};
-            case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, Technology.ARCHERY, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
+            case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, Technology.ARCHERY, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN, Topic.AIRCRAFT};
+            case AIRCRAFT -> new Enum<?>[] {UnitType.DRAGON, UnitType.WITHER, Project.ROOST, Technology.INVOCATION, Technology.SOUL_RITES, Technology.END_CRYSTALS, UnitType.GHAST};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
             case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.LIGHTHOUSE, Project.SHIPYARD, Project.DRY_DOCK, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
             case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Project.MONASTERY, Project.CATHEDRAL, Technology.RITES, Topic.VICTORY};
@@ -488,6 +489,7 @@ record Page(Enum<?> subject) {
                 case GOVERNMENT -> Items.BELL;
                 case COMBAT -> Items.IRON_SWORD;
                 case SIEGE -> Items.STONE_BRICK_WALL;
+                case AIRCRAFT -> Items.DRAGON_BREATH;
                 case UNIONS -> Items.LEAD;
                 case BOATS -> Guise.isNether() ? Items.SADDLE : Items.OAK_CHEST_BOAT;
                 case RELIGION -> Items.CANDLE;

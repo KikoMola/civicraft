@@ -54,6 +54,7 @@ public final class UnitModels {
     private static final ItemStack POTION = PotionContents.createItemStack(Items.SPLASH_POTION, Potions.POISON);
     private static final ItemStack WIND_CHARGE = new ItemStack(Items.WIND_CHARGE);
     private static final ItemStack BULLET = new ItemStack(Items.POPPED_CHORUS_FRUIT);
+    private static final ItemStack SKULL = new ItemStack(Items.WITHER_SKELETON_SKULL);
     private static final ItemStack FIREBALL = new ItemStack(Items.FIRE_CHARGE);
     /** Hacia donde apunta la flecha en su dibujo. */
     private static final float ARROW_ANGLE = -0.75F * Mth.PI;
@@ -123,6 +124,7 @@ public final class UnitModels {
         MonsterModels.bake(models);
         NetherModels.bake(models);
         EndModels.bake(models);
+        WitherModel.bake(models);
         PiglinModels.bake(models);
         warden = new WardenModel<>(models.bakeLayer(ModelLayers.WARDEN));
         camel.getChild("body").getChild("head").getChild("reins").visible = false;
@@ -187,6 +189,8 @@ public final class UnitModels {
                     ghastRider(pose, buffers, faction, stance);
                 }
             }
+            case DRAGON -> EndModels.dragon(pose, buffers, stance);
+            case WITHER -> WitherModel.draw(pose, buffers, stance);
             case BOAT -> {
                 if (Guise.isNether()) {
                     NetherModels.ferry(pose, buffers, faction, stance, () -> passenger(pose, buffers, faction, stance));
@@ -306,6 +310,8 @@ public final class UnitModels {
             case CAMEL_SCOUT -> 8.5F;
             case IRON_GOLEM, WARDEN -> 11;
             case GHAST -> 6.5F;
+            case DRAGON -> 5.2F;
+            case WITHER -> 7.5F;
             case BOAT -> 9;
             case GUARDIAN -> 10;
             case ELDER_GUARDIAN -> 7.5F;
@@ -743,6 +749,7 @@ public final class UnitModels {
             case WITCH -> POTION;
             case BREEZE -> WIND_CHARGE;
             case GHAST -> FIREBALL;
+            case WITHER -> SKULL;
             case SHULKER, PORTER -> BULLET;
             case PATROL, SIEGE_BEAST, SKELETON, SPIDER_JOCKEY -> ARROW;
             default -> SNOWBALL;

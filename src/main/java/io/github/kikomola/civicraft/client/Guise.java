@@ -29,9 +29,9 @@ public final class Guise {
         return world() == World.END;
     }
 
-    /** Como se llama una tropa. Los ghasts de los endermen son dragones. */
+    /** Como se llama una tropa. Los ghasts de los endermen son crias de dragon. */
     public static MutableComponent unit(UnitType type, Faction faction) {
-        return text("civicraft.unit." + (type == UnitType.GHAST && faction == Faction.ENDERMEN ? "dragon" : type.id()));
+        return text("civicraft.unit." + (type == UnitType.GHAST && faction == Faction.ENDERMEN ? "hatchling" : type.id()));
     }
 
     /** Un texto o, si lo hay, el que le corresponde en el mundo de la partida. */

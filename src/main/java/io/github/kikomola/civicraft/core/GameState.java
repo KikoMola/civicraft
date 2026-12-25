@@ -54,6 +54,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int RAMPAGE_MOVES = 1;
     /** Parte del dano que recibe al defenderse quien se hace una bola. */
     private static final double ARMOR = 0.5;
+    /** Fuerza que pierden el dragon y los withers si los pillan posados. */
+    public static final int GROUNDED = 15;
     /** De cada cuantos puntos de dano se queda con uno quien chupa la sangre. */
     public static final int LEECHED = 2;
     /** Produccion que saca de un saqueo quien sabe aprovecharlo. */
@@ -302,7 +304,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
      * Casillas a las que puede llegar la unidad este turno y como. Una unidad
      * que no se ha movido siempre puede avanzar una casilla, por mucho que cueste. Solo se
      * puede ir por terreno explorado. Entre las unidades propias se pasa, pero sin quedarse en su casilla. Subir a una
-     * barca propia vacia gasta lo que quede de turno.
+     * barca propia vacia gasta lo que quede de turno. Quien vive en un nido pasa por encima de todos, solo se posa en otro
+     * y gasta en ello el turno.
      */
     public Map<Integer, Step> reachable(Unit unit, BoardMap map, Faction faction) {
         Set<Integer> friends = new HashSet<>();
@@ -329,7 +332,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 if (boats.contains(nb)) {
                     aboard.putIfAbsent(nb, new Step(nb, 0, here));
                 }
-                if (cost > left && !fresh || !fog.isExplored(nb) || occupied.contains(nb) || !canEnter(unit, nb, map)) {
+                if (cost > left && !fresh || !fog.isExplored(nb) || occupied.contains(nb) && !unit.type().isAircraft() || !canEnter(unit, nb, map)) {
                     return;
                 }
                 int remaining = Math.max(0, left - cost);
@@ -341,8 +344,31 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             });
         }
         best.keySet().removeAll(friends); // la suya, tambien
+        if (unit.type().isAircraft()) {
+            best.keySet().removeAll(occupied);
+            best.keySet().retainAll(perches(unit.owner(), map));
+            best.replaceAll((tile, step) -> new Step(tile, 0, step.previous()));
+        }
         best.putAll(aboard);
         return best;
+    }
+
+    /** Donde pueden posarse los dragones y los withers de un jugador: en sus ciudades y en sus nidos y alrededor de ellos. */
+    public Set<Integer> perches(int player, BoardMap map) {
+        Set<Integer> perches = new HashSet<>();
+        for (City city : cities) {
+            if (city.owner() == player) {
+                perches.add(city.tile());
+                perches.addAll(nest(city, map));
+            }
+        }
+        return perches;
+    }
+
+    /** Las casillas del nido de una ciudad, empezando por la suya. */
+    private static List<Integer> nest(City city, BoardMap map) {
+        int nest = city.industry().built().getOrDefault(Project.ROOST, -1);
+        return nest < 0 ? List.of() : map.grid().within(nest, 1).stream().sorted(Comparator.comparingInt(tile -> tile == nest ? -1 : tile)).toList();
     }
 
     /** Casillas que se recorren hasta {@code destination}, incluidas la de salida y la de llegada. */
@@ -792,10 +818,35 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         Unit second = beyond < 0 || cityAt(beyond) != null || !fog.isVisible(beyond) ? null : unitAt(beyond);
         int splash = second == null || second.owner() == unit.owner() || second.type().isCivilian() ? 0
                 : Math.min(second.health(), Strike.damage(attack, defense(second, unit.owner(), setup, map)));
-        return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
+        return intercepted(new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
                 falls && !ranged && !explosive && (city == null || seizes) && canEnter(unit, target, map),
                 unit.type().trait == UnitType.Trait.RAM && city == null && !falls && taken < unit.health() ? shove(from, victim, map) : -1,
-                splash > 0 ? beyond : -1, splash);
+                splash > 0 ? beyond : -1, splash), setup, map);
+    }
+
+    /** El wither que sale al paso de quien ataca volando desde lejos, o {@code null}: el mas fuerte de los del atacado que tengan el objetivo a su alcance. */
+    public Unit interceptor(Unit raider, int target, BoardMap map) {
+        City city = cityAt(target);
+        Unit victim = unitAt(target);
+        int rival = city != null ? city.owner() : victim != null ? victim.owner() : raider.owner();
+        if (rival == raider.owner() || !raider.type().flies || !raider.type().isRanged()) {
+            return null;
+        }
+        return units.stream().filter(unit -> unit.type() == UnitType.WITHER && unit.owner() == rival
+                && map.grid().distance(unit.tile(), target) <= unit.type().range)
+                .max(Comparator.<Unit>comparingInt(Strike::strength).thenComparingInt(unit -> -unit.id())).orElse(null);
+    }
+
+    /** El mismo ataque, contando con lo que le hace al atacante el wither que le sale al paso. Llega a soltar lo que lleva, pero puede no volver. */
+    Strike intercepted(Strike strike, GameSetup setup, BoardMap map) {
+        Unit raider = unit(strike.attacker());
+        Unit guard = raider == null ? null : interceptor(raider, strike.target(), map);
+        if (guard == null || strike.dealt() == 0) {
+            return strike;
+        }
+        int taken = Math.min(raider.health(), Strike.damage(strength(guard, guard.tile(), setup, map), strength(raider, strike.from(), setup, map)));
+        return new Strike(strike.attacker(), strike.from(), strike.target(), strike.dealt(), taken, strike.targetFalls(), taken >= raider.health(),
+                strike.captured(), strike.advances(), strike.pushedTo(), strike.behind(), strike.splash());
     }
 
     /**
@@ -842,7 +893,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Fuerza con la que se defiende una unidad en campo abierto. */
     private int defense(Unit unit, int attacker, GameSetup setup, BoardMap map) {
         Culture culture = culture(unit.owner());
-        return strength(unit, unit.tile(), setup, map) + Strike.cover(tile(unit.tile(), map)) + culture.discipline() + culture.zeal(attacker);
+        return strength(unit, unit.tile(), setup, map) + Strike.cover(tile(unit.tile(), map)) + culture.discipline() + culture.zeal(attacker)
+                - (unit.type().isAircraft() ? GROUNDED : 0);
     }
 
     /** Fuerza que gana una unidad por la manera en la que ataca. @param prey la unidad a la que ataca, o {@code null} si es una ciudad */
@@ -901,6 +953,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private int approach(Unit unit, int target, int range, BoardMap map, Faction faction) {
         if (map.grid().distance(unit.tile(), target) <= range) {
             return unit.tile();
+        }
+        if (unit.type().isAircraft()) {
+            return -1; // ataca desde donde esta posado
         }
         int best = -1;
         int bestLeft = 0;
@@ -1197,6 +1252,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 return ProjectProblem.ELSEWHERE;
             }
         }
+        if (isEnough(project, city.owner())) {
+            return ProjectProblem.ENOUGH;
+        }
         if (project.isMarine()) {
             return problem == null && city.zoneSites(project, map).isEmpty() ? ProjectProblem.NO_COAST : problem;
         }
@@ -1208,6 +1266,18 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         boolean lacking = lacksResource(project, city.owner(), map);
         return (problem == null || problem == ProjectProblem.QUEUE_FULL) && lacking ? ProjectProblem.MISSING_RESOURCE : problem;
+    }
+
+    /** Si un jugador ya tiene, entre las hechas y las encargadas, todas las unidades que puede de un tipo limitado. */
+    private boolean isEnough(Project project, int player) {
+        UnitType type = project.isPeculiar() ? null : project.unit(null);
+        if (type == null || type.limit() == Integer.MAX_VALUE) {
+            return false;
+        }
+        long made = units.stream().filter(unit -> unit.owner() == player && unit.type() == type).count();
+        long ordered = cities.stream().filter(city -> city.owner() == player).flatMap(city -> city.industry().queue().stream())
+                .filter(job -> job.project() == project).count();
+        return made + ordered >= type.limit();
     }
 
     /** Si una ciudad tiene agua navegable al lado, o un puerto o un astillero en su costa. @param salt que no sea un lago */
@@ -1407,10 +1477,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withCity(after).withUnits(more);
     }
 
-    /** Casilla libre en la que aparece una unidad nueva: la ciudad o una pegada a ella, y los barcos antes en el agua o en sus muelles; -1 si no hay. */
+    /** Casilla libre en la que aparece una unidad nueva: la ciudad o una pegada a ella, y los barcos antes en el agua o en sus muelles; -1 si no hay. Los dragones y los withers, en su nido. */
     private int exitFor(Unit recruit, City city, BoardMap map) {
         int center = recruit.tile();
         boolean free = unitAt(center) == null;
+        if (recruit.type().isAircraft()) {
+            return nest(city, map).stream().filter(tile -> canEnter(recruit, tile, map) && !isTaken(tile, recruit.owner())).findFirst().orElse(free ? center : -1);
+        }
         if (free && !recruit.type().sails) {
             return center;
         }

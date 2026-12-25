@@ -94,6 +94,7 @@ final class Steward {
             case ARCHERY -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 20 : 8;
             case HERBALISM -> 10;
             case TRIAL_CHAMBERS, INVOCATION -> ambition == Ambition.CONQUEST ? 50 : 24;
+            case SOUL_RITES, END_CRYSTALS -> ambition == Ambition.CONQUEST ? 60 : 16;
             case MILLING -> 4 + 2 * cities.size();
             case GREENHOUSES -> 2 + 3 * cities.size();
             case LIGHTHOUSES -> fleet > 0 ? 16 : 6;
@@ -392,6 +393,14 @@ final class Steward {
     private void addTroops(List<Project> wishes) {
         if (fleet > 0 && cities.stream().noneMatch(city -> isPlanned(city, Project.SHIPYARD))) {
             wishes.add(Project.SHIPYARD);
+        }
+        // De los nidos, con uno basta para todos.
+        if (cities.stream().noneMatch(city -> isPlanned(city, Project.ROOST))) {
+            if (view.research(player).allows(Project.DRAGON) || view.research(player).allows(Project.WITHER)) {
+                wishes.add(Project.ROOST);
+            }
+        } else {
+            wishes.addAll(List.of(Project.DRAGON, Project.WITHER));
         }
         long siege = count(UnitType.WARDEN) + count(UnitType.GHAST) + count(UnitType.ELDER_GUARDIAN);
         if (2 * siege < troops()) {

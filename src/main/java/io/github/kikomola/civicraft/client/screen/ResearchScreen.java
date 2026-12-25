@@ -158,6 +158,8 @@ public class ResearchScreen extends TreeScreen<Technology> {
             case STAR_CHARTS -> Items.FILLED_MAP;
             case ENDER_CHESTS -> Items.ENDER_CHEST;
             case NETHERITE -> Items.NETHERITE_CHESTPLATE;
+            case SOUL_RITES -> Items.SOUL_LANTERN;
+            case END_CRYSTALS -> Items.END_CRYSTAL;
             case STRONGHOLDS -> Items.MOSSY_STONE_BRICKS;
             case ENDER_EYES -> Items.ENDER_EYE;
             case THE_END -> Items.DRAGON_HEAD;

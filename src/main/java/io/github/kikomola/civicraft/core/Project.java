@@ -29,6 +29,10 @@ public enum Project {
     HARBOR(Kind.ZONE, 26, null),
     /** Zona de mar en la que se arman los barcos de guerra. Tambien sirve de salida. */
     SHIPYARD(Kind.ZONE, 34, null),
+    /** Donde se posan el dragon y los withers: en su casilla y en las que tiene pegadas. */
+    ROOST(Kind.ZONE, 120, null),
+    DRAGON(Kind.UNIT, 320, ROOST),
+    WITHER(Kind.UNIT, 160, ROOST),
     /** Barrios: una ciudad tiene uno por cada tantos habitantes. Rinden mas segun lo que tengan al lado y abren los mejores edificios. */
     CAMPUS(Kind.ZONE, 40, null),
     INDUSTRIAL_QUARTER(Kind.ZONE, 50, null),
@@ -163,6 +167,8 @@ public enum Project {
             case WITCH -> UnitType.WITCH;
             case BREEZE -> UnitType.BREEZE;
             case EVOKER -> UnitType.EVOKER;
+            case DRAGON -> UnitType.DRAGON;
+            case WITHER -> UnitType.WITHER;
             case BOAT -> UnitType.BOAT;
             case DOLPHIN -> UnitType.DOLPHIN;
             case ALLAY -> UnitType.ALLAY;
@@ -205,9 +211,9 @@ public enum Project {
         };
     }
 
-    /** Si es una tropa, de tierra o de mar. */
+    /** Si es una tropa, de tierra, de mar o de aire. */
     boolean isTroop() {
-        return kind == Kind.UNIT && (zone() == CAMP || zone() == SHIPYARD);
+        return kind == Kind.UNIT && (zone() == CAMP || zone() == SHIPYARD || zone() == ROOST);
     }
 
     /** Lo que mejora, que es su nivel anterior, o {@code null} si es el primero. */
