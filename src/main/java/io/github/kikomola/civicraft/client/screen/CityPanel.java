@@ -270,11 +270,14 @@ final class CityPanel {
             if (i == 0) {
                 g.fill(x, rowY, x + (WIDTH - 44) * Math.min(job.progress(), city.industry().cost(job.project(), culture)) / city.industry().cost(job.project(), culture), rowY + QUEUE_ROW - 2, 0x60E39A5B);
             }
-            g.drawString(font, name(game, city, job.project()), x + 2, rowY + 2, i == 0 ? Ui.PARCHMENT : Ui.MUTED, true);
             int left = city.industry().remaining(job, culture);
             Component turns = left == 0 ? Component.translatable("civicraft.city.waiting")
                     : turns(game, city, left);
-            g.drawString(font, turns, right + WIDTH - 36 - font.width(turns), rowY + 2, i == 0 ? COPPER : Ui.MUTED, true);
+            int end = right + WIDTH - 36 - font.width(turns);
+            Component name = name(game, city, job.project());
+            float scale = Math.min(1, (float) (end - 4 - x - 2) / font.width(name));
+            Ui.scaled(g, name, x + 2, rowY + 2 + 4 * (1 - scale), scale, i == 0 ? Ui.PARCHMENT : Ui.MUTED);
+            g.drawString(font, turns, end, rowY + 2, i == 0 ? COPPER : Ui.MUTED, true);
             if (i > 0) {
                 queueButton(g, font, "▲", right + WIDTH - 32, rowY, mouseX, mouseY);
             }
