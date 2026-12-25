@@ -14,6 +14,8 @@ final class Envoy {
     /** Lo que tienen que pesar los motivos para firmar la paz si se la ofrecen, y para pedirla. */
     private static final double RELIEF = 1;
     private static final double PLEA = 1.5;
+    /** Los agravios que quitan tantas ganas de paz como las que da una derrota. */
+    private static final double GRUDGE = 60;
 
     private final GameState view;
     private final Race race;
@@ -38,6 +40,10 @@ final class Envoy {
         return (race.standings().get(player).might().army() + 20.0) / (race.standings().get(rival).might().army() + 20.0);
     }
 
+    Opinion opinion(int rival) {
+        return Opinion.of(view, race, setup, map, player, rival);
+    }
+
     /** Si hay que pararle los pies a alguien antes de que gane, o si ya se ha quedado con la fe de los propios. */
     private boolean isWinning(int rival) {
         int alive = (int) race.standings().stream().filter(Race.Standing::alive).count();
@@ -58,6 +64,7 @@ final class Envoy {
         reasons += view.cities().stream().filter(city -> city.founder() == player && city.owner() == rival).count();
         reasons -= view.cities().stream().filter(city -> city.owner() == rival && isBesieged(city)).count() * 2;
         reasons -= ambition == Ambition.CONQUEST ? 1 : 0;
+        reasons -= relation.stand(player).grudge() / GRUDGE;
         return reasons >= (pleading ? PLEA : RELIEF);
     }
 
@@ -67,9 +74,20 @@ final class Envoy {
                 && map.grid().distance(unit.tile(), city.tile()) <= General.CAMP_FAR).count() >= 2;
     }
 
-    /** Si deja pasar a otro por su tierra: a quien le deja pasar a el. */
+    /** Si deja pasar a otro por su tierra: a quien le deja pasar a el, si se fia de el, y a quien le cae bien. */
     boolean welcomes(int guest) {
-        return view.diplomacy().between(player, guest).stand(guest).opens();
+        Opinion.Mood mood = opinion(guest).mood();
+        return mood.compareTo(Opinion.Mood.KIND) >= 0 || mood != Opinion.Mood.HOSTILE && view.diplomacy().between(player, guest).stand(guest).opens();
+    }
+
+    /** Si le conviene denunciar a alguien antes de atacarlo, para que los demas no se lo tengan en cuenta. Un conquistador no se entretiene. */
+    boolean warns(int prey) {
+        return ambition != Ambition.CONQUEST && !isWinning(prey) && view.diplomacy().cause(player, prey, view.turn(), false) == Relation.Cause.SURPRISE;
+    }
+
+    /** Si no soporta a alguien y quiere que se sepa. */
+    boolean loathes(int rival) {
+        return opinion(rival).mood() == Opinion.Mood.HOSTILE;
     }
 
     /**
@@ -90,7 +108,7 @@ final class Envoy {
         if (busy || view.turn() <= skill.truce || Math.floorMod(view.turn() + player, COUNCIL) != 0) {
             return List.of();
         }
-        return open.stream().filter(rival -> edge(rival) >= nerve()).map(rival -> new Plan(rival, campaign(rival, army)))
+        return open.stream().filter(rival -> edge(rival) >= nerve() * patience(rival)).map(rival -> new Plan(rival, campaign(rival, army)))
                 .filter(plan -> plan.campaign != null && plan.campaign.stage() != General.Stage.MUSTER)
                 .min(Comparator.<Plan>comparingInt(plan -> plan.campaign.isOverseas() ? 1 : 0).thenComparingInt(plan -> plan.campaign.isOverseas() ? 0
                         : plan.campaign.steps()[plan.campaign.base().tile()]).thenComparingInt(plan -> plan.rival))
@@ -103,6 +121,17 @@ final class Envoy {
     /** Cuanto mas fuerte que otro tiene que ser para atacarlo. */
     private double nerve() {
         return ambition == Ambition.CONQUEST ? 0.9 : 1.6;
+    }
+
+    /** Cuanto se lo piensa segun lo que opina de el. A los amigos no los ataca. */
+    private double patience(int rival) {
+        return switch (opinion(rival).mood()) {
+            case HOSTILE -> 0.75;
+            case WARY -> 0.9;
+            case NEUTRAL -> 1;
+            case KIND -> 1.3;
+            case FRIENDLY -> Double.POSITIVE_INFINITY;
+        };
     }
 
     /** Por donde empezaria una guerra con alguien, o {@code null} si no puede con ninguna de sus ciudades. */

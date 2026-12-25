@@ -189,12 +189,49 @@ decir.
 - **Paz**: se puede ofrecer desde el quinto turno de guerra. La oferta dura 3 turnos; si la rechazan, hay que esperar
   otros 3 para repetirla. Al firmarla cada uno vuelve a su tierra y hay **10 turnos de tregua**, en los que nadie puede
   declarar la guerra al otro.
+- **Agravios**: lo que un pueblo te hace se lo guardas, hasta 150 puntos, y baja 1 por turno. Los demás pueblos que
+  os conozcan a los dos guardan la mitad, salvo los que estén en guerra con la víctima.
+- **Denuncia**: dice ante todos que no soportas a otro. A los 5 turnos ya le puedes declarar una guerra formal, y vale
+  durante 30.
 - **Bárbaros**: no hablan con nadie.
+
+| Lo que haces | Agravios |
+| --- | --- |
+| Declarar la guerra por sorpresa | 50 |
+| Declararla habiéndolo denunciado 5 turnos antes | 20 |
+| Declararla con causa justa: le guardas 50 o más, o tiene una expedición de camino a El End | 0 |
+| Tomar su capital | 50 |
+| Tomar otra ciudad suya, si no era tuya de origen | 25 |
+| Convertir a tu fe una ciudad suya | 10 |
+| Saquear una mejora | 3 |
+
+### Carácter
+
+Cada líder dice qué piensa de ti, de hostil a amistoso, y por qué. Suman o restan los agravios que te guarda, las
+guerras, las denuncias, las fronteras abiertas, el tiempo en paz, los enemigos comunes y la fe. Y además tiene algo que
+le gusta y algo que le molesta, siempre lo mismo y a la vista de todos:
+
+| Líder | Le gusta quien | Le molesta quien |
+| --- | --- | --- |
+| Amsira, la Cartógrafa | Comercia con ella | No tiene tratos con nadie |
+| Yorvik, el Forjahielos | Amuralla todas sus ciudades | Funda en la nieve o la tundra |
+| Olmera, la Labradora | Lleva 20 turnos sin guerras | Declara guerras |
+| Tarok, el Caminante | Le abre su frontera | No se la abre a nadie |
+| Nerea, la Montera | Aleja las tropas de sus bosques | Acerca tropas a su frontera |
+| Morwen, voz de los vexes | Tiene un ejército mayor que el suyo | Tiene uno pequeño |
+| Grunda, la que pesa el oro | Le hace regalos | Rechaza sus ofertas |
+| Umbría, la que no parpadea | Vive lejos de ella | Tiene ciudades a la vista de las suyas |
+
+Solo cuenta lo que el líder ve: un ejército que no ha visto no le molesta. Lo de Amsira y Grunda empezará a contar con
+los tratos. Está en `core/Opinion.java` y `core/Agenda.java`.
+
+### Los rivales
 
 La máquina contesta en el momento. Declara la guerra a quien está a punto de ganar o le ha convertido el pueblo y, si no
 tiene otra guerra, a quien le queda a mano y es bastante más débil; los conquistadores se conforman con que sea
-parecido. Pide o acepta la paz cuando la guerra se alarga, cuando la va perdiendo o cuando tiene varias a la vez. Abre
-su frontera a quien le abre la suya. Está en `core/Envoy.java`, y las reglas, en `core/Diplomacy.java` y
+parecido. No atacan a quien les cae bien, y se atreven antes con quien no soportan, después de denunciarlo. Pide o
+acepta la paz cuando la guerra se alarga, cuando la va perdiendo o cuando tiene varias a la vez. Abre su frontera a
+quien le abre la suya y a quien le cae bien. Está en `core/Envoy.java`, y las reglas, en `core/Diplomacy.java` y
 `core/Relation.java`.
 
 Con **Guerra total**, al elegir facción, o `totalWar` en el [servidor](#multijugador), nada de esto cuenta: todos contra

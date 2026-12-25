@@ -261,11 +261,14 @@ public final class Bot {
                 int rival = relation.other(player);
                 if (relation.war() && view.diplomacy().peaceProblem(player, rival, view.turn()) == null && envoy.wantsPeace(rival, true)) {
                     act(match.state().parley(Parley.OFFER_PEACE, player, rival, map));
+                } else if (!relation.war() && envoy.loathes(rival)) {
+                    act(match.state().parley(Parley.DENOUNCE, player, rival, map));
                 }
             }
         }
         for (int prey : envoy().prey(healthy(own(unit -> !unit.type().isCivilian() && !unit.type().isScout())))) {
-            act(match.state().parley(Parley.DECLARE_WAR, player, prey, map));
+            // Si acaba de denunciarlo, le toca esperar.
+            act(match.state().parley(envoy.warns(prey) ? Parley.DENOUNCE : Parley.DECLARE_WAR, player, prey, map));
         }
     }
 

@@ -98,6 +98,21 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
                 : relation.isAsking(player) || refused > 0 && turn - refused < Relation.OFFER ? Relation.Problem.WAITING : null;
     }
 
+    /** Que impide a un pueblo denunciar a otro, o {@code null} si puede. */
+    public Relation.Problem denounceProblem(int player, int rival) {
+        Relation relation = between(player, rival);
+        return !hasTalks() ? Relation.Problem.TOTAL_WAR : relation == null ? Relation.Problem.UNKNOWN
+                : relation.war() || relation.stand(player).denounced() > 0 ? Relation.Problem.WAITING : null;
+    }
+
+    /** Lo justificada que estaria una guerra. @param threat si el rival esta a punto de ganar */
+    public Relation.Cause cause(int player, int rival, int turn, boolean threat) {
+        Relation relation = between(player, rival);
+        Relation.Stand stand = relation == null ? Relation.Stand.NEUTRAL : relation.stand(player);
+        return threat || stand.grudge() >= Relation.JUST ? Relation.Cause.JUST
+                : stand.denounced() > 0 && turn - stand.denounced() >= Relation.NOTICE ? Relation.Cause.FORMAL : Relation.Cause.SURPRISE;
+    }
+
     private Diplomacy with(Relation next) {
         List<Relation> all = new ArrayList<>(relations);
         all.removeIf(relation -> relation.low() == next.low() && relation.high() == next.high());
@@ -128,7 +143,7 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
         }
         Relation relation = between(player, rival);
         return with(relation.isAsking(rival) ? relation.atPeace(turn)
-                : relation.with(player, new Relation.Stand(false, turn, relation.stand(player).refused())));
+                : relation.with(player, relation.stand(player).asking(turn)));
     }
 
     /** Un pueblo rechaza la paz que le ofrece otro. */
@@ -137,8 +152,8 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
         if (relation == null || !relation.isAsking(rival)) {
             return this;
         }
-        return with(relation.with(rival, new Relation.Stand(false, 0, relation.stand(rival).refused()))
-                .with(player, new Relation.Stand(false, relation.stand(player).asked(), turn)));
+        return with(relation.with(rival, relation.stand(rival).asking(0))
+                .with(player, relation.stand(player).refusing(turn)));
     }
 
     /** Un pueblo abre o cierra sus fronteras a otro con el que esta en paz. */
@@ -147,7 +162,29 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
         if (relation == null || relation.war() || relation.stand(player).opens() == open) {
             return this;
         }
-        return with(relation.with(player, new Relation.Stand(open, 0, 0)));
+        return with(relation.with(player, relation.stand(player).opening(open)));
+    }
+
+    /** Un pueblo denuncia a otro ante todos. */
+    Diplomacy denouncing(int player, int rival, int turn) {
+        Relation relation = between(player, rival);
+        return denounceProblem(player, rival) != null ? this : with(relation.with(player, relation.stand(player).denouncing(turn)));
+    }
+
+    /** Un pueblo le hace algo a otro, que se lo guarda. Los demas que conozcan a los dos, la mitad, salvo quien se alegre porque lucha contra el. */
+    Diplomacy wronging(int culprit, int victim, int grievances) {
+        if (!hasTalks() || grievances <= 0 || culprit == victim) {
+            return this;
+        }
+        Diplomacy next = this;
+        for (Relation relation : relations) {
+            if (relation.involves(culprit)) {
+                int witness = relation.other(culprit);
+                int share = witness == victim ? grievances : haveMet(witness, victim) && !atWar(witness, victim) ? grievances / 2 : 0;
+                next = share == 0 ? next : next.with(relation.with(witness, relation.stand(witness).resenting(relation.stand(witness).grudge() + share)));
+            }
+        }
+        return next;
     }
 
     /** Empieza un turno. */
