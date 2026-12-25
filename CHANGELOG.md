@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## Sin publicar
+
+- **Árbol de tecnologías nuevo**: ocho edades, de la madera a El End, con siete ramas. La pantalla se mueve de lado y
+  tiene un buscador. Por ahora son 32 tecnologías en vez de 18.
+- **Armaduras**: con ellas, y después con diamante y netherita, todas las tropas son más fuertes. La llevan puesta, así
+  que los demás la ven venir.
+- **Tecnologías que mejoran lo que ya hay**: hogueras, cría selectiva, imprenta, conductos, harina de hueso, cartas
+  estelares y cofres de ender.
+- **La victoria científica ya no pide saberlo todo**: el portal, los ojos y la expedición tienen cada uno su tecnología
+  al final de una rama.
+- Las partidas de antes siguen valiendo: lo que ya se sabía se conserva.
+
 ## 1.1.0
 
 Economía, puertos y un campo de pruebas, con lo que salió de jugar la 1.0. Las partidas de antes siguen valiendo.

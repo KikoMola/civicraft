@@ -244,8 +244,9 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 | Puerto | 1 |
 | Mercado | 3 |
 
-- **Terminar algo ya:** cuesta 3 por cada punto de producción que le falte. En el panel de la ciudad, la esmeralda junto
-  a la cola paga la unidad o el edificio en marcha, que sale al pasar turno. No se venden las zonas ni las gestas.
+- **Terminar algo ya:** cuesta 3 por cada punto de producción que le falte, 2 con cofres de ender. En el panel de la
+  ciudad, la esmeralda junto a la cola paga la unidad o el edificio en marcha, que sale al pasar turno. No se venden las
+  zonas ni las gestas.
 - **Comprar casillas:** la otra esmeralda del panel las enseña en el tablero con su precio. Tienen que estar pegadas al
   territorio. A 2 casillas de la ciudad cuestan 15 y a 3, 30, más 3 por cada una que la ciudad tenga ya por encima de
   las siete del principio. Comprar no retrasa la que llega sola.
@@ -259,34 +260,59 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. Toda va a la tecnología en curso. El
 árbol se abre con I o pulsando el panel de arriba a la izquierda.
 
-| Tecnología | Coste | Antes | Efecto |
-| --- | --- | --- | --- |
-| Pesca | 10 | | Barcas con cofre, delfines, puertos, plataformas y +1 de comida en costa y lagos |
-| Alfarería | 10 | | Granero |
-| Ganadería | 10 | | Pastos y [monturas](#uniones) |
-| Minería | 10 | | Minas |
-| Adiestramiento | 12 | | Campamento, milicianos y la tropa temprana de la facción |
-| Cartografía | 36 | Pesca | Cruzar el océano y ver una casilla más lejos |
-| Carpintería | 30 | Pesca | Astillero, guardianes, y los bosques dan +1 de producción |
-| Escritura | 24 | Alfarería | Biblioteca, templo y clérigos |
-| Comercio | 30 | Alfarería | Mercado |
-| Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
-| Cantería | 30 | Minería | Murallas |
-| Fundición | 36 | Minería y adiestramiento | Cuartel y la tropa pesada de la facción |
-| Monumentos | 200 | Cartografía y carpintería | Guardianes ancianos |
-| Alquimia | 160 | Escritura y comercio | Allays, y las unidades que descansan recuperan 10 de vida más |
-| Doma de ghasts | 180 | Regadío y fundición | Ghasts y [manadas](#uniones) |
-| Redstone | 160 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
-| Resonancia | 180 | Cantería y fundición | Wardens |
-| El End | 2400 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
+Van por edades, y todas las de una edad cuestan lo mismo:
 
+| Madera | Piedra | Cobre | Hierro | Redstone | Diamante | Netherita | El End |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 12 | 35 | 85 | 160 | 260 | 400 | 560 | 900 |
+
+| Edad | Tecnología | Antes | Efecto |
+| --- | --- | --- | --- |
+| Madera | Pesca | | Barcas con cofre, delfines, puertos, plataformas y +1 de comida en costa y lagos |
+| Madera | Ganadería | | Pastos y [monturas](#uniones) |
+| Madera | Alfarería | | Granero |
+| Madera | Minería | | Minas |
+| Madera | Adiestramiento | | Campamento, milicianos y la tropa temprana de la facción |
+| Madera | Hogueras | | Las unidades que descansan recuperan 5 de vida más |
+| Piedra | Carpintería | Pesca | Astillero, guardianes, y los bosques dan +1 de producción |
+| Piedra | Regadío | Ganadería y alfarería | Las granjas dan +1 de comida |
+| Piedra | Escritura | Alfarería | Biblioteca |
+| Piedra | Comercio | Alfarería | Mercado |
+| Piedra | Cantería | Minería | Murallas |
+| Piedra | Ritos | Hogueras | Templo y clérigos |
+| Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos |
+| Cobre | Fundición | Cantería y adiestramiento | Cuartel y la tropa pesada de la facción |
+| Cobre | Armaduras | Adiestramiento | +2 de fuerza a todas las tropas |
+| Hierro | Herrería | Fundición | Taller y gólems de hierro |
+| Hierro | Alquimia | Ritos | Allays, y las unidades que descansan recuperan 10 de vida más |
+| Redstone | Monumentos | Cartografía | Guardianes ancianos |
+| Redstone | Cría selectiva | Regadío | Los pastos dan +1 de comida y +1 de producción |
+| Redstone | Imprenta | Escritura | Cada biblioteca da +2 de ciencia |
+| Redstone | Redstone | Herrería | Las minas dan +1 de producción |
+| Redstone | Resonancia | Herrería | Wardens |
+| Redstone | Doma de ghasts | Herrería y alquimia | Ghasts y [manadas](#uniones) |
+| Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas |
+| Netherita | Conductos | Monumentos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos |
+| Netherita | Harina de hueso | Cría selectiva | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 |
+| Netherita | Cartas estelares | Imprenta | Se descubre el mapa entero, con todas sus ciudades |
+| Netherita | Cofres de ender | Comercio | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 |
+| Netherita | Netherita | Armas de diamante | Otros +3 de fuerza a las tropas |
+| El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) |
+| El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso |
+| El End | El End | Redstone | La expedición, último paso |
+
+- El árbol no cabe entero: se mueve con la rueda, arrastrándolo, con las flechas o pulsando en la franja de abajo.
+  Arriba hay un buscador que encuentra por nombre, por efecto y por lo que cada una permite hacer.
+- La armadura la llevan puesta las tropas, no los civiles ni los exploradores, y la ve todo el mundo. Los monstruos se
+  arman cuando ya lo han hecho todos los jugadores.
+- En El End no hay mar, así que tampoco están las tecnologías que solo sirven para los barcos.
 - Al elegir una lejana se planean también las que hacen falta. Con Mayús + clic se añade al final del plan.
 - Lo dedicado a una tecnología se guarda al cambiar de plan, y lo que sobra al terminarla pasa a la siguiente. Sin plan,
   la ciencia se acumula.
 - Lo aprendido se nota a partir del turno siguiente. Nadie sabe qué investigan los demás.
 - Conquistar una ciudad no enseña nada: se conservan sus edificios y mejoras, pero no se pueden hacer otros iguales sin
   su tecnología. Tampoco hace falta para reparar una mejora.
-- En las partidas guardadas de antes, cada jugador conoce lo necesario para lo que ya tenía hecho o en marcha.
+- En las partidas guardadas de antes, cada jugador conoce lo necesario para lo que ya sabía, tenía hecho o en marcha.
 
 La lista está en `core/Technology.java`.
 
@@ -504,16 +530,16 @@ Gana quien antes cumpla una de estas condiciones. La corona junto a las tecnolog
 - **Militar:** controlar la capital de todos los jugadores, incluida la propia; con 4 a 7 jugadores se perdona una, y
   con 8, dos. La capital es la primera ciudad que fundó cada uno, lleva una corona y lo sigue siendo aunque cambie de
   manos. Un rival que no fundó ninguna cuenta como vencido cuando no le queda nada.
-- **Científica:** descubrir El End, levantar un portal, llenarlo de ojos de ender y enviar la expedición. Los tres
-  proyectos van en la misma ciudad y el portal ocupa una casilla de su territorio. En una partida en El End es al revés:
-  el portal lleva a la Superficie.
+- **Científica:** hallar una fortaleza, levantar un portal, llenarlo de ojos de ender y enviar la expedición. Cada cosa
+  pide su tecnología, y juntas necesitan menos de la mitad del árbol. Los tres proyectos van en la misma ciudad y el
+  portal ocupa una casilla de su territorio. En una partida en El End es al revés: el portal lleva a la Superficie.
 - **Religiosa:** que más de la mitad de las ciudades de cada pueblo, el propio incluido, siga tu fe. Se perdona a un
   pueblo si quedan entre 4 y 7, y a dos si quedan 8. Los pueblos eliminados no cuentan, pero a uno que aún no tiene
   ciudades no se le puede convertir.
 
 De la carrera al End se entera todo el mundo: hay un aviso cada vez que un rival da un paso. Quien toma la ciudad se
-queda con el portal, pero no puede seguir hasta descubrir El End. También se avisa cuando a la fe de un rival le falta
-un solo pueblo. Las capitales rivales no aparecen hasta que se exploran.
+queda con el portal, pero no puede seguir hasta saber lo que hace falta. También se avisa cuando a la fe de un rival le
+falta un solo pueblo. Las capitales rivales no aparecen hasta que se exploran.
 
 Al acabar se puede seguir jugando, pero el resultado ya no cambia. Quien se queda sin ciudades ni unidades ha perdido y
 puede seguir mirando. Las reglas están en `core/Victory.java`.

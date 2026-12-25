@@ -20,7 +20,7 @@ class VictoryTest {
             new GameSetup(MapSize.TINY, MapShape.PANGAEA, 0, List.of(Faction.SIROCCO, Faction.BLIZZARD));
     private static final BoardMap MAP = map();
     private static final Board BOARD = new Board(SETUP, MAP, new TerrainShape(MAP));
-    private static final Research SCHOLAR = Research.knowing(List.of(Technology.THE_END));
+    private static final Research SCHOLAR = Research.knowing(List.of(Technology.STRONGHOLDS, Technology.ENDER_EYES, Technology.THE_END));
     private static final int HOME = GRID.index(3, 5);
     private static final int RIVAL = GRID.index(9, 5);
     private static final int COLONY = GRID.index(15, 5);
@@ -157,10 +157,15 @@ class VictoryTest {
     }
 
     @Test
-    void theEndNeedsTheWholeTree() {
-        assertEquals(Technology.values().length, Technology.THE_END.lineage().size());
-        for (Project project : List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION)) {
-            assertEquals(Technology.THE_END, Technology.of(project));
+    void eachStepToTheEndIsAtTheEndOfItsOwnBranch() {
+        List<Technology> steps = List.of(Technology.STRONGHOLDS, Technology.ENDER_EYES, Technology.THE_END);
+        List<Project> projects = List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION);
+        for (int i = 0; i < steps.size(); i++) {
+            Technology step = steps.get(i);
+            assertEquals(step, Technology.of(projects.get(i)));
+            assertEquals(Technology.ERAS, step.era);
+            assertTrue(steps.stream().filter(other -> other != step).noneMatch(step.lineage()::contains));
+            assertTrue(step.lineage().size() < Technology.values().length / 2, "se puede ganar sin saberlo todo");
         }
     }
 

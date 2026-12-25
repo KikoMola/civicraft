@@ -19,7 +19,7 @@ class FaithTest {
             List.of(Faction.SIROCCO, Faction.BLIZZARD, Faction.SIROCCO));
     private static final BoardMap MAP = map();
     private static final Board BOARD = new Board(SETUP, MAP, new TerrainShape(MAP));
-    private static final Research LITERATE = Research.knowing(List.of(Technology.WRITING));
+    private static final Research LITERATE = Research.knowing(List.of(Technology.RITES));
     private static final int HOME = GRID.index(3, 5);
 
     private static BoardMap map() {
@@ -127,7 +127,7 @@ class FaithTest {
         assertEquals(0, preached.unit(0).movesLeft());
         assertEquals(Task.Problem.NO_MOVES, preached.task(preached.unit(0), MAP, Faction.SIROCCO).problem());
 
-        GameState again = state(1, List.of(preached.unit(0).refreshed(0)), preached.cityAt(at(5))).work(0, 0, SETUP, MAP);
+        GameState again = state(1, List.of(preached.unit(0).refreshed(0, UnitType.CLERIC.movement)), preached.cityAt(at(5))).work(0, 0, SETUP, MAP);
         assertEquals(faith(4), again.cityAt(at(5)).faith());
         assertEquals(Task.Problem.CONVERTED, again.task(again.unit(0), MAP, Faction.SIROCCO).problem());
     }

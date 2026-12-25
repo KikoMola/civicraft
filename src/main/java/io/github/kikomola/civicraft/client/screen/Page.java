@@ -75,8 +75,8 @@ record Page(Enum<?> subject) {
             case BUILDINGS -> List.of(group("zone", projects(Project.Kind.ZONE)), group("building", projects(Project.Kind.BUILDING)),
                     group("improvement", Stream.of(Improvement.Kind.values()).filter(kind -> kind != Improvement.Kind.PLATFORM || world.hasSeas())));
             case TECHNOLOGIES -> Stream.iterate(1, era -> era <= Technology.ERAS, era -> era + 1)
-                    .map(era -> new Group(Component.translatable("civicraft.research.era." + era),
-                            pages(Stream.of(Technology.values()).filter(technology -> technology.era == era)))).toList();
+                    .map(era -> new Group(Guise.text("civicraft.research.era." + era),
+                            pages(Technology.of(world).stream().filter(technology -> technology.era == era)))).toList();
             case LAND -> List.of(group("resource", Stream.of(Resource.values()).filter(Page::exists)), group("terrain", Stream.of(Terrain.values())),
                     group("relief", Stream.of(Relief.HILLS, Relief.MOUNTAIN)), group("feature", Stream.of(Feature.values()).filter(Page::exists)));
         };
@@ -296,7 +296,7 @@ record Page(Enum<?> subject) {
                 add(all, "needs", pages(technology.requires.stream()));
                 add(all, "allows", Stream.concat(technology.projects.stream().flatMap(project -> made(project).stream()),
                         technology.improvements.stream().map(Page::new)).filter(Page::exists).toList());
-                add(all, "leads", pages(Stream.of(Technology.values()).filter(next -> next.requires.contains(technology))));
+                add(all, "leads", pages(Technology.of(Guise.world()).stream().filter(next -> next.requires.contains(technology))));
             }
             case Resource resource -> {
                 add(all, "improvement", pages(resource.improvement));
@@ -355,13 +355,13 @@ record Page(Enum<?> subject) {
             case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Improvement.Kind.MINE, Topic.ECONOMY};
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
             case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
-            case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.THE_END};
-            case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, Technology.BREWING};
+            case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END};
+            case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, Technology.BREWING, Technology.ARMOR};
             case SIEGE -> new Enum<?>[] {Project.WALLS, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
             case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.SHIPYARD, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
-            case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Technology.WRITING, Topic.VICTORY};
-            case VICTORY -> new Enum<?>[] {Topic.SIEGE, Topic.RELIGION, Technology.THE_END, Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
+            case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Technology.RITES, Topic.VICTORY};
+            case VICTORY -> new Enum<?>[] {Topic.SIEGE, Topic.RELIGION, Technology.STRONGHOLDS, Technology.ENDER_EYES, Technology.THE_END, Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
             case WORLD -> switch (Guise.world()) {
                 case OVERWORLD -> new Enum<?>[] {Topic.EXPLORING, Topic.BOATS};
                 case NETHER -> new Enum<?>[] {Topic.BOATS, UnitType.STRIDER, Terrain.COAST};

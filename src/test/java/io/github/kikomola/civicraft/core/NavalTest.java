@@ -170,7 +170,7 @@ class NavalTest {
         City port = city(0, at(4), 1, Map.of());
         GameState state = state(NAVIGATOR, List.of(port));
         assertNull(state.problem(port, Project.BOAT, MAP));
-        assertEquals(ProjectProblem.MISSING_TECHNOLOGY, state.problem(port, Project.GUARDIAN, MAP));
+        assertEquals(ProjectProblem.MISSING_TECHNOLOGY, state(SAILOR, List.of(port)).problem(port, Project.GUARDIAN, MAP));
         City inland = city(0, at(2), 1, Map.of());
         assertEquals(ProjectProblem.NO_WATER, state.problem(inland, Project.BOAT, MAP));
         BoardMap lake = map(Map.of(at(1), new Tile(Terrain.LAKE, Relief.FLAT, Feature.NONE)));

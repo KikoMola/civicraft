@@ -87,7 +87,7 @@ public enum Victory {
      * conquistado hecho, y todo tiene que estar en la misma ciudad.
      */
     static int steps(int player, GameState state) {
-        if (!state.research(player).has(Technology.THE_END)) {
+        if (!state.research(player).has(Technology.STRONGHOLDS)) {
             return 0;
         }
         int best = 0;

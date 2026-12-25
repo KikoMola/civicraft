@@ -10,14 +10,18 @@ package io.github.kikomola.civicraft.core;
  * @param struck  si ya ha atacado este turno. Casi siempre da igual, porque atacar gasta todo el movimiento
  * @param adrift si levita: al empezar el siguiente turno solo podra dar un paso
  * @param goal   casilla a la que va por su cuenta, o -1 si no esta de camino a ninguna
+ * @param armor  la que lleva puesta, de 0 a {@link #BEST_ARMOR}. Va con ella, y no con lo que sabe su jugador, porque se ve
  */
 public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health, int charges, Unit cargo,
-        int poison, boolean herd, boolean struck, boolean adrift, int goal) {
+        int poison, boolean herd, boolean struck, boolean adrift, int goal, int armor) {
     public static final int MAX_HEALTH = 100;
     /** Turnos que dura el veneno y vida que quita en cada uno. Como en Minecraft, nunca mata. */
     static final int POISON_TURNS = 2;
     public static final int POISON_DAMAGE = 10;
     private static final int NOWHERE = -1;
+    /** Ninguna, de cobre, de diamante y de netherita. */
+    private static final int[] ARMOR_STRENGTH = {0, 2, 5, 8};
+    public static final int BEST_ARMOR = ARMOR_STRENGTH.length - 1;
 
     public Unit {
         order = order == Order.TRAVEL && goal < 0 ? Order.NONE : order;
@@ -29,7 +33,7 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
     }
 
     Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health, int charges, Unit cargo) {
-        this(id, type, owner, tile, movesLeft, order, health, charges, cargo, 0, false, false, false, NOWHERE);
+        this(id, type, owner, tile, movesLeft, order, health, charges, cargo, 0, false, false, false, NOWHERE, 0);
     }
 
     Unit(int id, UnitType type, int owner, int tile, int movesLeft, Order order, int health) {
@@ -38,82 +42,90 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
 
     public Unit movedTo(int newTile, int newMovesLeft) {
         return new Unit(id, type, owner, newTile, newMovesLeft, Order.NONE, health, charges,
-                cargo == null ? null : cargo.movedTo(newTile, cargo.movesLeft), poison, herd, struck, adrift, goal);
+                cargo == null ? null : cargo.movedTo(newTile, cargo.movesLeft), poison, herd, struck, adrift, goal, armor);
     }
 
     public Unit with(Order newOrder) {
-        return new Unit(id, type, owner, tile, movesLeft, newOrder, health, charges, cargo, poison, herd, struck, adrift, goal);
+        return new Unit(id, type, owner, tile, movesLeft, newOrder, health, charges, cargo, poison, herd, struck, adrift, goal, armor);
     }
 
     /** Se pone en camino a una casilla, aunque tarde varios turnos. */
     Unit heading(int destination) {
-        return new Unit(id, type, owner, tile, movesLeft, Order.TRAVEL, health, charges, cargo, poison, herd, struck, adrift, destination);
+        return new Unit(id, type, owner, tile, movesLeft, Order.TRAVEL, health, charges, cargo, poison, herd, struck, adrift, destination, armor);
     }
 
     /** Recibe un golpe. Si dormia, exploraba o iba de camino, lo deja. */
     Unit hurt(int damage) {
-        return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health - damage, charges, cargo, poison, herd, struck, adrift, goal);
+        return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health - damage, charges, cargo, poison, herd, struck, adrift, goal, armor);
     }
 
     /** Se queda con parte de la vida de otra. */
     Unit healed(int amount) {
-        return new Unit(id, type, owner, tile, movesLeft, order, Math.min(MAX_HEALTH, health + amount), charges, cargo, poison, herd, struck, adrift, goal);
+        return new Unit(id, type, owner, tile, movesLeft, order, Math.min(MAX_HEALTH, health + amount), charges, cargo, poison, herd, struck, adrift, goal, armor);
     }
 
     /** Se queda flotando. */
     Unit lifted() {
-        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, herd, struck, true, goal);
+        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, herd, struck, true, goal, armor);
     }
 
     /** Ha atacado, y le quedan esos puntos de movimiento. */
     Unit striking(int left) {
-        return new Unit(id, type, owner, tile, left, Order.NONE, health, charges, cargo, poison, herd, true, adrift, goal);
+        return new Unit(id, type, owner, tile, left, Order.NONE, health, charges, cargo, poison, herd, true, adrift, goal, armor);
     }
 
     /** Le queda veneno en la herida. */
     Unit poisoned() {
-        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, POISON_TURNS, herd, struck, adrift, goal);
+        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, POISON_TURNS, herd, struck, adrift, goal, armor);
     }
 
     /** Dos como ella que luchan como una. */
     Unit doubled() {
-        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, true, struck, adrift, goal);
+        return new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, true, struck, adrift, goal, armor);
     }
 
     /** Pasa a manos de otro jugador con lo que lleve a bordo. No puede usarla hasta su proximo turno. */
     Unit capturedBy(int player) {
-        return new Unit(id, type, player, tile, 0, Order.NONE, health, charges, cargo == null ? null : cargo.capturedBy(player), poison, herd, struck, adrift, goal);
+        return new Unit(id, type, player, tile, 0, Order.NONE, health, charges, cargo == null ? null : cargo.capturedBy(player), poison, herd, struck, adrift, goal, armor);
     }
 
     /** Ha dedicado el turno a una obra o a predicar. */
     Unit worked(int newCharges) {
-        return new Unit(id, type, owner, tile, 0, Order.NONE, health, newCharges, cargo, poison, herd, struck, adrift, goal);
+        return new Unit(id, type, owner, tile, 0, Order.NONE, health, newCharges, cargo, poison, herd, struck, adrift, goal, armor);
     }
 
     /** Ha dedicado el turno a saquear, y se repone con lo que ha encontrado, tambien del veneno. */
     Unit fed(int healing) {
-        return new Unit(id, type, owner, tile, 0, Order.NONE, Math.min(MAX_HEALTH, health + healing), charges, cargo, 0, herd, struck, adrift, goal);
+        return new Unit(id, type, owner, tile, 0, Order.NONE, Math.min(MAX_HEALTH, health + healing), charges, cargo, 0, herd, struck, adrift, goal, armor);
     }
 
     /** Sube a bordo a una unidad, que gasta su turno en ello, o deja la barca vacia. Vuelve a esperar ordenes. */
     public Unit carrying(Unit passenger) {
         return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health, charges,
-                passenger == null ? null : passenger.movedTo(tile, 0), poison, herd, struck, adrift, goal);
+                passenger == null ? null : passenger.movedTo(tile, 0), poison, herd, struck, adrift, goal, armor);
     }
 
-    /** Si no se ha movido ni ha atacado este turno. */
-    boolean isRested() {
-        return movesLeft == type.movement;
+    /** Fuerza que le da su armadura. */
+    public int protection() {
+        return ARMOR_STRENGTH[armor];
+    }
+
+    /** Con la armadura que sepa hacer su pueblo. Los civiles y los exploradores van ligeros. */
+    Unit wearing(int newArmor) {
+        int fitting = type.isTroop() ? newArmor : 0;
+        return fitting == armor ? this : new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, herd, struck, adrift, goal, fitting);
     }
 
     /**
      * Empieza un turno: recupera los movimientos y algo de vida y, si no duerme, explora ni va de camino, vuelve a esperar ordenes.
      * A bordo no se cura nadie, y con veneno, tampoco.
+     *
+     * @param movement los puntos que tiene un turno entero
      */
-    public Unit refreshed(int healing) {
-        return new Unit(id, type, owner, tile, adrift ? 1 : type.movement, order == Order.SKIP ? Order.NONE : order,
+    Unit refreshed(int healing, int movement) {
+        return new Unit(id, type, owner, tile, adrift ? 1 : movement, order == Order.SKIP ? Order.NONE : order,
                 poison > 0 ? Math.max(1, health - POISON_DAMAGE) : Math.min(MAX_HEALTH, health + healing), charges,
-                cargo == null ? null : cargo.refreshed(0), Math.max(0, poison - 1), herd, false, false, goal);
+                cargo == null ? null : cargo.refreshed(0, cargo.type.movement), Math.max(0, poison - 1), herd, false, false, goal, armor);
     }
 
     /** Si aun puede hacer algo este turno y el jugador no le ha dicho que no. */

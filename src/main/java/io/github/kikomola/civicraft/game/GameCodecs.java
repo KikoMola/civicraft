@@ -81,9 +81,10 @@ public final class GameCodecs {
             Codec.BOOL.optionalFieldOf("herd", false).forGetter(Unit::herd),
             Codec.BOOL.optionalFieldOf("struck", false).forGetter(Unit::struck),
             Codec.BOOL.optionalFieldOf("adrift", false).forGetter(Unit::adrift),
-            Codec.INT.optionalFieldOf("goal", -1).forGetter(Unit::goal)
-    ).apply(i, (id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, herd, struck, adrift, goal) ->
-            new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo.orElse(null), poison, herd, struck, adrift, goal))));
+            Codec.INT.optionalFieldOf("goal", -1).forGetter(Unit::goal),
+            Codec.INT.optionalFieldOf("armor", 0).forGetter(Unit::armor)
+    ).apply(i, (id, type, owner, tile, movesLeft, order, health, charges, cargo, poison, herd, struck, adrift, goal, armor) ->
+            new Unit(id, type, owner, tile, movesLeft, order, health, charges, cargo.orElse(null), poison, herd, struck, adrift, goal, armor))));
 
     private static final Codec<Project> PROJECT = enumCodec(Project.class);
 
@@ -179,13 +180,18 @@ public final class GameCodecs {
 
     private static final Codec<Technology> TECHNOLOGY = enumCodec(Technology.class);
 
+    /** La version del arbol de tecnologias. */
+    private static final int TREE = 2;
+
     private static final Codec<Research> RESEARCH = RecordCodecBuilder.create(i -> i.group(
             TECHNOLOGY.listOf().<Set<Technology>>xmap(HashSet::new, known -> known.stream().sorted().toList())
                     .fieldOf("known").forGetter(Research::known),
             TECHNOLOGY.listOf().fieldOf("plan").forGetter(Research::plan),
             Codec.unboundedMap(TECHNOLOGY, Codec.INT).fieldOf("progress").forGetter(Research::progress),
-            Codec.INT.fieldOf("spare").forGetter(Research::spare)
-    ).apply(i, Research::new));
+            Codec.INT.fieldOf("spare").forGetter(Research::spare),
+            // Hasta la 1.1 no estaba, y el arbol era otro.
+            Codec.INT.optionalFieldOf("tree", 1).forGetter(research -> TREE)
+    ).apply(i, (known, plan, progress, spare, tree) -> Research.resumed(known, plan, progress, spare, tree < TREE)));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turn").forGetter(GameState::turn),

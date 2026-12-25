@@ -17,8 +17,12 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
     }
 
     /** Lo que sabe tras mirar el tablero tal y como esta. @param seen lo que ve ahora */
-    Knowledge observing(int player, GameState state, BitSet seen) {
+    Knowledge observing(int player, GameState state, BitSet seen, int tiles) {
         BitSet all = (BitSet) explored.clone();
+        boolean charted = state.research(player).seesEverything();
+        if (charted) {
+            all.set(0, tiles);
+        }
         all.or(seen);
         List<City> known = new ArrayList<>();
         for (City city : state.cities()) {
@@ -27,8 +31,8 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
                     || memory != null && (memory.owner() == player || inSight(memory, seen));
             if (watched) {
                 known.add(city);
-            } else if (memory != null) {
-                known.add(memory);
+            } else if (memory != null || charted) {
+                known.add(memory != null ? memory : city);
             }
         }
         List<Camp> dens = new ArrayList<>(camps.stream().filter(camp -> !seen.get(camp.tile())).toList());

@@ -177,7 +177,7 @@ class EconomyTest {
     @Test
     void rivalsCannotSeeTheHoard() {
         GameState state = new GameState(1, List.of(), List.of(), 0, List.of(), List.of(7, 9), List.of(), Fog.CLEAR);
-        GameState view = Knowledge.NONE.observing(1, state, new BitSet()).view(1, state, GRID);
+        GameState view = Knowledge.NONE.observing(1, state, new BitSet(), GRID.tileCount()).view(1, state, GRID);
         assertEquals(9, view.emeraldsOf(1));
         assertEquals(0, view.emeraldsOf(0));
     }

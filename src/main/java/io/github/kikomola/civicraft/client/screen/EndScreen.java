@@ -146,7 +146,7 @@ public class EndScreen extends Screen {
         y = number(g, "cities", String.valueOf(cities), x, y, w);
         y = number(g, "population", String.valueOf(people), x, y, w);
         y = number(g, "units", String.valueOf(units), x, y, w);
-        number(g, "technologies", game.research().known().size() + " / " + Technology.values().length, x, y, w);
+        number(g, "technologies", game.research().known().size() + " / " + Technology.of(game.board().setup().world()).size(), x, y, w);
     }
 
     private int number(GuiGraphics g, String key, String value, int x, int y, int w) {

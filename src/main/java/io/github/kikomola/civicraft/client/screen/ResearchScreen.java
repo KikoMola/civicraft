@@ -1,8 +1,10 @@
 package io.github.kikomola.civicraft.client.screen;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.annotation.Nullable;
@@ -17,38 +19,54 @@ import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Technology;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Arbol de tecnologias: una columna por edad y lineas entre cada una y lo que pide. La ultima ocupa toda la suya. */
+/**
+ * Arbol de tecnologias: una columna por edad, una fila por rama y lineas entre cada una y lo que pide. No cabe entero, asi que se
+ * desplaza de lado.
+ */
 public class ResearchScreen extends Screen {
-    private static final int TOP = 40;
-    private static final int BOTTOM = 18;
-    private static final int LAST_WIDTH = 60;
+    private static final int TOP = 42;
+    private static final int BOTTOM = 23;
+    private static final int SIDE = 12;
     private static final int GREEN = 0xFF9BD05A;
     private static final int LOCKED = 0xFF8A8474;
     private static final int WIRE = 0xFF4A4432;
+    /** Madera, piedra, cobre, hierro, redstone, diamante, netherita y El End. */
+    private static final int[] ERA_COLORS = {0xFFC99A5B, 0xFFA9ADB3, 0xFFE08A62, 0xFFDFE3E8, 0xFFF0685A, 0xFF5FE0D6, 0xFFA08D94, 0xFFE3E6A0};
 
-    private record Node(int x, int y, int w, int h) {
+    private record Node(int x, int y) {
     }
 
     private static final ItemStack SCIENCE = new ItemStack(Items.BOOK);
     /** Lado del libro que acompana a un coste. */
     private static final int BOOK = 11;
+    /** Lo que hay que arrastrar para que no cuente como un clic. */
+    private static final int DRAG = 4;
 
-    /** Esquina de cada tecnologia. En cada columna, por el orden en que estan escritas. */
+    /** Esquina de cada tecnologia, sin contar el desplazamiento. */
     private final Map<Technology, Node> nodes = new EnumMap<>(Technology.class);
     private int nodeWidth;
     private int nodeHeight;
-    private int rows;
-    /** Distancia entre dos filas. */
+    /** Distancia entre dos columnas y entre dos filas. */
+    private int stride;
     private int pitch;
+
+    /** Cuanto se ha desplazado el arbol, y hasta donde va camino de hacerlo. */
+    private double scroll;
+    private double goal = -1;
+    private double dragged = -1;
+    private EditBox search;
+    private String sought = "";
 
     public ResearchScreen() {
         super(Component.translatable("civicraft.research.title"));
@@ -57,35 +75,65 @@ public class ResearchScreen extends Screen {
     @Override
     protected void init() {
         nodes.clear();
-        int gap = Math.max(12, width / 30);
-        int columns = Technology.ERAS - 1;
-        nodeWidth = Math.min(150, (width - 16 - LAST_WIDTH - gap * columns) / columns);
-        int left = (width - (nodeWidth + gap) * columns - LAST_WIDTH) / 2;
-        rows = 0;
-        for (Technology technology : Technology.values()) {
-            rows = Math.max(rows, countAfter(technology) + 1);
-        }
-        pitch = Math.min(52, (height - TOP - BOTTOM) / rows);
+        int gap = Math.max(16, width / 32);
+        nodeWidth = Math.clamp(width / 4 - gap, 112, 150);
+        stride = nodeWidth + gap;
+        pitch = Math.min(52, (height - TOP - BOTTOM) / Technology.ROWS);
         nodeHeight = Math.min(38, pitch - 3);
-        for (Technology technology : Technology.values()) {
-            int x = left + (technology.era - 1) * (nodeWidth + gap);
-            if (technology.era == Technology.ERAS) {
-                nodes.put(technology, new Node(x, TOP, LAST_WIDTH, pitch * (rows - 1) + nodeHeight));
-                continue;
-            }
-            // Una columna mas corta se alinea por abajo: arriba queda sitio para lo que venga del mar.
-            int row = rows - 1 - countAfter(technology);
-            nodes.put(technology, new Node(x, TOP + row * pitch, nodeWidth, nodeHeight));
+        for (Technology technology : Technology.of(Guise.world())) {
+            nodes.put(technology, new Node(SIDE + (technology.era - 1) * stride, TOP + (technology.row - 1) * pitch));
+        }
+        search = new EditBox(font, width / 2 - 55, 3, 110, 14, Component.translatable("civicraft.research.search"));
+        search.setHint(Component.translatable("civicraft.research.search").withColor(Ui.MUTED & 0xFFFFFF));
+        search.setMaxLength(24);
+        search.setValue(sought);
+        search.setResponder(this::seek);
+        addRenderableWidget(search);
+        if (goal < 0) { // recien abierta: por donde va el jugador
+            goal = scroll = clamped((frontier() - 1.6) * stride);
+        }
+        goal = clamped(goal);
+        scroll = clamped(scroll);
+    }
+
+    /** La edad de lo que se esta investigando o, sin plan, de lo primero que falta. */
+    private int frontier() {
+        ClientGame game = ClientGame.current();
+        Research research = game == null ? Research.NONE : game.research();
+        return research.current() != null ? research.current().era
+                : nodes.keySet().stream().filter(technology -> !research.has(technology)).findFirst().map(technology -> technology.era).orElse(1);
+    }
+
+    private double clamped(double x) {
+        return Math.clamp(x, 0, Math.max(0, SIDE * 2 + Technology.ERAS * stride - (stride - nodeWidth) - width));
+    }
+
+    /** Lleva la vista hasta la primera que coincida con lo escrito. */
+    private void seek(String text) {
+        sought = text;
+        if (!text.isBlank()) {
+            nodes.keySet().stream().filter(this::matches).findFirst()
+                    .ifPresent(technology -> goal = clamped(nodes.get(technology).x() - (width - nodeWidth) / 2.0));
         }
     }
 
-    /** Cuantas tecnologias de su edad estan escritas despues. */
-    private static int countAfter(Technology technology) {
-        int count = 0;
-        for (Technology other : Technology.values()) {
-            count += other.era == technology.era && other.ordinal() > technology.ordinal() ? 1 : 0;
+    /** Si su nombre, lo que hace o lo que permite contiene lo que se busca. */
+    private boolean matches(Technology technology) {
+        ClientGame game = ClientGame.current();
+        if (sought.isBlank() || game == null) {
+            return true;
         }
-        return count;
+        Faction faction = game.faction(Math.max(0, game.viewer()));
+        List<Component> texts = new ArrayList<>(List.of(name(technology), Guise.text("civicraft.technology." + technology.id() + ".desc")));
+        available(technology).forEach(project -> texts.add(game.projectName(project, faction)));
+        technology.improvements.forEach(kind -> texts.add(ClientGame.improvementName(kind)));
+        String wanted = plain(sought);
+        return texts.stream().anyMatch(text -> plain(text.getString()).contains(wanted));
+    }
+
+    /** En minusculas y sin tildes. */
+    private static String plain(String text) {
+        return Normalizer.normalize(text.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
     @Override
@@ -96,6 +144,8 @@ public class ResearchScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fillGradient(0, 0, width, height, 0xD80A101C, 0xEC0A101C);
+        g.fill(0, 0, width, 20, 0xE00C1322);
+        g.fill(0, 20, width, 21, Ui.BRONZE);
     }
 
     @Override
@@ -105,22 +155,24 @@ public class ResearchScreen extends Screen {
         if (game == null) {
             return;
         }
+        scroll = Math.abs(goal - scroll) < 0.5 ? goal : Mth.lerp(Math.min(1, 0.35 * minecraft.getTimer().getRealtimeDeltaTicks()), scroll, goal);
         Research research = game.research();
         int science = game.science();
-        g.fill(0, 0, width, 20, 0xE00C1322);
-        g.fill(0, 20, width, 21, Ui.BRONZE);
         g.drawString(font, title, 10, 6, Ui.GOLD, true);
         Component income = Component.translatable("civicraft.research.income", science);
         g.drawString(font, income, width - 10 - font.width(income), 6, Ui.TEAL, true);
+
+        g.enableScissor(0, 21, width, height - BOTTOM + 2);
         for (int era = 1; era <= Technology.ERAS; era++) {
-            int x = columnX(era);
-            Ui.heading(g, Component.translatable("civicraft.research.era." + era), x, 27, era == Technology.ERAS ? LAST_WIDTH : nodeWidth);
+            int x = left(SIDE + (era - 1) * stride);
+            g.drawString(font, eraName(era), x + 1, 26, ERA_COLORS[era - 1], true);
+            g.fill(x, 36, x + nodeWidth, 38, ERA_COLORS[era - 1]);
         }
         Technology hovered = at(mouseX, mouseY);
         List<Technology> path = hovered == null || research.has(hovered) ? List.of() : game.pathTo(hovered);
         // Las lineas del camino, al final para que no las tapen las demas.
         for (boolean lit : new boolean[] {false, true}) {
-            for (Technology technology : Technology.values()) {
+            for (Technology technology : nodes.keySet()) {
                 for (Technology need : technology.requires) {
                     boolean onPath = path.contains(technology) && (path.contains(need) || research.has(need));
                     if (onPath == lit) {
@@ -129,59 +181,78 @@ public class ResearchScreen extends Screen {
                 }
             }
         }
-        for (Technology technology : Technology.values()) {
-            if (technology.era == Technology.ERAS) {
-                renderLast(g, game, research, science, technology, technology == hovered, path.contains(technology));
-            } else {
-                renderNode(g, game, research, science, technology, technology == hovered, path.contains(technology));
-            }
+        for (Technology technology : nodes.keySet()) {
+            renderNode(g, game, research, science, technology, technology == hovered, path.contains(technology));
         }
+        g.disableScissor();
+
+        renderOverview(g, research);
         Component hint = Component.translatable("civicraft.research.hint");
-        g.drawString(font, hint, (width - font.width(hint)) / 2, height - 13, Ui.MUTED, true);
+        g.drawString(font, hint, (width - font.width(hint)) / 2, height - 11, Ui.MUTED, true);
         if (hovered != null) {
             g.renderTooltip(font, tooltip(game, research, science, hovered), mouseX, mouseY);
         }
     }
 
-    private int columnX(int era) {
-        for (Technology technology : Technology.values()) {
-            if (technology.era == era) {
-                return nodes.get(technology).x();
-            }
+    private static Component eraName(int era) {
+        return Guise.text("civicraft.research.era." + era);
+    }
+
+    private int left(int x) {
+        return x - (int) Math.round(scroll);
+    }
+
+    /** Todas las edades en una franja: cuanto se sabe de cada una y que parte del arbol se esta viendo. */
+    private void renderOverview(GuiGraphics g, Research research) {
+        int y = height - BOTTOM + 4;
+        int w = (width - 2 * SIDE) / Technology.ERAS;
+        for (int era = 1; era <= Technology.ERAS; era++) {
+            int number = era;
+            List<Technology> all = nodes.keySet().stream().filter(technology -> technology.era == number).toList();
+            int known = (int) all.stream().filter(research::has).count();
+            int x = SIDE + (era - 1) * w;
+            g.fill(x, y, x + w - 2, y + 5, 0xFF1B2334);
+            g.fill(x, y, x + (w - 2) * known / Math.max(1, all.size()), y + 5, ERA_COLORS[era - 1]);
         }
-        return 0;
+        int total = Technology.ERAS * stride;
+        int from = SIDE + (int) (w * Technology.ERAS * scroll / total);
+        int to = Math.min(SIDE + w * Technology.ERAS, SIDE + (int) (w * Technology.ERAS * (scroll + width - 2 * SIDE) / total));
+        Ui.frame(g, from - 2, y - 2, to - from + 2, 9, Ui.PARCHMENT);
     }
 
     /** Del borde derecho de una al izquierdo de la otra, con el codo entre ambas. */
     private void wire(GuiGraphics g, Technology from, Technology to, int color) {
         Node a = nodes.get(from);
         Node b = nodes.get(to);
-        int start = a.x() + a.w();
-        int y1 = a.y() + a.h() / 2;
-        if (to.era == Technology.ERAS) {
-            g.fill(start, y1, b.x(), y1 + 1, color); // ocupa toda su columna: se llega en linea recta
-            return;
-        }
+        int start = left(a.x() + nodeWidth);
+        int end = left(b.x());
+        int y1 = a.y() + nodeHeight / 2;
         // Cada una dobla en su propia vertical: si no, no se sabria a cual sigue cada linea.
-        int row = (a.y() - TOP) / pitch;
-        int middle = b.x() - (b.x() - start) * (row + 1) / (rows + 1);
+        int middle = end - (stride - nodeWidth) * from.row / (Technology.ROWS + 1);
         // Quien pide varias recibe cada linea a su altura.
         int entry = to.requires.indexOf(from);
         int y2 = b.y() + nodeHeight * (entry + 1) / (to.requires.size() + 1);
         g.fill(start, y1, middle + 1, y1 + 1, color);
         g.fill(middle, Math.min(y1, y2), middle + 1, Math.max(y1, y2) + 1, color);
-        g.fill(middle, y2, b.x(), y2 + 1, color);
+        g.fill(middle, y2, end, y2 + 1, color);
     }
 
     private void renderNode(GuiGraphics g, ClientGame game, Research research, int science, Technology technology, boolean lit, boolean onPath) {
         Node node = nodes.get(technology);
-        int x = node.x();
+        int x = left(node.x());
         int y = node.y();
+        if (x + nodeWidth < 0 || x > width) {
+            return;
+        }
         boolean known = research.has(technology);
         boolean current = research.current() == technology;
         boolean ready = research.canStart(technology);
         int place = research.plan().indexOf(technology);
-        g.fill(x, y, x + nodeWidth, y + nodeHeight, known ? 0xFF1D3326 : lit ? 0xFF33466A : ready || current ? Ui.INK_LIGHT : 0xFF151D2C);
+        if (technology.era == Technology.ERAS) {
+            Ui.stars(g, x, y, nodeWidth, nodeHeight, known ? 1 : lit ? 0.8F : ready || current ? 0.6F : 0.3F);
+        } else {
+            g.fill(x, y, x + nodeWidth, y + nodeHeight, known ? 0xFF1D3326 : lit ? 0xFF33466A : ready || current ? Ui.INK_LIGHT : 0xFF151D2C);
+        }
         int spent = research.progress().getOrDefault(technology, 0) + (current ? research.spare() : 0);
         if (!known && spent > 0) {
             int bar = nodeWidth * Math.min(spent, technology.cost) / technology.cost;
@@ -189,7 +260,7 @@ public class ResearchScreen extends Screen {
         }
         Ui.frame(g, x, y, nodeWidth, nodeHeight, known ? GREEN : current || onPath ? Ui.GOLD : place > 0 ? Ui.TEAL : ready ? Ui.BRONZE : Ui.BRONZE_DARK);
         g.renderItem(icon(technology), x + 4, y + (nodeHeight - 16) / 2);
-        g.drawString(font, name(technology), x + 24, y + Math.max(3, nodeHeight / 2 - 11), known ? GREEN : ready || current ? Ui.PARCHMENT : LOCKED, true);
+        renderName(g, name(technology), x + 24, y + Math.max(3, nodeHeight / 2 - 11), nodeWidth - 28, known ? GREEN : ready || current ? Ui.PARCHMENT : LOCKED);
 
         int textY = y + nodeHeight / 2 + 2;
         if (!known) {
@@ -208,44 +279,22 @@ public class ResearchScreen extends Screen {
             g.pose().popPose();
         }
         renderPlace(g, research, technology, x, y);
+        if (!matches(technology)) {
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 200); // por delante de los objetos
+            g.fill(x - 3, y - 3, x + nodeWidth, y + nodeHeight, 0xB80A101C);
+            g.pose().popPose();
+        }
     }
 
-    /** La del final: el vacio del End detras y todo centrado. */
-    private void renderLast(GuiGraphics g, ClientGame game, Research research, int science, Technology technology, boolean lit, boolean onPath) {
-        Node node = nodes.get(technology);
-        int x = node.x();
-        int y = node.y();
-        int middle = x + node.w() / 2;
-        int center = y + node.h() / 2;
-        boolean known = research.has(technology);
-        boolean current = research.current() == technology;
-        boolean ready = research.canStart(technology);
-        Ui.stars(g, x, y, node.w(), node.h(), known ? 1 : lit ? 0.8F : ready || current ? 0.6F : 0.3F);
-        int spent = research.progress().getOrDefault(technology, 0) + (current ? research.spare() : 0);
-        if (!known && spent > 0) {
-            int bar = node.h() * Math.min(spent, technology.cost) / technology.cost;
-            g.fill(x + node.w() - 3, y + node.h() - bar, x + node.w(), y + node.h(), Ui.TEAL);
-        }
-        Ui.frame(g, x, y, node.w(), node.h(), known ? GREEN : current || onPath ? Ui.GOLD
-                : research.plan().contains(technology) ? Ui.TEAL : ready ? Ui.BRONZE : Ui.BRONZE_DARK);
+    /** Si no cabe, encoge. */
+    private void renderName(GuiGraphics g, Component name, int x, int y, int room, int color) {
+        float scale = Math.min(1, (float) room / font.width(name));
         g.pose().pushPose();
-        g.pose().translate(middle - 16, center - 46, 0);
-        g.pose().scale(2, 2, 1);
-        g.renderItem(icon(technology), 0, 0);
+        g.pose().translate(x, y + 4 * (1 - scale), 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawString(font, name, 0, 0, color, true);
         g.pose().popPose();
-        Component name = name(technology);
-        g.drawString(font, name, middle - font.width(name) / 2, center - 6, known ? GREEN : ready || current ? Ui.PARCHMENT : LOCKED, true);
-        int turns = research.turnsFor(technology, science);
-        if (known) {
-            g.drawString(font, "✔", middle - font.width("✔") / 2, center + 6, GREEN, true);
-        } else {
-            renderTime(g, technology, turns, middle - timeWidth(technology, turns) / 2, center + 6, current ? Ui.GOLD : ready ? Ui.TEAL : LOCKED);
-        }
-        List<ItemStack> unlocks = unlocks(technology, game.faction(Math.max(0, game.viewer())));
-        for (int i = 0; i < unlocks.size(); i++) {
-            g.renderItem(unlocks.get(i), middle + 17 * i - 17 * unlocks.size() / 2, center + 24);
-        }
-        renderPlace(g, research, technology, x, y);
     }
 
     /** Lo que tarda o, sin ciencia para calcularlo, lo que cuesta: el numero y un libro, que con palabras no cabe junto a los iconos. */
@@ -259,10 +308,6 @@ public class ResearchScreen extends Screen {
             g.renderItem(SCIENCE, 0, 0);
             g.pose().popPose();
         }
-    }
-
-    private int timeWidth(Technology technology, int turns) {
-        return font.width(time(technology, turns)) + (turns < 0 ? BOOK + 1 : 0);
     }
 
     private static Component time(Technology technology, int turns) {
@@ -336,7 +381,21 @@ public class ResearchScreen extends Screen {
             case TAMING -> Items.SADDLE;
             case REDSTONE -> Items.REDSTONE;
             case RESONANCE -> Items.ECHO_SHARD;
-            case THE_END -> Items.ENDER_EYE;
+            case CAMPFIRES -> Items.CAMPFIRE;
+            case RITES -> Items.CANDLE;
+            case ARMOR -> Items.CHAINMAIL_CHESTPLATE;
+            case FORGING -> Items.ANVIL;
+            case BREEDING -> Items.GOLDEN_CARROT;
+            case PRINTING -> Items.BOOKSHELF;
+            case DIAMOND -> Items.DIAMOND_CHESTPLATE;
+            case CONDUITS -> Items.CONDUIT;
+            case BONE_MEAL -> Items.BONE_MEAL;
+            case STAR_CHARTS -> Items.FILLED_MAP;
+            case ENDER_CHESTS -> Items.ENDER_CHEST;
+            case NETHERITE -> Items.NETHERITE_CHESTPLATE;
+            case STRONGHOLDS -> Items.MOSSY_STONE_BRICKS;
+            case ENDER_EYES -> Items.ENDER_EYE;
+            case THE_END -> Items.DRAGON_HEAD;
         };
         return new ItemStack(item);
     }
@@ -371,8 +430,9 @@ public class ResearchScreen extends Screen {
     @Nullable
     private Technology at(double x, double y) {
         for (var entry : nodes.entrySet()) {
-            Node node = entry.getValue();
-            if (x >= node.x() && x < node.x() + node.w() && y >= node.y() && y < node.y() + node.h()) {
+            int left = left(entry.getValue().x());
+            int top = entry.getValue().y();
+            if (x >= left && x < left + nodeWidth && y >= top && y < top + nodeHeight) {
                 return entry.getKey();
             }
         }
@@ -381,10 +441,39 @@ public class ResearchScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        setFocused(null);
+        dragged = button == GLFW.GLFW_MOUSE_BUTTON_LEFT ? 0 : -1;
+        if (dragged == 0 && mouseY >= height - BOTTOM) {
+            goal = clamped((mouseX - SIDE) / (width - 2 * SIDE) * Technology.ERAS * stride - width / 2.0);
+            dragged = -1;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (dragged >= 0) {
+            dragged += Math.abs(dragX) + Math.abs(dragY);
+            if (dragged > DRAG) {
+                goal = scroll = clamped(scroll - dragX);
+            }
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    /** Al soltar y no al pulsar: hasta entonces no se sabe si se queria arrastrar el arbol. */
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        boolean click = dragged >= 0 && dragged <= DRAG;
+        dragged = -1;
         ClientGame game = ClientGame.current();
         Technology technology = at(mouseX, mouseY);
-        if (game == null || technology == null || button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            return super.mouseClicked(mouseX, mouseY, button);
+        if (!click || game == null || technology == null) {
+            return super.mouseReleased(mouseX, mouseY, button);
         }
         if (game.viewer() >= 0 && !game.research().has(technology)) {
             game.study(technology, hasShiftDown());
@@ -394,12 +483,34 @@ public class ResearchScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        goal = clamped(goal - (scrollX + scrollY) * stride / 2.0);
+        return true;
+    }
+
+    @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_I) {
-            onClose();
-            return true;
+        if (search.isFocused()) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER) {
+                if (key == GLFW.GLFW_KEY_ESCAPE) {
+                    search.setValue("");
+                }
+                setFocused(null);
+                return true;
+            }
+            return super.keyPressed(key, scanCode, modifiers);
         }
-        return super.keyPressed(key, scanCode, modifiers);
+        switch (key) {
+            case GLFW.GLFW_KEY_I -> onClose();
+            case GLFW.GLFW_KEY_LEFT, GLFW.GLFW_KEY_A -> goal = clamped(goal - stride);
+            case GLFW.GLFW_KEY_RIGHT, GLFW.GLFW_KEY_D -> goal = clamped(goal + stride);
+            case GLFW.GLFW_KEY_HOME -> goal = 0;
+            case GLFW.GLFW_KEY_END -> goal = clamped(Double.MAX_VALUE);
+            default -> {
+                return super.keyPressed(key, scanCode, modifiers);
+            }
+        }
+        return true;
     }
 
     @Override

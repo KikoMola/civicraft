@@ -21,10 +21,20 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
     public static final Research NONE = new Research(Set.of(), List.of(), Map.of(), 0);
     private static final int FISHING_FOOD = 1;
     private static final int IRRIGATION_FOOD = 1;
+    private static final int BONE_MEAL_FOOD = 1;
+    private static final int BREEDING_FOOD = 1;
+    private static final int BREEDING_PRODUCTION = 1;
     private static final int REDSTONE_PRODUCTION = 1;
     private static final int CARPENTRY_PRODUCTION = 1;
     private static final int CARTOGRAPHY_SIGHT = 1;
+    private static final int CAMPFIRES_HEALING = 5;
     private static final int BREWING_HEALING = 10;
+    private static final int CONDUITS_MOVEMENT = 1;
+    private static final int CONDUITS_SIGHT = 2;
+    private static final int PRINTING_SCIENCE = 2;
+    /** Esmeraldas que cuesta cada punto de produccion que le falte a algo. */
+    private static final int JOB_PRICE = 3;
+    private static final int CHEAP_JOB_PRICE = 2;
 
     public Research {
         known = Set.copyOf(known);
@@ -37,6 +47,28 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         Set<Technology> all = new HashSet<>();
         technologies.forEach(technology -> all.addAll(technology.lineage()));
         return new Research(all, List.of(), Map.of(), 0);
+    }
+
+    /**
+     * Una investigacion guardada, puesta al dia con el arbol de ahora: a nadie le falta algo que hoy haga falta para lo que ya sabe.
+     *
+     * @param old si es de antes de que el arbol tuviera ocho edades. Entonces algunas cosas venian con otra tecnologia
+     */
+    public static Research resumed(Set<Technology> known, List<Technology> plan, Map<Technology, Integer> progress, int spare, boolean old) {
+        Set<Technology> all = new HashSet<>(known);
+        if (old && known.contains(Technology.WRITING)) {
+            all.add(Technology.RITES);
+        }
+        if (old && known.contains(Technology.THE_END)) {
+            all.addAll(List.of(Technology.STRONGHOLDS, Technology.ENDER_EYES));
+        }
+        Research research = new Research(knowing(all).known, List.of(), Map.of(), 0);
+        for (Technology technology : plan) {
+            research = research.planning(technology, true);
+        }
+        Map<Technology, Integer> begun = new HashMap<>(progress);
+        begun.keySet().removeAll(research.known);
+        return new Research(research.known, research.plan, begun, spare);
     }
 
     public boolean has(Technology technology) {
@@ -63,9 +95,9 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         return plan.isEmpty() ? null : plan.getFirst();
     }
 
-    /** Si hay algo que investigar y no se ha decidido el que. */
+    /** Si hay algo que investigar y no se ha decidido el que. Lo del mar no a todos les hace falta. */
     public boolean isIdle() {
-        return plan.isEmpty() && known.size() < Technology.values().length;
+        return plan.isEmpty() && Arrays.stream(Technology.values()).anyMatch(technology -> !technology.isNaval() && !has(technology));
     }
 
     // --- Planes ---
@@ -129,12 +161,15 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
     int food(Tile tile, Improvement improvement) {
         boolean shallows = tile.terrain() == Terrain.COAST || tile.terrain() == Terrain.LAKE;
         return (has(Technology.FISHING) && shallows && tile.food() > 0 ? FISHING_FOOD : 0)
-                + (has(Technology.IRRIGATION) && works(improvement, Improvement.Kind.FARM) ? IRRIGATION_FOOD : 0);
+                + (has(Technology.IRRIGATION) && works(improvement, Improvement.Kind.FARM) ? IRRIGATION_FOOD : 0)
+                + (has(Technology.BONE_MEAL) && works(improvement, Improvement.Kind.FARM) ? BONE_MEAL_FOOD : 0)
+                + (has(Technology.BREEDING) && works(improvement, Improvement.Kind.PASTURE) ? BREEDING_FOOD : 0);
     }
 
     /** Produccion de mas que da una casilla. */
     int production(Tile tile, Improvement improvement) {
         return (has(Technology.REDSTONE) && works(improvement, Improvement.Kind.MINE) ? REDSTONE_PRODUCTION : 0)
+                + (has(Technology.BREEDING) && works(improvement, Improvement.Kind.PASTURE) ? BREEDING_PRODUCTION : 0)
                 + (has(Technology.CARPENTRY) && tile.feature() == Feature.FOREST && tile.isPassable() ? CARPENTRY_PRODUCTION : 0);
     }
 
@@ -142,9 +177,39 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
         return improvement != null && improvement.kind() == kind && !improvement.pillaged();
     }
 
-    /** Casillas de mas a las que ven las unidades. */
-    int sight() {
-        return has(Technology.CARTOGRAPHY) ? CARTOGRAPHY_SIGHT : 0;
+    /** Casillas de mas a las que ve una unidad. */
+    int sight(UnitType type) {
+        return (has(Technology.CARTOGRAPHY) ? CARTOGRAPHY_SIGHT : 0) + (has(Technology.CONDUITS) && type.sails ? CONDUITS_SIGHT : 0);
+    }
+
+    /** Puntos de movimiento con los que empieza cada turno una unidad. */
+    int movement(UnitType type) {
+        return type.movement + (has(Technology.CONDUITS) && type.sails ? CONDUITS_MOVEMENT : 0);
+    }
+
+    /** La armadura que saben hacer sus herreros, de 0 a {@link Unit#BEST_ARMOR}. */
+    int armor() {
+        return has(Technology.NETHERITE) ? 3 : has(Technology.DIAMOND) ? 2 : has(Technology.ARMOR) ? 1 : 0;
+    }
+
+    /** Obras o sermones con los que sale una unidad de su ciudad. */
+    int charges(UnitType type) {
+        return type.charges() + (type == UnitType.BUILDER && has(Technology.BONE_MEAL) ? 1 : 0);
+    }
+
+    /** Ciencia de mas que da cada biblioteca. */
+    int libraryScience() {
+        return has(Technology.PRINTING) ? PRINTING_SCIENCE : 0;
+    }
+
+    /** Si conoce el mapa entero, hasta donde nadie ha puesto un pie. */
+    boolean seesEverything() {
+        return has(Technology.STAR_CHARTS);
+    }
+
+    /** Esmeraldas por cada punto de produccion que se compre. */
+    int jobPrice() {
+        return has(Technology.ENDER_CHESTS) ? CHEAP_JOB_PRICE : JOB_PRICE;
     }
 
     /** Si sus barcos pueden salir a mar abierto. */
@@ -154,7 +219,7 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
 
     /** Vida de mas que recuperan por turno las unidades que descansan. */
     int healing() {
-        return has(Technology.BREWING) ? BREWING_HEALING : 0;
+        return (has(Technology.CAMPFIRES) ? CAMPFIRES_HEALING : 0) + (has(Technology.BREWING) ? BREWING_HEALING : 0);
     }
 
     /** Las que hacen falta para tener estos proyectos y mejoras. */

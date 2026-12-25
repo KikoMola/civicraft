@@ -41,7 +41,7 @@ public record Journey(List<Leg> legs) {
         if (goal == unit.tile() || !boards && (friends.contains(goal) || blocked.contains(goal) || !view.fog().isExplored(goal) || !view.canEnter(unit, goal, map))) {
             return null;
         }
-        int full = unit.type().movement;
+        int full = view.movement(unit);
         int[] best = new int[map.grid().tileCount()];
         Arrays.fill(best, Integer.MAX_VALUE);
         Ways ways = new Ways(view, unit, map, faction);

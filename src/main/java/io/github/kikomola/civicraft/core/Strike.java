@@ -32,7 +32,7 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
 
     /** Fuerza de una unidad segun su estado: pierde un punto por cada diez de vida, salvo que no sienta las heridas. {@link GameState#strength} cuenta ademas donde esta. */
     static int strength(Unit unit) {
-        return Math.max(1, unit.type().strength + (unit.herd() ? HERD : 0)
+        return Math.max(1, unit.type().strength + unit.protection() + (unit.herd() ? HERD : 0)
                 - (unit.type().trait == UnitType.Trait.RELENTLESS ? 0 : (Unit.MAX_HEALTH - unit.health()) / 10));
     }
 
