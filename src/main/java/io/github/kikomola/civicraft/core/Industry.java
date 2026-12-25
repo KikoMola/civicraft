@@ -14,16 +14,15 @@ import java.util.Map;
  */
 public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project, Integer> shelved) {
     public static final int QUEUE_LIMIT = 5;
+    /** Lo que se ahorra una ciudad en tropas con armeria y en barcos de guerra con dique seco, en porcentaje. */
+    public static final int ARMORY_SAVINGS = 20;
+    public static final int DRY_DOCK_SAVINGS = 25;
     public static final Industry EMPTY = new Industry(List.of(), Map.of(), Map.of());
 
     /** @param tile casilla elegida para una zona, o -1 */
     public record Job(Project project, int tile, int progress) {
-        public int remaining() {
-            return project.cost - progress;
-        }
-
         Job advanced(int points) {
-            return new Job(project, tile, Math.min(project.cost, progress + points));
+            return new Job(project, tile, progress + points);
         }
     }
 
@@ -35,6 +34,28 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
 
     public boolean has(Project project) {
         return built.containsKey(project);
+    }
+
+    /** Cuantos niveles tiene de un edificio o una zona, contando desde el primero; 0 si no tiene ninguno. */
+    public int level(Project first) {
+        int level = 0;
+        for (Project project = first; project != null && has(project); project = project.next()) {
+            level++;
+        }
+        return level;
+    }
+
+    /** Lo que le cuesta aqui un proyecto. */
+    public int cost(Project project) {
+        int savings = project.kind != Project.Kind.UNIT ? 0
+                : project.zone() == Project.CAMP && has(Project.ARMORY) ? ARMORY_SAVINGS
+                : project.zone() == Project.SHIPYARD && has(Project.DRY_DOCK) ? DRY_DOCK_SAVINGS : 0;
+        return Math.ceilDiv(project.cost * (100 - savings), 100);
+    }
+
+    /** Lo que le falta a un trabajo. */
+    public int remaining(Job job) {
+        return Math.max(0, cost(job.project()) - job.progress());
     }
 
     public boolean isQueued(Project project) {
@@ -82,14 +103,18 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         return with(jobs);
     }
 
+    /** Avanza el primer trabajo, sin pasarse. */
+    Industry advanced(int points) {
+        List<Job> jobs = new ArrayList<>(queue);
+        jobs.set(0, jobs.getFirst().advanced(Math.min(points, remaining(jobs.getFirst()))));
+        return with(jobs);
+    }
+
     /** Quita el primer trabajo, ya terminado, y pasa al siguiente lo que ha sobrado. */
     Industry finishFirst(int leftover) {
         List<Job> jobs = new ArrayList<>(queue);
         jobs.removeFirst();
-        if (!jobs.isEmpty()) {
-            jobs.set(0, jobs.getFirst().advanced(leftover));
-        }
-        return with(jobs);
+        return jobs.isEmpty() ? with(jobs) : with(jobs).advanced(leftover);
     }
 
     Industry build(Project project, int tile) {
@@ -98,9 +123,14 @@ public record Industry(List<Job> queue, Map<Project, Integer> built, Map<Project
         return new Industry(queue, next, shelved);
     }
 
+    /** Sin un edificio ni los niveles que tenia encima. Si se estaba mejorando, eso se aparta con lo avanzado. */
     Industry demolish(Project project) {
-        Map<Project, Integer> next = new HashMap<>(built);
+        Industry left = project.next() == null ? this : demolish(project.next());
+        for (int i = left.queue.size() - 1; i >= 0; i--) {
+            left = left.queue.get(i).project().previous() == project ? left.remove(i) : left;
+        }
+        Map<Project, Integer> next = new HashMap<>(left.built);
         next.remove(project);
-        return new Industry(queue, next, shelved);
+        return new Industry(left.queue, next, left.shelved);
     }
 }

@@ -241,7 +241,7 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 | Cada ciudad | 1 |
 | Cada 4 habitantes de una ciudad | 1 |
 | Cada recurso distinto que explote una ciudad | 1 |
-| Puerto | 1 |
+| Puerto | 1, y 3 con faro |
 | Mercado | 3 |
 
 - **Terminar algo ya:** cuesta 3 por cada punto de producción que le falte, 2 con cofres de ender. En el panel de la
@@ -282,24 +282,29 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Piedra | Cantería | Minería | Murallas |
 | Piedra | Ritos | Hogueras | Templo y clérigos |
 | Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos |
+| Cobre | Molienda | Regadío | Molino |
 | Cobre | Fundición | Cantería y adiestramiento | Cuartel y la tropa pesada de la facción |
 | Cobre | Armaduras | Adiestramiento | +2 de fuerza a todas las tropas |
-| Hierro | Silvicultura | Regadío | Aserraderos |
+| Hierro | Faros | Cartografía | Faro |
+| Hierro | Silvicultura | Molienda | Aserraderos |
 | Hierro | Herrería | Fundición | Taller y gólems de hierro |
+| Hierro | Fortificación | Armaduras y fundición | Murallas reforzadas y armería |
 | Hierro | Alquimia | Ritos | Allays, y las unidades que descansan recuperan 10 de vida más |
-| Redstone | Monumentos | Cartografía | Guardianes ancianos |
+| Redstone | Monumentos | Faros | Guardianes ancianos |
 | Redstone | Cría selectiva | Silvicultura | Los pastos dan +1 de comida y +1 de producción |
 | Redstone | Imprenta | Escritura | Cada biblioteca da +2 de ciencia |
 | Redstone | Raíles | Comercio y herrería | Los [caminos](#caminos) llevan vías |
 | Redstone | Redstone | Herrería | Las minas dan +1 de producción |
-| Redstone | Resonancia | Herrería | Wardens |
+| Redstone | Resonancia | Fortificación | Wardens |
 | Redstone | Doma de ghasts | Herrería y alquimia | Ghasts y [manadas](#uniones) |
-| Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas |
-| Netherita | Conductos | Monumentos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos |
-| Netherita | Harina de hueso | Cría selectiva | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 |
+| Diamante | Diques secos | Monumentos y redstone | Dique seco |
+| Diamante | Invernaderos | Cría selectiva | Invernadero |
+| Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas, y la academia militar |
+| Netherita | Conductos | Diques secos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos |
+| Netherita | Harina de hueso | Invernaderos | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 |
 | Netherita | Cartas estelares | Imprenta | Se descubre el mapa entero, con todas sus ciudades |
 | Netherita | Cofres de ender | Raíles | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 |
-| Netherita | Netherita | Armas de diamante | Otros +3 de fuerza a las tropas |
+| Netherita | Netherita | Armas de diamante | Otros +3 de fuerza a las tropas, y las murallas de obsidiana |
 | El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) |
 | El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso |
 | El End | El End | Redstone | La expedición, último paso |
@@ -379,7 +384,8 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 [tecnología](#tecnologías).
 
 En la ciudad, la lista va por apartados plegables: unidades, edificios, zonas y gestas (el camino al End). Cada cabecera
-dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investigar se resume en una línea que se abre.
+dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investigar se resume en una línea que se abre. Lo
+ya construido queda arriba, en una fila de iconos.
 
 | Proyecto | Coste | Turnos | Requiere | Efecto |
 | --- | --- | --- | --- | --- |
@@ -408,9 +414,23 @@ dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investig
 | Mercado | 28 | 10 | | +3 [esmeraldas](#economía) por turno |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
-| Portal del End | 300 | 100 | Una casilla propia | Segundo paso de la victoria científica |
+| Portal del End | 300 | 100 | Una casilla propia | Primer paso de la victoria científica |
 | Ojos de ender | 500 | 167 | Portal del End | Abren el portal |
 | Expedición al End | 800 | 267 | Ojos de ender | Gana la partida |
+
+Algunos se mejoran después. La lista enseña solo el nivel que toca, y las cifras son lo que dan en total, no lo que
+suman:
+
+| Nivel 1 | Nivel 2 | Nivel 3 |
+| --- | --- | --- |
+| Granero: 2 de comida | Molino (50): 4 de comida | Invernadero (120): 7 de comida |
+| Murallas: 100 de vida | Murallas reforzadas (70): 150 de vida | Murallas de obsidiana (140): 220 de vida |
+| Cuartel: tropas pesadas | Armería (65): las tropas de la ciudad cuestan un 20 % menos | Academia militar (140): las que forme desde entonces tienen 4 más de fuerza |
+| Puerto: 2 de comida y 1 esmeralda | Faro (60): 4 de comida, 3 esmeraldas y +1 de movimiento a todos tus barcos | |
+| Astillero: 2 de producción | Dique seco (90): 4 de producción, y los barcos de guerra de la ciudad cuestan un 25 % menos | |
+
+Se ven en el tablero: el molino, el invernadero, la forja de la armería, el patio de la academia, el faro y cada
+muralla.
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
@@ -494,11 +514,13 @@ no se une otra vez.
 
 ### Asedio
 
-- Mientras la muralla (100 de vida) siga en pie, se lleva ella todo el daño y la ciudad se defiende con 8 más de fuerza.
+- Mientras la muralla (100, 150 o 220 de vida, según su nivel) siga en pie, se lleva ella todo el daño y la ciudad se
+  defiende con 8 más de fuerza.
 - El warden le hace 1,5 veces su daño, el devastador todo, el ghast, la bestia de asedio y el guardián anciano 0,8, el
   panda 0,5, las demás tropas pesadas y el oso artillero 0,4, el gólem de hierro y el guardián 0,3, las abejas, el
   guacamayo y el delfín 0,1 y el resto 0,2.
-- Se repara 10 por turno. Si cae, hay que construirla otra vez. Los destrozos se ven en los bloques.
+- Se repara 10 por turno. Si cae, se pierde con todos sus niveles y hay que empezarla de nuevo. Los destrozos se ven en
+  los bloques.
 - El ghast vuela, como las abejas, el guacamayo y el allay: cruzan mares y montañas a 1 de movimiento por casilla. No
   toman ciudades ni capturan civiles.
 

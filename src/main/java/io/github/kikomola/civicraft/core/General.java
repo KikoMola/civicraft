@@ -304,7 +304,7 @@ final class General {
                     }
                 }
             }
-            walls = walls == 0 ? 0 : Math.min(City.MAX_WALLS, walls + City.WALL_REPAIR);
+            walls = walls == 0 ? 0 : Math.min(city.maxWalls(), walls + City.WALL_REPAIR);
             health = Math.min(City.MAX_HEALTH, health + City.REPAIR);
         }
         return -1;

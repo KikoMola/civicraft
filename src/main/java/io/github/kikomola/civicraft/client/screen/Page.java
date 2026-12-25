@@ -184,7 +184,12 @@ record Page(Enum<?> subject) {
                     all.add(figure("cost", project.cost));
                 }
             }
-            case Project project -> all.add(figure("cost", project.cost));
+            case Project project -> {
+                all.add(figure("cost", project.cost));
+                if (project.next() != null || project.previous() != null) {
+                    all.add(CityPanel.level(project));
+                }
+            }
             case Technology technology -> all.add(figure("science", technology.cost));
             case Improvement.Kind kind -> addYields(all, kind.food, kind.production);
             case Resource resource -> {
@@ -351,15 +356,15 @@ record Page(Enum<?> subject) {
             case CONTROLS -> new Enum<?>[] {Topic.TURNS};
             case TURNS -> new Enum<?>[] {Topic.CONTROLS, Topic.RIVALS};
             case EXPLORING -> new Enum<?>[] {Topic.WORLD, Technology.CARTOGRAPHY};
-            case CITIES -> new Enum<?>[] {UnitType.SETTLER, Project.GRANARY, Improvement.Kind.FARM, Technology.FISHING, Technology.IRRIGATION};
-            case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Improvement.Kind.MINE, Topic.ECONOMY};
+            case CITIES -> new Enum<?>[] {UnitType.SETTLER, Project.GRANARY, Project.MILL, Project.GREENHOUSE, Improvement.Kind.FARM, Technology.FISHING, Technology.IRRIGATION};
+            case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Project.ARMORY, Project.ACADEMY, Improvement.Kind.MINE, Topic.ECONOMY};
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
             case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
             case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END};
             case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, Technology.BREWING, Technology.ARMOR};
-            case SIEGE -> new Enum<?>[] {Project.WALLS, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
+            case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
-            case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.SHIPYARD, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
+            case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.LIGHTHOUSE, Project.SHIPYARD, Project.DRY_DOCK, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
             case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Technology.RITES, Topic.VICTORY};
             case VICTORY -> new Enum<?>[] {Topic.SIEGE, Topic.RELIGION, Technology.STRONGHOLDS, Technology.ENDER_EYES, Technology.THE_END, Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
             case WORLD -> switch (Guise.world()) {

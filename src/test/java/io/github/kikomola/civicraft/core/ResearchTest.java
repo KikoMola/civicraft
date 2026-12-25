@@ -296,10 +296,10 @@ class ResearchTest {
     @Test
     void savedResearchFitsTheNewTree() {
         Research old = Research.resumed(Set.of(Technology.POTTERY, Technology.WRITING, Technology.MINING, Technology.MASONRY, Technology.DRILL, Technology.SMELTING,
-                Technology.REDSTONE), List.of(Technology.RESONANCE), Map.of(Technology.RESONANCE, 50, Technology.FORGING, 3), 4, true);
+                Technology.REDSTONE), List.of(Technology.RESONANCE), Map.of(Technology.RESONANCE, 50, Technology.SMELTING, 3), 4, true);
         assertTrue(old.allows(Project.TEMPLE), "el templo venia con la escritura");
         assertTrue(old.allows(Project.WORKSHOP), "y el taller, con la redstone");
-        assertEquals(List.of(Technology.RESONANCE), old.plan());
+        assertEquals(List.of(Technology.ARMOR, Technology.FORTIFICATION, Technology.RESONANCE), old.plan(), "con lo que ahora va antes");
         assertEquals(Map.of(Technology.RESONANCE, 50), old.progress());
         assertEquals(4, old.spare());
         Research scientist = Research.resumed(Set.of(Technology.THE_END), List.of(), Map.of(), 0, true);

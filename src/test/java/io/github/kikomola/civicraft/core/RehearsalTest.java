@@ -73,7 +73,7 @@ class RehearsalTest {
     @Test
     void citiesLoseTheirWallsAndThenFall() {
         Role warden = role(Faction.SIROCCO, UnitType.WARDEN);
-        assertEquals(City.MAX_WALLS, with(warden, FORTRESS, false).idle().cities().getFirst().walls());
+        assertEquals(City.BASE_WALLS, with(warden, FORTRESS, false).idle().cities().getFirst().walls());
         assertEquals(0, with(warden, FORTRESS, true).play(Act.ATTACK).after().cities().getFirst().walls());
         assertEquals(0, with(warden, TOWN, true).play(Act.ATTACK).after().cities().getFirst().owner());
         assertNull(with(warden, TOWN, false).play(Act.DEFEND));

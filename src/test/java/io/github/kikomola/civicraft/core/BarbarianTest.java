@@ -101,7 +101,7 @@ class BarbarianTest {
 
     @Test
     void creepersBlowUpAndFearCats() {
-        GameState state = state(List.of(), List.of(city(0, at(9, 8), City.MAX_WALLS)), unit(1, UnitType.CREEPER, WILD, at(8, 8)));
+        GameState state = state(List.of(), List.of(city(0, at(9, 8), City.BASE_WALLS)), unit(1, UnitType.CREEPER, WILD, at(8, 8)));
         Strike blast = match(state).strike(1, at(9, 8), WILD);
         assertTrue(blast.attackerFalls());
         assertFalse(blast.advances());

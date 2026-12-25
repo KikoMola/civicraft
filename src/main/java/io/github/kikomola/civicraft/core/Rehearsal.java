@@ -280,7 +280,7 @@ public record Rehearsal(Cast cast, Board board) {
             return List.of();
         }
         int tile = GRID.index(MARK, STAGE);
-        int walls = !cast.rival.strong ? 0 : cast.mortal ? 1 : City.MAX_WALLS;
+        int walls = !cast.rival.strong ? 0 : cast.mortal ? 1 : City.BASE_WALLS;
         return List.of(new City(RIVAL, 0, tile, POPULATION, 0, GRID.within(tile, 1), industry.build(Project.LIBRARY, tile).build(Project.GRANARY, tile),
                 RIVAL, cast.mortal && walls == 0 ? 1 : City.MAX_HEALTH, walls));
     }

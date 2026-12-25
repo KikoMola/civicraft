@@ -50,6 +50,11 @@ class ProductionTest {
         return state;
     }
 
+    /** Lo que le falta a lo que se esta haciendo. */
+    private static int left(Industry industry) {
+        return industry.remaining(industry.queue().getFirst());
+    }
+
     @Test
     void aNewCityTakesThreeTurnsForASettlerAndTenForACamp() {
         City city = city(DESERT).cityAt(HOME);
@@ -84,7 +89,7 @@ class ProductionTest {
         City ready = small.with(new Industry(List.of(new Industry.Job(Project.SETTLER, -1, 8)), Map.of(), Map.of()));
         GameState state = pass(new GameState(1, List.of(), List.of(ready)), DESERT, 4);
         assertTrue(state.units().isEmpty());
-        assertEquals(0, state.cityAt(HOME).industry().queue().getFirst().remaining());
+        assertEquals(0, left(state.cityAt(HOME).industry()));
         state = pass(state, DESERT, 1); // nace el segundo habitante y el colono sale
         assertEquals(1, state.units().size());
         assertEquals(1, state.cityAt(HOME).population());

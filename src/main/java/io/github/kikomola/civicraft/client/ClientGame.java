@@ -1076,6 +1076,9 @@ public final class ClientGame {
         if (unit.herd()) {
             text.append("\n").append(Component.translatable("civicraft.unit.herd.desc", Strike.HERD).withStyle(ChatFormatting.GOLD));
         }
+        if (unit.trained()) {
+            text.append("\n").append(Component.translatable("civicraft.unit.trained", Unit.TRAINING).withStyle(ChatFormatting.GOLD));
+        }
         if (unit.adrift()) {
             text.append("\n").append(Component.translatable("civicraft.unit.adrift").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
@@ -1341,7 +1344,7 @@ public final class ClientGame {
 
         /** Movimiento que gasta en el turno en el que llega. */
         public int spent() {
-            return Math.min(unit.type().movement, legs.stream().filter(leg -> leg.turn() == turns()).mapToInt(Journey.Leg::cost).sum());
+            return Math.min(ClientGame.current().state().movement(unit), legs.stream().filter(leg -> leg.turn() == turns()).mapToInt(Journey.Leg::cost).sum());
         }
     }
 

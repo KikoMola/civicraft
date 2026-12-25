@@ -90,7 +90,7 @@ class SiegeTest {
         for (int i = 0; i < Project.WALLS.cost && building.cityAt(NEXT).walls() == 0; i++) {
             building = building.endTurn(SETUP, MAP);
         }
-        assertEquals(City.MAX_WALLS, building.cityAt(NEXT).walls());
+        assertEquals(City.BASE_WALLS, building.cityAt(NEXT).walls());
         assertEquals(City.WALL_STAGES, building.cityAt(NEXT).wallStage());
         assertEquals(ProjectProblem.ALREADY_THERE, building.cityAt(NEXT).problem(Project.WALLS));
     }

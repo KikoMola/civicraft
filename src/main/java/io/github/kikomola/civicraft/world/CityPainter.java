@@ -106,7 +106,12 @@ final class CityPainter {
         int camp = city.industry().siteOf(Project.CAMP);
         int portal = city.industry().siteOf(Project.END_PORTAL);
         int houses = city.population() + 1;
-        for (int i = 0; i < Math.min(houses, TOWN.length); i++) {
+        boolean greenhouse = city.industry().has(Project.GREENHOUSE);
+        for (int i = 0; i < townHouses(city); i++) {
+            if (greenhouse && TOWN[i] == Direction.WEST) { // junto al molino
+                buildings.add(place(UpgradePainter.greenhouse(style, Scenery.dress(board.setup().world())), cx, cz, TOWN[i]));
+                continue;
+            }
             // El templo ocupa el mejor sitio: al norte de la plaza, donde se le ve la fachada.
             boolean temple = TOWN[i] == Direction.NORTH && city.industry().has(Project.TEMPLE);
             buildings.add(place(style, temple ? style.temple() : town.get(i % town.size()), cx, cz, TOWN[i]));
@@ -128,6 +133,11 @@ final class CityPainter {
             buildings.add(place(style, style.barracks(), campX, campZ, Direction.NORTH));
         }
         return new Site(city, cx, cz, campX, campZ, zoneX(portal, cx), zoneZ(portal), buildings);
+    }
+
+    /** Cuantas de las casas del centro tiene ya, contando con el invernadero. */
+    private static int townHouses(City city) {
+        return Math.clamp(city.population() + 1, city.industry().has(Project.GREENHOUSE) ? 3 : 0, TOWN.length);
     }
 
     /** El de quien fundo la ciudad, la gobierne quien la gobierne. */
@@ -153,9 +163,12 @@ final class CityPainter {
 
     /** Coloca una casa al lado {@code side} de un centro, con la puerta hacia el. */
     private Building place(Style style, String id, int cx, int cz, Direction side) {
-        Blueprint blueprint = blueprints.computeIfAbsent(style.hashCode() + id,
-                key -> Blueprint.read(templates.apply(ResourceLocation.withDefaultNamespace(id)), style::paint))
-                .facing(side.getOpposite());
+        return place(blueprints.computeIfAbsent(style.hashCode() + id,
+                key -> Blueprint.read(templates.apply(ResourceLocation.withDefaultNamespace(id)), style::paint)), cx, cz, side);
+    }
+
+    private Building place(Blueprint plan, int cx, int cz, Direction side) {
+        Blueprint blueprint = plan.facing(side.getOpposite());
         int w = blueprint.width();
         int d = blueprint.depth();
         int x = switch (side) {
@@ -182,7 +195,7 @@ final class CityPainter {
     void paint(Canvas canvas, Site site) {
         Style style = style(site.city);
         WallPainter wall = site.city.walls() == 0 ? null
-                : new WallPainter(board, canvas, site, style, Math.min(site.city.population() + 1, TOWN.length));
+                : new WallPainter(board, canvas, site, style, townHouses(site.city));
         pave(canvas, site, style, wall);
         if (site.city.industry().siteOf(Project.CAMP) >= 0) {
             camp(canvas, site, style);
@@ -250,7 +263,9 @@ final class CityPainter {
         } else {
             lamp(canvas, site.centerX + 4, site.centerZ + 4, fence);
         }
-        if (site.city.industry().has(Project.GRANARY)) {
+        if (site.city.industry().has(Project.MILL)) {
+            new UpgradePainter(board, canvas, style, BoardWorld.wool(site.city.owner())).mill(site.centerX - 7 - aside, site.centerZ - 7);
+        } else if (site.city.industry().has(Project.GRANARY)) {
             stack(canvas, site.centerX - 5 - aside, site.centerZ - 5, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
             stack(canvas, site.centerX - 6 - aside, site.centerZ - 5, Blocks.HAY_BLOCK);
             stack(canvas, site.centerX - 5 - aside, site.centerZ - 6, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
@@ -349,9 +364,18 @@ final class CityPainter {
                 stack(canvas, middle, z, Blocks.AIR, cloth);
             }
         }
+        UpgradePainter upgrades = new UpgradePainter(board, canvas, style, cloth);
+        if (site.city.industry().has(Project.ACADEMY)) {
+            upgrades.academy(cx, cz);
+        } else {
+            stack(canvas, cx - 1, cz + 5, Blocks.CAMPFIRE);
+        }
+        if (site.city.industry().has(Project.ARMORY)) {
+            upgrades.armory(cx + 3, cz - 4);
+        } else {
+            stack(canvas, cx + 4, cz - 3, Blocks.HAY_BLOCK, Blocks.TARGET);
+        }
         stack(canvas, cx - 5, cz - 3, Blocks.HAY_BLOCK, Blocks.TARGET);
-        stack(canvas, cx + 4, cz - 3, Blocks.HAY_BLOCK, Blocks.TARGET);
-        stack(canvas, cx - 1, cz + 5, Blocks.CAMPFIRE);
     }
 
     /**

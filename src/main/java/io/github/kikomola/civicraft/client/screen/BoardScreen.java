@@ -855,7 +855,7 @@ public class BoardScreen extends Screen {
             int bar = py + PLATE_HEIGHT + 3;
             if (city.walls() > 0) {
                 g.fill(px - 1, bar - 1, px + w + 1, bar + 3, 0xE0101218);
-                g.fill(px, bar, px + Math.max(1, w * city.walls() / City.MAX_WALLS), bar + 2, STONE);
+                g.fill(px, bar, px + Math.max(1, w * city.walls() / city.maxWalls()), bar + 2, STONE);
                 bar += 4;
             }
             if (city.health() < City.MAX_HEALTH) {
@@ -945,7 +945,7 @@ public class BoardScreen extends Screen {
                     case TRAVEL -> "civicraft.order.traveling";
                     default -> "civicraft.board.moves";
                 },
-                        unit.movesLeft(), unit.type().movement)
+                        unit.movesLeft(), game.state().movement(unit))
                 : game.playerName(unit.owner()), x + 42, y + 19, w - 48, Ui.PARCHMENT);
         Component detail = unit.type() == UnitType.BUILDER ? Component.translatable("civicraft.unit.charges", unit.charges())
                 : unit.type() == UnitType.CLERIC ? Component.translatable("civicraft.unit.sermons", unit.charges())
