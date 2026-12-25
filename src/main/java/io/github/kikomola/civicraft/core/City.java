@@ -42,19 +42,23 @@ public record City(int owner, int name, int tile, int population, int food, List
     private static final int CENTER_PRODUCTION = 3;
     /** Lo que da en total un edificio segun el nivel que tenga: 0 si no esta. */
     private static final int[] GRANARY_FOOD = {0, 2, 4, 7};
-    private static final int WORKSHOP_PRODUCTION = 2;
+    private static final int[] WORKSHOP_PRODUCTION = {0, 2, 5, 9};
     private static final int[] HARBOR_FOOD = {0, 2, 4};
     private static final int[] SHIPYARD_PRODUCTION = {0, 2, 4};
     /** Esmeraldas que da cualquier ciudad por turno, a las que se suma 1 por cada tantos habitantes y 1 por recurso. */
     private static final int BASE_EMERALDS = 1;
     private static final int TAXPAYERS = 4;
-    private static final int MARKET_EMERALDS = 3;
+    private static final int[] MARKET_EMERALDS = {0, 3, 6, 10};
     private static final int[] HARBOR_EMERALDS = {0, 1, 3};
     /** Cada cuantos turnos gana sola una casilla. */
     public static final int EXPANSION_TURNS = 10;
     /** Ciencia que da cualquier ciudad por turno, a la que cada habitante suma 1. */
     private static final int BASE_SCIENCE = 2;
-    private static final int LIBRARY_SCIENCE = 3;
+    private static final int[] LIBRARY_SCIENCE = {0, 3, 6, 10};
+    /** Cuantos habitantes hacen falta por cada barrio. */
+    public static final int CITIZENS_PER_DISTRICT = 3;
+    /** Lo que da un barrio aunque no tenga nada al lado. */
+    private static final int DISTRICT_YIELD = 1;
     /** Turnos que dura la fatiga minera que deja un guardian anciano. */
     public static final int FATIGUE_TURNS = 3;
 
@@ -281,7 +285,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         for (int t : worked(map, faction, research)) {
             points += production(t, map, research);
         }
-        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0) + SHIPYARD_PRODUCTION[industry.level(Project.SHIPYARD)]
+        return points + WORKSHOP_PRODUCTION[industry.level(Project.WORKSHOP)] + districtYield(Project.INDUSTRIAL_QUARTER, map) + SHIPYARD_PRODUCTION[industry.level(Project.SHIPYARD)]
                 + faction.trade(goods(map));
     }
 
@@ -293,14 +297,51 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Esmeraldas que da cada turno, sin descontar lo que cobren las tropas. */
     public int emeralds(BoardMap map, Faction faction) {
-        return BASE_EMERALDS + population / TAXPAYERS + goods(map) + (industry.has(Project.MARKET) ? MARKET_EMERALDS : 0)
-                + HARBOR_EMERALDS[industry.level(Project.HARBOR)] + faction.mint((int) improvements.stream()
+        return BASE_EMERALDS + population / TAXPAYERS + goods(map) + MARKET_EMERALDS[industry.level(Project.MARKET)]
+                + districtYield(Project.COMMERCIAL_QUARTER, map) + HARBOR_EMERALDS[industry.level(Project.HARBOR)] + faction.mint((int) improvements.stream()
                         .filter(improvement -> improvement.kind() == Improvement.Kind.MINE && !improvement.pillaged()).count());
     }
 
     /** Lo que aporta cada turno a la investigacion de su dueno, segun lo que ya sepa. */
-    public int science(Research research) {
-        return BASE_SCIENCE + population + (industry.has(Project.LIBRARY) ? LIBRARY_SCIENCE + research.libraryScience() : 0);
+    public int science(BoardMap map, Research research) {
+        return BASE_SCIENCE + population + LIBRARY_SCIENCE[industry.level(Project.LIBRARY)] + (industry.has(Project.LIBRARY) ? research.libraryScience() : 0)
+                + districtYield(Project.CAMPUS, map);
+    }
+
+    // --- Barrios ---
+
+    /** Barrios que tiene o esta construyendo. */
+    public int districts() {
+        return (int) Arrays.stream(Project.values()).filter(project -> project.isDistrict() && industry.siteOf(project) >= 0).count();
+    }
+
+    /** Habitantes que le hacen falta para otro barrio. */
+    public int citizensForDistrict() {
+        return CITIZENS_PER_DISTRICT * (districts() + 1);
+    }
+
+    /** Lo que da cada turno un barrio: ciencia el campus, produccion el industrial y esmeraldas el comercial. 0 si no esta. */
+    private int districtYield(Project district, BoardMap map) {
+        return industry.has(district) ? districtYield(district, industry.siteOf(district), map) : 0;
+    }
+
+    /**
+     * Lo que daria un barrio en una casilla: 1 y otro tanto por cada cosa buena que tenga al lado. Al campus le vienen
+     * bien las montanas; al industrial, las minas de la ciudad, y al comercial, sus otras zonas.
+     */
+    public int districtYield(Project district, int site, BoardMap map) {
+        return DISTRICT_YIELD + (int) IntStream.range(0, HexGrid.DIRECTIONS).map(d -> map.grid().neighbor(site, d))
+                .filter(nb -> nb >= 0 && suits(district, nb, map)).count();
+    }
+
+    private boolean suits(Project district, int neighbor, BoardMap map) {
+        Improvement works = improvementAt(neighbor);
+        return switch (district) {
+            case CAMPUS -> map.tile(neighbor).isLand() && map.tile(neighbor).relief() == Relief.MOUNTAIN;
+            case INDUSTRIAL_QUARTER -> works != null && works.kind() == Improvement.Kind.MINE && !works.pillaged();
+            case COMMERCIAL_QUARTER -> neighbor != tile && industry.built().containsValue(neighbor);
+            default -> false;
+        };
     }
 
     /** Turnos que faltan para terminar algo a lo que le quedan {@code points}. Nunca menos de uno. */
@@ -317,6 +358,12 @@ public record City(int owner, int name, int tile, int population, int food, List
         }
         if (project.requires != null && !industry.has(project.requires)) {
             return ProjectProblem.MISSING_REQUIREMENT;
+        }
+        if (project.district() != null && !industry.has(project.district())) {
+            return ProjectProblem.MISSING_DISTRICT;
+        }
+        if (project.isDistrict() && population < citizensForDistrict()) {
+            return ProjectProblem.TOO_FEW_CITIZENS;
         }
         if (project == Project.SETTLER && population < 2) {
             return ProjectProblem.TOO_SMALL;

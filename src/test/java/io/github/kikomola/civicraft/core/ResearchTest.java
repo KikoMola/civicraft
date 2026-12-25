@@ -97,15 +97,15 @@ class ResearchTest {
 
     @Test
     void scienceComesFromCitiesTheirPeopleAndLibraries() {
-        assertEquals(3, city(0, HOME, 1, Industry.EMPTY).science(Research.NONE));
-        assertEquals(6, city(0, HOME, 4, Industry.EMPTY).science(knowing(Technology.PRINTING)));
+        assertEquals(3, city(0, HOME, 1, Industry.EMPTY).science(MAP, Research.NONE));
+        assertEquals(6, city(0, HOME, 4, Industry.EMPTY).science(MAP, knowing(Technology.PRINTING)));
         City learned = city(0, HOME, 4, new Industry(List.of(), Map.of(Project.LIBRARY, HOME), Map.of()));
-        assertEquals(9, learned.science(Research.NONE));
-        assertEquals(11, learned.science(knowing(Technology.PRINTING)));
+        assertEquals(9, learned.science(MAP, Research.NONE));
+        assertEquals(11, learned.science(MAP, knowing(Technology.PRINTING)));
         GameState state = new GameState(1, List.of(), List.of(learned, city(1, FAR, 2, Industry.EMPTY)));
-        assertEquals(9, state.science(0));
-        assertEquals(4, state.science(1));
-        assertEquals(0, state.science(2));
+        assertEquals(9, state.science(0, MAP));
+        assertEquals(4, state.science(1, MAP));
+        assertEquals(0, state.science(2, MAP));
     }
 
     @Test

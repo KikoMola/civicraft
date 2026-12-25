@@ -38,6 +38,8 @@ public enum Technology {
     /** Las unidades ven mas lejos y las barcas se atreven con el oceano. */
     CARTOGRAPHY(3, 1, List.of(), List.of(), CARPENTRY),
     MILLING(3, 2, List.of(Project.MILL), List.of(), IRRIGATION),
+    TEACHING(3, 3, List.of(Project.CAMPUS), List.of(), WRITING),
+    COINAGE(3, 4, List.of(Project.COMMERCIAL_QUARTER), List.of(), TRADE),
     SMELTING(3, 5, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MASONRY, DRILL),
     /** La primera de las tres que visten a las tropas. */
     ARMOR(3, 6, List.of(), List.of(), DRILL),
@@ -45,6 +47,8 @@ public enum Technology {
     // Hierro.
     LIGHTHOUSES(4, 1, List.of(Project.LIGHTHOUSE), List.of(), CARTOGRAPHY),
     FORESTRY(4, 2, List.of(), List.of(Improvement.Kind.SAWMILL), MILLING),
+    ENCHANTING(4, 3, List.of(Project.ENCHANTING_HALL), List.of(), TEACHING, RITES),
+    BANKING(4, 4, List.of(Project.BANK), List.of(), COINAGE, TEACHING),
     FORGING(4, 5, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), SMELTING),
     FORTIFICATION(4, 6, List.of(Project.REINFORCED_WALLS, Project.ARMORY), List.of(), ARMOR, SMELTING),
     /** Ademas, las unidades se curan aun antes. */
@@ -55,17 +59,20 @@ public enum Technology {
     /** Los pastos dan mas de todo. */
     BREEDING(5, 2, List.of(), List.of(), FORESTRY),
     /** Las bibliotecas dan mas ciencia. */
-    PRINTING(5, 3, List.of(), List.of(), WRITING),
+    PRINTING(5, 3, List.of(), List.of(), ENCHANTING),
     /** Los caminos entre ciudades llevan vias. */
-    RAILWAYS(5, 4, List.of(), List.of(), TRADE, FORGING),
+    RAILWAYS(5, 4, List.of(), List.of(), BANKING, FORGING),
     /** Las minas dan mas produccion. */
-    REDSTONE(5, 5, List.of(), List.of(), FORGING),
+    REDSTONE(5, 5, List.of(Project.INDUSTRIAL_QUARTER), List.of(), FORGING),
     RESONANCE(5, 6, List.of(Project.WARDEN), List.of(), FORTIFICATION),
     TAMING(5, 7, List.of(Project.GHAST), List.of(), FORGING, BREWING),
 
     // Diamante.
     DRY_DOCKS(6, 1, List.of(Project.DRY_DOCK), List.of(), MONUMENTS, REDSTONE),
     GREENHOUSES(6, 2, List.of(Project.GREENHOUSE), List.of(), BREEDING),
+    ASTRONOMY(6, 3, List.of(Project.OBSERVATORY), List.of(), PRINTING),
+    BAZAARS(6, 4, List.of(Project.GRAND_BAZAAR), List.of(), RAILWAYS),
+    BLAST_FURNACES(6, 5, List.of(Project.BLAST_FURNACE), List.of(), REDSTONE),
     DIAMOND(6, 6, List.of(Project.ACADEMY), List.of(), REDSTONE, RESONANCE),
 
     // Netherita.
@@ -74,15 +81,16 @@ public enum Technology {
     /** Las granjas vuelven a dar mas y los constructores hacen una obra mas. */
     BONE_MEAL(7, 2, List.of(), List.of(), GREENHOUSES),
     /** Descubre el mapa entero. */
-    STAR_CHARTS(7, 3, List.of(), List.of(), PRINTING),
+    STAR_CHARTS(7, 3, List.of(), List.of(), ASTRONOMY),
     /** Terminar algo ya cuesta menos esmeraldas. */
-    ENDER_CHESTS(7, 4, List.of(), List.of(), RAILWAYS),
-    NETHERITE(7, 6, List.of(Project.OBSIDIAN_WALLS), List.of(), DIAMOND),
+    ENDER_CHESTS(7, 4, List.of(), List.of(), BAZAARS),
+    AUTOMATION(7, 5, List.of(Project.FACTORY), List.of(), BLAST_FURNACES),
+    NETHERITE(7, 6, List.of(Project.OBSIDIAN_WALLS), List.of(), DIAMOND, BLAST_FURNACES),
 
     // El End: un paso de la victoria cientifica cada una, y cada una al final de una rama distinta.
     STRONGHOLDS(8, 3, List.of(Project.END_PORTAL), List.of(), STAR_CHARTS),
     ENDER_EYES(8, 4, List.of(Project.ENDER_EYES), List.of(), ENDER_CHESTS),
-    THE_END(8, 5, List.of(Project.EXPEDITION), List.of(), REDSTONE);
+    THE_END(8, 5, List.of(Project.EXPEDITION), List.of(), AUTOMATION);
 
     public static final int ERAS = 8;
     /** Filas del arbol: cada una es una rama. */

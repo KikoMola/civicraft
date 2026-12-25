@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import javax.annotation.Nullable;
@@ -55,6 +56,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec2;
@@ -236,6 +238,7 @@ public class BoardScreen extends Screen {
         renderHealth(g, game, width, height);
         renderTolls(g, game);
         renderPrices(g, game);
+        renderYields(g, game);
         renderPlates(g, game);
         g.pose().popPose();
         boolean governing = CityPanel.own(game) != null;
@@ -692,23 +695,36 @@ public class BoardScreen extends Screen {
 
     /** Lo que cuesta cada casilla que se puede comprar. */
     private void renderPrices(GuiGraphics g, ClientGame game) {
-        game.plots().forEach((tile, price) -> {
-            Vec2 at = onScreen(game, tile, 0, 0, width, height);
-            String text = String.valueOf(price);
-            int w = font.width(text) + 15;
-            int x = (int) at.x - w / 2;
-            int y = (int) at.y - 6;
-            boolean rich = game.affords(price);
-            g.fill(x, y, x + w, y + 13, Ui.INK);
-            if (rich) {
-                Ui.frame(g, x, y, w, 13, tile == game.hovered() ? 0xFFFFFFFF : Ui.EMERALD);
-            }
-            g.pose().pushPose();
-            g.pose().translate(0, 0, -125); // los objetos se pintan por delante: que no atraviesen los paneles
-            CityPanel.small(g, new ItemStack(Items.EMERALD), x + 2, y + 1);
-            g.pose().popPose();
-            g.drawString(font, text, x + 13, y + 3, rich ? Ui.EMERALD : Ui.MUTED, true);
-        });
+        game.plots().forEach((tile, price) -> tag(g, game, tile, String.valueOf(price), Items.EMERALD, game.affords(price) ? Ui.EMERALD : Ui.MUTED));
+    }
+
+    /** Lo que daria el barrio que se esta colocando en cada casilla. Las mejores, en dorado. */
+    private void renderYields(GuiGraphics g, ClientGame game) {
+        Map<Integer, Integer> yields = game.placementYields();
+        int best = yields.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        Item icon = switch (game.placing()) {
+            case CAMPUS -> Items.BOOK;
+            case INDUSTRIAL_QUARTER -> Items.IRON_PICKAXE;
+            case null, default -> Items.EMERALD;
+        };
+        yields.forEach((tile, yield) -> tag(g, game, tile, "+" + yield, icon, yield == best ? Ui.GOLD : Ui.MUTED));
+    }
+
+    /** Un cartelito con un icono y una cifra sobre una casilla. En gris, sin marco. */
+    private void tag(GuiGraphics g, ClientGame game, int tile, String text, Item icon, int color) {
+        Vec2 at = onScreen(game, tile, 0, 0, width, height);
+        int w = font.width(text) + 15;
+        int x = (int) at.x - w / 2;
+        int y = (int) at.y - 6;
+        g.fill(x, y, x + w, y + 13, Ui.INK);
+        if (color != Ui.MUTED) {
+            Ui.frame(g, x, y, w, 13, tile == game.hovered() ? 0xFFFFFFFF : color);
+        }
+        g.pose().pushPose();
+        g.pose().translate(0, 0, -125); // los objetos se pintan por delante: que no atraviesen los paneles
+        CityPanel.small(g, new ItemStack(icon), x + 2, y + 1);
+        g.pose().popPose();
+        g.drawString(font, text, x + 13, y + 3, color, true);
     }
 
     private void renderMinimap(GuiGraphics g, ClientGame game) {
@@ -868,7 +884,7 @@ public class BoardScreen extends Screen {
     private void renderNotices(GuiGraphics g, ClientGame game) {
         int y = 50;
         if (game.placing() != null) {
-            y = banner(g, Component.translatable("civicraft.city.place"), y, Ui.TEAL);
+            y = banner(g, Component.translatable(game.placing().isDistrict() ? "civicraft.city.place." + game.placing().id() : "civicraft.city.place"), y, Ui.TEAL);
         }
         if (game.isBrowsingLand()) {
             y = banner(g, Component.translatable("civicraft.city.land.choose"), y, Ui.EMERALD);

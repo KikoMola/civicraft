@@ -242,7 +242,8 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 | Cada 4 habitantes de una ciudad | 1 |
 | Cada recurso distinto que explote una ciudad | 1 |
 | Puerto | 1, y 3 con faro |
-| Mercado | 3 |
+| Mercado | 3; con banco, 6, y con gran bazar, 10 |
+| Barrio comercial | 1, y 1 más por cada zona de la ciudad que toque |
 
 - **Terminar algo ya:** cuesta 3 por cada punto de producción que le falte, 2 con cofres de ender. En el panel de la
   ciudad, la esmeralda junto a la cola paga la unidad o el edificio en marcha, que sale al pasar turno. No se venden las
@@ -257,8 +258,9 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 
 ## Tecnologías
 
-Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. Toda va a la tecnología en curso. El
-árbol se abre con I o pulsando el panel de arriba a la izquierda.
+Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. Un [campus](#barrios) y los demás niveles
+de la biblioteca suman más. Toda va a la tecnología en curso. El árbol se abre con I o pulsando el panel de arriba a la
+izquierda.
 
 Van por edades, y todas las de una edad cuestan lo mismo:
 
@@ -281,10 +283,14 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Piedra | Comercio | Alfarería y senderos | Mercado |
 | Piedra | Cantería | Minería | Murallas |
 | Piedra | Ritos | Hogueras | Templo y clérigos |
+| Cobre | Enseñanza | Escritura | Campus |
+| Cobre | Acuñación | Comercio | Barrio comercial |
 | Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos |
 | Cobre | Molienda | Regadío | Molino |
 | Cobre | Fundición | Cantería y adiestramiento | Cuartel y la tropa pesada de la facción |
 | Cobre | Armaduras | Adiestramiento | +2 de fuerza a todas las tropas |
+| Hierro | Encantamiento | Enseñanza y ritos | Sala de encantamientos |
+| Hierro | Banca | Acuñación y enseñanza | Banco |
 | Hierro | Faros | Cartografía | Faro |
 | Hierro | Silvicultura | Molienda | Aserraderos |
 | Hierro | Herrería | Fundición | Taller y gólems de hierro |
@@ -292,22 +298,26 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Hierro | Alquimia | Ritos | Allays, y las unidades que descansan recuperan 10 de vida más |
 | Redstone | Monumentos | Faros | Guardianes ancianos |
 | Redstone | Cría selectiva | Silvicultura | Los pastos dan +1 de comida y +1 de producción |
-| Redstone | Imprenta | Escritura | Cada biblioteca da +2 de ciencia |
-| Redstone | Raíles | Comercio y herrería | Los [caminos](#caminos) llevan vías |
-| Redstone | Redstone | Herrería | Las minas dan +1 de producción |
+| Redstone | Imprenta | Encantamiento | Cada biblioteca da +2 de ciencia |
+| Redstone | Raíles | Banca y herrería | Los [caminos](#caminos) llevan vías |
+| Redstone | Redstone | Herrería | Barrio industrial, y las minas dan +1 de producción |
 | Redstone | Resonancia | Fortificación | Wardens |
 | Redstone | Doma de ghasts | Herrería y alquimia | Ghasts y [manadas](#uniones) |
+| Diamante | Astronomía | Imprenta | Observatorio |
+| Diamante | Rutas del bazar | Raíles | Gran bazar |
+| Diamante | Altos hornos | Redstone | Alto horno |
 | Diamante | Diques secos | Monumentos y redstone | Dique seco |
 | Diamante | Invernaderos | Cría selectiva | Invernadero |
 | Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas, y la academia militar |
+| Netherita | Automatización | Altos hornos | Fábrica de redstone |
 | Netherita | Conductos | Diques secos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos |
 | Netherita | Harina de hueso | Invernaderos | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 |
-| Netherita | Cartas estelares | Imprenta | Se descubre el mapa entero, con todas sus ciudades |
-| Netherita | Cofres de ender | Raíles | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 |
-| Netherita | Netherita | Armas de diamante | Otros +3 de fuerza a las tropas, y las murallas de obsidiana |
+| Netherita | Cartas estelares | Astronomía | Se descubre el mapa entero, con todas sus ciudades |
+| Netherita | Cofres de ender | Rutas del bazar | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 |
+| Netherita | Netherita | Armas de diamante y altos hornos | Otros +3 de fuerza a las tropas, y las murallas de obsidiana |
 | El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) |
 | El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso |
-| El End | El End | Redstone | La expedición, último paso |
+| El End | El End | Automatización | La expedición, último paso |
 
 - El árbol no cabe entero: se mueve con la rueda, arrastrándolo, con las flechas o pulsando en la franja de abajo.
   Arriba hay un buscador que encuentra por nombre, por efecto y por lo que cada una permite hacer.
@@ -403,6 +413,9 @@ ya construido queda arriba, en una fila de iconos.
 | Allay | 18 | 6 | | Cura 10 de vida por turno a las tropas propias de al lado |
 | Puerto | 26 | 9 | Una casilla propia de costa | Salida al mar para una ciudad de interior, +2 de comida y +1 esmeralda |
 | Astillero | 34 | 12 | Una casilla propia de costa | Permite los guardianes, también es salida al mar y da +2 de producción |
+| Campus | 40 | 14 | Una casilla propia y [3 habitantes por barrio](#barrios) | Ciencia, y permite mejorar la biblioteca |
+| Barrio industrial | 50 | 17 | Lo mismo | Producción, y permite mejorar el taller |
+| Barrio comercial | 45 | 15 | Lo mismo | Esmeraldas, y permite mejorar el mercado |
 | Barca con cofre | 14 | 5 | Agua navegable al lado, puerto o astillero | Lleva a una unidad de tierra |
 | Delfín | 9 | 3 | Mar al lado, puerto o astillero | Explorador del mar |
 | Guardián | 28 | 10 | Astillero | Barco ligero |
@@ -424,13 +437,29 @@ suman:
 | Nivel 1 | Nivel 2 | Nivel 3 |
 | --- | --- | --- |
 | Granero: 2 de comida | Molino (50): 4 de comida | Invernadero (120): 7 de comida |
+| Biblioteca: 3 de ciencia | Sala de encantamientos (60): 6 de ciencia | Observatorio (140): 10 de ciencia |
+| Taller: 2 de producción | Alto horno (70): 5 de producción | Fábrica de redstone (160): 9 de producción |
+| Mercado: 3 esmeraldas | Banco (70): 6 esmeraldas | Gran bazar (150): 10 esmeraldas |
 | Murallas: 100 de vida | Murallas reforzadas (70): 150 de vida | Murallas de obsidiana (140): 220 de vida |
 | Cuartel: tropas pesadas | Armería (65): las tropas de la ciudad cuestan un 20 % menos | Academia militar (140): las que forme desde entonces tienen 4 más de fuerza |
 | Puerto: 2 de comida y 1 esmeralda | Faro (60): 4 de comida, 3 esmeraldas y +1 de movimiento a todos tus barcos | |
 | Astillero: 2 de producción | Dique seco (90): 4 de producción, y los barcos de guerra de la ciudad cuestan un 25 % menos | |
 
 Se ven en el tablero: el molino, el invernadero, la forja de la armería, el patio de la academia, el faro y cada
-muralla.
+muralla. Los de la biblioteca, el taller y el mercado se levantan en su barrio, y sin él no se pueden construir.
+
+### Barrios
+
+Son zonas que especializan una ciudad. Cabe uno por cada 3 habitantes; el campamento, el puerto y el astillero no
+cuentan, y uno en obras ya ocupa su sitio. Cada uno da 1 por turno y otro tanto por cada cosa buena que toque:
+
+| Barrio | Da | Le suma 1 cada | Permite |
+| --- | --- | --- | --- |
+| Campus | Ciencia | Montaña al lado, sea de quien sea | Sala de encantamientos y observatorio |
+| Barrio industrial | Producción | Mina de la ciudad al lado, si no está saqueada | Alto horno y fábrica de redstone |
+| Barrio comercial | Esmeraldas | Zona terminada de la ciudad al lado, sea o no un barrio | Banco y gran bazar |
+
+Al colocarlo se ve en cada casilla lo que daría, con las mejores en dorado. Después no se puede mover.
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 

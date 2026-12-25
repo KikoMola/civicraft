@@ -213,7 +213,7 @@ final class CityPanel {
                 : Component.translatable("civicraft.city.fatigued", production, city.fatigue()),
                 right + 25, y + 58, city.fatigue() == 0 ? COPPER : RED, true);
         g.renderItem(BOOK, right + 6, y + 70);
-        g.drawString(font, Component.translatable("civicraft.city.science", city.science(game.state().research(city.owner()))), right + 25, y + 74, Ui.TEAL, true);
+        g.drawString(font, Component.translatable("civicraft.city.science", city.science(game.board().map(), game.state().research(city.owner()))), right + 25, y + 74, Ui.TEAL, true);
         g.renderItem(EMERALD, right + 6, y + 86);
         g.drawString(font, "+" + city.emeralds(map, faction), right + 25, y + 90, Ui.EMERALD, true);
         if (mouseX >= right + 5 && mouseX < right + 50 && mouseY >= y + 86 && mouseY < y + 102) {
@@ -452,6 +452,13 @@ final class CityPanel {
             lines.add(Component.translatable("civicraft.city.resource", ClientGame.resourceName(project.resource),
                     game.state().sources(city.owner(), project.resource, game.board().map())).withColor(Ui.TEAL & 0xFFFFFF).getVisualOrderText());
         }
+        if (project.district() != null) {
+            lines.add(Component.translatable("civicraft.city.district", name(game, city, project.district())).withColor(Ui.TEAL & 0xFFFFFF).getVisualOrderText());
+        }
+        if (project.isDistrict() && !city.industry().has(project)) {
+            lines.addAll(font.split(Component.translatable("civicraft.city.districts", city.districts(), city.population() / City.CITIZENS_PER_DISTRICT)
+                    .withColor(Ui.TEAL & 0xFFFFFF), 170));
+        }
         if (game.problem(city, project) == null) {
             lines.addAll(font.split(Component.translatable("civicraft.city.shift").withColor(Ui.MUTED & 0xFFFFFF), 170));
         }
@@ -472,6 +479,8 @@ final class CityPanel {
         return switch (problem) {
             case MISSING_TECHNOLOGY -> Component.translatable("civicraft.problem.missing_technology", ClientGame.technologyName(Technology.of(project)));
             case MISSING_REQUIREMENT -> Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.requires));
+            case MISSING_DISTRICT -> Component.translatable("civicraft.problem.missing_requirement", name(game, city, project.district()));
+            case TOO_FEW_CITIZENS -> Component.translatable("civicraft.problem.too_few_citizens", city.citizensForDistrict());
             case MISSING_RESOURCE -> Component.translatable("civicraft.problem.missing_requirement", ClientGame.resourceName(project.resource));
             default -> Component.translatable("civicraft.problem." + problem.id());
         };
@@ -520,6 +529,15 @@ final class CityPanel {
             case ACADEMY -> Items.WHITE_BANNER;
             case LIGHTHOUSE -> Items.LANTERN;
             case DRY_DOCK -> Items.CHAIN;
+            case CAMPUS -> Items.LECTERN;
+            case INDUSTRIAL_QUARTER -> Items.BRICKS;
+            case COMMERCIAL_QUARTER -> Items.BUNDLE;
+            case ENCHANTING_HALL -> Items.ENCHANTING_TABLE;
+            case OBSERVATORY -> Items.SPYGLASS;
+            case BLAST_FURNACE -> Items.BLAST_FURNACE;
+            case FACTORY -> Items.PISTON;
+            case BANK -> Items.GOLD_BLOCK;
+            case GRAND_BAZAAR -> Items.EMERALD_BLOCK;
             case LIBRARY -> Items.BOOKSHELF;
             case WORKSHOP -> Items.SMITHING_TABLE;
             case MARKET -> Items.EMERALD;

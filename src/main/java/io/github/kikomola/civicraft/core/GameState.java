@@ -475,7 +475,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // Al final: lo que se aprende este turno se nota a partir del siguiente.
         List<Research> learned = new ArrayList<>();
         for (int player = 0; player < setup.players().size(); player++) {
-            learned.add(research(player).advanced(science(player)));
+            learned.add(research(player).advanced(science(player, map)));
         }
         return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).collected(setup, map).armored(), setup, map);
     }
@@ -531,13 +531,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     /** Ciencia que reune un jugador por turno. */
-    public int science(int player) {
-        return cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(research(player))).sum();
+    public int science(int player, BoardMap map) {
+        return cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(map, research(player))).sum();
     }
 
     /** Si un jugador reune ciencia y no ha decidido en que emplearla. */
     public boolean needsResearch(int player) {
-        return science(player) > 0 && research(player).isIdle();
+        return cities.stream().anyMatch(city -> city.owner() == player) && research(player).isIdle();
     }
 
     /**
@@ -977,6 +977,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         ProjectProblem problem = city.problem(project);
         if (project.isMarine()) {
             return problem == null && city.zoneSites(project, map).isEmpty() ? ProjectProblem.NO_COAST : problem;
+        }
+        if (project.kind == Project.Kind.ZONE && problem == null && city.zoneSites(project, map).isEmpty()) {
+            return ProjectProblem.NO_SITE;
         }
         if (project.isNaval() && !hasWater(city, project.isSeagoing(), map)) {
             return ProjectProblem.NO_WATER;

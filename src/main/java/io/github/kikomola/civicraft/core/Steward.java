@@ -94,6 +94,10 @@ final class Steward {
             case LIGHTHOUSES -> fleet > 0 ? 16 : 6;
             case DRY_DOCKS -> fleet > 0 ? 16 : 3;
             case FORTIFICATION -> ambition == Ambition.CONQUEST ? 24 : 12;
+            case TEACHING, COINAGE -> 4 + 4 * cities.size();
+            case ENCHANTING, BANKING -> 6 * cities.size();
+            case ASTRONOMY, BAZAARS, BLAST_FURNACES -> 7 * cities.size();
+            case AUTOMATION -> 8 * cities.size();
             case TRAILS -> cities.size() < CRAMPED ? 2 : 9;
             case FORESTRY -> 3 + 2 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.SAWMILL);
             case RAILWAYS -> 4 * cities.size();
@@ -110,7 +114,7 @@ final class Steward {
             case MONUMENTS -> view.sources(player, Resource.PRISMARINE, map) > 0 ? fleet > 0 ? 40 : 20 : 12;
             case BREWING -> 12;
             case TAMING -> view.sources(player, Resource.GHAST_TEARS, map) > 0 ? 24 : 12;
-            case REDSTONE -> 6 + 2 * works(Improvement.Kind.MINE);
+            case REDSTONE -> 6 + 3 * cities.size() + 2 * works(Improvement.Kind.MINE);
             case CONDUITS -> fleet > 0 ? 16 : 4;
             case STAR_CHARTS -> 10;
             case ENDER_CHESTS -> 14;
@@ -197,6 +201,12 @@ final class Steward {
             addTroops(wishes);
         }
         wishes.addAll(List.of(Project.MARKET, Project.WORKSHOP, Project.BARRACKS, Project.HARBOR, Project.TEMPLE));
+        // El portal, en la ciudad que antes lo termine; las demas, a protegerla.
+        boolean chosen = city == spaceport();
+        if (ambition == Ambition.SCIENCE && chosen) {
+            wishes.addAll(RACE);
+        }
+        wishes.addAll(districts(city));
         if (count(UnitType.CLERIC) < clericsWanted()) {
             wishes.add(Project.CLERIC);
         }
@@ -207,12 +217,9 @@ final class Steward {
             wishes.add(Project.WALLS);
         }
         wishes.add(Project.SHIPYARD);
-        // El portal, en la ciudad que antes lo termine; las demas, a protegerla.
-        boolean chosen = city == spaceport();
-        if (ambition == Ambition.SCIENCE && chosen) {
-            wishes.addAll(RACE);
-        }
-        wishes.addAll(List.of(Project.MILL, Project.ARMORY, Project.ACADEMY, Project.GREENHOUSE));
+        wishes.addAll(List.of(Project.ENCHANTING_HALL, Project.BANK, Project.BLAST_FURNACE));
+        wishes.addAll(List.of(Project.MILL, Project.ARMORY, Project.OBSERVATORY, Project.FACTORY, Project.GRAND_BAZAAR,
+                Project.ACADEMY, Project.GREENHOUSE));
         if (isBorder(city)) {
             wishes.addAll(List.of(Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS));
         }
@@ -226,6 +233,14 @@ final class Steward {
             wishes.addAll(RACE);
         }
         return wishes;
+    }
+
+    /** Los barrios, antes los que mas darian en esa ciudad. A quien va a por El End le interesa sobre todo saber. */
+    private List<Project> districts(City city) {
+        return Stream.of(Project.CAMPUS, Project.COMMERCIAL_QUARTER, Project.INDUSTRIAL_QUARTER)
+                .sorted(Comparator.comparingInt(district -> -city.zoneSites(district, map).stream()
+                        .mapToInt(site -> city.districtYield(district, site, map)).max().orElse(0)
+                        - (district == Project.CAMPUS && ambition == Ambition.SCIENCE ? 2 : 0))).toList();
     }
 
     /** La ciudad en la que construir el camino al End: la que ya lo haya empezado o la que mas produzca. */
@@ -308,11 +323,12 @@ final class Steward {
         return view.worksites(player, map, faction).stream().filter(tile -> map.tile(tile).isPassable()).count();
     }
 
-    /** Casilla para una zona: la que menos da de las que valen, o -1. */
+    /** Casilla para una zona: la que menos da de las que valen, o -1. En los barrios cuenta mas lo que tengan al lado. */
     private int zoneSite(City city, Project zone) {
         Research research = view.research(player);
         return city.zoneSites(zone, map).stream().min(Comparator.<Integer>comparingInt(
-                tile -> 2 * city.food(tile, map, faction, research) + city.production(tile, map, research))
+                tile -> 2 * city.food(tile, map, faction, research) + city.production(tile, map, research)
+                        - (zone.isDistrict() ? 3 * city.districtYield(zone, tile, map) : 0))
                 .thenComparingInt(tile -> tile)).orElse(-1);
     }
 
