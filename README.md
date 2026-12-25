@@ -621,6 +621,9 @@ Requiere JDK 21. En Windows, usa `gradlew.bat` en lugar de `./gradlew`.
 
 Para publicar una versión: se cambia `mod_version` en `gradle.properties`, se cuenta en `CHANGELOG.md` bajo un título
 con ese número y, ya en `main`, se sube la etiqueta `v` más el número. GitHub pasa las pruebas, genera el `.jar` y lo
-cuelga en Releases; si los números no coinciden, no publica nada.
+cuelga en Releases; si los números no coinciden, no cuelga nada.
+
+También vale crear la etiqueta desde la web, en Releases, con una versión nueva sobre `main`: el título, las notas y el
+`.jar` se ponen solos unos minutos después.
 
 Documentación de NeoForge para 1.21.1: https://docs.neoforged.net/docs/1.21.1/gettingstarted/
