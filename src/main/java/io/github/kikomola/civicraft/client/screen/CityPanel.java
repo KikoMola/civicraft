@@ -48,6 +48,9 @@ final class CityPanel {
     private static final int LIST_HEADER = 20;
     private static final int LIST_ROW = 20;
     private static final int THEME_ROW = 15;
+    /** Ancho de cada icono de lo ya hecho, y los que caben en una linea. */
+    private static final int BUILT = 19;
+    private static final int BUILT_ROW = (WIDTH - 16) / BUILT;
     private static final int LAND_Y = 87;
     private static final int QUEUE_Y = 118;
     private static final int QUEUE_ROW = 14;
@@ -69,13 +72,19 @@ final class CityPanel {
     private final Set<Project.Theme> unlocked = EnumSet.noneOf(Project.Theme.class);
 
     /**
-     * Una linea de la lista: un proyecto, la cabecera de un apartado o el resumen de lo que falta por investigar en el.
+     * Una linea de la lista: un proyecto, la cabecera de un apartado, unos cuantos de los que ya estan hechos o el resumen de lo que
+     * falta por investigar.
      *
      * @param locked cuantos faltan por investigar, si es el resumen
+     * @param built  los que ya estan hechos, si es una linea de esas
      */
-    private record Row(Project.Theme theme, @Nullable Project project, int locked) {
+    private record Row(Project.Theme theme, @Nullable Project project, int locked, List<Project> built) {
+        Row(Project.Theme theme, @Nullable Project project, int locked) {
+            this(theme, project, locked, List.of());
+        }
+
         int height() {
-            return project != null ? LIST_ROW : THEME_ROW;
+            return project != null || !built.isEmpty() ? LIST_ROW : THEME_ROW;
         }
     }
 
@@ -312,6 +321,13 @@ final class CityPanel {
                 boolean lit = row.equals(pointed);
                 if (row.project != null) {
                     renderProject(g, font, game, city, row.project, y, lit);
+                } else if (!row.built.isEmpty()) {
+                    for (int i = 0; i < row.built.size(); i++) {
+                        int x = margin + 6 + i * BUILT;
+                        g.fill(x, y, x + BUILT - 1, y + LIST_ROW - 2, lit && row.built.get(i) == builtAt(row, mouseX) ? 0xFF33466A : 0x5022304A);
+                        g.renderItem(new ItemStack(icon(row.built.get(i), game.faction(city.owner()))), x + 1, y + 1);
+                        g.fill(x, y + LIST_ROW - 3, x + BUILT - 1, y + LIST_ROW - 2, GREEN);
+                    }
                 } else if (row.locked == 0) {
                     renderTheme(g, font, game, city, row.theme, y, lit);
                 } else {
@@ -323,9 +339,17 @@ final class CityPanel {
             y += row.height();
         }
         g.disableScissor();
-        if (pointed != null && pointed.project != null) {
-            g.renderTooltip(font, tooltip(font, game, city, pointed.project), mouseX, mouseY);
+        Project told = pointed == null ? null : pointed.project != null ? pointed.project : builtAt(pointed, mouseX);
+        if (told != null) {
+            g.renderTooltip(font, tooltip(font, game, city, told), mouseX, mouseY);
         }
+    }
+
+    /** El de los ya hechos que hay bajo el raton, o {@code null}. */
+    @Nullable
+    private Project builtAt(Row row, double x) {
+        int index = (int) Math.floor((x - margin - 6) / BUILT);
+        return index < 0 || index >= row.built.size() ? null : row.built.get(index);
     }
 
     /** Cabecera de un apartado, con cuantas cosas de dentro se pueden encargar ya. */
@@ -343,7 +367,7 @@ final class CityPanel {
             }
         }
         g.drawString(font, Component.translatable("civicraft.theme." + theme.id()), x + 16, y + 3, Ui.GOLD, true);
-        String ready = String.valueOf(projects(game, theme).filter(project -> isListed(project, city, game.state().research(city.owner())))
+        String ready = String.valueOf(projects(game, theme).filter(project -> isListed(project, city))
                 .filter(project -> game.problem(city, project) == null).count());
         g.drawString(font, ready, x + w - 5 - font.width(ready), y + 3, ready.equals("0") ? Ui.MUTED : COPPER, true);
     }
@@ -373,12 +397,15 @@ final class CityPanel {
                 .filter(project -> !project.isNaval() || game.board().map().world().hasSeas());
     }
 
-    /** De lo que tiene niveles, solo el que toca: el que ya esta, mientras no se sepa mejorarlo, y despues el siguiente. */
-    private static boolean isListed(Project project, City city, Research research) {
-        Project previous = project.previous();
-        Project next = project.next();
-        return (previous == null || city.industry().has(previous))
-                && (next == null || project.theme() != next.theme() || !city.industry().has(project) || !research.allows(next));
+    /** Lo que ya esta hecho no se ofrece, y de lo que tiene niveles, solo el que toca. */
+    private static boolean isListed(Project project, City city) {
+        return !city.industry().has(project) && (project.previous() == null || city.industry().has(project.previous()));
+    }
+
+    /** Lo que ya hay de un apartado; de lo que tiene niveles, solo el mejor. */
+    private static List<Project> built(ClientGame game, Project.Theme theme, City city) {
+        return projects(game, theme).filter(project -> city.industry().has(project))
+                .filter(project -> project.next() == null || project.next().theme() != theme || !city.industry().has(project.next())).toList();
     }
 
     /** La lista por apartados. Lo que aun no se sabe hacer se resume en una linea que se puede abrir. */
@@ -386,14 +413,18 @@ final class CityPanel {
         Research research = game.state().research(city.owner());
         List<Row> rows = new ArrayList<>();
         for (Project.Theme theme : Project.Theme.values()) {
-            Map<Boolean, List<Project>> known = projects(game, theme).filter(project -> isListed(project, city, research))
+            Map<Boolean, List<Project>> known = projects(game, theme).filter(project -> isListed(project, city))
                     .collect(Collectors.partitioningBy(research::allows));
-            if (known.get(true).isEmpty() && known.get(false).isEmpty()) {
+            List<Project> built = built(game, theme, city);
+            if (known.get(true).isEmpty() && known.get(false).isEmpty() && built.isEmpty()) {
                 continue;
             }
             rows.add(new Row(theme, null, 0));
             if (ClientSettings.isFolded(theme)) {
                 continue;
+            }
+            for (int i = 0; i < built.size(); i += BUILT_ROW) {
+                rows.add(new Row(theme, null, 0, built.subList(i, Math.min(built.size(), i + BUILT_ROW))));
             }
             known.get(true).forEach(project -> rows.add(new Row(theme, project, 0)));
             int locked = known.get(false).size();
@@ -415,7 +446,8 @@ final class CityPanel {
         if (project.next() != null || project.previous() != null) {
             lines.addAll(font.split(level(project).withColor(Ui.TEAL & 0xFFFFFF), 170));
         }
-        lines.add(Component.translatable("civicraft.city.cost", city.industry().cost(project)).withColor(COPPER & 0xFFFFFF).getVisualOrderText());
+        lines.add((city.industry().has(project) ? Component.translatable("civicraft.city.built").withColor(GREEN & 0xFFFFFF)
+                : Component.translatable("civicraft.city.cost", city.industry().cost(project)).withColor(COPPER & 0xFFFFFF)).getVisualOrderText());
         if (project.resource != Resource.NONE) {
             lines.add(Component.translatable("civicraft.city.resource", ClientGame.resourceName(project.resource),
                     game.state().sources(city.owner(), project.resource, game.board().map())).withColor(Ui.TEAL & 0xFFFFFF).getVisualOrderText());
@@ -481,7 +513,7 @@ final class CityPanel {
             case WALLS -> Items.STONE_BRICK_WALL;
             case GRANARY -> Items.HAY_BLOCK;
             case MILL -> Items.WHEAT;
-            case GREENHOUSE -> Items.GREEN_STAINED_GLASS;
+            case GREENHOUSE -> Items.LIGHT_BLUE_STAINED_GLASS;
             case REINFORCED_WALLS -> Items.CHISELED_STONE_BRICKS;
             case OBSIDIAN_WALLS -> Items.OBSIDIAN;
             case ARMORY -> Items.GRINDSTONE;
@@ -567,6 +599,9 @@ final class CityPanel {
         }
         Row clicked = rowAt(game, city, x, y);
         if (clicked != null) {
+            if (!clicked.built.isEmpty()) {
+                return true;
+            }
             if (clicked.project == null) {
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
                 if (clicked.locked == 0) {

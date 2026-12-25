@@ -23,8 +23,9 @@ final class WallPainter {
     /** Espacio entre las fachadas y la muralla. */
     private static final double GAP = 2;
     private static final double THICKNESS = 1.5;
-    private static final int HEIGHT = 4;
-    private static final int TOWER_HEIGHT = 6;
+    /** Alto de los lienzos y de las torres segun el nivel. */
+    private static final int[] HEIGHT = {4, 5, 6};
+    private static final int[] TOWER_HEIGHT = {6, 8, 10};
     private static final int GATE_HEIGHT = 3;
     private static final int TOWERS = 8;
 
@@ -35,11 +36,14 @@ final class WallPainter {
     /** Casas que quedan dentro. Los barrios se apoyan en la muralla por fuera. */
     private final List<CityPainter.Building> inner;
 
+    private final int level;
+
     WallPainter(Board board, Canvas canvas, CityPainter.Site site, Style style, int innerHouses) {
         this.board = board;
         this.canvas = canvas;
         this.site = site;
         this.style = style;
+        this.level = Math.max(1, site.city().industry().level(Project.WALLS));
         this.inner = site.buildings().subList(0, Math.min(innerHouses, site.buildings().size()));
     }
 
@@ -69,7 +73,7 @@ final class WallPainter {
                     continue;
                 }
                 if (canvas.contains(x, z)) {
-                    column(x, z, isGate(x, z) ? GATE_HEIGHT : 0, HEIGHT, Math.floorMod(x + z, 2) == 0);
+                    column(x, z, isGate(x, z) ? GATE_HEIGHT : 0, HEIGHT[level - 1], Math.floorMod(x + z, 2) == 0);
                 }
                 double dx = x + 0.5 - site.centerX();
                 double dz = z + 0.5 - site.centerZ();
@@ -99,7 +103,7 @@ final class WallPainter {
                         continue;
                     }
                     boolean corner = dx != 0 && dz != 0;
-                    int top = column(x, z, 0, TOWER_HEIGHT, corner);
+                    int top = column(x, z, 0, TOWER_HEIGHT[level - 1], corner);
                     if (dx == 0 && dz == 0 && top > 0 && site.city().wallStage() == City.WALL_STAGES) {
                         canvas.set(x, top, z, flag.defaultBlockState());
                     }
@@ -134,7 +138,7 @@ final class WallPainter {
         int top = base + height + (merlon && lost == 0 ? 1 : 0) - lost;
         for (int y = ground.topY() + 1; y < top; y++) {
             if (y < base || y >= base + opening) {
-                canvas.write(x, y, z, stone(grain, damage));
+                canvas.write(x, y, z, stone(grain, damage, y - base, height));
             } else {
                 canvas.write(x, y, z, Blocks.AIR.defaultBlockState());
             }
@@ -142,8 +146,15 @@ final class WallPainter {
         return top;
     }
 
-    private BlockState stone(Random grain, int damage) {
+    /** Reforzada, lleva el pie y la coronacion de otra piedra; la de obsidiana solo conserva la coronacion de la de siempre. */
+    private BlockState stone(Random grain, int damage, int row, int height) {
         boolean worn = grain.nextInt(100) < 15 + 30 * damage;
+        if (level == 3 && row < height - 1) {
+            return (worn ? Blocks.CRYING_OBSIDIAN : Blocks.OBSIDIAN).defaultBlockState();
+        }
+        if (level == 2 && (row < 2 || row == height - 2)) {
+            return (worn && damage > 0 ? Blocks.CRACKED_DEEPSLATE_BRICKS : Blocks.DEEPSLATE_BRICKS).defaultBlockState();
+        }
         return (!worn ? style.wall() : damage > 0 ? style.brokenWall() : style.wornWall()).defaultBlockState();
     }
 }

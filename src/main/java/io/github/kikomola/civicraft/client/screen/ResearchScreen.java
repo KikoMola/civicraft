@@ -387,7 +387,7 @@ public class ResearchScreen extends Screen {
             case LIGHTHOUSES -> Items.LANTERN;
             case FORTIFICATION -> Items.CHISELED_STONE_BRICKS;
             case DRY_DOCKS -> Items.CHAIN;
-            case GREENHOUSES -> Items.GREEN_STAINED_GLASS;
+            case GREENHOUSES -> Items.LIGHT_BLUE_STAINED_GLASS;
             case FORESTRY -> Items.IRON_AXE;
             case RAILWAYS -> Items.RAIL;
             case RITES -> Items.CANDLE;
