@@ -4,9 +4,11 @@ import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.TerrainShape;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -124,9 +126,7 @@ final class HarborPainter {
         }
         for (int dx = -4; dx <= 0; dx++) {
             for (int y = 4; y <= 6; y++) {
-                if (dx != -2 || y < 6) {
-                    canvas.set(cx + dx, keel + y, cz - 5, cloth);
-                }
+                canvas.set(cx + dx, keel + y, cz - 5, cloth);
             }
         }
         crane(cx + 6, cz - 4, -1, style.stake());
@@ -138,12 +138,12 @@ final class HarborPainter {
 
     /** @param toward hacia donde cuelga la carga: 1 al este y -1 al oeste */
     private void crane(int x, int z, int toward, Block load) {
-        BlockState pole = style.fence().defaultBlockState();
+        BlockState arm = style.stake().defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
         for (int i = 1; i <= 5; i++) {
             canvas.set(x, DECK + i, z, style.stake().defaultBlockState());
         }
         for (int i = 1; i <= 3; i++) {
-            canvas.set(x + i * toward, DECK + 5, z, pole);
+            canvas.set(x + i * toward, DECK + 5, z, arm);
         }
         canvas.set(x + 3 * toward, DECK + 4, z, Blocks.CHAIN.defaultBlockState());
         canvas.set(x + 3 * toward, DECK + 3, z, load.defaultBlockState());

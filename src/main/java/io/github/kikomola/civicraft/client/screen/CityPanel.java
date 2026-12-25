@@ -41,13 +41,14 @@ import net.minecraft.world.item.Items;
 /** Ciudad abierta: a la izquierda lo que puede producir y a la derecha como va y su cola. */
 final class CityPanel {
     static final int WIDTH = 150;
-    private static final int HEIGHT = 178;
+    private static final int HEIGHT = 194;
     private static final int RIVAL_HEIGHT = 55;
     private static final int LIST_Y = 30;
     private static final int LIST_HEADER = 20;
     private static final int LIST_ROW = 20;
     private static final int THEME_ROW = 15;
-    private static final int QUEUE_Y = 102;
+    private static final int LAND_Y = 87;
+    private static final int QUEUE_Y = 118;
     private static final int QUEUE_ROW = 14;
     private static final int GREEN = 0xFF9BD05A;
     private static final int COPPER = 0xFFE39A5B;
@@ -55,6 +56,7 @@ final class CityPanel {
     private static final ItemStack FOOD = new ItemStack(Items.BREAD);
     private static final ItemStack TOOLS = new ItemStack(Items.IRON_PICKAXE);
     private static final ItemStack BOOK = new ItemStack(Items.BOOK);
+    private static final ItemStack EMERALD = new ItemStack(Items.EMERALD);
 
     private final int margin;
     private final int right;
@@ -132,10 +134,11 @@ final class CityPanel {
         Component land = Component.translatable("civicraft.city.territory", city.territory().size());
         g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
                 : game.playerName(city.owner()), right + 8, y + 21, Ui.PARCHMENT, true);
-        g.drawString(font, land, right + WIDTH - 8 - font.width(land), y + 21, Ui.PARCHMENT, true);
+        g.drawString(font, land, right + WIDTH - (own ? 23 : 8) - font.width(land), own ? y + 90 : y + 21, Ui.PARCHMENT, true);
         renderFaith(g, font, city, own ? y + 74 : y + 35, own, mouseX, mouseY);
         if (own) {
-            renderStats(g, font, game, city, y);
+            renderStats(g, font, game, city, y, mouseX, mouseY);
+            renderLand(g, font, game, city, y + LAND_Y, mouseX, mouseY);
             renderQueue(g, font, game, city, y + QUEUE_Y, mouseX, mouseY);
             renderProjects(g, font, game, city, mouseX, mouseY);
         }
@@ -181,7 +184,7 @@ final class CityPanel {
         }
     }
 
-    private void renderStats(GuiGraphics g, Font font, ClientGame game, City city, int y) {
+    private void renderStats(GuiGraphics g, Font font, ClientGame game, City city, int y, int mouseX, int mouseY) {
         BoardMap map = game.board().map();
         Faction faction = game.faction(city.owner());
         Research research = game.state().research(city.owner());
@@ -201,7 +204,38 @@ final class CityPanel {
                 right + 25, y + 58, city.fatigue() == 0 ? COPPER : RED, true);
         g.renderItem(BOOK, right + 6, y + 70);
         g.drawString(font, Component.translatable("civicraft.city.science", city.science()), right + 25, y + 74, Ui.TEAL, true);
-        Ui.heading(g, Component.translatable("civicraft.city.queue"), right + 8, y + 90, inner);
+        g.renderItem(EMERALD, right + 6, y + 86);
+        g.drawString(font, "+" + city.emeralds(map, faction), right + 25, y + 90, Ui.EMERALD, true);
+        if (mouseX >= right + 5 && mouseX < right + 50 && mouseY >= y + 86 && mouseY < y + 102) {
+            g.renderTooltip(font, font.split(Component.translatable("civicraft.city.emeralds"), 190), mouseX, mouseY);
+        }
+        Ui.heading(g, Component.translatable("civicraft.city.queue"), right + 8, y + 106, inner);
+    }
+
+    /** El boton de comprar casillas, junto a las que tiene. */
+    private void renderLand(GuiGraphics g, Font font, ClientGame game, City city, int y, int mouseX, int mouseY) {
+        int x = right + WIDTH - 19;
+        boolean lit = mouseX >= x && mouseX < x + 12 && mouseY >= y && mouseY < y + 12;
+        g.fill(x, y, x + 12, y + 12, lit || game.isBrowsingLand() ? 0xFF1F5A3A : Ui.INK_LIGHT);
+        if (game.isBrowsingLand()) {
+            Ui.frame(g, x, y, 12, 12, Ui.EMERALD);
+        }
+        small(g, EMERALD, x + 1, y + 1);
+        if (lit) {
+            boolean room = !game.state().frontier(city, game.board().map()).isEmpty();
+            Component text = room ? Component.translatable("civicraft.city.land", city.turnsToExpand())
+                    : Component.translatable("civicraft.city.land.full");
+            g.renderTooltip(font, font.split(text, 190), mouseX, mouseY);
+        }
+    }
+
+    /** Un icono de 10 de lado. */
+    static void small(GuiGraphics g, ItemStack item, int x, int y) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(0.625F, 0.625F, 1);
+        g.renderItem(item, 0, 0);
+        g.pose().popPose();
     }
 
     private void renderQueue(GuiGraphics g, Font font, ClientGame game, City city, int y, int mouseX, int mouseY) {
@@ -227,21 +261,23 @@ final class CityPanel {
             queueButton(g, font, "✕", right + WIDTH - 19, rowY, mouseX, mouseY);
             int price = i == 0 ? game.state().price(city, game.faction(city.owner())) : -1;
             if (price >= 0) {
-                boolean rich = price <= game.state().goldOf(city.owner());
+                boolean rich = price <= game.state().emeraldsOf(city.owner());
                 int bx = right + WIDTH - 32;
                 boolean lit = mouseX >= bx && mouseX < bx + 12 && mouseY >= rowY && mouseY < rowY + 12;
-                g.fill(bx, rowY, bx + 12, rowY + 12, lit && rich ? 0xFF6A5520 : Ui.INK_LIGHT);
+                g.fill(bx, rowY, bx + 12, rowY + 12, lit && rich ? 0xFF1F5A3A : Ui.INK_LIGHT);
                 if (rich) {
-                    Ui.frame(g, bx, rowY, 12, 12, Ui.GOLD);
+                    Ui.frame(g, bx, rowY, 12, 12, Ui.EMERALD);
                 }
-                g.pose().pushPose();
-                g.pose().translate(bx + 1, rowY + 1, 0);
-                g.pose().scale(0.625F, 0.625F, 1);
-                g.renderItem(new ItemStack(rich ? Items.GOLD_INGOT : Items.NETHERITE_SCRAP), 0, 0);
-                g.pose().popPose();
+                small(g, EMERALD, bx + 1, rowY + 1);
+                if (!rich) {
+                    g.pose().pushPose();
+                    g.pose().translate(0, 0, 200); // los objetos se pintan por delante
+                    g.fill(bx, rowY, bx + 12, rowY + 12, 0xB022304A);
+                    g.pose().popPose();
+                }
                 if (lit) {
                     g.renderTooltip(font, Component.translatable(rich ? "civicraft.city.buy" : "civicraft.city.buy_later", price,
-                            game.state().goldOf(city.owner())), mouseX, mouseY);
+                            game.state().emeraldsOf(city.owner())), mouseX, mouseY);
                 }
             }
         }
@@ -421,6 +457,7 @@ final class CityPanel {
             case GRANARY -> Items.HAY_BLOCK;
             case LIBRARY -> Items.BOOKSHELF;
             case WORKSHOP -> Items.SMITHING_TABLE;
+            case MARKET -> Items.EMERALD;
             case TEMPLE -> Items.CANDLE;
             case CLERIC -> Items.ENCHANTED_BOOK;
             case END_PORTAL -> Items.END_PORTAL_FRAME;
@@ -507,6 +544,10 @@ final class CityPanel {
             } else if (game.problem(city, clicked.project) == null) {
                 game.choose(clicked.project, Screen.hasShiftDown());
             }
+            return true;
+        }
+        if (x >= right + WIDTH - 19 && x < right + WIDTH - 7 && y >= top(game) + LAND_Y && y < top(game) + LAND_Y + 12) {
+            game.toggleLand();
             return true;
         }
         int row = (int) Math.floor((y - top(game) - QUEUE_Y) / QUEUE_ROW);

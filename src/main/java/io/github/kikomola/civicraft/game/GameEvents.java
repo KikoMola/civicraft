@@ -150,6 +150,10 @@ public final class GameEvents {
         act(context, (game, player) -> game.buy(player, message.city()));
     }
 
+    public static void handleBuyLand(Payloads.BuyLand message, IPayloadContext context) {
+        act(context, (game, player) -> game.buyLand(player, message.city(), message.tile()));
+    }
+
     public static void handleEditQueue(Payloads.EditQueue message, IPayloadContext context) {
         act(context, (game, player) -> game.editQueue(player, message.city(), message.index(), message.promote()));
     }

@@ -34,6 +34,7 @@ public enum Project {
     GRANARY(Kind.BUILDING, 18, null),
     LIBRARY(Kind.BUILDING, 20, null),
     WORKSHOP(Kind.BUILDING, 24, null),
+    MARKET(Kind.BUILDING, 28, null),
     /** Convierte a su ciudad a la fe de quien lo levanta y extiende mas lejos la que siga. */
     TEMPLE(Kind.BUILDING, 22, null),
     /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
@@ -114,6 +115,11 @@ public enum Project {
             case ZONE -> Theme.ZONES;
             case BUILDING -> Theme.BUILDINGS;
         };
+    }
+
+    /** Si se puede terminar pagando: ni las zonas ni lo que lleva a la victoria estan en venta. */
+    boolean isForSale() {
+        return theme() == Theme.UNITS || theme() == Theme.BUILDINGS;
     }
 
     /** Si es cosa del mar: un barco o donde se hacen. */

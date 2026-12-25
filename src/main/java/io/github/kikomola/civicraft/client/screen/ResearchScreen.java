@@ -66,7 +66,7 @@ public class ResearchScreen extends Screen {
             rows = Math.max(rows, countAfter(technology) + 1);
         }
         pitch = Math.min(52, (height - TOP - BOTTOM) / rows);
-        nodeHeight = Math.min(38, pitch - 5);
+        nodeHeight = Math.min(38, pitch - 3);
         for (Technology technology : Technology.values()) {
             int x = left + (technology.era - 1) * (nodeWidth + gap);
             if (technology.era == Technology.ERAS) {
@@ -189,7 +189,7 @@ public class ResearchScreen extends Screen {
         }
         Ui.frame(g, x, y, nodeWidth, nodeHeight, known ? GREEN : current || onPath ? Ui.GOLD : place > 0 ? Ui.TEAL : ready ? Ui.BRONZE : Ui.BRONZE_DARK);
         g.renderItem(icon(technology), x + 4, y + (nodeHeight - 16) / 2);
-        g.drawString(font, name(technology), x + 24, y + nodeHeight / 2 - 11, known ? GREEN : ready || current ? Ui.PARCHMENT : LOCKED, true);
+        g.drawString(font, name(technology), x + 24, y + Math.max(3, nodeHeight / 2 - 11), known ? GREEN : ready || current ? Ui.PARCHMENT : LOCKED, true);
 
         int textY = y + nodeHeight / 2 + 2;
         if (!known) {
@@ -327,6 +327,7 @@ public class ResearchScreen extends Screen {
             case CARTOGRAPHY -> Items.SPYGLASS;
             case CARPENTRY -> Items.IRON_AXE;
             case WRITING -> Items.WRITABLE_BOOK;
+            case TRADE -> Items.EMERALD;
             case IRRIGATION -> Items.WATER_BUCKET;
             case MASONRY -> Items.STONECUTTER;
             case SMELTING -> Items.BLAST_FURNACE;

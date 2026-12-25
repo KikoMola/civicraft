@@ -160,13 +160,27 @@ public final class Payloads {
         }
     }
 
-    /** Cliente a servidor: pagar con oro la tropa que esta formando una ciudad. */
+    /** Cliente a servidor: pagar con esmeraldas lo que esta haciendo una ciudad. */
     public record Buy(int city) implements CustomPacketPayload {
         public static final Type<Buy> TYPE = new Type<>(CiviCraft.id("buy"));
         public static final StreamCodec<ByteBuf, Buy> CODEC = ByteBufCodecs.VAR_INT.map(Buy::new, Buy::city);
 
         @Override
         public Type<Buy> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: comprar una casilla para una ciudad. */
+    public record BuyLand(int city, int tile) implements CustomPacketPayload {
+        public static final Type<BuyLand> TYPE = new Type<>(CiviCraft.id("buy_land"));
+        public static final StreamCodec<ByteBuf, BuyLand> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, BuyLand::city,
+                ByteBufCodecs.VAR_INT, BuyLand::tile,
+                BuyLand::new);
+
+        @Override
+        public Type<BuyLand> type() {
             return TYPE;
         }
     }

@@ -60,6 +60,8 @@ public final class Bot {
     private static final int LONGEST_QUEUE = 4;
     /** Hasta donde va a buscar pareja un explorador que ya no tiene nada que descubrir. */
     private static final int COURTSHIP = 12;
+    /** Lo mas que paga por una casilla: a partir de ahi le cunde mas gastarlo en lo que esten haciendo sus ciudades. */
+    private static final int DEAR = 50;
 
     private final int player;
     private final Faction faction;
@@ -139,16 +141,35 @@ public final class Bot {
                 employ(city, openSites);
             }
         }
-        for (City city : cities()) {
-            // El oro parado no sirve de nada: en cuanto llega para una tropa, se gasta.
-            act(match.state().buy(city.tile(), player, match.board().setup()));
-        }
+        shop();
         if (view.needsResearch(player)) {
             Technology next = steward().study();
             if (next != null) {
                 act(match.state().study(next, false, player));
             }
         }
+    }
+
+    /** Gasta las esmeraldas: primero en tierra para los habitantes que no la tengan y despues en lo que se este haciendo. */
+    private void shop() {
+        for (City city : cities()) {
+            int plot = view.nextClaim(city, faction, map);
+            int price = plot < 0 ? 0 : view.landPrice(city, plot, faction, map);
+            if (plot >= 0 && price <= DEAR && (isCrowded(city) || map.tile(plot).resource() != Resource.NONE)) {
+                if (price > view.emeraldsOf(player)) {
+                    return; // se ahorra para ella
+                }
+                act(match.state().buyLand(city.tile(), plot, player, match.board().setup(), map));
+            }
+        }
+        for (City city : cities()) {
+            act(match.state().buy(city.tile(), player, match.board().setup()));
+        }
+    }
+
+    /** Si le sobran habitantes para las casillas que tiene. */
+    private boolean isCrowded(City city) {
+        return city.worked(map, faction, view.research(player)).size() < city.population();
     }
 
     // --- Acciones ---

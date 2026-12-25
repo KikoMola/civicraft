@@ -24,7 +24,7 @@ public enum Tip {
     SAIL(Topic.BOATS),
     SIEGE(Topic.SIEGE),
     GATEWAY(Topic.WORLD),
-    BUY(Topic.PRODUCTION),
+    BUY(Topic.ECONOMY),
     HUNGER(Topic.CITIES),
     EXPAND(Topic.CITIES),
     TURNS(Topic.TURNS),
@@ -78,7 +78,7 @@ public enum Tip {
                     .anyMatch(city -> city.owner() != player && map.grid().distance(unit.tile(), city.tile()) <= NEARBY));
             case GATEWAY -> units(state, player).anyMatch(unit -> map.grid().within(unit.tile(), NEARBY).stream()
                     .anyMatch(tile -> map.isGateway(tile) && state.fog().isExplored(tile)));
-            case BUY -> cities(state, player).anyMatch(city -> state.price(city, faction) > 0 && state.price(city, faction) <= state.goldOf(player));
+            case BUY -> cities(state, player).anyMatch(city -> state.price(city, faction) > 0 && state.price(city, faction) <= state.emeraldsOf(player));
             case HUNGER -> cities(state, player).anyMatch(city -> city.population() >= GROWN && state.surplus(city, map, faction) <= 0);
             case EXPAND -> cities(state, player).count() == 1 && cities(state, player).allMatch(city -> city.population() >= GROWN)
                     && units(state, player).noneMatch(unit -> unit.type() == UnitType.SETTLER);

@@ -14,6 +14,12 @@
   +2 de comida.
 - **Astillero**: otra zona de costa, que hace falta para los guardianes y los guardianes ancianos. Da +2 de producción.
 - **Carpintería**: una tecnología nueva, que trae el astillero y los guardianes y da +1 de producción en los bosques.
+- **Esmeraldas**: las ciudades dan unas pocas por turno, según sus habitantes y los recursos que exploten. Sirven para
+  comprar casillas y para terminar al momento una unidad o un edificio. Las tropas que pasan de 2 por ciudad cobran 1
+  por turno, pero nunca más de la mitad de lo que entra.
+- **Fronteras más lentas**: las ciudades ya no ganan una casilla con cada habitante, sino una cada 10 turnos.
+- **Comercio**: una tecnología nueva, que trae el **mercado** (+3 esmeraldas por turno).
+- **Piglins**: su oro pasa a ser esmeraldas, como las de todos. Pagan la mitad, y sus minas dan 1 más.
 - **Inglés** repasado de arriba abajo, con los mismos nombres que la
   [wiki en inglés](https://civicraft-wiki.vercel.app/en/).
 - **Español** también para quien tiene Minecraft en el de Argentina, Chile, Ecuador, México, Uruguay o Venezuela. Antes

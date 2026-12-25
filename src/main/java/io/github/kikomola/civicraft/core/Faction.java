@@ -41,7 +41,6 @@ public enum Faction {
     private static final int WOODCRAFT = 5;
     private static final int SPOILS = 6;
     private static final int SACK = 20;
-    private static final int CITY_GOLD = 3;
 
     public final int accentColor;
     /** Explora desde el primer turno. */
@@ -142,14 +141,14 @@ public enum Faction {
         return this == ENDERMEN;
     }
 
-    /** Si puede acabar una tropa pagandola con oro. */
-    boolean barters() {
-        return this == PIGLINS;
+    /** Lo que le cuesta algo que a las demas les costaria tantas esmeraldas. */
+    int haggle(int price) {
+        return this == PIGLINS ? Math.ceilDiv(price, 2) : price;
     }
 
-    /** Oro que da una de sus ciudades cada turno. @param mines las que tiene en marcha */
-    int gold(int mines) {
-        return barters() ? CITY_GOLD + mines : 0;
+    /** Esmeraldas que sacan de sus minas quienes saben a quien vender lo que sale de ellas. @param mines las que tiene en marcha */
+    int mint(int mines) {
+        return this == PIGLINS ? mines : 0;
     }
 
     public String id() {

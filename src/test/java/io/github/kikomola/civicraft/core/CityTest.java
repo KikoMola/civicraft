@@ -86,7 +86,11 @@ class CityTest {
         City grown = pass(state, map, 5).cityAt(home);
         assertEquals(2, grown.population());
         assertEquals(0, grown.food());
-        assertEquals(8, grown.territory().size());
+        assertEquals(7, grown.territory().size(), "la tierra va a su ritmo");
+        assertEquals(7, pass(state, map, City.EXPANSION_TURNS - 1).cityAt(home).territory().size());
+        City wider = pass(state, map, City.EXPANSION_TURNS).cityAt(home);
+        assertEquals(8, wider.territory().size());
+        assertEquals(City.EXPANSION_TURNS, wider.turnsToExpand());
 
         City old = pass(state, map, 2000).cityAt(home);
         assertEquals(new HashSet<>(old.territory()).size(), old.territory().size());

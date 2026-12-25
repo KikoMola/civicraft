@@ -188,9 +188,10 @@ class NavalTest {
     /** Una ciudad de interior a la que el territorio le llega hasta la costa. */
     private static City upland(Map<Project, Integer> built) {
         City city = city(0, at(2), 3, built);
-        List<Integer> land = new ArrayList<>(city.territory());
-        land.addAll(List.of(at(4), at(5), at(6), at(7)));
-        return city.grown(3, 0, land);
+        for (int col = 4; col <= 7; col++) {
+            city = city.with(at(col), 0);
+        }
+        return city;
     }
 
     @Test

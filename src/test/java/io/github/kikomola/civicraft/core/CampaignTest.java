@@ -163,11 +163,23 @@ class CampaignTest {
 
     @Test
     void armiesCrossTheSea() {
+        crossTheSea(15, unit(7, UnitType.BOAT, 0, at(9, 7)), unit(8, UnitType.BOAT, 0, at(9, 3)), unit(9, UnitType.BOAT, 0, at(9, 6)),
+                unit(10, UnitType.BOAT, 0, at(9, 4)));
+    }
+
+    /** En una pradera, donde cada ciudad no produce mas que 3, las barcas que faltan y los refuerzos tardan en llegar. */
+    @Test
+    void armiesBuildTheBoatsTheyLack() {
+        crossTheSea(100, unit(7, UnitType.BOAT, 0, at(9, 7)));
+    }
+
+    private static void crossTheSea(int turns, Unit... boats) {
+        List<Unit> force = new ArrayList<>(List.of(boats));
+        force.addAll(List.of(unit(1, UnitType.IRON_GOLEM, 0, at(7, 4)), unit(2, UnitType.IRON_GOLEM, 0, at(7, 6)),
+                unit(3, UnitType.IRON_GOLEM, 0, at(8, 5)), unit(4, UnitType.IRON_GOLEM, 0, at(7, 5)),
+                unit(5, UnitType.IRON_GOLEM, 0, at(6, 6)), unit(6, UnitType.BOAT, 0, at(12, 5) - 1)));
         Match match = match(Ambition.CONQUEST, map(0, 1, 2, 3, 9, 10, 11, 20, 21, 22, 23), List.of(city(0, at(6, 5), 3, 0), city(1, at(15, 5), 1, 0)),
-                List.of(Research.knowing(List.of(Technology.FISHING))),
-                unit(1, UnitType.IRON_GOLEM, 0, at(7, 4)), unit(2, UnitType.IRON_GOLEM, 0, at(7, 6)), unit(3, UnitType.IRON_GOLEM, 0, at(8, 5)),
-                unit(4, UnitType.IRON_GOLEM, 0, at(7, 5)), unit(5, UnitType.IRON_GOLEM, 0, at(6, 6)),
-                unit(6, UnitType.BOAT, 0, at(12, 5) - 1), unit(7, UnitType.BOAT, 0, at(9, 7)));
+                List.of(Research.knowing(List.of(Technology.FISHING))), force.toArray(Unit[]::new));
         assertTrue(match.view(0).fog().isExplored(at(13, 5)));
         // Lo que falta por conocer de la otra isla, como si ya la hubiera recorrido un batidor.
         Match known = match.with(new GameState(1, Stream.concat(match.state().units().stream(),
@@ -175,7 +187,7 @@ class CampaignTest {
                 match.state().cities(), 1000, List.of(Research.knowing(List.of(Technology.FISHING)))));
         Match ready = known.with(new GameState(1, match.state().units(), match.state().cities(), 1000,
                 List.of(Research.knowing(List.of(Technology.FISHING)))));
-        Match after = play(ready, 50);
+        Match after = play(ready, turns);
         assertNotNull(after.outcome(), "ha desembarcado y tomado la ciudad");
         assertEquals(Victory.MILITARY, after.outcome().victory());
     }
@@ -232,13 +244,14 @@ class CampaignTest {
     @Test
     void scholarsReachTheEnd() {
         List<Research> wise = List.of(Research.knowing(List.of(Technology.values())));
-        Match match = match(Ambition.SCIENCE, map(), List.of(city(0, at(5, 5), 12, 0), city(1, at(16, 5), 1, 0)), wise,
-                unit(1, UnitType.MILITIA, 0, at(5, 5)));
+        Match match = match(Ambition.SCIENCE, map(), List.of(city(0, at(5, 5), 12, 0), city(1, at(16, 5), 20, 100)), wise,
+                unit(1, UnitType.MILITIA, 0, at(5, 5)), unit(2, UnitType.WARDEN, 1, at(16, 5)), unit(3, UnitType.WARDEN, 1, at(15, 5)));
         boolean started = false;
         for (int i = 0; i < 100 && !started; i++) {
             match = play(match, 1);
             started = match.state().cities().stream().anyMatch(city -> city.industry().siteOf(Project.END_PORTAL) >= 0);
         }
+        assertNull(match.outcome(), "con quien no puede no se mete");
         assertTrue(started);
     }
 

@@ -34,7 +34,7 @@ temprana y una pesada. Cada tropa tiene como mucho una rareza.
 | Clanes de la Sabana | Llanura | Sus colonos no le quitan ningún habitante a la ciudad (que sigue necesitando dos) |
 | Custodios de la Taiga | Bosque, en cualquier clima | Sus tropas luchan con 5 de fuerza más dentro de un bosque |
 | Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 6 de producción en su ciudad más cercana; tomar una ciudad, 20. Necesitan una cuarta parte más de comida para crecer |
-| Tesoro de Hocicorroto (piglins) | Selva, en cualquier clima | Reúne oro, con el que paga tropas al momento |
+| Tesoro de Hocicorroto (piglins) | Selva, en cualquier clima | Paga la mitad por todo lo que compra con [esmeraldas](#economía), y cada mina sin saquear le da 1 más |
 | Cónclave del Vacío (endermen) | Ninguna: toda casilla les cuesta 1 | Sus unidades van de una ciudad suya a otra por 1 de movimiento |
 
 | Facción | Explorador | Tropa temprana | Tropa pesada |
@@ -68,10 +68,6 @@ temprana y una pesada. Cada tropa tiene como mucho una rareza.
 - **Parásitos** (endermites): al atacar a una unidad recuperan la mitad del daño que le hacen.
 - **Levitación** (shulker y porteador): dispara a 2 casillas, y su víctima empieza el turno siguiente con 1 solo de
   movimiento.
-
-El **oro** de los piglins: cada ciudad da 3 por turno, y cada mina sin saquear, 1. En el panel de la ciudad, el lingote
-junto a la tropa que se esté formando la paga por 1 de oro cada punto de producción que falte, y sale al pasar turno. No
-paga civiles, zonas ni edificios, y los rivales no ven cuánto hay.
 
 Las **perlas de ender** de los endermen: un civil o un explorador que esté en una de sus ciudades puede pasar a
 cualquier otra de las suyas como si estuviera al lado. Las tropas van andando. Su bombardero no es un ghast, sino una
@@ -231,8 +227,32 @@ cliente, como las recuerda su jugador.
 
 - Las funda un colono, que se gasta al hacerlo, a 4 casillas o más de cualquier otra ciudad.
 - Empiezan con su casilla y las vecinas. Cada habitante trabaja la casilla que más comida da y consume 2 por turno.
-- Con la comida que sobra nacen habitantes. Cada uno añade una casilla de territorio (hasta 3 de distancia) y, hasta
-  llegar a diez, una casa de aldea del bioma de la facción.
+- Con la comida que sobra nacen habitantes. Cada uno añade, hasta llegar a diez, una casa de aldea del bioma de la
+  facción.
+- Las fronteras crecen solas, una casilla cada 10 turnos y hasta 3 de distancia. Las demás se compran con
+  [esmeraldas](#economía).
+
+## Economía
+
+La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por turno; las de los rivales no se saben.
+
+| Entra por turno | |
+| --- | --- |
+| Cada ciudad | 1 |
+| Cada 4 habitantes de una ciudad | 1 |
+| Cada recurso distinto que explote una ciudad | 1 |
+| Puerto | 1 |
+| Mercado | 3 |
+
+- **Terminar algo ya:** cuesta 3 por cada punto de producción que le falte. En el panel de la ciudad, la esmeralda junto
+  a la cola paga la unidad o el edificio en marcha, que sale al pasar turno. No se venden las zonas ni las gestas.
+- **Comprar casillas:** la otra esmeralda del panel las enseña en el tablero con su precio. Tienen que estar pegadas al
+  territorio. A 2 casillas de la ciudad cuestan 15 y a 3, 30, más 3 por cada una que la ciudad tenga ya por encima de
+  las siete del principio. Comprar no retrasa la que llega sola.
+- **Sueldos:** cada ciudad mantiene 2 tropas gratis, y las demás cobran 1 por turno. Civiles, exploradores y barcas no
+  cobran. Un ejército enorme nunca se lleva más de la mitad de lo que entra, ni toca lo ahorrado, y nadie se marcha ni
+  lucha peor.
+- Los piglins lo pagan todo a mitad de precio y sacan 1 más por turno de cada mina sin saquear.
 
 ## Tecnologías
 
@@ -249,11 +269,12 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Cartografía | 36 | Pesca | Cruzar el océano y ver una casilla más lejos |
 | Carpintería | 30 | Pesca | Astillero, guardianes, y los bosques dan +1 de producción |
 | Escritura | 24 | Alfarería | Biblioteca, templo y clérigos |
+| Comercio | 30 | Alfarería | Mercado |
 | Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
 | Cantería | 30 | Minería | Murallas |
 | Fundición | 36 | Minería y adiestramiento | Cuartel y la tropa pesada de la facción |
 | Monumentos | 200 | Cartografía y carpintería | Guardianes ancianos |
-| Alquimia | 160 | Escritura | Allays, y las unidades que descansan recuperan 10 de vida más |
+| Alquimia | 160 | Escritura y comercio | Allays, y las unidades que descansan recuperan 10 de vida más |
 | Doma de ghasts | 180 | Regadío y fundición | Ghasts y [manadas](#uniones) |
 | Redstone | 160 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
 | Resonancia | 180 | Cantería y fundición | Wardens |
@@ -331,7 +352,7 @@ dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investig
 | Warden | 36 | 12 | Cuartel y sculk | Rompemurallas |
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
 | Allay | 18 | 6 | | Cura 10 de vida por turno a las tropas propias de al lado |
-| Puerto | 26 | 9 | Una casilla propia de costa | Salida al mar para una ciudad de interior y +2 de comida |
+| Puerto | 26 | 9 | Una casilla propia de costa | Salida al mar para una ciudad de interior, +2 de comida y +1 esmeralda |
 | Astillero | 34 | 12 | Una casilla propia de costa | Permite los guardianes, también es salida al mar y da +2 de producción |
 | Barca con cofre | 14 | 5 | Agua navegable al lado, puerto o astillero | Lleva a una unidad de tierra |
 | Delfín | 9 | 3 | Mar al lado, puerto o astillero | Explorador del mar |
@@ -341,6 +362,7 @@ dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investig
 | Granero | 18 | 6 | | +2 de comida |
 | Biblioteca | 20 | 7 | | +3 de ciencia |
 | Taller | 24 | 8 | | +2 de producción |
+| Mercado | 28 | 10 | | +3 [esmeraldas](#economía) por turno |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
 | Portal del End | 300 | 100 | Una casilla propia | Segundo paso de la victoria científica |
@@ -550,6 +572,7 @@ cuándo está en `core/Tip.java`, y los ya leídos se guardan en `config/civicra
 | Esperar / dormir o despertar | Espacio / F |
 | Explorar en automático, o dejar de hacerlo | E |
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
+| Pagar lo que hace una ciudad / comprar casillas | La esmeralda junto a la cola / junto a sus casillas |
 | Abrir el árbol de tecnologías | I |
 | Ver cómo va la victoria | V |
 | Abrir la enciclopedia | H |

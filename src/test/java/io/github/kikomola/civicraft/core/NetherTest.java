@@ -112,52 +112,16 @@ class NetherTest {
     // --- Piglins ---
 
     @Test
-    void citiesAndWorkingMinesGiveGold() {
+    void piglinsPayHalfAndSellWhatTheyMine() {
         Improvement mine = new Improvement(SHORE, Improvement.Kind.MINE, false);
         Improvement ruin = new Improvement(INLAND + 1, Improvement.Kind.MINE, true);
-        City home = city(0, INLAND, List.of(INLAND, SHORE, INLAND + 1), Industry.EMPTY, mine, ruin);
+        City home = city(0, INLAND, List.of(INLAND, SHORE, INLAND + 1), training(Project.VANGUARD, 4), mine, ruin);
         GameState state = new GameState(1, List.of(), List.of(home));
-        assertEquals(4, state.income(0, Faction.PIGLINS));
-        assertEquals(0, state.income(0, Faction.SIROCCO));
-        GameState later = state.endTurn(SETUP, map(World.NETHER)).endTurn(SETUP, map(World.NETHER));
-        assertEquals(8, later.goldOf(0));
-        assertEquals(0, later.goldOf(1));
-    }
-
-    private static GameState rich(int gold, City... cities) {
-        return new GameState(1, List.of(), List.of(cities), 0, List.of(), List.of(gold, 0), List.of(), Fog.CLEAR);
-    }
-
-    @Test
-    void goldFinishesTheTroopBeingTrained() {
-        City home = city(0, INLAND, List.of(INLAND), training(Project.VANGUARD, 5));
-        int price = Project.VANGUARD.cost - 5;
-        GameState poor = rich(price - 1, home);
-        assertEquals(price, poor.price(home, Faction.PIGLINS));
-        assertSame(poor, poor.buy(INLAND, 0, SETUP));
-        GameState bought = rich(price + 3, home).buy(INLAND, 0, SETUP);
-        assertEquals(3, bought.goldOf(0));
-        assertEquals(0, bought.cityAt(INLAND).industry().queue().getFirst().remaining());
-        assertSame(bought, bought.buy(INLAND, 0, SETUP));
-        assertTrue(bought.endTurn(SETUP, map(World.NETHER)).units().stream().anyMatch(unit -> unit.type() == UnitType.HOGLIN));
-    }
-
-    @Test
-    void goldOnlyBuysOwnTroops() {
-        City library = city(0, INLAND, List.of(INLAND), training(Project.LIBRARY, 0));
-        assertEquals(-1, rich(500, library).price(library, Faction.PIGLINS));
-        City troops = city(0, INLAND, List.of(INLAND), training(Project.VANGUARD, 0));
-        assertEquals(-1, rich(500, troops).price(troops, Faction.BLIZZARD));
-        GameState state = rich(500, troops);
-        assertSame(state, state.buy(INLAND, 1, SETUP));
-    }
-
-    @Test
-    void rivalsCannotSeeTheHoard() {
-        GameState state = new GameState(1, List.of(), List.of(), 0, List.of(), List.of(7, 9), List.of(), Fog.CLEAR);
-        GameState view = Knowledge.NONE.observing(1, state, new java.util.BitSet()).view(1, state, GRID);
-        assertEquals(9, view.goldOf(1));
-        assertEquals(0, view.goldOf(0));
+        BoardMap map = map(World.NETHER);
+        assertEquals(home.emeralds(map, Faction.BLIZZARD) + 1, home.emeralds(map, Faction.PIGLINS), "la mina saqueada no da nada");
+        assertEquals(Math.ceilDiv(state.price(home, Faction.BLIZZARD), 2), state.price(home, Faction.PIGLINS));
+        int plot = state.frontier(home, map).getFirst();
+        assertEquals(Math.ceilDiv(state.landPrice(home, plot, Faction.BLIZZARD, map), 2), state.landPrice(home, plot, Faction.PIGLINS, map));
     }
 
     @Test
