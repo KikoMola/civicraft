@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Tip;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -20,6 +21,9 @@ public final class ClientSettings {
     private static final ModConfigSpec.ConfigValue<List<? extends String>> READ_TIPS = BUILDER
             .comment("Consejos que ya se han leido y no vuelven a salir", "Tips already read, which do not show up again")
             .defineListAllowEmpty("readTips", List.of(), () -> "", String.class::isInstance);
+    private static final ModConfigSpec.ConfigValue<List<? extends String>> FOLDED = BUILDER
+            .comment("Apartados plegados en la lista de produccion", "Folded sections of the production list")
+            .defineListAllowEmpty("folded", List.of(), () -> "", String.class::isInstance);
     public static final ModConfigSpec SPEC = BUILDER.build();
 
     private ClientSettings() {
@@ -45,6 +49,16 @@ public final class ClientSettings {
             READ_TIPS.set(List.of());
         }
         SPEC.save();
+    }
+
+    /** Si el jugador ha plegado un apartado de la lista de produccion. */
+    public static boolean isFolded(Project.Theme theme) {
+        return FOLDED.get().contains(theme.id());
+    }
+
+    public static void toggleFolded(Project.Theme theme) {
+        FOLDED.set(Stream.of(Project.Theme.values()).filter(other -> isFolded(other) != (other == theme)).map(Project.Theme::id).toList());
+        FOLDED.save();
     }
 
     public static Set<Tip> readTips() {

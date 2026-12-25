@@ -311,6 +311,9 @@ casilla y las que trabaja. Colina, bosque y llanura dan 1 cada uno. Los turnos s
 el desierto; con más producción bajan. Todo menos el colono, el constructor y el explorador pide además su
 [tecnología](#tecnologías).
 
+En la ciudad, la lista va por apartados plegables: unidades, edificios, zonas y gestas (el camino al End). Cada cabecera
+dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investigar se resume en una línea que se abre.
+
 | Proyecto | Coste | Turnos | Requiere | Efecto |
 | --- | --- | --- | --- | --- |
 | Colono | 9 | 3 | 2 habitantes | Se lleva un habitante y funda otra ciudad |

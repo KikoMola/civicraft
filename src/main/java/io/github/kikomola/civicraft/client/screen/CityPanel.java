@@ -2,12 +2,17 @@ package io.github.kikomola.civicraft.client.screen;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.ClientSettings;
 import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.BoardMap;
@@ -21,10 +26,13 @@ import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.UnitType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -38,6 +46,7 @@ final class CityPanel {
     private static final int LIST_Y = 30;
     private static final int LIST_HEADER = 20;
     private static final int LIST_ROW = 20;
+    private static final int THEME_ROW = 15;
     private static final int QUEUE_Y = 102;
     private static final int QUEUE_ROW = 14;
     private static final int GREEN = 0xFF9BD05A;
@@ -50,16 +59,28 @@ final class CityPanel {
     private final int margin;
     private final int right;
     private final int bottom;
-    /** Proyectos que caben a la vez en la lista. */
-    private final int rows;
-    /** Primer proyecto a la vista. */
-    private int first;
+    /** Alto de lo que se ve a la vez de la lista, y cuanto se ha bajado por ella. */
+    private final int view;
+    private int scroll;
+    /** Apartados que ensenan tambien lo que aun no se sabe hacer. */
+    private final Set<Project.Theme> unlocked = EnumSet.noneOf(Project.Theme.class);
+
+    /**
+     * Una linea de la lista: un proyecto, la cabecera de un apartado o el resumen de lo que falta por investigar en el.
+     *
+     * @param locked cuantos faltan por investigar, si es el resumen
+     */
+    private record Row(Project.Theme theme, @Nullable Project project, int locked) {
+        int height() {
+            return project != null ? LIST_ROW : THEME_ROW;
+        }
+    }
 
     CityPanel(int margin, int screenWidth, int screenHeight) {
         this.margin = margin;
         this.right = screenWidth - margin - WIDTH;
         this.bottom = screenHeight - margin - 26; // encima del boton de pasar turno
-        this.rows = Math.clamp((screenHeight - margin - LIST_Y - LIST_HEADER - 4) / LIST_ROW, 1, Project.values().length);
+        this.view = Math.clamp(screenHeight - margin - LIST_Y - LIST_HEADER - 4, LIST_ROW, 440);
     }
 
     /** La ciudad abierta. Mientras atacan los rivales se aparta, para que se vea lo que pasa. */
@@ -76,7 +97,7 @@ final class CityPanel {
     }
 
     private int listHeight() {
-        return LIST_HEADER + rows * LIST_ROW + 4;
+        return LIST_HEADER + view + 4;
     }
 
     private int top(ClientGame game) {
@@ -235,48 +256,107 @@ final class CityPanel {
     private void renderProjects(GuiGraphics g, Font font, ClientGame game, City city, int mouseX, int mouseY) {
         Ui.panel(g, margin, LIST_Y, WIDTH, listHeight());
         Ui.heading(g, Component.translatable("civicraft.city.produce"), margin + 8, LIST_Y + 7, WIDTH - 16);
-        List<Project> projects = projects(game, city);
-        int hidden = projects.size() - rows;
-        if (hidden > 0) {
-            int track = rows * LIST_ROW - 1;
-            int thumb = track * rows / projects.size();
-            int y = LIST_Y + LIST_HEADER;
-            g.fill(margin + WIDTH - 4, y, margin + WIDTH - 2, y + track, Ui.INK_LIGHT);
-            g.fill(margin + WIDTH - 4, y + (track - thumb) * first / hidden, margin + WIDTH - 2,
-                    y + (track - thumb) * first / hidden + thumb, Ui.BRONZE);
+        List<Row> rows = rows(game, city);
+        int total = rows.stream().mapToInt(Row::height).sum();
+        scroll = Math.clamp(scroll, 0, Math.max(0, total - view));
+        int top = LIST_Y + LIST_HEADER;
+        if (total > view) {
+            int thumb = view * view / total;
+            int at = top + (view - thumb) * scroll / (total - view);
+            g.fill(margin + WIDTH - 4, top, margin + WIDTH - 2, top + view, Ui.INK_LIGHT);
+            g.fill(margin + WIDTH - 4, at, margin + WIDTH - 2, at + thumb, Ui.BRONZE);
         }
-        for (int i = 0; i < rows; i++) {
-            Project project = projects.get(first + i);
-            int y = LIST_Y + LIST_HEADER + i * LIST_ROW;
-            ProjectProblem problem = game.problem(city, project);
-            boolean lit = projectAt(game, city, mouseX, mouseY) == project;
-            boolean placing = game.placing() == project;
-            g.fill(margin + 5, y, margin + WIDTH - 5, y + LIST_ROW - 1, lit && problem == null ? 0xFF33466A : 0x5022304A);
-            if (placing) {
-                Ui.frame(g, margin + 5, y, WIDTH - 10, LIST_ROW - 1, Ui.GOLD);
+        Row pointed = rowAt(game, city, mouseX, mouseY);
+        g.enableScissor(margin, top, margin + WIDTH, top + view);
+        int y = top - scroll;
+        for (Row row : rows) {
+            if (y + row.height() > top && y < top + view) {
+                boolean lit = row.equals(pointed);
+                if (row.project != null) {
+                    renderProject(g, font, game, city, row.project, y, lit);
+                } else if (row.locked == 0) {
+                    renderTheme(g, font, game, city, row.theme, y, lit);
+                } else {
+                    boolean shown = unlocked.contains(row.theme);
+                    Component text = Component.translatable(shown ? "civicraft.city.locked.hide" : "civicraft.city.locked", row.locked);
+                    g.drawString(font, text, margin + 27, y + 2, lit ? Ui.GOLD : Ui.MUTED, true);
+                }
             }
-            g.renderItem(new ItemStack(icon(project, game.faction(city.owner()))), margin + 7, y + 1);
-            g.drawString(font, name(game, city, project), margin + 27, y + (problem == null ? 6 : 1),
-                    problem == null ? Ui.PARCHMENT : 0xFF77746A, true);
-            if (problem == null) {
-                int left = project.cost - city.industry().shelved().getOrDefault(project, 0);
-                Component turns = turns(game, city, left);
-                g.drawString(font, turns, margin + WIDTH - 9 - font.width(turns), y + 6, COPPER, true);
-            } else {
-                Component reason = reason(game, city, project, problem);
-                boolean fits = font.width(reason) <= WIDTH - 27 - 6;
-                Ui.scaled(g, reason, margin + 27, y + (fits ? 10 : 11), fits ? 1 : Ui.smallTextScale(), 0xFF9A6A60);
-            }
-            if (lit) {
-                g.renderTooltip(font, tooltip(font, game, city, project), mouseX, mouseY);
-            }
+            y += row.height();
+        }
+        g.disableScissor();
+        if (pointed != null && pointed.project != null) {
+            g.renderTooltip(font, tooltip(font, game, city, pointed.project), mouseX, mouseY);
         }
     }
 
-    /** Los proyectos, con los que aun no se saben hacer al final. */
-    private static List<Project> projects(ClientGame game, City city) {
+    /** Cabecera de un apartado, con cuantas cosas de dentro se pueden encargar ya. */
+    private void renderTheme(GuiGraphics g, Font font, ClientGame game, City city, Project.Theme theme, int y, boolean lit) {
+        int x = margin + 5;
+        int w = WIDTH - 10;
+        boolean folded = ClientSettings.isFolded(theme);
+        g.fill(x, y, x + w, y + THEME_ROW - 2, lit ? 0xFF33466A : Ui.INK_LIGHT);
+        g.fill(x, y, x + 2, y + THEME_ROW - 2, Ui.BRONZE);
+        for (int i = 0; i < 4; i++) { // flecha: a la derecha plegado, abajo abierto
+            if (folded) {
+                g.fill(x + 7 + i, y + 3 + i, x + 8 + i, y + 10 - i, Ui.GOLD);
+            } else {
+                g.fill(x + 5 + i, y + 5 + i, x + 12 - i, y + 6 + i, Ui.GOLD);
+            }
+        }
+        g.drawString(font, Component.translatable("civicraft.theme." + theme.id()), x + 16, y + 3, Ui.GOLD, true);
+        String ready = String.valueOf(projects(game, theme).filter(project -> game.problem(city, project) == null).count());
+        g.drawString(font, ready, x + w - 5 - font.width(ready), y + 3, ready.equals("0") ? Ui.MUTED : COPPER, true);
+    }
+
+    private void renderProject(GuiGraphics g, Font font, ClientGame game, City city, Project project, int y, boolean lit) {
+        ProjectProblem problem = game.problem(city, project);
+        g.fill(margin + 5, y, margin + WIDTH - 5, y + LIST_ROW - 1, lit && problem == null ? 0xFF33466A : 0x5022304A);
+        if (game.placing() == project) {
+            Ui.frame(g, margin + 5, y, WIDTH - 10, LIST_ROW - 1, Ui.GOLD);
+        }
+        g.renderItem(new ItemStack(icon(project, game.faction(city.owner()))), margin + 7, y + 1);
+        g.drawString(font, name(game, city, project), margin + 27, y + (problem == null ? 6 : 1),
+                problem == null ? Ui.PARCHMENT : 0xFF77746A, true);
+        if (problem == null) {
+            int left = project.cost - city.industry().shelved().getOrDefault(project, 0);
+            Component turns = turns(game, city, left);
+            g.drawString(font, turns, margin + WIDTH - 9 - font.width(turns), y + 6, COPPER, true);
+        } else {
+            Component reason = reason(game, city, project, problem);
+            boolean fits = font.width(reason) <= WIDTH - 27 - 6;
+            Ui.scaled(g, reason, margin + 27, y + (fits ? 10 : 11), fits ? 1 : Ui.smallTextScale(), 0xFF9A6A60);
+        }
+    }
+
+    private static Stream<Project> projects(ClientGame game, Project.Theme theme) {
+        return Arrays.stream(Project.values()).filter(project -> project.theme() == theme)
+                .filter(project -> !project.isNaval() || game.board().map().world().hasSeas());
+    }
+
+    /** La lista por apartados. Lo que aun no se sabe hacer se resume en una linea que se puede abrir. */
+    private List<Row> rows(ClientGame game, City city) {
         Research research = game.state().research(city.owner());
-        return Arrays.stream(Project.values()).filter(project -> !project.isNaval() || game.board().map().world().hasSeas()).sorted(Comparator.comparing(project -> !research.allows(project))).toList();
+        List<Row> rows = new ArrayList<>();
+        for (Project.Theme theme : Project.Theme.values()) {
+            Map<Boolean, List<Project>> known = projects(game, theme).collect(Collectors.partitioningBy(research::allows));
+            if (known.get(true).isEmpty() && known.get(false).isEmpty()) {
+                continue;
+            }
+            rows.add(new Row(theme, null, 0));
+            if (ClientSettings.isFolded(theme)) {
+                continue;
+            }
+            known.get(true).forEach(project -> rows.add(new Row(theme, project, 0)));
+            int locked = known.get(false).size();
+            if (locked > 0) {
+                rows.add(new Row(theme, null, locked));
+                if (unlocked.contains(theme)) {
+                    known.get(false).forEach(project -> rows.add(new Row(theme, project, 0)));
+                }
+            }
+        }
+        return rows;
     }
 
     private static List<FormattedCharSequence> tooltip(Font font, ClientGame game, City city, Project project) {
@@ -379,10 +459,18 @@ final class CityPanel {
     }
 
     @Nullable
-    private Project projectAt(ClientGame game, City city, double x, double y) {
-        int row = (int) Math.floor((y - LIST_Y - LIST_HEADER) / LIST_ROW);
-        return x >= margin + 5 && x < margin + WIDTH - 5 && row >= 0 && row < rows
-                ? projects(game, city).get(first + row) : null;
+    private Row rowAt(ClientGame game, City city, double x, double y) {
+        if (x < margin + 5 || x >= margin + WIDTH - 5 || y < LIST_Y + LIST_HEADER || y >= LIST_Y + LIST_HEADER + view) {
+            return null;
+        }
+        double at = LIST_Y + LIST_HEADER - scroll;
+        for (Row row : rows(game, city)) {
+            at += row.height();
+            if (y < at) {
+                return row;
+            }
+        }
+        return null;
     }
 
     /** @return si la rueda era para la lista de este panel */
@@ -391,7 +479,7 @@ final class CityPanel {
             return false;
         }
         if (own(game) != null && x < margin + WIDTH) {
-            first = Math.clamp(first - (int) Math.signum(amount), 0, Math.max(0, projects(game, own(game)).size() - rows));
+            scroll -= (int) Math.signum(amount) * LIST_ROW; // al pintar no pasa de los extremos
         }
         return true;
     }
@@ -405,10 +493,17 @@ final class CityPanel {
         if (city == null) {
             return true;
         }
-        Project project = projectAt(game, city, x, y);
-        if (project != null) {
-            if (game.problem(city, project) == null) {
-                game.choose(project, Screen.hasShiftDown());
+        Row clicked = rowAt(game, city, x, y);
+        if (clicked != null) {
+            if (clicked.project == null) {
+                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+                if (clicked.locked == 0) {
+                    ClientSettings.toggleFolded(clicked.theme);
+                } else if (!unlocked.remove(clicked.theme)) {
+                    unlocked.add(clicked.theme);
+                }
+            } else if (game.problem(city, clicked.project) == null) {
+                game.choose(clicked.project, Screen.hasShiftDown());
             }
             return true;
         }

@@ -6,6 +6,8 @@
   paso, dónde acaba cada turno y cuánto gasta o en cuántos turnos llega.
 - **Marcha de varios turnos**: un clic derecho en una casilla lejana manda la unidad hasta allí, y cada turno sigue sola.
   Se para si la golpean, si no puede seguir o si aparece una tropa ajena cerca.
+- **Lista de producción por apartados**: unidades, edificios, zonas y gestas, cada uno plegable. Lo que falta por investigar
+  se resume en una línea que se puede abrir.
 - **Inglés** repasado de arriba abajo, con los mismos nombres que la
   [wiki en inglés](https://civicraft-wiki.vercel.app/en/).
 - **Español** también para quien tiene Minecraft en el de Argentina, Chile, Ecuador, México, Uruguay o Venezuela. Antes

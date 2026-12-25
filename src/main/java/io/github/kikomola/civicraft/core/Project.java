@@ -50,6 +50,15 @@ public enum Project {
         BUILDING
     }
 
+    /** Como se agrupan en la lista de una ciudad. */
+    public enum Theme {
+        UNITS, BUILDINGS, ZONES, FEATS;
+
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
     public final Kind kind;
     public final int cost;
     /** Lo que la ciudad debe tener construido antes, o {@code null}. */
@@ -93,6 +102,14 @@ public enum Project {
     /** Zona dentro de la que se levanta, o {@code null} si va en la propia ciudad. */
     Project zone() {
         return kind == Kind.ZONE ? this : requires == null ? null : requires.zone();
+    }
+
+    public Theme theme() {
+        return this == END_PORTAL || this == ENDER_EYES || this == EXPEDITION ? Theme.FEATS : switch (kind) {
+            case UNIT -> Theme.UNITS;
+            case ZONE -> Theme.ZONES;
+            case BUILDING -> Theme.BUILDINGS;
+        };
     }
 
     /** Si va por el agua. */
