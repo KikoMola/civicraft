@@ -8,6 +8,7 @@
   les salía en inglés.
 - Los comandos se pueden escribir en inglés: `/meridiano player <n>` y `/meridiano free <n>`.
 - Las explicaciones de los archivos de configuración están en los dos idiomas.
+- **Árbol de tecnologías**: antes de fundar la primera ciudad, los costes ya no se montan sobre los iconos.
 
 ## 1.0.0
 
