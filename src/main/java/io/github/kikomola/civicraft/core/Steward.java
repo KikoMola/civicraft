@@ -89,6 +89,9 @@ final class Steward {
             case CARTOGRAPHY -> fleet > 0 ? 20 : cities.size() < CRAMPED ? 30 : 9;
             case CARPENTRY -> (fleet > 0 ? 20 : 3) + landscape(t -> t.feature() == Feature.FOREST && t.isPassable());
             case CAMPFIRES -> 3;
+            case ARCHERY -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 20 : 8;
+            case HERBALISM -> 10;
+            case TRIAL_CHAMBERS, INVOCATION -> ambition == Ambition.CONQUEST ? 50 : 24;
             case MILLING -> 4 + 2 * cities.size();
             case GREENHOUSES -> 2 + 3 * cities.size();
             case LIGHTHOUSES -> fleet > 0 ? 16 : 6;
@@ -165,6 +168,9 @@ final class Steward {
         List<Project> wishes = new ArrayList<>();
         int threats = threats(city).size();
         if (threats > 0 && guards(city) <= threats) {
+            if (needsWitches()) {
+                wishes.add(Project.WITCH);
+            }
             wishes.addAll(List.of(Project.HEAVY, Project.VANGUARD, Project.MILITIA, Project.CAMP, Project.WALLS));
         }
         if (hasLairs() && troops() < cities.size() + SWEEPERS) {
@@ -274,10 +280,21 @@ final class Steward {
         if (fleet > 0 && count(UnitType.GUARDIAN) < ESCORTS) {
             wishes.add(Project.GUARDIAN);
         }
+        if (4 * (count(UnitType.EVOKER) + count(UnitType.BREEZE)) < troops()) {
+            wishes.addAll(count(UnitType.BREEZE) < count(UnitType.EVOKER) ? List.of(Project.BREEZE, Project.EVOKER) : List.of(Project.EVOKER, Project.BREEZE));
+        }
+        if (needsWitches()) {
+            wishes.add(Project.WITCH);
+        }
         wishes.addAll(List.of(Project.IRON_GOLEM, Project.HEAVY));
         // De las tempranas, mitad y mitad.
         wishes.addAll(count(faction.vanguard) <= count(UnitType.MILITIA) ? List.of(Project.VANGUARD, Project.MILITIA)
                 : List.of(Project.MILITIA, Project.VANGUARD));
+    }
+
+    /** Con pocas basta: no pueden tomar ciudades. */
+    private boolean needsWitches() {
+        return 5 * count(UnitType.WITCH) < troops();
     }
 
     private static boolean isPlanned(City city, Project zone) {

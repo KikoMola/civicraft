@@ -21,6 +21,7 @@ public final class BoardCamera {
     private static final double EDGE = 0.1;
     private static final double PITCH = 62;
     private static final double MIN_DISTANCE = 45;
+    private static final double OVERVIEW = 150;
 
     private final Board board;
     private final SurfaceCache surface;
@@ -86,6 +87,14 @@ public final class BoardCamera {
         targetZ = clampZ(worldZ);
     }
 
+    /** Se desliza hasta el punto medio entre dos casillas. */
+    void lookBetween(int one, int other) {
+        HexGrid grid = board.grid();
+        double from = HexGrid.centerX(grid.col(one), grid.row(one));
+        double to = grid.nearestCopyX(HexGrid.centerX(grid.col(other), grid.row(other)), from);
+        lookAt((from + to) / 2, (HexGrid.centerZ(grid.row(one)) + HexGrid.centerZ(grid.row(other))) / 2);
+    }
+
     /** Adonde se dirige. */
     Vec3 target() {
         return new Vec3(targetX, 0, targetZ);
@@ -98,6 +107,11 @@ public final class BoardCamera {
 
     public void zoom(double steps) {
         targetDistance = Mth.clamp(targetDistance * Math.pow(0.88, steps), MIN_DISTANCE, maxDistance());
+    }
+
+    /** Se aparta, si esta mas cerca, hasta que quepan entre los paneles una ciudad y lo que tenga a tiro. */
+    void standBack() {
+        targetDistance = Math.max(targetDistance, Math.min(OVERVIEW, maxDistance()));
     }
 
     private double clampZ(double value) {

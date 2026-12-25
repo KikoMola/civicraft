@@ -210,8 +210,8 @@ tengan a 9 casillas o menos de casa.
 
 - Lo que nadie ha explorado es papel en blanco. Lo explorado que ya no se ve queda en penumbra: se recuerdan el terreno,
   las ciudades como estaban y los campamentos, pero no las unidades.
-- Las unidades ven a 2 casillas; el jinete de camello, el gólem de nieve y el ghast, a 3. Con cartografía, una más. Las
-  ciudades ven su territorio y lo que lo rodea.
+- Las unidades ven a 2 casillas; el jinete de camello, el gólem de nieve, el invocador y el ghast, a 3. Con cartografía,
+  una más. Las ciudades ven su territorio y lo que lo rodea.
 - Colinas, bosques, selvas y montañas tapan lo que tienen detrás. Desde una colina se ve por encima de colinas y bosques
   llanos; las montañas asoman por encima de todo lo demás, y el ghast mira por encima de cualquier cosa.
 - El jinete de camello, el gólem de nieve y la barca con cofre pueden **explorar solos** (E): cada turno van hacia donde
@@ -282,20 +282,22 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Piedra | Escritura | Alfarería | Biblioteca | Conoce a otro pueblo |
 | Piedra | Comercio | Alfarería y senderos | Mercado | Explota 2 recursos distintos |
 | Piedra | Cantería | Minería | Murallas | Construye una mina |
+| Piedra | Tiro con arco | Adiestramiento | Las ciudades amuralladas y los cuarteles [disparan](#disparos) | Vence a una tropa |
 | Piedra | Ritos | Hogueras | Templo y clérigos | Descubre una montaña |
 | Cobre | Enseñanza | Escritura | Campus | Construye una biblioteca |
 | Cobre | Acuñación | Comercio | Barrio comercial | Reúne 60 esmeraldas |
 | Cobre | Cartografía | Carpintería | Cruzar el océano y ver una casilla más lejos | Explora un tercio del mapa |
 | Cobre | Molienda | Regadío | Molino | Construye un granero |
-| Cobre | Fundición | Cantería y adiestramiento | Cuartel y la tropa pesada de la facción | Explota hierro |
-| Cobre | Armaduras | Adiestramiento | +2 de fuerza a todas las tropas | Ten 3 tropas a la vez |
-| Hierro | Encantamiento | Enseñanza y ritos | Sala de encantamientos | Construye un campus |
+| Cobre | Fundición | Cantería y tiro con arco | Cuartel y la tropa pesada de la facción | Explota hierro |
+| Cobre | Armaduras | Tiro con arco | +2 de fuerza a todas las tropas | Ten 3 tropas a la vez |
+| Cobre | Herbología | Ritos y adiestramiento | Brujas | Ten un pantano o una selva en tus tierras |
+| Hierro | Encantamiento | Enseñanza y herbología | Sala de encantamientos | Construye un campus |
 | Hierro | Banca | Acuñación y enseñanza | Banco | Construye 2 mercados |
 | Hierro | Faros | Cartografía | Faro | Construye un puerto |
 | Hierro | Silvicultura | Molienda | Aserraderos | Ten 6 mejoras en pie |
 | Hierro | Herrería | Fundición | Taller y gólems de hierro | Construye 3 minas |
 | Hierro | Fortificación | Armaduras y fundición | Murallas reforzadas y armería | Amuralla 2 ciudades |
-| Hierro | Alquimia | Ritos | Allays, y las unidades que descansan recuperan 10 de vida más | Forma un clérigo |
+| Hierro | Alquimia | Herbología | Allays, y las unidades que descansan recuperan 10 de vida más | Forma una bruja |
 | Redstone | Monumentos | Faros | Guardianes ancianos | Hunde un barco ajeno |
 | Redstone | Cría selectiva | Silvicultura | Los pastos dan +1 de comida y +1 de producción | Construye 3 pastos |
 | Redstone | Imprenta | Encantamiento | Cada biblioteca da +2 de ciencia | Construye 3 bibliotecas |
@@ -309,12 +311,14 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Diamante | Diques secos | Monumentos y redstone | Dique seco | Ten 3 barcos de guerra a la vez |
 | Diamante | Invernaderos | Cría selectiva | Invernadero | Ten una ciudad con 12 habitantes |
 | Diamante | Armas de diamante | Redstone y resonancia | Otros +3 de fuerza a las tropas, y la academia militar | Construye 2 armerías |
+| Diamante | Cámaras del desafío | Doma de ghasts | Breezes | Vence a una tropa más fuerte que la tuya, atacando o al defenderte |
 | Netherita | Automatización | Altos hornos | Fábrica de redstone | Construye 2 altos hornos |
 | Netherita | Conductos | Diques secos | Los barcos tienen +1 de movimiento y ven 2 casillas más lejos | Explota prismarina |
 | Netherita | Harina de hueso | Invernaderos | Las granjas dan otro +1 de comida, y los constructores nuevos hacen 4 obras en vez de 3 | Ten 8 granjas |
 | Netherita | Cartas estelares | Astronomía | Se descubre el mapa entero, con todas sus ciudades | Construye 2 observatorios |
 | Netherita | Cofres de ender | Rutas del bazar | Cada punto de producción se paga a 2 esmeraldas en vez de a 3 | Gasta 200 esmeraldas de una vez |
 | Netherita | Netherita | Armas de diamante y altos hornos | Otros +3 de fuerza a las tropas, y las murallas de obsidiana | Construye una academia militar |
+| Netherita | Invocación | Cámaras del desafío y astronomía | Invocadores | Ten un warden o un ghast |
 | El End | Fortalezas perdidas | Cartas estelares | El portal, primer paso de la [victoria científica](#victoria) | Reúne 40 habitantes entre todas tus ciudades |
 | El End | Ojos de ender | Cofres de ender | Los ojos de ender, segundo paso | Reúne 300 esmeraldas |
 | El End | El End | Automatización | La expedición, último paso | Pon los ojos al portal |
@@ -408,11 +412,14 @@ ya construido queda arriba, en una fila de iconos.
 | Campamento | 30 | 10 | Una casilla propia | Zona militar: permite tropas y cuartel |
 | Miliciano | 12 | 4 | Campamento | Tropa básica |
 | Tropa temprana de la facción | 13 | 5 | Campamento | [Según la facción](#facciones) |
+| Bruja | 24 | 8 | Campamento | Envenena a 2 casillas |
 | Cuartel | 24 | 8 | Campamento | Permite tropas pesadas, gólems de hierro, wardens y ghasts |
 | Tropa pesada de la facción | 24 | 8 | Cuartel y hierro | [Según la facción](#facciones) |
 | Gólem de hierro | 36 | 12 | Cuartel y hierro | La tropa más fuerte |
 | Warden | 36 | 12 | Cuartel y sculk | Rompemurallas |
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
+| Breeze | 40 | 14 | Cuartel | Empuja a 2 casillas |
+| Invocador | 54 | 18 | Cuartel | Muerde a dos tropas en fila |
 | Allay | 18 | 6 | | Cura 10 de vida por turno a las tropas propias de al lado |
 | Puerto | 26 | 9 | Una casilla propia de costa | Salida al mar para una ciudad de interior, +2 de comida y +1 esmeralda |
 | Astillero | 34 | 12 | Una casilla propia de costa | Permite los guardianes, también es salida al mar y da +2 de producción |
@@ -501,6 +508,9 @@ y con clic derecho se ataca. Se ataca una vez por turno, y eso gasta todo el mov
 | Gólem de hierro | 42 | Cuerpo a cuerpo | 2 |
 | Warden | 30 | Cuerpo a cuerpo | 2 |
 | Ghast domado | 25 | 2 casillas | 4 |
+| Bruja | 18 | 2 casillas | 2 |
+| Breeze | 28 | 2 casillas | 3 |
+| Invocador | 32 | 2 casillas | 2 |
 | Delfín | 8 | Cuerpo a cuerpo | 6 |
 | Guardián | 22 | 2 casillas | 5 |
 | Guardián anciano | 35 | 3 casillas | 3 |
@@ -515,6 +525,23 @@ y con clic derecho se ataca. Se ataca una vez por turno, y eso gasta todo el mov
 - Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden con 10 de fuerza, más la mitad de sus habitantes
   (hasta 10) y la mitad de la fuerza de su guarnición. Solo una tropa cuerpo a cuerpo puede tomarlas: cambian de dueño,
   pierden un habitante y la cola, y conservan edificios y casas.
+
+La **bruja** envenena a quien le da. El **breeze** echa atrás a su objetivo una casilla, si hay sitio. Los colmillos del
+**invocador** salen del suelo en línea recta: muerden al objetivo y también a la tropa enemiga que tenga justo detrás,
+con la misma fuerza.
+
+### Disparos
+
+Con tiro con arco, las ciudades amuralladas y los cuarteles disparan **una vez por turno cada uno**, a 2 casillas como
+mucho, a la tropa que elija su dueño. Se selecciona la ciudad y se hace clic derecho en una de las marcadas en rojo; al
+pasar el ratón por ella se ve el daño y desde dónde sale el disparo. Los que quedan por hacer salen en la lista de
+pendientes.
+
+- Disparan con 15 de fuerza, 20 con la muralla o el cuartel de nivel 2 y 25 con los de nivel 3, más lo que dé la
+  armadura. No reciben respuesta.
+- Sin muralla, el centro de la ciudad no dispara. El cuartel sí, aunque la haya perdido.
+- Las ciudades ven todo lo que tengan a 2 casillas del centro y del cuartel. No se puede disparar a los civiles ni a
+  quien esté dentro de una ciudad.
 
 ### Cerco
 
@@ -677,7 +704,7 @@ que también sirve para depurar.
 | Mover la cámara | WASD, flechas, arrastrar o clic en el minimapa |
 | Zoom | Rueda |
 | Seleccionar / mover unidad | Clic izquierdo / clic derecho |
-| Atacar | Clic derecho en una casilla marcada en rojo |
+| Atacar, o disparar desde una ciudad | Clic derecho en una casilla marcada en rojo |
 | Embarcar / desembarcar | Clic derecho en una barca propia vacía / en una casilla verde |
 | Fundar, construir, reparar, saquear o predicar | B, o el botón de la unidad |
 | Unir dos unidades | U, el botón de la unidad o clic derecho en la compañera, marcada en dorado |

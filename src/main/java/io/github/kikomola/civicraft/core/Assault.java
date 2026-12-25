@@ -6,7 +6,7 @@ import java.util.function.IntPredicate;
 /**
  * Un ataque tal y como se le cuenta a alguien. Lleva al atacante porque quien lo recibe puede no haberlo visto venir.
  *
- * @param attacker la unidad antes de atacar
+ * @param attacker la unidad antes de atacar, o {@code null} si dispara una ciudad
  * @param approach casillas por las que se acerca, de la primera que se ve a la de ataque
  */
 public record Assault(Strike strike, Unit attacker, List<Integer> approach) {

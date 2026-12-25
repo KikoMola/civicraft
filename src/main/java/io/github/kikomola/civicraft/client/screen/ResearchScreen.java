@@ -400,6 +400,10 @@ public class ResearchScreen extends Screen {
             case HUSBANDRY -> Items.LEAD;
             case MINING -> Items.STONE_PICKAXE;
             case DRILL -> Items.SHIELD;
+            case ARCHERY -> Items.BOW;
+            case HERBALISM -> Items.POPPY;
+            case TRIAL_CHAMBERS -> Items.TRIAL_KEY;
+            case INVOCATION -> Items.TOTEM_OF_UNDYING;
             case CARTOGRAPHY -> Items.SPYGLASS;
             case CARPENTRY -> Items.IRON_AXE;
             case WRITING -> Items.WRITABLE_BOOK;

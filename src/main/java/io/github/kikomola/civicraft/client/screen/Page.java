@@ -363,8 +363,8 @@ record Page(Enum<?> subject) {
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
             case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
             case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END};
-            case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, Technology.BREWING, Technology.ARMOR};
-            case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
+            case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, UnitType.WITCH, UnitType.BREEZE, UnitType.EVOKER, Technology.ARCHERY, Technology.BREWING, Technology.ARMOR};
+            case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, Technology.ARCHERY, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
             case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.LIGHTHOUSE, Project.SHIPYARD, Project.DRY_DOCK, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
             case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Technology.RITES, Topic.VICTORY};

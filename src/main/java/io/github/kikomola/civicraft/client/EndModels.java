@@ -276,25 +276,36 @@ final class EndModels {
     }
 
     static void breezes(PoseStack pose, MultiBufferSource buffers, Stance stance) {
-        BeastModels.pack(pose, stance, 1.15F, (one, i) -> {
-            breeze.getAllParts().forEach(ModelPart::resetPose);
-            wind.getAllParts().forEach(ModelPart::resetPose);
-            float turn = one.time() * 6;
-            ModelPart bottom = wind.getChild("wind_body").getChild("wind_bottom");
-            bottom.x = -0.25F * Mth.cos(turn);
-            bottom.z = -0.25F * Mth.sin(turn);
-            bottom.getChild("wind_mid").x = 0.4F * Mth.sin(turn);
-            bottom.getChild("wind_mid").z = 0.8F * Mth.cos(turn);
-            bottom.yRot = turn * 0.4F;
-            ModelPart body = breeze.getChild("body");
-            body.getChild("rods").yRot = turn * (0.5F + one.strike());
-            body.getChild("head").yRot = 0.2F * Mth.sin(one.time() * 0.8F);
-            body.y = 0.8F * Mth.cos(one.time() * 2) - 5 * one.swing();
-            UnitModels.beginModel(pose, one.yaw(), 0.95F);
-            UnitModels.layer(pose, buffers, breeze, "breeze/breeze");
-            UnitModels.layer(pose, buffers, wind, "breeze/breeze_wind");
-            pose.popPose();
-        });
+        BeastModels.pack(pose, stance, 1.15F, (one, i) -> gale(pose, buffers, one, 0.95F));
+    }
+
+    /** Uno solo, domado: lleva una banda del color del jugador. */
+    static void breeze(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        gale(pose, buffers, stance, 1.2F);
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));
+        UnitModels.box(pose, buffers, BoardWorld.wool(stance.player()).defaultBlockState(), 0, 1.25F + 0.4F * stance.swing(), 0, 0.5F, 0.16F, 0.5F);
+        pose.popPose();
+    }
+
+    private static void gale(PoseStack pose, MultiBufferSource buffers, Stance stance, float size) {
+        breeze.getAllParts().forEach(ModelPart::resetPose);
+        wind.getAllParts().forEach(ModelPart::resetPose);
+        float turn = stance.time() * 6;
+        ModelPart bottom = wind.getChild("wind_body").getChild("wind_bottom");
+        bottom.x = -0.25F * Mth.cos(turn);
+        bottom.z = -0.25F * Mth.sin(turn);
+        bottom.getChild("wind_mid").x = 0.4F * Mth.sin(turn);
+        bottom.getChild("wind_mid").z = 0.8F * Mth.cos(turn);
+        bottom.yRot = turn * 0.4F;
+        ModelPart body = breeze.getChild("body");
+        body.getChild("rods").yRot = turn * (0.5F + stance.strike());
+        body.getChild("head").yRot = 0.2F * Mth.sin(stance.time() * 0.8F);
+        body.y = 0.8F * Mth.cos(stance.time() * 2) - 5 * stance.swing();
+        UnitModels.beginModel(pose, stance.yaw(), size);
+        UnitModels.layer(pose, buffers, breeze, "breeze/breeze");
+        UnitModels.layer(pose, buffers, wind, "breeze/breeze_wind");
+        pose.popPose();
     }
 
     /** Dos cristales del End que se hinchan antes de reventar. */

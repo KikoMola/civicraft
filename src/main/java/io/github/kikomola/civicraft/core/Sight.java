@@ -28,7 +28,8 @@ public final class Sight {
         }
         for (City city : state.cities()) {
             if (city.owner() == player) {
-                // Una ciudad vigila su territorio y lo que lo rodea.
+                // Una ciudad vigila su territorio, lo que lo rodea y todo lo que tenga a tiro.
+                city.batteries().forEach(battery -> map.grid().within(battery, City.VOLLEY_RANGE).forEach(seen::set));
                 for (int tile : city.territory()) {
                     seen.set(tile);
                     for (int d = 0; d < HexGrid.DIRECTIONS; d++) {

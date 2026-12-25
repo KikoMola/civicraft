@@ -132,7 +132,7 @@ public record Rehearsal(Cast cast, Board board) {
     public Scene play(Act act) {
         return switch (act) {
             case ATTACK -> assault(state(both(lead(false), rival(cast.mortal)), cities(Industry.EMPTY), List.of()), LEAD);
-            case DEFEND -> cast.rival.isCity() ? null : assault(state(List.of(lead(cast.mortal), rival(false)), List.of(), List.of()), RIVAL);
+            case DEFEND -> cast.rival.isCity() ? volley() : assault(state(List.of(lead(cast.mortal), rival(false)), List.of(), List.of()), RIVAL);
             case MARCH -> march();
             case UNITE -> unite();
             case EMERGE -> emerge();
@@ -163,6 +163,18 @@ public record Rehearsal(Cast cast, Board board) {
         }
         List<Integer> approach = strike.from() == unit.tile() ? List.of(unit.tile()) : GameState.path(before.reachable(unit, board.map(), board.setup().faction(unit.owner())), strike.from());
         return new Scene(before, before.apply(strike), NO_RACE, new Assault(strike, unit, approach), List.of());
+    }
+
+    /** La ciudad de enfrente, si tiene murallas, dispara a quien se acerca. */
+    private Scene volley() {
+        if (!cast.rival.strong) {
+            return null;
+        }
+        Unit unit = lead(cast.mortal).movedTo(GRID.index(MARK - 2, STAGE), 0);
+        GameState calm = state(List.of(unit), cities(Industry.EMPTY), List.of());
+        GameState before = new GameState(1, calm.units(), calm.cities(), 0, List.of(Research.NONE, Research.knowing(List.of(Technology.ARCHERY))), List.of(0, 0), List.of(), List.of(), Fog.CLEAR);
+        Strike strike = before.volley(before.cityAt(GRID.index(MARK, STAGE)), unit.tile(), board.setup(), board.map());
+        return strike == null ? null : new Scene(before, before.apply(strike), NO_RACE, new Assault(strike, null, List.of(strike.from())), List.of());
     }
 
     /** Cruza el escenario ella sola. */

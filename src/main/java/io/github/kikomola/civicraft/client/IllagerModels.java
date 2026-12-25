@@ -26,8 +26,11 @@ final class IllagerModels {
     private static final float RAVAGER_SIZE = 0.95F;
     private static final float RAVAGER_BACK = 2.02F * RAVAGER_SIZE;
 
+    /** Cuanto levanta los brazos a los lados quien se esta dibujando, de 0 a 1. */
+    private static float casting;
     private static ModelPart illager;
     private static ModelPart ravager;
+    private static ModelPart fangs;
 
     private IllagerModels() {
     }
@@ -35,6 +38,7 @@ final class IllagerModels {
     static void bake(EntityModelSet models) {
         illager = models.bakeLayer(ModelLayers.PILLAGER);
         ravager = models.bakeLayer(ModelLayers.RAVAGER);
+        fangs = models.bakeLayer(ModelLayers.EVOKER_FANGS);
     }
 
     /** Alguien del pueblo, con los brazos cruzados. @param profession oficio de aldeano al que equivale, o {@code null} */
@@ -65,9 +69,41 @@ final class IllagerModels {
         left.xRot = -Mth.HALF_PI * raised;
         right.yRot = -0.3F * raised;
         left.yRot = 0.55F * raised;
+        right.zRot = 2.35F * casting;
+        left.zRot = -2.35F * casting;
         UnitModels.swingLegs(illager.getChild("right_leg"), illager.getChild("left_leg"), time, walk);
         UnitModels.beginModel(pose, yaw, 0.9375F);
         UnitModels.layer(pose, buffers, illager, "illager/" + clothes);
+        pose.popPose();
+    }
+
+    /** Brazos cruzados hasta que empieza a invocar: entonces los levanta. */
+    static void evoker(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        casting = stance.strike() > 0 ? Math.min(1, stance.strike() * 5) : 0;
+        illager(pose, buffers, "evoker", stance.yaw(), stance.time(), stance.walk(), casting == 0, 0);
+        casting = 0;
+        scarf(pose, buffers, stance);
+    }
+
+    /** Dos mandibulas que salen del suelo y se cierran. @param progress de 0 a 1 */
+    static void fangs(PoseStack pose, MultiBufferSource buffers, float yaw, float progress) {
+        fangs.getAllParts().forEach(ModelPart::resetPose);
+        float gape = 1 - (float) Math.pow(Math.min(1, progress * 2), 3);
+        float height = (progress + Mth.sin(progress * 2.7F)) * 7.2F;
+        fangs.getChild("upper_jaw").zRot = Mth.PI - gape * 0.35F * Mth.PI;
+        fangs.getChild("lower_jaw").zRot = Mth.PI + gape * 0.35F * Mth.PI;
+        for (String part : new String[] {"base", "upper_jaw", "lower_jaw"}) {
+            fangs.getChild(part).y = 24 - height;
+        }
+        UnitModels.beginModel(pose, yaw + 90, 1.3F * Math.min(1, (1 - progress) * 8));
+        UnitModels.layer(pose, buffers, fangs, "illager/evoker_fangs");
+        pose.popPose();
+    }
+
+    private static void scarf(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));
+        UnitModels.box(pose, buffers, BoardWorld.wool(stance.player()).defaultBlockState(), 0, 1.36F, 0, 0.54F, 0.16F, 0.42F); // panuelo al cuello
         pose.popPose();
     }
 
@@ -109,11 +145,7 @@ final class IllagerModels {
         } else {
             held(pose, buffers, stance, AXE, 0.1F, 1.12F, 0.45F, 0, 0);
         }
-        BlockState cloth = BoardWorld.wool(stance.player()).defaultBlockState();
-        pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));
-        UnitModels.box(pose, buffers, cloth, 0, 1.36F, 0, 0.54F, 0.16F, 0.42F); // panuelo al cuello
-        pose.popPose();
+        scarf(pose, buffers, stance);
     }
 
     static void ravager(PoseStack pose, MultiBufferSource buffers, Stance stance) {

@@ -76,6 +76,8 @@ public class BoardScreen extends Screen {
     private static final int PENDING_Y = RESEARCH_Y + RESEARCH_HEIGHT + 4;
     private static final int PENDING_ROW = 14;
     private static final int PENDING_MAX = 5;
+    /** Donde empiezan los carteles del centro. */
+    private static final int HINT_Y = 50;
     /** Donde empiezan los colores en el boton de los jugadores, y lo que ocupa cada uno si caben. */
     private static final int PIPS = 22;
     private static final int PIP = 12;
@@ -525,7 +527,7 @@ public class BoardScreen extends Screen {
         return pending.unit() != null
                 ? Component.translatable("civicraft.pending.unit",
                         ClientGame.unitName(pending.unit()))
-                : Component.translatable("civicraft.pending.city", game.cityName(pending.city()));
+                : Component.translatable(pending.armed() ? "civicraft.pending.armed" : "civicraft.pending.city", game.cityName(pending.city()));
     }
 
     private static List<ClientGame.Pending> visiblePending(ClientGame game) {
@@ -607,7 +609,7 @@ public class BoardScreen extends Screen {
         g.drawString(font, production, x + w - 8 - font.width(production), last, 0xFFE39A5B, true);
     }
 
-    /** Lo que pasara si la unidad seleccionada ataca la casilla que hay bajo el raton. */
+    /** Lo que pasara si la unidad seleccionada ataca la casilla que hay bajo el raton, o si la ciudad le dispara. */
     private void renderForecast(GuiGraphics g, ClientGame game) {
         Strike strike = game.strikes().get(game.hovered());
         if (strike == null || game.isFighting()) {
@@ -618,33 +620,43 @@ public class BoardScreen extends Screen {
         }
         City city = game.state().cityAt(strike.target());
         Unit victim = game.state().unitAt(strike.target());
-        Component title = Component.translatable("civicraft.strike.title",
-                city != null ? game.cityName(city) : ClientGame.unitName(victim));
         boolean walled = city != null && city.walls() > 0;
         int health = walled ? city.walls() : city != null ? city.health() : victim.health();
-        Component outcome = Component.translatable(walled
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(strike.isVolley() ? "civicraft.strike.shoot" : "civicraft.strike.title",
+                city != null ? game.cityName(city) : ClientGame.unitName(victim)).withColor(Ui.GOLD));
+        lines.add(Component.translatable(walled
                 ? strike.dealt() >= health ? "civicraft.strike.breaches" : "civicraft.strike.batters"
                 : strike.captured()
                 ? city != null ? "civicraft.strike.takes_city"
                 : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : "civicraft.strike.captures"
                 : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
                 : strike.pushedTo() >= 0 ? victim.type() == UnitType.CLERIC ? "civicraft.strike.shoos" : "civicraft.strike.pushes"
-                : "civicraft.strike.deals", strike.dealt(), health);
-        Component cost = Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"
-                : strike.taken() == 0 ? "civicraft.strike.unharmed" : "civicraft.strike.takes",
-                strike.taken(), game.selected().health());
-        int siege = city == null && (strike.captured() || victim.type() == UnitType.CLERIC) ? 0 : game.state().siege(game.selected(), strike.target(), game.board().map());
-        Component ring = Component.translatable("civicraft.strike.siege", siege);
-        int w = Math.max(Math.max(font.width(title), siege > 0 ? font.width(ring) : 0), Math.max(font.width(outcome), font.width(cost))) + 16;
-        int x = width - MARGIN - w;
-        int y = MARGIN + 45;
-        Ui.panel(g, x, y, w, siege > 0 ? 54 : 43);
-        if (siege > 0) {
-            g.drawString(font, ring, x + 8, y + 40, Ui.GOLD, true);
+                : "civicraft.strike.deals", strike.dealt(), health).withColor(GREEN));
+        if (strike.splash() > 0) {
+            lines.add(Component.translatable("civicraft.strike.splash", ClientGame.unitName(game.state().unitAt(strike.behind())), strike.splash()).withColor(GREEN));
         }
-        g.drawString(font, title, x + 8, y + 7, Ui.GOLD, true);
-        g.drawString(font, outcome, x + 8, y + 18, GREEN, true);
-        g.drawString(font, cost, x + 8, y + 29, strike.taken() == 0 ? Ui.PARCHMENT : RED, true);
+        if (strike.isVolley()) {
+            lines.add(Component.translatable(strike.from() == game.selectedCity().tile() ? "civicraft.strike.from_walls" : "civicraft.strike.from_barracks")
+                    .withColor(Ui.PARCHMENT));
+        } else {
+            lines.add(Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"
+                    : strike.taken() == 0 ? "civicraft.strike.unharmed" : "civicraft.strike.takes",
+                    strike.taken(), game.selected().health()).withColor(strike.taken() == 0 ? Ui.PARCHMENT : RED));
+            int siege = city == null && (strike.captured() || victim.type() == UnitType.CLERIC) ? 0
+                    : game.state().siege(game.selected(), strike.target(), game.board().map());
+            if (siege > 0) {
+                lines.add(Component.translatable("civicraft.strike.siege", siege).withColor(Ui.GOLD));
+            }
+        }
+        int w = lines.stream().mapToInt(font::width).max().orElse(0) + 16;
+        // Con una ciudad abierta, a la derecha esta su panel: va donde estaba la indicacion de como disparar.
+        int x = strike.isVolley() ? (width - w) / 2 : width - MARGIN - w;
+        int y = strike.isVolley() ? HINT_Y : MARGIN + 45;
+        Ui.panel(g, x, y, w, 10 + 11 * lines.size());
+        for (int i = 0; i < lines.size(); i++) {
+            g.drawString(font, lines.get(i), x + 8, y + 7 + 11 * i, Ui.PARCHMENT, true);
+        }
     }
 
     /** Si el clic derecho en la casilla que hay bajo el raton haria subir o bajar a alguien de una barca, quien. */
@@ -882,12 +894,16 @@ public class BoardScreen extends Screen {
     }
 
     private void renderNotices(GuiGraphics g, ClientGame game) {
-        int y = 50;
+        int y = HINT_Y;
         if (game.placing() != null) {
             y = banner(g, Component.translatable(game.placing().isDistrict() ? "civicraft.city.place." + game.placing().id() : "civicraft.city.place"), y, Ui.TEAL);
         }
         if (game.isBrowsingLand()) {
             y = banner(g, Component.translatable("civicraft.city.land.choose"), y, Ui.EMERALD);
+        }
+        if (game.placing() == null && !game.isBrowsingLand() && game.selectedCity() != null && !game.strikes().isEmpty()
+                && !game.strikes().containsKey(game.hovered()) && !game.isFighting()) {
+            y = banner(g, Component.translatable("civicraft.city.shoot"), y, RED);
         }
         List<ClientGame.Notice> notices = game.notices();
         for (ClientGame.Notice notice : notices.subList(Math.max(0, notices.size() - 4), notices.size())) {

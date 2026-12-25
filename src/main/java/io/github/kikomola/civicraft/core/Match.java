@@ -292,13 +292,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         if (ambushed(strike, player)) {
             return move(unitId, strike.from(), player);
         }
-        GameState after = state.apply(strike);
-        if (Eureka.sinking(state, strike)) {
-            after = after.sparked(Technology.MONUMENTS, player);
-        }
-        if (Eureka.breaching(state, strike)) {
-            after = after.sparked(Technology.RESONANCE, player);
-        }
+        GameState after = Eureka.kindled(state, strike, player, state.apply(strike));
         boolean conquest = strike.captured() && state.cityAt(target) != null;
         return with(conquest ? after.sacked(player, target, board.setup(), board.map()) : after);
     }
@@ -311,13 +305,29 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         Unit attacker = state.unit(strike.attacker());
         City city = state.cityAt(strike.target());
         Unit defender = state.unitAt(strike.target());
-        boolean own = attacker.owner() == viewer;
+        boolean own = (attacker != null ? attacker.owner() : state.territoryOf(strike.from()).owner()) == viewer;
         boolean victim = city != null ? city.owner() == viewer : defender != null && defender.owner() == viewer;
         if (!own && !victim && !sees(viewer, strike.target())) {
             return null;
         }
+        if (attacker == null) {
+            return new Assault(strike, null, List.of(strike.from()));
+        }
         Assault whole = new Assault(strike, attacker, wayTo(attacker, strike.from(), attacker.owner()));
         return own ? whole : whole.seenBy(tile -> sees(viewer, tile));
+    }
+
+    /** Lo que pasaria si una ciudad propia disparase a una casilla, o {@code null} si no puede. */
+    public Strike volley(int cityTile, int target, int player) {
+        GameState view = view(player);
+        City city = view.cityAt(cityTile);
+        return city == null || city.owner() != player ? null : view.volley(city, target, board.setup(), board.map());
+    }
+
+    /** Una ciudad propia, o su cuartel, dispara a la unidad que hay en una casilla. */
+    public Match fire(int cityTile, int target, int player) {
+        Strike strike = volley(cityTile, target, player);
+        return strike == null ? this : with(Eureka.kindled(state, strike, player, state.apply(strike)));
     }
 
     private Strike plannedStrike(int unitId, int target, int player) {

@@ -95,6 +95,18 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: que una ciudad o su cuartel dispare a la unidad que hay en una casilla. */
+    public record Fire(int city, int target) implements CustomPacketPayload {
+        public static final Type<Fire> TYPE = new Type<>(CiviCraft.id("fire"));
+        public static final StreamCodec<ByteBuf, Fire> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Fire::city, ByteBufCodecs.VAR_INT, Fire::target, Fire::new);
+
+        @Override
+        public Type<Fire> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: fundar una ciudad con un colono. */
     public record FoundCity(int unit) implements CustomPacketPayload {
         public static final Type<FoundCity> TYPE = new Type<>(CiviCraft.id("found_city"));

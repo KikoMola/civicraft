@@ -467,7 +467,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             next = next.withCity(next.expanded(next.fed(city, setup, map), setup, map).repaired(setup.faction(city.owner())));
             next = next.produce(next.cityAt(city.tile()), setup.faction(city.owner()), map);
-            next = next.withCity(next.cityAt(city.tile()).recovering());
+            next = next.withCity(next.cityAt(city.tile()).recovering().reloaded());
         }
         if (next.turn % Faith.SPREAD_TURNS == 0) {
             next = next.spreadingFaith(map);
@@ -565,6 +565,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado con una chispa mas para un jugador, o el mismo si no le sirve de nada. */
     GameState sparked(Technology technology, int player) {
+        if (player == Barbarians.OWNER) {
+            return this;
+        }
         Research after = research(player).sparked(technology);
         return after == research(player) ? this : withResearch(player, after);
     }
@@ -655,9 +658,49 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             taken = unit.health();
         }
         boolean captured = falls && city != null && seizes;
+        // Los colmillos siguen su camino hasta quien este detras.
+        int beyond = unit.type().trait == UnitType.Trait.FANGS && city == null ? onward(from, target, map) : -1;
+        Unit second = beyond < 0 || cityAt(beyond) != null || !fog.isVisible(beyond) ? null : unitAt(beyond);
+        int splash = second == null || second.owner() == unit.owner() || second.type().isCivilian() ? 0
+                : Math.min(second.health(), Strike.damage(attack, strength(second, beyond, setup, map) + Strike.cover(tile(beyond, map))));
         return new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
                 falls && !ranged && !explosive && (city == null || seizes) && canEnter(unit, target, map),
-                unit.type().trait == UnitType.Trait.RAM && city == null && !falls && taken < unit.health() ? shove(from, victim, map) : -1);
+                unit.type().trait == UnitType.Trait.RAM && city == null && !falls && taken < unit.health() ? shove(from, victim, map) : -1,
+                splash > 0 ? beyond : -1, splash);
+    }
+
+    /**
+     * Que pasaria si una ciudad disparase a la unidad que hay en una casilla, desde donde mas dano le haga, o {@code null} si no puede.
+     * Hace falta saber tiro con arco. A los civiles no se les dispara, salvo que vayan en barca, ni a quien se resguarda en una ciudad.
+     */
+    public Strike volley(City city, int target, GameSetup setup, BoardMap map) {
+        Unit victim = unitAt(target);
+        if (victim == null || victim.owner() == city.owner() || victim.type().isCivilian() && !victim.type().isTransport() || cityAt(target) != null
+                || !fog.isVisible(target) || !research(city.owner()).has(Technology.ARCHERY)) {
+            return null;
+        }
+        int from = city.batteries().stream().filter(battery -> !city.fired().contains(battery) && map.grid().distance(battery, target) <= City.VOLLEY_RANGE)
+                .max(Comparator.comparingInt(city::volley)).orElse(-1);
+        if (from < 0) {
+            return null;
+        }
+        int damage = Strike.damage(city.volley(from) + research(city.owner()).armorStrength(), strength(victim, target, setup, map) + Strike.cover(tile(target, map)));
+        int dealt = Math.min(victim.health(), victim.type().trait == UnitType.Trait.ARMOR ? Math.max(1, (int) Math.round(damage * ARMOR)) : damage);
+        return new Strike(-1, from, target, dealt, 0, dealt >= victim.health(), false, false, false, -1);
+    }
+
+    /** Las unidades a las que puede disparar ahora una ciudad, por su casilla. */
+    public Map<Integer, Strike> volleys(City city, GameSetup setup, BoardMap map) {
+        Map<Integer, Strike> all = new HashMap<>();
+        for (int battery : research(city.owner()).has(Technology.ARCHERY) ? city.batteries() : List.<Integer>of()) {
+            for (int tile : map.grid().within(battery, City.VOLLEY_RANGE)) {
+                Strike strike = all.containsKey(tile) ? null : volley(city, tile, setup, map);
+                if (strike != null) {
+                    all.put(tile, strike);
+                }
+            }
+        }
+        return all;
     }
 
     /** Fuerza de una unidad que lucha desde una casilla. */
@@ -692,10 +735,20 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return land != null && land.owner() == player;
     }
 
-    /** Casilla a la que va a parar una unidad a la que empujan desde una vecina, o -1 si algo se lo impide. */
+    /** La casilla que sigue a otra en linea recta. @param from de donde viene la linea */
+    private static int onward(int from, int tile, BoardMap map) {
+        HexGrid grid = map.grid();
+        double x = grid.centerX(from);
+        return IntStream.range(0, HexGrid.DIRECTIONS).map(d -> grid.neighbor(tile, d)).filter(nb -> nb >= 0).boxed()
+                .max(Comparator.comparingDouble(nb -> Math.hypot(grid.nearestCopyX(grid.centerX(nb), x) - x,
+                        HexGrid.centerZ(grid.row(nb)) - HexGrid.centerZ(grid.row(from))))).orElse(-1);
+    }
+
+    /** Casilla a la que va a parar una unidad a la que empujan, o -1 si algo se lo impide. */
     private int shove(int from, Unit victim, BoardMap map) {
+        int straight = onward(from, victim.tile(), map);
         for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
-            if (map.grid().neighbor(from, d) == victim.tile()) {
+            if (map.grid().neighbor(victim.tile(), d) == straight) {
                 // Quien va a pie y sin armas se aparta tambien a un lado.
                 for (int turn : victim.type() == UnitType.CLERIC ? new int[]{0, 1, 5} : new int[]{0}) {
                     int beyond = map.grid().neighbor(victim.tile(), (d + turn) % HexGrid.DIRECTIONS);
@@ -728,6 +781,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Ejecuta un ataque ya calculado por {@link #strike}. Atacar gasta casi siempre todo el movimiento. */
     public GameState apply(Strike strike) {
+        if (strike.isVolley()) {
+            City city = cities.stream().filter(c -> c.batteries().contains(strike.from())).findFirst().orElseThrow();
+            return withCity(city.firing(strike.from())).withUnits(hit(units, strike.target(), strike.dealt()));
+        }
         Unit attacker = unit(strike.attacker());
         City city = cityAt(strike.target());
         Unit victim = unitAt(strike.target());
@@ -765,7 +822,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 });
             }
         }
-        GameState next = withUnits(after);
+        GameState next = withUnits(strike.behind() < 0 ? after : hit(after, strike.behind(), strike.splash()));
         if (city == null) {
             return next;
         }
@@ -774,6 +831,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         City struck = city.walls() > 0 ? city.battered(strike.dealt()) : city.hurt(strike.dealt());
         return next.withCity(attacker.type() == UnitType.ELDER_GUARDIAN ? struck.cursed() : struck);
+    }
+
+    /** Las unidades despues de que la que hay en una casilla pierda vida, o caiga. */
+    private static List<Unit> hit(List<Unit> units, int tile, int damage) {
+        return units.stream().filter(unit -> unit.tile() != tile || unit.health() > damage)
+                .map(unit -> unit.tile() == tile ? unit.hurt(damage) : unit).toList();
     }
 
     // --- Uniones ---

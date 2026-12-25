@@ -42,6 +42,7 @@ public class CiviCraft {
                 (message, context) -> SyncReceiver.current.accept(message));
         registrar.playToServer(Payloads.MoveUnit.TYPE, Payloads.MoveUnit.CODEC, GameEvents::handleMove);
         registrar.playToServer(Payloads.Attack.TYPE, Payloads.Attack.CODEC, GameEvents::handleAttack);
+        registrar.playToServer(Payloads.Fire.TYPE, Payloads.Fire.CODEC, GameEvents::handleFire);
         registrar.playToServer(Payloads.FoundCity.TYPE, Payloads.FoundCity.CODEC, GameEvents::handleFoundCity);
         registrar.playToServer(Payloads.Work.TYPE, Payloads.Work.CODEC, GameEvents::handleWork);
         registrar.playToServer(Payloads.Merge.TYPE, Payloads.Merge.CODEC, GameEvents::handleMerge);

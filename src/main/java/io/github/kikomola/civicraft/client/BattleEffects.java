@@ -31,7 +31,14 @@ final class BattleEffects {
         if (battle.isPeaceful()) {
             return;
         }
+        if (battle.attacker == null) {
+            play(SoundEvents.CROSSBOW_LOADING_END.value(), 0.8F);
+            return;
+        }
         switch (battle.attacker.type()) {
+            case WITCH -> play(SoundEvents.WITCH_CELEBRATE, 1);
+            case BREEZE -> play(SoundEvents.BREEZE_INHALE, 1);
+            case EVOKER -> play(SoundEvents.EVOKER_PREPARE_ATTACK, 1);
             case WARDEN -> play(SoundEvents.WARDEN_SONIC_CHARGE, 1);
             case GHAST -> play(isDragon(game, battle) ? SoundEvents.ENDER_DRAGON_GROWL : SoundEvents.GHAST_WARN, isDragon(game, battle) ? 1.5F : 1);
             case GOAT -> play(SoundEvents.GOAT_PREPARE_RAM, 1);
@@ -123,6 +130,11 @@ final class BattleEffects {
     }
 
     static void impact(ClientGame game, Battle battle) {
+        if (battle.attacker == null) {
+            play(SoundEvents.ARROW_HIT, 1);
+            burst(game, battle.strike.target(), ParticleTypes.CRIT, 50, 2);
+            return;
+        }
         UnitType type = battle.attacker.type();
         if (battle.isPeaceful() && battle.attacker.owner() == Barbarians.OWNER) {
             burst(game, battle.strike.target(), ParticleTypes.LARGE_SMOKE, 30, 2);
@@ -147,6 +159,9 @@ final class BattleEffects {
             case POLAR_BEAR -> SoundEvents.POLAR_BEAR_WARNING;
             case BEES -> SoundEvents.BEE_STING;
             case SKELETON -> Guise.isNether() ? SoundEvents.BLAZE_SHOOT : Guise.isEnd() ? SoundEvents.BREEZE_SHOOT : SoundEvents.ARROW_HIT;
+            case WITCH -> SoundEvents.SPLASH_POTION_BREAK;
+            case BREEZE -> SoundEvents.BREEZE_WIND_CHARGE_BURST.value();
+            case EVOKER -> SoundEvents.EVOKER_FANGS_ATTACK;
             case PHANTOM -> SoundEvents.PHANTOM_BITE;
             case ENDERMITES -> SoundEvents.ENDERMITE_HURT;
             case SHULKER, PORTER -> SoundEvents.SHULKER_BULLET_HIT;
@@ -169,6 +184,17 @@ final class BattleEffects {
         int target = battle.strike.target();
         switch (type) {
             case SNOW_GOLEM, BEAR_GUNNER -> burst(game, target, ParticleTypes.ITEM_SNOWBALL, 40, 2);
+            case WITCH -> {
+                burst(game, target, ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0xFF87A363), 60, 2);
+                burst(game, target, ParticleTypes.WITCH, 40, 2);
+            }
+            case BREEZE -> burst(game, target, ParticleTypes.GUST, 8, 2);
+            case EVOKER -> {
+                burst(game, target, ParticleTypes.CRIT, 40, 2);
+                if (battle.second != null) {
+                    burst(game, battle.second.tile(), ParticleTypes.CRIT, 40, 2);
+                }
+            }
             case CREEPER -> {
                 burst(game, battle.strike.from(), ParticleTypes.EXPLOSION, 10, 2);
                 burst(game, target, ParticleTypes.EXPLOSION, 14, 3);
@@ -228,6 +254,9 @@ final class BattleEffects {
     static void end(ClientGame game, Battle battle) {
         if (battle.strike.targetFalls() && battle.defender != null && (battle.city == null || battle.strike.captured())) {
             burst(game, battle.strike.target(), ParticleTypes.POOF, 25, 1.5);
+        }
+        if (battle.second != null && battle.strike.splash() >= battle.second.health()) {
+            burst(game, battle.second.tile(), ParticleTypes.POOF, 25, 1.5);
         }
         if (battle.strike.attackerFalls()) {
             burst(game, battle.strike.from(), ParticleTypes.POOF, 25, 1.5);
