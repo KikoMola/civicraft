@@ -110,6 +110,13 @@ class TextsTest {
             for (String part : List.of("", ".short", ".leader", ".ability", ".ability.desc", ".homeland")) {
                 keys.add("faction." + faction.id() + part);
             }
+            keys.addAll(List.of("agenda." + faction.id() + ".likes", "agenda." + faction.id() + ".dislikes"));
+        }
+        for (Opinion.Motive motive : Opinion.Motive.values()) {
+            keys.add("opinion." + motive.id());
+        }
+        for (Opinion.Mood mood : Opinion.Mood.values()) {
+            keys.add("mood." + mood.id());
         }
         assertEquals(List.of(), keys.stream().filter(key -> !SPANISH.containsKey("civicraft." + key)).toList());
     }

@@ -7,10 +7,20 @@ import java.util.List;
  *
  * @param standings como va cada jugador
  * @param outcome   como ha acabado, o {@code null} si sigue abierta
+ * @param opinions  lo que piensa de el cada uno de los demas, o vacio si no hace al caso
  */
-public record Race(List<Standing> standings, Victory.Outcome outcome) {
+public record Race(List<Standing> standings, Victory.Outcome outcome, List<Opinion> opinions) {
     public Race {
         standings = List.copyOf(standings);
+        opinions = List.copyOf(opinions);
+    }
+
+    public Race(List<Standing> standings, Victory.Outcome outcome) {
+        this(standings, outcome, List.of());
+    }
+
+    public Opinion opinionOf(int player) {
+        return player < opinions.size() ? opinions.get(player) : Opinion.NONE;
     }
 
     /**

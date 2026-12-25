@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * La partida entera: el estado real y lo que cada jugador sabe de el. Las ordenes se deciden con lo que sabe
@@ -99,6 +100,18 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
                     player == other || player == Table.OBSERVER || state.diplomacy().haveMet(player, other) ? state.might(other) : Race.HIDDEN));
         }
         return new Race(standings, outcome);
+    }
+
+    /** Como va la partida, vista por un jugador, con lo que piensan de el los que lo conocen. */
+    public Race judged(int player) {
+        Race race = race(player);
+        return player == Table.OBSERVER || !state.diplomacy().hasTalks() ? race : new Race(race.standings(), outcome, IntStream.range(0, knowledge.size())
+                .mapToObj(other -> state.isAlive(other) ? opinion(other, player) : Opinion.NONE).toList());
+    }
+
+    /** Lo que piensa un lider de otro pueblo, con lo que sabe. */
+    Opinion opinion(int leader, int other) {
+        return state.diplomacy().haveMet(leader, other) ? Opinion.of(view(leader), race(leader), board.setup(), board.map(), leader, other) : Opinion.NONE;
     }
 
     /** Esta partida en otro estado, una vez que todos lo han mirado. */
@@ -316,7 +329,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         }
         GameState after = Eureka.kindled(state, strike, player, state.apply(strike));
         boolean conquest = strike.captured() && state.cityAt(target) != null;
-        return with(conquest ? after.sacked(player, target, board.setup(), board.map()) : after);
+        return with(conquest ? after.sacked(player, target, board.setup(), board.map()).resented(player, state.cityAt(target)) : after);
     }
 
     /**

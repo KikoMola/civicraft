@@ -36,6 +36,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public static final int CITY_REACH = 3;
     /** Vida que recupera una unidad al saquear. */
     private static final int PILLAGE_HEALING = 25;
+    /** Los agravios que guarda un pueblo por lo que le hacen. */
+    public static final int CAPITAL_TAKEN = 50;
+    public static final int CITY_TAKEN = 25;
+    public static final int CITY_CONVERTED = 10;
+    public static final int PILLAGED = 3;
     /** Fuerza que gana en casa quien defiende su territorio. */
     private static final int TERRITORIAL_STRENGTH = 8;
     /** Fuerza que gana quien coge carrerilla por cada casilla que recorre hasta su objetivo, y hasta cuanta. */
@@ -498,6 +503,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             case DECLARE_WAR -> declareWar(player, rival, map);
             case OFFER_PEACE -> offerPeace(player, rival, map);
             case REFUSE_PEACE -> with(diplomacy.refusing(player, rival, turn));
+            case DENOUNCE -> with(diplomacy.denouncing(player, rival, turn));
             case OPEN_BORDERS, CLOSE_BORDERS -> openBorders(player, rival, word == Parley.OPEN_BORDERS, map);
         };
     }
@@ -505,7 +511,19 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Un pueblo le declara la guerra a otro. Las tropas de cada uno que estuvieran de paso por la tierra del otro salen antes de empezar. */
     GameState declareWar(int player, int rival, BoardMap map) {
         Diplomacy next = diplomacy.declaring(player, rival, turn);
-        return next == diplomacy ? this : with(diplomacy.opening(player, rival, false).opening(rival, player, false)).evicted(map).with(next);
+        return next == diplomacy ? this : with(diplomacy.opening(player, rival, false).opening(rival, player, false)).evicted(map)
+                .with(next.wronging(player, rival, cause(player, rival).grievances));
+    }
+
+    /** Lo justificada que estaria una guerra. Mientras una expedicion esta de camino, a su dueno lo puede atacar cualquiera. */
+    Relation.Cause cause(int player, int rival) {
+        return diplomacy.cause(player, rival, turn, launchpad(rival) != null);
+    }
+
+    /** Este estado con los agravios de haberle quitado una ciudad a otro. Recuperar una propia no es ninguno. */
+    GameState resented(int player, City taken) {
+        return taken.founder() == player ? this
+                : with(diplomacy.wronging(player, taken.owner(), taken.tile() == capital(taken.founder()).tile() ? CAPITAL_TAKEN : CITY_TAKEN));
     }
 
     /** Un pueblo le ofrece la paz a otro o, si ya se la habian ofrecido, la firma y cada uno vuelve a su tierra. */
@@ -1256,7 +1274,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             next.add(cleric.worked(cleric.charges() - 1));
         }
         City audience = audience(cleric, map);
-        return withCity(audience.preached(cleric.owner(), isGuarded(audience, cleric.owner()))).withUnits(next);
+        City sermon = audience.preached(cleric.owner(), isGuarded(audience, cleric.owner()));
+        boolean won = sermon.religion() == cleric.owner() && audience.religion() != cleric.owner();
+        return withCity(sermon).withUnits(next).with(won ? diplomacy.wronging(cleric.owner(), audience.owner(), CITY_CONVERTED) : diplomacy);
     }
 
     /** La fe de mas de la mitad de las ciudades de un jugador, o -1 si no hay ninguna. */
@@ -1334,6 +1354,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 .with(new Improvement(unit.tile(), task.kind(), task.action() == Task.Action.PILLAGE))).withUnits(next);
         int loot = task.action() == Task.Action.PILLAGE ? Math.max(setup.faction(player).spoils(),
                 unit.type().trait == UnitType.Trait.THIEF ? STOLEN : 0) : 0;
+        if (task.action() == Task.Action.PILLAGE) {
+            after = after.with(diplomacy.wronging(player, territoryOf(unit.tile()).owner(), PILLAGED));
+        }
         return loot > 0 ? after.enriched(player, unit.tile(), loot, map) : after;
     }
 

@@ -33,6 +33,7 @@ import io.github.kikomola.civicraft.core.Lore;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.World;
+import io.github.kikomola.civicraft.core.Opinion;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Project;
@@ -238,7 +239,9 @@ public final class GameCodecs {
     private static final Codec<Relation.Stand> STAND = RecordCodecBuilder.create(i -> i.group(
             Codec.BOOL.optionalFieldOf("opens", false).forGetter(Relation.Stand::opens),
             Codec.INT.optionalFieldOf("asked", 0).forGetter(Relation.Stand::asked),
-            Codec.INT.optionalFieldOf("refused", 0).forGetter(Relation.Stand::refused)
+            Codec.INT.optionalFieldOf("refused", 0).forGetter(Relation.Stand::refused),
+            Codec.INT.optionalFieldOf("denounced", 0).forGetter(Relation.Stand::denounced),
+            Codec.INT.optionalFieldOf("grudge", 0).forGetter(Relation.Stand::grudge)
     ).apply(i, Relation.Stand::new));
 
     private static final Codec<Relation> RELATION = RecordCodecBuilder.create(i -> i.group(
@@ -294,8 +297,14 @@ public final class GameCodecs {
             MIGHT.fieldOf("might").forGetter(Race.Standing::might)
     ).apply(i, Race.Standing::new));
 
+    private static final Codec<Opinion> OPINION = RecordCodecBuilder.<Opinion.Reason>create(i -> i.group(
+            enumCodec(Opinion.Motive.class).fieldOf("motive").forGetter(Opinion.Reason::motive),
+            Codec.INT.fieldOf("value").forGetter(Opinion.Reason::value)
+    ).apply(i, Opinion.Reason::new)).listOf().xmap(Opinion::new, Opinion::reasons);
+
     public static final Codec<Race> RACE = RecordCodecBuilder.create(i -> i.group(
             STANDING.listOf().fieldOf("standings").forGetter(Race::standings),
-            OUTCOME.optionalFieldOf("outcome").forGetter(race -> Optional.ofNullable(race.outcome()))
-    ).apply(i, (standings, outcome) -> new Race(standings, outcome.orElse(null))));
+            OUTCOME.optionalFieldOf("outcome").forGetter(race -> Optional.ofNullable(race.outcome())),
+            OPINION.listOf().fieldOf("opinions").forGetter(Race::opinions)
+    ).apply(i, (standings, outcome, opinions) -> new Race(standings, outcome.orElse(null), opinions)));
 }

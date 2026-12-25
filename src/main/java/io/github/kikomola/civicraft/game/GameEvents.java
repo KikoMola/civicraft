@@ -246,7 +246,7 @@ public final class GameEvents {
                 boolean last = telling == tellings.getLast();
                 var events = new Payloads.Events(Optional.ofNullable(telling.assault()), telling.trails());
                 if (last && !table.equals(game.table()) || !events.equals(Payloads.Events.NONE)
-                        || !known.view(seat).equals(telling.after().view(seat)) || !known.race(seat).equals(telling.after().race(seat))) {
+                        || !known.view(seat).equals(telling.after().view(seat)) || !known.judged(seat).equals(telling.after().judged(seat))) {
                     sync(game, player, telling.after(), last ? game.table() : game.closingTable(), events);
                     known = telling.after();
                 }
@@ -257,6 +257,6 @@ public final class GameEvents {
     private static void sync(BoardGame game, ServerPlayer player, Match match, Table table, Payloads.Events events) {
         int seat = game.playerOf(player.getUUID());
         PacketDistributor.sendToPlayer(player,
-                new Payloads.Sync(game.board().setup(), match.view(seat), match.race(seat), table.anonymous(), seat, events));
+                new Payloads.Sync(game.board().setup(), match.view(seat), match.judged(seat), table.anonymous(), seat, events));
     }
 }

@@ -1341,6 +1341,11 @@ public final class ClientGame {
         return unit != null && unit.owner() == viewer && land != null && state.isBarred(unit, unit.tile(), tile) ? land.owner() : -1;
     }
 
+    /** Quien de los dos acaba de denunciar al otro, o -1. */
+    private static int denouncer(Relation before, Relation after) {
+        return after.first().denounced() > before.first().denounced() ? after.low() : after.second().denounced() > before.second().denounced() ? after.high() : -1;
+    }
+
     /** Avisa de a quien se ha encontrado y de lo que cambia entre los pueblos. {@link #state} es todavia el anterior. */
     private void reportDiplomacy(Diplomacy next) {
         for (Relation relation : next.relations()) {
@@ -1367,6 +1372,15 @@ public final class ClientGame {
                         : Component.translatable("civicraft.notice.peace", playerName(relation.low()), playerName(relation.high())));
                 if (mine) {
                     BattleEffects.play(SoundEvents.BELL_RESONATE, 1);
+                }
+            } else if (denouncer(before, relation) >= 0) {
+                int denouncer = denouncer(before, relation);
+                int accused = relation.other(denouncer);
+                notify(denouncer == viewer ? Component.translatable("civicraft.notice.denounced.own", playerName(accused))
+                        : accused == viewer ? Component.translatable("civicraft.notice.denounced.us", playerName(denouncer))
+                        : Component.translatable("civicraft.notice.denounced", playerName(denouncer), playerName(accused)));
+                if (accused == viewer) {
+                    BattleEffects.play(SoundEvents.VILLAGER_NO, 0.8F);
                 }
             } else if (mine) {
                 Relation.Stand stand = relation.stand(rival);

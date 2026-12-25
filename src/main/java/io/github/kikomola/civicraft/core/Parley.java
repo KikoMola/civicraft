@@ -8,6 +8,8 @@ public enum Parley {
     /** Ofrecer la paz o, si ya la ha ofrecido el otro, firmarla. */
     OFFER_PEACE,
     REFUSE_PEACE,
+    /** Ante todos. Sin haberlo hecho antes, una guerra es por sorpresa. */
+    DENOUNCE,
     OPEN_BORDERS,
     CLOSE_BORDERS;
 
