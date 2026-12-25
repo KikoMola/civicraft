@@ -21,9 +21,21 @@ public record Race(List<Standing> standings, Victory.Outcome outcome) {
      * @param religion fe de mas de la mitad de sus ciudades, o -1 si no hay ninguna. Tambien es publica
      * @param steps   pasos dados hacia la victoria cientifica, de los {@link Victory#STEPS} que tiene. Son publicos
      * @param journey turnos que le faltan por llegar a su expedicion, o 0 si no tiene ninguna de camino. Tambien se sabe
+     * @param might   lo que tiene, o {@link #HIDDEN} para quien aun no lo conoce
      */
-    public record Standing(boolean alive, int capital, int steps, int religion, int journey) {
+    public record Standing(boolean alive, int capital, int steps, int religion, int journey, Might might) {
     }
+
+    /**
+     * Lo que cuentan de un pueblo quienes lo conocen.
+     *
+     * @param army la fuerza de todas sus tropas juntas
+     * @param lore tecnologias que sabe
+     */
+    public record Might(int cities, int army, int lore) {
+    }
+
+    public static final Might HIDDEN = new Might(0, 0, 0);
 
     public boolean isAlive(int player) {
         return player >= 0 && player < standings.size() && standings.get(player).alive();

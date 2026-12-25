@@ -178,6 +178,10 @@ public final class GameEvents {
         act(context, (game, player) -> game.decree(player, message.policy(), message.enact()));
     }
 
+    public static void handleTalk(Payloads.Talk message, IPayloadContext context) {
+        act(context, (game, player) -> game.talk(player, message.rival(), message.word()));
+    }
+
     public static void handleEndTurn(Payloads.EndTurn message, IPayloadContext context) {
         act(context, (game, player) -> game.endTurn(player, message.turn(), message.ready()));
     }

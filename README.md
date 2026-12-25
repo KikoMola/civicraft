@@ -17,9 +17,9 @@ Hecho: creación de partida ([mundo](#mundos), forma, tamaño, jugadores, semill
 habilidades propias, mapa cilíndrico con polos, cámara de tablero, minimapa, movimiento de unidades, turnos, guardado,
 ciudades que crecen, recursos y constructores, producción con colas, zonas, [maravillas](#maravillas) y tropas, combate,
 conquista de ciudades, murallas, unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar,
-científica y religiosa, [multijugador](#multijugador), [rivales que lleva la máquina](#rivales), que hacen la guerra y
-buscan la victoria, [bárbaros](#bárbaros) para quien los quiera y una [enciclopedia](#ayuda) con consejos para quien
-empieza.
+científica y religiosa, [diplomacia](#diplomacia), [multijugador](#multijugador), [rivales que lleva la
+máquina](#rivales), que hacen la guerra y buscan la victoria, [bárbaros](#bárbaros) para quien los quiera y una
+[enciclopedia](#ayuda) con consejos para quien empieza.
 
 ## Facciones
 
@@ -173,9 +173,37 @@ Si les atacan una ciudad o les quitan una, empiezan antes. Están en `core/Skill
 A quien se desconecta no lo sustituye la máquina: su sitio sigue siendo suyo. Al liberarlo pasa a llevarlo ella, y quien
 entra después se queda con su imperio como esté.
 
+## Diplomacia
+
+Los pueblos están en paz cuando se encuentran, es decir, cuando uno ve una unidad o una ciudad del otro. Con N se abre
+la lista de los que conoces: ciudades, tropas y tecnologías de cada uno, con quién está en guerra y qué se le puede
+decir.
+
+- **En paz** no se ataca a nadie: ni unidades, ni ciudades, ni mejoras. La excepción son los clérigos ajenos, a los que
+  una tropa puede apartar si están en la tierra de su pueblo.
+- **Fronteras**: empiezan cerradas, y cada pueblo se las abre o se las cierra a cada uno de los demás cuando quiere. Si
+  están cerradas no entran tropas, civiles ni barcos; solo los exploradores y los clérigos. Al cerrarlas, quien
+  estuviera dentro sale por el sitio más cercano, igual que si la ciudad crece y le pilla dentro. Los clérigos de un
+  pueblo que tiene la frontera cerrada convencen a uno menos en cada sermón.
+- **Guerra**: se declara y empieza en el momento, después de que cada uno saque sus tropas de la tierra del otro.
+- **Paz**: se puede ofrecer desde el quinto turno de guerra. La oferta dura 3 turnos; si la rechazan, hay que esperar
+  otros 3 para repetirla. Al firmarla cada uno vuelve a su tierra y hay **10 turnos de tregua**, en los que nadie puede
+  declarar la guerra al otro.
+- **Bárbaros**: no hablan con nadie.
+
+La máquina contesta en el momento. Declara la guerra a quien está a punto de ganar o le ha convertido el pueblo y, si no
+tiene otra guerra, a quien le queda a mano y es bastante más débil; los conquistadores se conforman con que sea
+parecido. Pide o acepta la paz cuando la guerra se alarga, cuando la va perdiendo o cuando tiene varias a la vez. Abre
+su frontera a quien le abre la suya. Está en `core/Envoy.java`, y las reglas, en `core/Diplomacy.java` y
+`core/Relation.java`.
+
+Con **Guerra total**, al elegir facción, o `totalWar` en el [servidor](#multijugador), nada de esto cuenta: todos contra
+todos desde el primer turno hasta el final. Las partidas guardadas de antes de la 1.3 siguen en guerra con todos, pero
+ya se puede firmar la paz.
+
 ## Bárbaros
 
-Vienen apagados: se encienden al elegir facción, con **Poblados bárbaros**, o con `barbarians` en el
+Vienen apagados: se encienden al elegir facción, con **Bárbaros**, o con `barbarians` en el
 [servidor](#multijugador). Desde el turno 3 aparecen campamentos en tierra de nadie, uno por cada 120 casillas de tierra
 (12 como mucho), a 5 casillas o más de cualquier ciudad o unidad y a 7 de otro campamento.
 
@@ -870,6 +898,7 @@ que también sirve para depurar.
 | Abrir el árbol de tecnologías / el de ideas / el gobierno | I / O / L |
 | Ver cómo va la victoria | V |
 | Abrir la enciclopedia | H |
+| Ver los demás pueblos y hablar con ellos | N, o clic derecho sobre algo suyo si estáis en paz |
 | Ver los jugadores, cambiar de sitio o abrir en red local | P |
 | Pasar turno, volver a él mientras se espera a los demás, o saltarse los ataques de los rivales | Intro |
 | Mostrar u ocultar la rejilla / los recursos | G / R |

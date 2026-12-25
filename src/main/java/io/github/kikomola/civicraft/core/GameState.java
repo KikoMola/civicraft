@@ -1,5 +1,6 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
@@ -14,6 +15,7 @@ import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo.
@@ -27,7 +29,7 @@ import java.util.stream.IntStream;
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
 public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
-        List<Culture> cultures, List<Integer> emeralds, List<Camp> camps, List<Road> roads, Fog fog) {
+        List<Culture> cultures, List<Integer> emeralds, List<Camp> camps, List<Road> roads, Diplomacy diplomacy, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -88,6 +90,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
     }
 
+    /** Un estado en el que nadie se habla. */
+    public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
+            List<Culture> cultures, List<Integer> emeralds, List<Camp> camps, List<Road> roads, Fog fog) {
+        this(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, Diplomacy.TOTAL_WAR, fog);
+    }
+
     public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research) {
         this(turn, units, cities, nextUnit, research, List.of(), List.of(), List.of(), List.of(), Fog.CLEAR);
     }
@@ -98,25 +106,30 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
     }
 
     GameState with(List<Camp> newCamps, List<Unit> newUnits, int newNextUnit) {
-        return new GameState(turn, newUnits, cities, newNextUnit, research, cultures, emeralds, newCamps, roads, fog);
+        return new GameState(turn, newUnits, cities, newNextUnit, research, cultures, emeralds, newCamps, roads, diplomacy, fog);
+    }
+
+    public GameState with(Diplomacy newDiplomacy) {
+        return newDiplomacy == diplomacy ? this
+                : new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, newDiplomacy, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit, research, cultures, emeralds, camps, roads, fog);
+        return new GameState(turn, newUnits, cities, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
     }
 
     private GameState withRoads(List<Road> newRoads) {
-        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, newRoads, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, newRoads, diplomacy, fog);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
-                research, cultures, emeralds, camps, roads, fog);
+                research, cultures, emeralds, camps, roads, diplomacy, fog);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -134,7 +147,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 }
             }
         }
-        return new GameState(1, units, List.of());
+        return new GameState(1, units, List.of()).with(setup.totalWar() ? Diplomacy.TOTAL_WAR : Diplomacy.PEACE);
     }
 
     public Unit unit(int id) {
@@ -404,6 +417,109 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withUnits(units.stream().map(u -> u.id() == unitId ? u.movedTo(tile, movesLeft) : u).toList());
     }
 
+    /** Lo que tiene un pueblo, a grandes rasgos. */
+    Race.Might might(int player) {
+        return new Race.Might((int) cities.stream().filter(city -> city.owner() == player).count(),
+                units.stream().filter(unit -> unit.owner() == player).flatMap(unit -> unit.cargo() == null ? Stream.of(unit) : Stream.of(unit, unit.cargo()))
+                        .filter(unit -> unit.type().isTroop()).mapToInt(Strike::strength).sum(), research(player).known().size());
+    }
+
+    // --- Fronteras ---
+
+    /** Si una unidad pasa aunque la frontera este cerrada: los exploradores, los clerigos y las barcas que los llevan. */
+    private static boolean isEnvoy(Unit unit) {
+        return unit.type().isScout() || unit.type() == UnitType.CLERIC || unit.cargo() != null && isEnvoy(unit.cargo());
+    }
+
+    /** Las casillas en las que no puede entrar una unidad porque su dueno no la deja pasar. */
+    BitSet barred(Unit unit) {
+        BitSet barred = new BitSet();
+        if (diplomacy.footing() == Diplomacy.Footing.TOTAL_WAR || isEnvoy(unit)) {
+            return barred;
+        }
+        for (City city : cities) {
+            if (diplomacy.closes(city.owner(), unit.owner())) {
+                city.territory().forEach(barred::set);
+            }
+        }
+        return barred;
+    }
+
+    /** Si a una unidad le cierran el paso de una casilla a otra. A quien ya estaba dentro no se le impide moverse para salir. */
+    public boolean isBarred(Unit unit, int from, int to) {
+        BitSet barred = barred(unit);
+        return barred.get(to) && !barred.get(from);
+    }
+
+    /** Este estado sin nadie donde no lo quieren: quien este en tierra ajena con la frontera cerrada sale por donde le quede mas cerca. */
+    GameState evicted(BoardMap map) {
+        GameState next = this;
+        for (Unit unit : units) {
+            BitSet barred = unit.owner() == Barbarians.OWNER || unit.type().isAircraft() ? new BitSet() : barred(unit);
+            int exit = barred.get(unit.tile()) ? next.exit(unit, barred, map) : -1;
+            if (exit >= 0) {
+                next = next.placing(unit.id(), exit, unit.movesLeft());
+            }
+        }
+        return next;
+    }
+
+    /** La casilla libre mas cercana a la que puede salir una unidad, o -1 si no hay ninguna. */
+    private int exit(Unit unit, BitSet barred, BoardMap map) {
+        BitSet seen = new BitSet();
+        ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(unit.tile()));
+        seen.set(unit.tile());
+        while (!queue.isEmpty()) {
+            int tile = queue.poll();
+            if (!barred.get(tile) && !isTaken(tile, unit.owner())) {
+                return tile;
+            }
+            for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+                int nb = map.grid().neighbor(tile, d);
+                if (nb >= 0 && !seen.get(nb) && canEnter(unit, nb, map)) {
+                    seen.set(nb);
+                    queue.add(nb);
+                }
+            }
+        }
+        return -1;
+    }
+
+    // --- Diplomacia ---
+
+    /** Si dos pueblos pueden atacarse. */
+    public boolean atWar(int one, int other) {
+        return diplomacy.atWar(one, other);
+    }
+
+    /** Un pueblo le dice algo a otro. Si no viene a cuento, no pasa nada. */
+    public GameState parley(Parley word, int player, int rival, BoardMap map) {
+        return switch (word) {
+            case DECLARE_WAR -> declareWar(player, rival, map);
+            case OFFER_PEACE -> offerPeace(player, rival, map);
+            case REFUSE_PEACE -> with(diplomacy.refusing(player, rival, turn));
+            case OPEN_BORDERS, CLOSE_BORDERS -> openBorders(player, rival, word == Parley.OPEN_BORDERS, map);
+        };
+    }
+
+    /** Un pueblo le declara la guerra a otro. Las tropas de cada uno que estuvieran de paso por la tierra del otro salen antes de empezar. */
+    GameState declareWar(int player, int rival, BoardMap map) {
+        Diplomacy next = diplomacy.declaring(player, rival, turn);
+        return next == diplomacy ? this : with(diplomacy.opening(player, rival, false).opening(rival, player, false)).evicted(map).with(next);
+    }
+
+    /** Un pueblo le ofrece la paz a otro o, si ya se la habian ofrecido, la firma y cada uno vuelve a su tierra. */
+    private GameState offerPeace(int player, int rival, BoardMap map) {
+        Diplomacy next = diplomacy.asking(player, rival, turn);
+        return next == diplomacy ? this : next.atWar(player, rival) ? with(next) : with(next).evicted(map);
+    }
+
+    /** Un pueblo deja pasar por su territorio a las tropas de otro, o deja de hacerlo. */
+    private GameState openBorders(int player, int guest, boolean open, BoardMap map) {
+        Diplomacy next = diplomacy.opening(player, guest, open);
+        return next == diplomacy ? this : open ? with(next) : with(next).evicted(map);
+    }
+
     // --- Barcas ---
 
     static boolean canBoard(Unit unit, Unit boat) {
@@ -434,7 +550,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         List<Integer> tiles = new ArrayList<>();
         for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
             int nb = map.grid().neighbor(boat.tile(), d);
-            if (nb >= 0 && canEnter(passenger, nb, map) && !canEnter(boat, nb, map) && !isTaken(nb, boat.owner())) {
+            if (nb >= 0 && canEnter(passenger, nb, map) && !canEnter(boat, nb, map) && !isTaken(nb, boat.owner())
+                    && !isBarred(passenger, boat.tile(), nb)) {
                 tiles.add(nb);
             }
         }
@@ -506,7 +623,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, cultures, emeralds, camps, roads, fog);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -514,7 +631,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, cultures, emeralds, camps, roads, fog);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             City now = next.cityAt(city.tile()); // puede que le hayan quitado una maravilla de las manos
@@ -537,7 +654,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             learned.add(next.research(player).advanced(science(player, setup.faction(player), map)));
             matured.add(culture(player).advanced(culture(player, setup.faction(player), map)));
         }
-        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).withCultures(matured).collected(setup, map).armored(), setup, map);
+        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).withCultures(matured).collected(setup, map).armored()
+                .with(diplomacy.refreshed(turn + 1)).evicted(map), setup, map);
     }
 
     /** Este estado con cada tropa vestida como sabe su pueblo. Los monstruos se arman cuando ya lo han hecho todos los demas. */
@@ -587,7 +705,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withResearch(List<Research> newResearch) {
-        return new GameState(turn, units, cities, nextUnit, newResearch, cultures, emeralds, camps, roads, fog);
+        return new GameState(turn, units, cities, nextUnit, newResearch, cultures, emeralds, camps, roads, diplomacy, fog);
     }
 
     /** Ciencia que reune un jugador por turno. */
@@ -725,7 +843,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withCultures(List<Culture> newCultures) {
-        return new GameState(turn, units, cities, nextUnit, research, newCultures, emeralds, camps, roads, fog);
+        return new GameState(turn, units, cities, nextUnit, research, newCultures, emeralds, camps, roads, diplomacy, fog);
     }
 
     // --- Maravillas ---
@@ -792,7 +910,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         City city = cityAt(target);
         Unit victim = unitAt(target);
         int rival = city != null ? city.owner() : victim != null ? victim.owner() : unit.owner();
-        if (rival == unit.owner() || unit.type().isCivilian() || unit.movesLeft() <= 0 || unit.struck() || !fog.isVisible(target)) {
+        boolean peace = !atWar(rival, unit.owner());
+        // En paz solo se puede echar a un clerigo que predique en tierra propia.
+        if (rival == unit.owner() || peace && !(city == null && victim.type() == UnitType.CLERIC && isHome(unit.owner(), target))
+                || unit.type().isCivilian() || unit.movesLeft() <= 0 || unit.struck() || !fog.isVisible(target)) {
             return null;
         }
         // A un civil solo lo captura quien puede llegar hasta el: desde el mar o el aire, se le dispara.
@@ -817,7 +938,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (pilgrim) {
             int away = shove(from, victim, map);
             return away >= 0 ? new Strike(unit.id(), from, target, 0, 0, false, false, false, false, away)
-                    : civilian ? new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1) : null;
+                    : civilian && !peace ? new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1) : null;
         }
         if (civilian) {
             return new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1);
@@ -840,7 +961,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // Los colmillos siguen su camino hasta quien este detras.
         int beyond = unit.type().trait == UnitType.Trait.FANGS && city == null ? onward(from, target, map) : -1;
         Unit second = beyond < 0 || cityAt(beyond) != null || !fog.isVisible(beyond) ? null : unitAt(beyond);
-        int splash = second == null || second.owner() == unit.owner() || second.type().isCivilian() ? 0
+        int splash = second == null || !atWar(second.owner(), unit.owner()) || second.type().isCivilian() ? 0
                 : Math.min(second.health(), Strike.damage(attack, defense(second, unit.owner(), setup, map)));
         return intercepted(new Strike(unit.id(), from, target, dealt, taken, falls, taken >= unit.health(), captured,
                 falls && !ranged && !explosive && (city == null || seizes) && canEnter(unit, target, map),
@@ -879,7 +1000,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
      */
     public Strike volley(City city, int target, GameSetup setup, BoardMap map) {
         Unit victim = unitAt(target);
-        if (victim == null || victim.owner() == city.owner() || victim.type().isCivilian() && !victim.type().isTransport() || cityAt(target) != null
+        if (victim == null || !atWar(victim.owner(), city.owner()) || victim.type().isCivilian() && !victim.type().isTransport() || cityAt(target) != null
                 || !fog.isVisible(target) || !research(city.owner()).has(Technology.ARCHERY)) {
             return null;
         }
@@ -1100,7 +1221,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         Task.Problem tired = unit.movesLeft() <= 0 || builder.movesLeft() <= 0 ? Task.Problem.NO_MOVES : null;
         if (builder.type() != UnitType.BUILDER) {
-            boolean loot = there != null && !there.pillaged() && land.owner() != unit.owner();
+            boolean loot = there != null && !there.pillaged() && atWar(land.owner(), unit.owner());
             return loot && !unit.type().isCivilian() && !unit.type().flies
                     ? new Task(Task.Action.PILLAGE, there.kind(), tired) : null;
         }
@@ -1121,6 +1242,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 .max(Comparator.comparingInt(city -> city.population() - city.faith().of(cleric.owner()))).orElse(null);
     }
 
+    /** Si a una ciudad le cuesta mas escuchar los sermones de un jugador porque los suyos no le han abierto las fronteras. */
+    boolean isGuarded(City city, int player) {
+        Relation relation = diplomacy.between(city.owner(), player);
+        return diplomacy.hasTalks() && city.owner() != player && (relation == null || !relation.stand(city.owner()).opens());
+    }
+
     /** El turno de un clerigo que predica. Con el ultimo sermon se retira. */
     private GameState preaching(Unit cleric, BoardMap map) {
         List<Unit> next = new ArrayList<>(units);
@@ -1128,7 +1255,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (cleric.charges() > 1) {
             next.add(cleric.worked(cleric.charges() - 1));
         }
-        return withCity(audience(cleric, map).preached(cleric.owner())).withUnits(next);
+        City audience = audience(cleric, map);
+        return withCity(audience.preached(cleric.owner(), isGuarded(audience, cleric.owner()))).withUnits(next);
     }
 
     /** La fe de mas de la mitad de las ciudades de un jugador, o -1 si no hay ninguna. */
@@ -1150,7 +1278,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int strongest = Faith.strongestAround(city, cities, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
-        return new GameState(turn, units, after, nextUnit, research, cultures, emeralds, camps, roads, fog);
+        return new GameState(turn, units, after, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -1401,7 +1529,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             hoards.add(0);
         }
         hoards.set(player, amount);
-        return new GameState(turn, units, cities, nextUnit, research, cultures, hoards, camps, roads, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, hoards, camps, roads, diplomacy, fog);
     }
 
     /** Este estado con lo que cada jugador ha ganado este turno. */

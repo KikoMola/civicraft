@@ -134,7 +134,7 @@ public class PlayersScreen extends Screen {
             }
             g.fill(x + 9, y - 1, x + 19, y + 9, 0xFF000000 | GameSetup.playerColor(player));
             Ui.frame(g, x + 9, y - 1, 10, 10, own ? Ui.GOLD : 0xFF10131A);
-            g.drawString(font, Ui.fit(game.playerName(player), FACTION - NAME - 6), x + NAME, y,
+            g.drawString(font, Ui.fit(seat.isFree() ? Component.translatable("civicraft.board.rival", player + 1) : game.playerName(player), FACTION - NAME - 6), x + NAME, y,
                     own ? Ui.GOLD : seat.isFree() || !seat.present() ? Ui.MUTED : Ui.PARCHMENT, true);
             g.drawString(font, Component.translatable("civicraft.faction." + game.faction(player).id() + ".short"), x + FACTION, y,
                     0xFF000000 | game.faction(player).accentColor, true);

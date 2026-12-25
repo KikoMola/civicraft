@@ -8,9 +8,10 @@ import java.util.List;
  * @param world      donde se juega
  * @param rivals     como juega la maquina a quienes no lleve nadie
  * @param barbarians si salen campamentos en tierra de nadie; ver {@link Barbarians}
+ * @param totalWar   si estan todos contra todos hasta el final, sin diplomacia que valga; ver {@link Diplomacy}
  */
 public record GameSetup(World world, MapSize size, MapShape shape, long seed, List<Faction> players, Skill rivals,
-        boolean barbarians) {
+        boolean barbarians, boolean totalWar) {
     public GameSetup {
         players = List.copyOf(players);
         if (players.isEmpty() || players.size() > size.maxPlayers) {
@@ -18,8 +19,9 @@ public record GameSetup(World world, MapSize size, MapShape shape, long seed, Li
         }
     }
 
+    /** Una partida a cara de perro: nadie se habla, y las maquinas juegan lo mejor que saben. */
     public GameSetup(MapSize size, MapShape shape, long seed, List<Faction> players) {
-        this(World.OVERWORLD, size, shape, seed, players, Skill.RUTHLESS, false);
+        this(World.OVERWORLD, size, shape, seed, players, Skill.RUTHLESS, false, true);
     }
 
     /** El pueblo de un jugador, contando a los barbaros. */

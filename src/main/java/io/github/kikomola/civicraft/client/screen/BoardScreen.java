@@ -254,6 +254,7 @@ public class BoardScreen extends Screen {
             renderStudies(g, game, mouseX, mouseY);
             renderGovernment(g, game, mouseX, mouseY);
             renderVictory(g, game, mouseX, mouseY);
+            renderPeoples(g, game, mouseX, mouseY);
             renderPlayers(g, game, mouseX, mouseY);
             renderPending(g, game);
         }
@@ -430,10 +431,12 @@ public class BoardScreen extends Screen {
         g.fill(x, CULTURE_Y, x + RESEARCH_HEIGHT + 2, CULTURE_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
         Ui.frame(g, x, CULTURE_Y, RESEARCH_HEIGHT + 2, RESEARCH_HEIGHT, lit || waiting ? Ui.GOLD : Ui.BRONZE);
         g.renderItem(GovernmentScreen.icon(game.culture().government()), x + 2, CULTURE_Y + 1);
-        if (waiting) {
-            Component text = Component.translatable("civicraft.government.pick");
-            g.fill(x + RESEARCH_HEIGHT + 2, CULTURE_Y + 2, x + RESEARCH_HEIGHT + 12 + font.width(text), CULTURE_Y + RESEARCH_HEIGHT - 2, Ui.INK);
-            g.drawString(font, text, x + RESEARCH_HEIGHT + 7, CULTURE_Y + 5, Ui.GOLD, true);
+        if (waiting || game.suitor() >= 0) {
+            // Lo que piden los demas urge mas que un hueco libre.
+            Component text = game.suitor() >= 0 ? Component.translatable("civicraft.peoples.pick") : Component.translatable("civicraft.government.pick");
+            int left = playersX(game) + RESEARCH_HEIGHT + 2;
+            g.fill(left, CULTURE_Y + 2, left + 10 + font.width(text), CULTURE_Y + RESEARCH_HEIGHT - 2, Ui.INK);
+            g.drawString(font, text, left + 5, CULTURE_Y + 5, Ui.GOLD, true);
         }
         if (lit) {
             g.renderTooltip(font, Component.translatable("civicraft.government.button", GovernmentScreen.name(game.culture().government())), mouseX, mouseY);
@@ -442,6 +445,25 @@ public class BoardScreen extends Screen {
 
     private static boolean overGovernment(@Nullable ClientGame game, double mouseX, double mouseY) {
         return game != null && game.viewer() >= 0 && CityPanel.own(game) == null && mouseX >= victoryX(game) && mouseX < victoryX(game) + RESEARCH_HEIGHT + 2
+                && mouseY >= CULTURE_Y && mouseY < CULTURE_Y + RESEARCH_HEIGHT;
+    }
+
+    /** Boton de los demas pueblos, al lado del del gobierno. Se ilumina si alguno espera respuesta, y se pone rojo en guerra. */
+    private void renderPeoples(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        boolean lit = overPeoples(game, mouseX, mouseY);
+        int x = playersX(game);
+        boolean war = game.viewer() >= 0 && game.state().diplomacy().enemies(game.viewer()).stream().anyMatch(game.race()::isAlive);
+        g.fill(x, CULTURE_Y, x + RESEARCH_HEIGHT + 2, CULTURE_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
+        Ui.frame(g, x, CULTURE_Y, RESEARCH_HEIGHT + 2, RESEARCH_HEIGHT, lit || game.suitor() >= 0 ? Ui.GOLD : war ? 0xFFC24A3A : Ui.BRONZE);
+        g.renderItem(new ItemStack(war ? Items.IRON_SWORD : Items.WRITABLE_BOOK), x + 2, CULTURE_Y + 1);
+        if (lit) {
+            g.renderTooltip(font, game.suitor() >= 0 ? Component.translatable("civicraft.notice.peace.offer", game.playerName(game.suitor()))
+                    : Component.translatable("civicraft.peoples.open"), mouseX, mouseY);
+        }
+    }
+
+    private static boolean overPeoples(@Nullable ClientGame game, double mouseX, double mouseY) {
+        return game != null && CityPanel.own(game) == null && mouseX >= playersX(game) && mouseX < playersX(game) + RESEARCH_HEIGHT + 2
                 && mouseY >= CULTURE_Y && mouseY < CULTURE_Y + RESEARCH_HEIGHT;
     }
 
@@ -662,7 +684,7 @@ public class BoardScreen extends Screen {
     private void renderForecast(GuiGraphics g, ClientGame game) {
         Strike strike = game.strikes().get(game.hovered());
         if (strike == null || game.isFighting()) {
-            if (!renderFerry(g, game)) {
+            if (!renderFerry(g, game) && !renderBorder(g, game)) {
                 renderRoute(g, game);
             }
             return;
@@ -723,6 +745,24 @@ public class BoardScreen extends Screen {
         int w = font.width(text) + 16;
         Ui.panel(g, width - MARGIN - w, MARGIN + 45, w, 20);
         g.drawString(font, text, width - MARGIN - w + 8, MARGIN + 51, GREEN, true);
+        return true;
+    }
+
+    /** Si lo que impide atacar o entrar en la casilla que hay bajo el raton es la paz, con quien. */
+    private boolean renderBorder(GuiGraphics g, ClientGame game) {
+        int peaceful = game.peacefulTarget(game.hovered());
+        int gatekeeper = peaceful >= 0 ? -1 : game.gatekeeper(game.hovered());
+        if (peaceful < 0 && gatekeeper < 0) {
+            return false;
+        }
+        Component text = peaceful >= 0 ? Component.translatable("civicraft.board.peaceful", game.playerName(peaceful))
+                : Component.translatable("civicraft.board.closed", game.playerName(gatekeeper));
+        int w = font.width(text) + 16;
+        Ui.panel(g, width - MARGIN - w, MARGIN + 45, w, peaceful >= 0 ? 31 : 20);
+        g.drawString(font, text, width - MARGIN - w + 8, MARGIN + 51, Ui.GOLD, true);
+        if (peaceful >= 0) {
+            g.drawString(font, Component.translatable("civicraft.board.peaceful.hint"), width - MARGIN - w + 8, MARGIN + 62, Ui.MUTED, true);
+        }
         return true;
     }
 
@@ -1098,7 +1138,7 @@ public class BoardScreen extends Screen {
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null || voyageAt(mouseX, mouseY) != null
                 || overResearch(game, mouseX, mouseY) || overCulture(game, mouseX, mouseY) || overGovernment(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
-                || overPlayers(game, mouseX, mouseY) || overEmeralds(game, mouseX, mouseY) || tips.contains(mouseX, mouseY)
+                || overPeoples(game, mouseX, mouseY) || overPlayers(game, mouseX, mouseY) || overEmeralds(game, mouseX, mouseY) || tips.contains(mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
                 || game != null && pendingAt(game, mouseX, mouseY) != null
                 || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
@@ -1168,6 +1208,8 @@ public class BoardScreen extends Screen {
             game.open(ClientGame.Council.GOVERNMENT);
         } else if (button == 0 && overVictory(game, mouseX, mouseY)) {
             game.openVictory();
+        } else if (button == 0 && overPeoples(game, mouseX, mouseY)) {
+            game.openPeoples();
         } else if (button == 0 && overPlayers(game, mouseX, mouseY)) {
             game.openPlayers();
         } else if (button == 0 && overEmeralds(game, mouseX, mouseY)) {
@@ -1283,6 +1325,7 @@ public class BoardScreen extends Screen {
             case GLFW.GLFW_KEY_L -> game.open(ClientGame.Council.GOVERNMENT);
             case GLFW.GLFW_KEY_V -> game.openVictory();
             case GLFW.GLFW_KEY_P -> game.openPlayers();
+            case GLFW.GLFW_KEY_N -> game.openPeoples();
             case GLFW.GLFW_KEY_H -> openGuide(game);
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
             case GLFW.GLFW_KEY_B -> act(game);

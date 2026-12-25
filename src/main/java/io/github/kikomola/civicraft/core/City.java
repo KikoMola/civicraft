@@ -141,8 +141,8 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     /** Tras oir a un clerigo. Un templo de otra fe la hace mas dificil de convencer. */
-    City preached(int player) {
-        return with(faith.converting(player, sermon(player), population));
+    City preached(int player, boolean guarded) {
+        return with(faith.converting(player, sermon(player, guarded), population));
     }
 
     /** Sermones de mas con los que salen de aqui los clerigos. */
@@ -150,9 +150,13 @@ public record City(int owner, int name, int tile, int population, int food, List
         return type == UnitType.CLERIC && industry.has(Project.MONASTERY) ? MONASTERY_SERMONS : 0;
     }
 
-    /** Habitantes a los que convence un sermon: nunca mas de un tercio, y uno menos si hay un templo de otra fe. */
-    int sermon(int player) {
-        return Math.max(1, Math.min(Faith.SERMON, Math.ceilDiv(population, 3)) - (isWaryOf(player) ? 1 : 0));
+    /**
+     * Habitantes a los que convence un sermon: nunca mas de un tercio, y uno menos si hay un templo de otra fe.
+     *
+     * @param guarded si su pueblo no le ha abierto las fronteras al de quien predica: entonces tambien es uno menos
+     */
+    int sermon(int player, boolean guarded) {
+        return Math.max(1, Math.min(Faith.SERMON, Math.ceilDiv(population, 3)) - (isWaryOf(player) ? 1 : 0) - (guarded ? 1 : 0));
     }
 
     /** Si tiene un templo de otra fe, y cuesta mas convencerla. */

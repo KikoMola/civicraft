@@ -1,0 +1,355 @@
+package io.github.kikomola.civicraft.client.screen;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.annotation.Nullable;
+
+import io.github.kikomola.civicraft.client.ClientGame;
+import io.github.kikomola.civicraft.client.Diorama;
+import io.github.kikomola.civicraft.client.Look;
+import io.github.kikomola.civicraft.core.Diplomacy;
+import io.github.kikomola.civicraft.core.Faction;
+import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.Parley;
+import io.github.kikomola.civicraft.core.Race;
+import io.github.kikomola.civicraft.core.Relation;
+import net.minecraft.Util;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import org.lwjgl.glfw.GLFW;
+
+/** Los pueblos que se conocen: como se esta con cada uno y lo que se le puede decir. */
+public class PeoplesScreen extends Screen {
+    private static final int MARGIN = 10;
+    private static final int TOP = 30;
+    private static final int BOTTOM = 20;
+    private static final int LIST = 112;
+    private static final int ROW = 21;
+    private static final int BUTTON = 18;
+    private static final int GREEN = 0xFF9BD05A;
+    private static final int RED = 0xFFE08A7A;
+
+    /** El pueblo elegido, o -1 para el primero. */
+    private int chosen;
+    /** Si ya se ha pulsado una vez declarar la guerra, y falta confirmarlo. */
+    private boolean armed;
+    private final List<UiButton> tabs = new ArrayList<>();
+    private UiButton main;
+    private UiButton other;
+
+    /** @param chosen de quien se quiere hablar, o -1 @param armed si es para declararle la guerra */
+    public PeoplesScreen(int chosen, boolean armed) {
+        super(Component.translatable("civicraft.peoples.title"));
+        this.chosen = chosen;
+        this.armed = armed;
+    }
+
+    @Override
+    protected void init() {
+        ClientGame game = ClientGame.current();
+        if (game == null) {
+            return;
+        }
+        int half = (panelWidth() - 18 - 4) / 2;
+        int y = height - BOTTOM - 7 - BUTTON;
+        main = addRenderableWidget(new UiButton(panelX() + 9, y, half, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, true)));
+        other = addRenderableWidget(new UiButton(panelX() + 13 + half, y, half, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, false)));
+        refresh(game);
+    }
+
+    private static int panelX() {
+        return MARGIN + LIST + 6;
+    }
+
+    private int panelWidth() {
+        return width - MARGIN - panelX();
+    }
+
+    /** Pone al dia la lista y lo que se puede hacer: mientras se mira pueden cambiar las dos cosas. */
+    private void refresh(ClientGame game) {
+        List<Integer> known = game.acquaintances();
+        if (!known.contains(chosen)) {
+            chosen = known.isEmpty() ? -1 : known.getFirst();
+            armed = false;
+        }
+        if (tabs.size() != known.size()) {
+            tabs.forEach(this::removeWidget);
+            tabs.clear();
+            for (int i = 0; i < known.size(); i++) {
+                tabs.add(addRenderableWidget(new Tab(game, MARGIN, TOP + i * ROW, i)));
+            }
+        }
+        Relation relation = relation(game);
+        main.visible = other.visible = relation != null && game.state().diplomacy().hasTalks() && game.state().isAlive(game.viewer());
+        if (!main.visible) {
+            return;
+        }
+        if (relation.war()) {
+            boolean asked = relation.isAsking(chosen);
+            main.setMessage(Component.translatable(asked ? "civicraft.peoples.sign" : "civicraft.peoples.offer"));
+            main.active = problem(game) == null;
+            other.setMessage(Component.translatable("civicraft.peoples.refuse"));
+            other.visible = asked;
+        } else {
+            boolean open = relation.stand(game.viewer()).opens();
+            main.setMessage(Component.translatable(open ? "civicraft.peoples.borders.close" : "civicraft.peoples.borders.open"));
+            main.active = true;
+            other.setMessage(Component.translatable(armed ? "civicraft.peoples.war.sure" : "civicraft.peoples.war"));
+            other.setSelected(armed);
+            other.active = problem(game) == null;
+        }
+        main.setSelected(relation.war() && relation.isAsking(chosen));
+        if (!relation.war()) {
+            return;
+        }
+        other.active = true;
+        other.setSelected(false);
+    }
+
+    /** Lo que se sabe de la relacion con el elegido, o {@code null} si quien mira no juega. */
+    @Nullable
+    private Relation relation(ClientGame game) {
+        return chosen < 0 || game.viewer() < 0 ? null : game.state().diplomacy().between(game.viewer(), chosen);
+    }
+
+    /** Por que no se puede declarar la guerra o, si ya la hay, ofrecer la paz. */
+    @Nullable
+    private Relation.Problem problem(ClientGame game) {
+        Diplomacy diplomacy = game.state().diplomacy();
+        int turn = game.state().turn();
+        return diplomacy.atWar(game.viewer(), chosen) ? diplomacy.peaceProblem(game.viewer(), chosen, turn) : diplomacy.warProblem(game.viewer(), chosen, turn);
+    }
+
+    private void press(ClientGame game, boolean first) {
+        Relation relation = relation(game);
+        if (relation == null) {
+            return;
+        }
+        if (relation.war()) {
+            game.talk(chosen, first ? Parley.OFFER_PEACE : Parley.REFUSE_PEACE);
+        } else if (first) {
+            game.talk(chosen, relation.stand(game.viewer()).opens() ? Parley.CLOSE_BORDERS : Parley.OPEN_BORDERS);
+        } else if (armed) {
+            armed = false;
+            game.talk(chosen, Parley.DECLARE_WAR);
+        } else {
+            armed = true;
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        g.fillGradient(0, 0, width, height, 0xD80A101C, 0xEC0A101C);
+        ClientGame game = ClientGame.current();
+        if (game == null) {
+            return;
+        }
+        int h = height - TOP - BOTTOM;
+        Ui.panel(g, panelX(), TOP, panelWidth(), h);
+        if (chosen < 0) {
+            Ui.paragraph(g, Component.translatable("civicraft.peoples.nobody"), panelX() + 9, TOP + 9, panelWidth() - 18, Ui.MUTED);
+        } else {
+            renderPeople(g, game, h);
+        }
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        ClientGame game = ClientGame.current();
+        if (game == null) {
+            return;
+        }
+        refresh(game);
+        super.render(g, mouseX, mouseY, partialTick);
+        g.fill(0, 0, width, 20, 0xE00C1322);
+        g.fill(0, 20, width, 21, Ui.BRONZE);
+        g.drawString(font, title, 10, 6, Ui.GOLD, true);
+        Component turn = Component.translatable("civicraft.board.turn", game.state().turn());
+        g.drawString(font, turn, width - 10 - font.width(turn), 6, Ui.PARCHMENT, true);
+        Component hint = Component.translatable("civicraft.victory.hint");
+        g.drawString(font, hint, (width - font.width(hint)) / 2, height - 13, Ui.MUTED, true);
+        ClientGame.Notice last = game.notices().isEmpty() ? null : game.notices().getLast();
+        if (last != null) {
+            // Lo que contesten, sin tener que volver al tablero.
+            int w = Math.min(width - 160, font.width(last.text()) + 16);
+            g.drawString(font, Ui.fit(last.text(), w), (width - Math.min(w, font.width(last.text()))) / 2, 6, Ui.TEAL, true);
+        }
+    }
+
+    private void renderPeople(GuiGraphics g, ClientGame game, int h) {
+        Faction faction = game.faction(chosen);
+        int x = panelX();
+        int sx = x + 5;
+        int sy = TOP + 5;
+        int sw = (int) (panelWidth() * 0.32);
+        int sh = h - 14 - BUTTON;
+        Look.of(faction).sky(g, sx, sy, sw, sh);
+        g.enableScissor(sx, sy, sx + sw, sy + sh);
+        Diorama.leader(g, faction, sx + sw * 0.52F, sy + sh * 0.76F, Math.min(sw / 4.6F, sh / 5.6F), Util.getMillis() % 3_600_000L / 1000F);
+        g.disableScissor();
+        Ui.frame(g, sx, sy, sw, sh, 0xFF000000 | faction.accentColor);
+
+        int tx = sx + sw + 9;
+        int tw = x + panelWidth() - 9 - tx;
+        String key = "civicraft.faction." + faction.id();
+        g.fill(tx, TOP + 9, tx + 8, TOP + 17, 0xFF000000 | GameSetup.playerColor(chosen));
+        Ui.heading(g, Component.translatable(key), tx + 12, TOP + 9, tw - 12);
+        boolean person = !game.table().seats().get(chosen).isFree();
+        int y = Ui.paragraph(g, person ? Component.translatable("civicraft.peoples.person", game.playerName(chosen)) : Component.translatable(key + ".leader"),
+                tx, TOP + 21, tw, Ui.MUTED) + 4;
+        Relation relation = relation(game);
+        if (relation != null) {
+            y = Ui.paragraph(g, standing(game, relation), tx, y, tw, relation.war() ? RED : GREEN) + 4;
+        }
+        g.fill(tx, y, tx + tw, y + 1, Ui.BRONZE_DARK);
+        y = renderMight(g, game, tx, y + 5, tw);
+        if (relation != null && !relation.war()) {
+            y = fact(g, "civicraft.peoples.borders.theirs", relation.stand(chosen).opens(), tx, y, tw);
+            y = fact(g, "civicraft.peoples.borders.ours", relation.stand(game.viewer()).opens(), tx, y, tw) + 3;
+        }
+        List<Component> foes = game.acquaintances().stream().filter(rival -> rival != chosen && game.state().diplomacy().atWar(rival, chosen))
+                .map(game::playerName).toList();
+        if (game.state().diplomacy().hasTalks()) {
+            y = Ui.paragraph(g, foes.isEmpty() ? Component.translatable("civicraft.peoples.peaceful")
+                    : Component.translatable("civicraft.peoples.foes", ComponentUtils.formatList(foes, Component.literal(", "))), tx, y, tw, foes.isEmpty() ? Ui.MUTED : Ui.PARCHMENT) + 3;
+        }
+        Component advice = advice(game, relation);
+        if (advice != null) {
+            Ui.paragraph(g, advice, tx, y, tw, Ui.GOLD);
+        }
+    }
+
+    /** Como se esta con el elegido. */
+    private Component standing(ClientGame game, Relation relation) {
+        if (!game.state().diplomacy().hasTalks()) {
+            return Component.translatable("civicraft.peoples.total_war");
+        }
+        int truce = relation.truceLeft(game.state().turn());
+        if (!relation.war()) {
+            return truce > 0 ? Component.translatable("civicraft.peoples.truce", truce) : Component.translatable("civicraft.peoples.peace", relation.since());
+        }
+        return relation.aggressor() < 0 ? Component.translatable("civicraft.peoples.at_war", relation.since())
+                : Component.translatable(relation.aggressor() == game.viewer() ? "civicraft.peoples.at_war.ours" : "civicraft.peoples.at_war.theirs", relation.since());
+    }
+
+    /** Por que no se puede hacer algo, o lo que pasara si se hace. */
+    @Nullable
+    private Component advice(ClientGame game, @Nullable Relation relation) {
+        if (relation == null || !main.visible) {
+            return null;
+        }
+        if (relation.war() && relation.isAsking(chosen)) {
+            return Component.translatable("civicraft.peoples.asks");
+        }
+        Relation.Problem problem = problem(game);
+        if (problem != null) {
+            return switch (problem) {
+                case TOO_SOON -> Component.translatable("civicraft.peoples.problem.too_soon", relation.since() + Relation.FIRST_TALKS);
+                case WAITING -> Component.translatable(relation.isAsking(game.viewer()) ? "civicraft.peoples.problem.waiting" : "civicraft.peoples.problem.refused",
+                        relation.stand(chosen).refused() + Relation.OFFER);
+                case TRUCE, UNKNOWN, TOTAL_WAR -> null; // ya se ha dicho arriba
+            };
+        }
+        return armed && !relation.war() ? Component.translatable("civicraft.peoples.war.warning") : null;
+    }
+
+    /** Lo que tiene cada uno, lado a lado. */
+    private int renderMight(GuiGraphics g, ClientGame game, int x, int y, int w) {
+        Race.Might theirs = game.race().standings().get(chosen).might();
+        Race.Might ours = game.viewer() < 0 ? null : game.race().standings().get(game.viewer()).might();
+        int right = x + w;
+        int column = 44;
+        if (ours != null) {
+            Component them = Component.translatable("civicraft.peoples.them");
+            Component you = Component.translatable("civicraft.victory.you");
+            g.drawString(font, them, right - column - font.width(them), y, Ui.MUTED, true);
+            g.drawString(font, you, right - font.width(you), y, Ui.MUTED, true);
+            y += 11;
+        }
+        String[] names = {"cities", "army", "lore"};
+        int[] left = {theirs.cities(), theirs.army(), theirs.lore()};
+        int[] own = ours == null ? new int[3] : new int[] {ours.cities(), ours.army(), ours.lore()};
+        for (int i = 0; i < names.length; i++) {
+            g.drawString(font, Component.translatable("civicraft.peoples." + names[i]), x, y, Ui.PARCHMENT, true);
+            String value = String.valueOf(left[i]);
+            int side = ours == null ? right : right - column;
+            g.drawString(font, value, side - font.width(value), y, ours == null || left[i] <= own[i] ? Ui.PARCHMENT : RED, true);
+            if (ours != null) {
+                String mine = String.valueOf(own[i]);
+                g.drawString(font, mine, right - font.width(mine), y, own[i] > left[i] ? GREEN : Ui.PARCHMENT, true);
+            }
+            y += 11;
+        }
+        return y + 3;
+    }
+
+    private int fact(GuiGraphics g, String key, boolean open, int x, int y, int w) {
+        Component state = Component.translatable(open ? "civicraft.peoples.borders.opened" : "civicraft.peoples.borders.closed");
+        g.drawString(font, Component.translatable(key), x, y, Ui.PARCHMENT, true);
+        g.drawString(font, state, x + w - font.width(state), y, open ? GREEN : Ui.MUTED, true);
+        return y + 11;
+    }
+
+    /** Un pueblo de la lista, con como se esta con el. */
+    private final class Tab extends UiButton {
+        private final ClientGame game;
+        private final int index;
+
+        Tab(ClientGame game, int x, int y, int index) {
+            super(x, y, LIST, ROW - 2, Component.empty(), Style.NORMAL, () -> {
+                chosen = game.acquaintances().get(index);
+                armed = false;
+            });
+            this.game = game;
+            this.index = index;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            List<Integer> known = game.acquaintances();
+            if (index >= known.size()) {
+                return;
+            }
+            int player = known.get(index);
+            int x = getX();
+            int y = getY();
+            boolean on = player == chosen;
+            g.fill(x, y, x + width, y + height, on || isHoveredOrFocused() ? 0xFF33466A : Ui.INK);
+            g.fill(x, y, x + 4, y + height, 0xFF000000 | GameSetup.playerColor(player));
+            Ui.frame(g, x, y, width, height, on ? Ui.GOLD : isHoveredOrFocused() ? Ui.PARCHMENT : Ui.BRONZE_DARK);
+            Relation relation = game.viewer() < 0 ? null : game.state().diplomacy().between(game.viewer(), player);
+            Component state = relation == null ? Component.empty() : Component.translatable(relation.war()
+                    ? relation.isAsking(player) ? "civicraft.peoples.tag.asks" : "civicraft.peoples.tag.war"
+                    : relation.truceLeft(game.state().turn()) > 0 ? "civicraft.peoples.tag.truce" : "civicraft.peoples.tag.peace");
+            g.drawString(font, Ui.fit(game.playerName(player), width - 18 - font.width(state)), x + 9, y + (height - 8) / 2, on ? Ui.GOLD : Ui.PARCHMENT, true);
+            g.drawString(font, state, x + width - 5 - font.width(state), y + (height - 8) / 2,
+                    relation != null && relation.war() ? relation.isAsking(player) ? Ui.GOLD : RED : GREEN, true);
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (key == GLFW.GLFW_KEY_N) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(key, scanCode, modifiers);
+    }
+
+    @Override
+    public void onClose() {
+        ClientGame game = ClientGame.current();
+        if (game != null) {
+            game.touch();
+        }
+        minecraft.setScreen(new BoardScreen());
+    }
+}

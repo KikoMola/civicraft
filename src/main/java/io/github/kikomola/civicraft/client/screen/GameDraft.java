@@ -23,6 +23,7 @@ final class GameDraft {
     String seedText = randomSeedText();
     Skill rivals = Skill.NORMAL;
     boolean barbarians;
+    boolean totalWar;
     /** Una entrada por jugador; {@code null} es faccion aleatoria. El humano es la 0. */
     final List<Faction> factions = new ArrayList<>();
 
@@ -77,6 +78,6 @@ final class GameDraft {
         Random random = new Random();
         List<Faction> resolved = factions.stream()
                 .map(f -> f != null ? f : Faction.PLAYABLE.get(random.nextInt(Faction.PLAYABLE.size()))).toList();
-        return new GameSetup(world, size, shape, seed(), resolved, rivals, barbarians);
+        return new GameSetup(world, size, shape, seed(), resolved, rivals, barbarians, totalWar);
     }
 }

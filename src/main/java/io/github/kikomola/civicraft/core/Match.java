@@ -43,7 +43,26 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
             next.add(same && before.cities() == state.cities() && before.camps().equals(state.camps()) && before.roads() == state.roads() ? known
                     : known.observing(player, state, same ? known.visible() : Sight.of(player, state, board.map()), board.grid().tileCount()));
         }
-        return new Match(board, state, next, outcome != null ? outcome : Victory.reached(state, knowledge.size())).inspired(before);
+        return new Match(board, state.with(introduced(next)), next, outcome != null ? outcome : Victory.reached(state, knowledge.size())).inspired(before);
+    }
+
+    /** Las relaciones con los pueblos que se acaban de encontrar. Basta con que uno vea una unidad o una ciudad del otro. */
+    private Diplomacy introduced(List<Knowledge> known) {
+        Diplomacy diplomacy = state.diplomacy();
+        for (int player = 0; player < known.size(); player++) {
+            Knowledge seen = known.get(player);
+            for (Unit unit : state.units()) {
+                if (unit.owner() != player && unit.owner() != Barbarians.OWNER && seen.visible().get(unit.tile()) && !diplomacy.haveMet(player, unit.owner())) {
+                    diplomacy = diplomacy.meeting(player, unit.owner(), state.turn());
+                }
+            }
+            for (City city : seen.cities()) {
+                if (city.owner() != player && !diplomacy.haveMet(player, city.owner())) {
+                    diplomacy = diplomacy.meeting(player, city.owner(), state.turn());
+                }
+            }
+        }
+        return diplomacy;
     }
 
     /** Con las chispas que hayan saltado desde entonces. */
@@ -76,7 +95,8 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
             boolean known = capital != null
                     && (player == Table.OBSERVER || knowledge.get(player).memoryOf(capital.tile()) != null);
             standings.add(new Race.Standing(state.isAlive(other), known ? capital.tile() : -1, Victory.steps(other, state),
-                    state.religionOf(other), launchpad == null ? 0 : launchpad.industry().journey()));
+                    state.religionOf(other), launchpad == null ? 0 : launchpad.industry().journey(),
+                    player == other || player == Table.OBSERVER || state.diplomacy().haveMet(player, other) ? state.might(other) : Race.HIDDEN));
         }
         return new Race(standings, outcome);
     }
@@ -244,9 +264,9 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return journey.legs().stream().map(leg -> view.unitAt(leg.tile())).anyMatch(other -> other != null && other.owner() != player);
     }
 
-    /** Las tropas ajenas que ve su jugador tan cerca de una unidad como para que se lo piense. */
+    /** Las tropas enemigas que ve su jugador tan cerca de una unidad como para que se lo piense. */
     private Set<Integer> menaces(Unit unit) {
-        return view(unit.owner()).units().stream().filter(other -> other.owner() != unit.owner() && !other.type().isCivilian()
+        return view(unit.owner()).units().stream().filter(other -> state.atWar(other.owner(), unit.owner()) && !other.type().isCivilian()
                 && board.grid().distance(other.tile(), unit.tile()) <= CAUTION).map(Unit::id).collect(Collectors.toSet());
     }
 

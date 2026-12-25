@@ -389,7 +389,7 @@ final class Steward {
 
     private long clericsWanted() {
         long lost = cities.stream().filter(this::isLost).count();
-        return ambition == Ambition.FAITH ? Math.min(12, 3 + 2 * cities.size()) : Math.min(2, lost);
+        return ambition == Ambition.FAITH ? Math.min(12, 3 + 2 * cities.size()) : Math.min(4, lost);
     }
 
     /** Las que rompen murallas, si las sabe formar y no tiene ya de sobra; si no, las de siempre. */
@@ -485,9 +485,9 @@ final class Steward {
 
     // --- Peligros ---
 
-    /** Tropas ajenas a la vista cerca de una ciudad. Los exploradores van de paso. */
+    /** Tropas enemigas a la vista cerca de una ciudad. Los exploradores van de paso. */
     List<Unit> threats(City city) {
-        return view.units().stream().filter(unit -> unit.owner() != player && !unit.type().isCivilian() && !unit.type().isScout()
+        return view.units().stream().filter(unit -> view.atWar(unit.owner(), player) && !unit.type().isCivilian() && !unit.type().isScout()
                 && map.grid().distance(unit.tile(), city.tile()) <= ALARM).toList();
     }
 

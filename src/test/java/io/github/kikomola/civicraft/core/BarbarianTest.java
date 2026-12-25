@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class BarbarianTest {
     private static final HexGrid GRID = new HexGrid(24, 16);
     private static final GameSetup SETUP = new GameSetup(World.OVERWORLD, MapSize.TINY, MapShape.PANGAEA, 0, List.of(Faction.SIROCCO, Faction.BLIZZARD),
-            Skill.NORMAL, true);
+            Skill.NORMAL, true, true);
     private static final int WILD = Barbarians.OWNER;
 
     private static int at(int col, int row) {
