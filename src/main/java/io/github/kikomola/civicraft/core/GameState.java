@@ -340,7 +340,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     // --- Barcas ---
 
-    private static boolean canBoard(Unit unit, Unit boat) {
+    static boolean canBoard(Unit unit, Unit boat) {
         return boat.type().isTransport() && boat.owner() == unit.owner() && boat.cargo() == null
                 && unit.type().medium == UnitType.Medium.LAND;
     }
@@ -391,6 +391,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return this;
         }
         return withUnits(units.stream().map(u -> u.id() == unitId ? u.with(order) : u).toList());
+    }
+
+    /** Pone a una unidad en camino a una casilla. */
+    GameState heading(int unitId, int destination) {
+        return withUnits(units.stream().map(u -> u.id() == unitId ? u.heading(destination) : u).toList());
     }
 
     /** Unidades de un jugador que esperan ordenes. */

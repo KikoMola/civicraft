@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+- **Línea de movimiento**: al pasar el ratón por una casilla se dibuja el camino de la unidad, con lo que cuesta cada
+  paso, dónde acaba cada turno y cuánto gasta o en cuántos turnos llega.
+- **Marcha de varios turnos**: un clic derecho en una casilla lejana manda la unidad hasta allí, y cada turno sigue sola.
+  Se para si la golpean, si no puede seguir o si aparece una tropa ajena cerca.
 - **Inglés** repasado de arriba abajo, con los mismos nombres que la
   [wiki en inglés](https://civicraft-wiki.vercel.app/en/).
 - **Español** también para quien tiene Minecraft en el de Argentina, Chile, Ecuador, México, Uruguay o Venezuela. Antes

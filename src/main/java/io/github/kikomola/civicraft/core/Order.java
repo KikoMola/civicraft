@@ -9,5 +9,7 @@ public enum Order {
     /** Duerme hasta que el jugador la despierte. */
     SLEEP,
     /** Explora sola cada turno hasta que no le quede nada que descubrir. */
-    EXPLORE
+    EXPLORE,
+    /** Va cada turno hacia una casilla hasta llegar. */
+    TRAVEL
 }

@@ -221,10 +221,11 @@ public final class BoardGame extends SavedData {
 
     // --- Acciones ---
 
-    /** @return si el movimiento era legal */
+    /** Mueve la unidad o, si no llega este turno, la pone en camino. @return si el movimiento era legal */
     public boolean move(int player, int unitId, int destination) {
         begin();
-        return player != Table.OBSERVER && replace(new Deed(match, match.march(unitId, destination, player), player));
+        return player != Table.OBSERVER && (replace(new Deed(match, match.march(unitId, destination, player), player))
+                || replace(new Deed(match, match.travel(unitId, destination, player), Table.OBSERVER)));
     }
 
     /** @return si ha cambiado algo: la ciudad se ha fundado o se ha descubierto por que no se puede */

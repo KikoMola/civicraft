@@ -76,7 +76,9 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
             own.add(i == player ? state.research(player) : Research.NONE);
             gold.add(i == player ? state.goldOf(player) : 0);
         }
-        return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile()) && !isHidden(u, player, state, grid)).toList(),
+        return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile()) && !isHidden(u, player, state, grid))
+                .map(u -> u.owner() != player && u.order() == Order.TRAVEL ? u.with(Order.NONE) : u).toList(), // adonde van es cosa suya
+               
                 cities, state.nextUnit(), own, gold, camps, new Fog(explored, visible));
     }
 }
