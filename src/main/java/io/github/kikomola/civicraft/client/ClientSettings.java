@@ -12,13 +12,13 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class ClientSettings {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
     private static final ModConfigSpec.BooleanValue AUTO_TURN = BUILDER
-            .comment("Pasar turno solo cuando no queda nada pendiente")
+            .comment("Pasar turno solo cuando no queda nada pendiente", "End the turn by itself once nothing is pending")
             .define("autoTurn", true);
     private static final ModConfigSpec.BooleanValue TIPS = BUILDER
-            .comment("Dar consejos a quien empieza")
+            .comment("Dar consejos a quien empieza", "Show tips to beginners")
             .define("tips", true);
     private static final ModConfigSpec.ConfigValue<List<? extends String>> READ_TIPS = BUILDER
-            .comment("Consejos que ya se han leido y no vuelven a salir")
+            .comment("Consejos que ya se han leido y no vuelven a salir", "Tips already read, which do not show up again")
             .defineListAllowEmpty("readTips", List.of(), () -> "", String.class::isInstance);
     public static final ModConfigSpec SPEC = BUILDER.build();
 

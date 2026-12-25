@@ -8,6 +8,9 @@ desde arriba. Se abre con el botón dorado de la pantalla de título.
 Descárgalo en [Releases](https://github.com/KikoMola/civicraft/releases/latest) y cópialo en la carpeta `mods`. Las
 reglas, explicadas para jugar, están en la [wiki](https://civicraft-wiki.vercel.app/).
 
+*In English: a turn-based 4X inside Minecraft. The mod is fully translated, and so is the
+[wiki](https://civicraft-wiki.vercel.app/en/).*
+
 ## Estado
 
 Hecho: creación de partida ([mundo](#mundos), forma, tamaño, jugadores, semilla), [facciones](#facciones) con tropas y
@@ -497,8 +500,8 @@ solo lo ven si tienen a la vista a la víctima.
 
 | Comando (operadores, o con trucos) | Qué hace |
 | --- | --- |
-| `/meridiano jugador <n>` | Juegas con ese jugador. Si lo llevaba alguien, os cambiáis el sitio |
-| `/meridiano liberar <n>` | Deja libre su sitio: lo lleva la máquina hasta que lo ocupe otra persona |
+| `/meridiano jugador <n>` o `player <n>` | Juegas con ese jugador. Si lo llevaba alguien, os cambiáis el sitio |
+| `/meridiano liberar <n>` o `free <n>` | Deja libre su sitio: lo lleva la máquina hasta que lo ocupe otra persona |
 
 ## Ayuda
 
@@ -506,6 +509,9 @@ La **enciclopedia** se abre con H, con el botón **?** de arriba o, antes de emp
 reglas, las facciones, las unidades, las obras, las tecnologías y el terreno, con enlaces de unas páginas a otras y con
 los nombres del [mundo](#mundos) de la partida. Los datos salen de las propias reglas; lo único escrito aparte son los
 textos, y un test comprueba que no falte ninguno en ningún idioma.
+
+El juego está en español y en inglés. Los textos van en `src/main/resources/assets/civicraft/lang/`; las variantes del
+español de América salen de `es_es.json` al compilar.
 
 Los **consejos** salen al pie del tablero la primera vez que vienen a cuento: qué hacer con el colono, un bárbaro a la
 vista, una tropa herida, dos unidades que hacen buena pareja… Hay 21, y se quedan hasta que se les hace caso, se

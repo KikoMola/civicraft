@@ -38,6 +38,10 @@ public class ResearchScreen extends Screen {
     private record Node(int x, int y, int w, int h) {
     }
 
+    private static final ItemStack SCIENCE = new ItemStack(Items.BOOK);
+    /** Lado del libro que acompana a un coste. */
+    private static final int BOOK = 11;
+
     /** Esquina de cada tecnologia. En cada columna, por el orden en que estan escritas. */
     private final Map<Technology, Node> nodes = new EnumMap<>(Technology.class);
     private int nodeWidth;
@@ -190,9 +194,7 @@ public class ResearchScreen extends Screen {
         int textY = y + nodeHeight / 2 + 2;
         if (!known) {
             int turns = research.turnsFor(technology, science);
-            Component when = turns < 0 ? Component.translatable("civicraft.research.cost", technology.cost)
-                    : Component.translatable("civicraft.city.turns", turns);
-            g.drawString(font, when, x + 24, textY, current ? Ui.GOLD : ready || place > 0 ? Ui.TEAL : LOCKED, true);
+            renderTime(g, technology, turns, x + 24, textY, current ? Ui.GOLD : ready || place > 0 ? Ui.TEAL : LOCKED);
         } else {
             g.drawString(font, "✔", x + 24, textY, GREEN, true);
         }
@@ -234,14 +236,37 @@ public class ResearchScreen extends Screen {
         Component name = name(technology);
         g.drawString(font, name, middle - font.width(name) / 2, center - 6, known ? GREEN : ready || current ? Ui.PARCHMENT : LOCKED, true);
         int turns = research.turnsFor(technology, science);
-        Component when = known ? Component.literal("✔") : turns < 0 ? Component.translatable("civicraft.research.cost", technology.cost)
-                : Component.translatable("civicraft.city.turns", turns);
-        g.drawString(font, when, middle - font.width(when) / 2, center + 6, known ? GREEN : current ? Ui.GOLD : ready ? Ui.TEAL : LOCKED, true);
+        if (known) {
+            g.drawString(font, "✔", middle - font.width("✔") / 2, center + 6, GREEN, true);
+        } else {
+            renderTime(g, technology, turns, middle - timeWidth(technology, turns) / 2, center + 6, current ? Ui.GOLD : ready ? Ui.TEAL : LOCKED);
+        }
         List<ItemStack> unlocks = unlocks(technology, game.faction(Math.max(0, game.viewer())));
         for (int i = 0; i < unlocks.size(); i++) {
             g.renderItem(unlocks.get(i), middle + 17 * i - 17 * unlocks.size() / 2, center + 24);
         }
         renderPlace(g, research, technology, x, y);
+    }
+
+    /** Lo que tarda o, sin ciencia para calcularlo, lo que cuesta: el numero y un libro, que con palabras no cabe junto a los iconos. */
+    private void renderTime(GuiGraphics g, Technology technology, int turns, int x, int y, int color) {
+        Component text = time(technology, turns);
+        g.drawString(font, text, x, y, color, true);
+        if (turns < 0) {
+            g.pose().pushPose();
+            g.pose().translate(x + font.width(text) + 1, y - 1.5F, 0);
+            g.pose().scale(BOOK / 16F, BOOK / 16F, 1);
+            g.renderItem(SCIENCE, 0, 0);
+            g.pose().popPose();
+        }
+    }
+
+    private int timeWidth(Technology technology, int turns) {
+        return font.width(time(technology, turns)) + (turns < 0 ? BOOK + 1 : 0);
+    }
+
+    private static Component time(Technology technology, int turns) {
+        return turns < 0 ? Component.literal(String.valueOf(technology.cost)) : Component.translatable("civicraft.city.turns", turns);
     }
 
     /** Numero de orden en el plan. */

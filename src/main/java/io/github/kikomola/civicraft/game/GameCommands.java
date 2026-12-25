@@ -1,6 +1,9 @@
 package io.github.kikomola.civicraft.game;
 
+import java.util.List;
+
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import io.github.kikomola.civicraft.CiviCraft;
@@ -13,8 +16,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
- * Para operadores. {@code /meridiano jugador <n>}: sentarse en el sitio de otro jugador, que si lo lleva otra persona
- * se queda con el tuyo. {@code /meridiano liberar <n>}: dejar un sitio libre para quien entre despues.
+ * Para operadores, en espanol o en ingles. {@code /meridiano jugador <n>} o {@code player}: sentarse en el sitio de otro
+ * jugador, que si lo lleva otra persona se queda con el tuyo. {@code /meridiano liberar <n>} o {@code free}: dejar un
+ * sitio libre para quien entre despues.
  */
 @EventBusSubscriber(modid = CiviCraft.MOD_ID)
 public final class GameCommands {
@@ -23,12 +27,17 @@ public final class GameCommands {
 
     @SubscribeEvent
     static void onRegister(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("meridiano")
-                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.literal("jugador").then(Commands.argument("n", IntegerArgumentType.integer(1))
-                        .executes(context -> sit(context.getSource(), IntegerArgumentType.getInteger(context, "n")))))
-                .then(Commands.literal("liberar").then(Commands.argument("n", IntegerArgumentType.integer(1))
-                        .executes(context -> free(context.getSource(), IntegerArgumentType.getInteger(context, "n"))))));
+        LiteralArgumentBuilder<CommandSourceStack> command = Commands.literal("meridiano")
+                .requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS));
+        for (String name : List.of("jugador", "player")) {
+            command.then(Commands.literal(name).then(Commands.argument("n", IntegerArgumentType.integer(1))
+                    .executes(context -> sit(context.getSource(), IntegerArgumentType.getInteger(context, "n")))));
+        }
+        for (String name : List.of("liberar", "free")) {
+            command.then(Commands.literal(name).then(Commands.argument("n", IntegerArgumentType.integer(1))
+                    .executes(context -> free(context.getSource(), IntegerArgumentType.getInteger(context, "n")))));
+        }
+        event.getDispatcher().register(command);
     }
 
     private static int sit(CommandSourceStack source, int number) throws CommandSyntaxException {
