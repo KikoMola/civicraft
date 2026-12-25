@@ -45,7 +45,12 @@ final class Battle {
 
     /** Capturar a un civil no lleva golpe. */
     boolean isPeaceful() {
-        return strike.captured() && city == null;
+        return strike.captured() && city == null || isShooing();
+    }
+
+    /** Si solo aparta a un clerigo. */
+    boolean isShooing() {
+        return defender != null && city == null && defender.type() == UnitType.CLERIC && strike.pushedTo() >= 0;
     }
 
     /** Milisegundos desde que el atacante llega a su sitio hasta que alcanza al objetivo. */
@@ -166,7 +171,7 @@ final class Battle {
         boolean facing = Util.getMillis() >= inPosition();
         if (strike.pushedTo() >= 0 && after > 0) {
             // Retrocede sin dejar de mirar a quien le ha empujado.
-            return new Actor(defender, strike.pushedTo(), defender.tile(), 1 - Math.min(1, after * 2), false, 0, after < 0.3, 0);
+            return new Actor(defender, strike.pushedTo(), defender.tile(), 1 - Math.min(1, after * 2), false, 0, strike.dealt() > 0 && after < 0.3, 0);
         }
         return new Actor(defender, defender.tile(), facing && city == null ? strike.from() : defender.tile(), 0, false, 0,
                 city == null && strike.dealt() > 0 && after > 0 && after < 0.3, falls ? after : 0);

@@ -33,12 +33,15 @@ public enum Faction {
 
     private static final int HOMELAND_FOOD = 2;
     private static final int STOUT_STRENGTH = 5;
+    private static final int LARDER = 2;
     /** Parte de la comida habitual que necesita para crecer quien crece antes. */
     private static final double FERTILITY = 0.75;
+    /** Y la que necesita quien anda siempre de campamento en campamento. */
+    private static final double ROUGH_LIFE = 1.25;
     private static final int WOODCRAFT = 5;
-    private static final int SPOILS = 8;
-    private static final int SACK = 30;
-    private static final int CITY_GOLD = 1;
+    private static final int SPOILS = 6;
+    private static final int SACK = 20;
+    private static final int CITY_GOLD = 3;
 
     public final int accentColor;
     /** Explora desde el primer turno. */
@@ -100,9 +103,18 @@ public enum Faction {
         return this == BLIZZARD ? 2 : 1;
     }
 
+    /** Comida que tiene cada ciudad sin salir de ella: quien vive entre la nieve sabe llenar la despensa. */
+    int larder() {
+        return this == BLIZZARD ? LARDER : 0;
+    }
+
     /** Comida que le hace falta a una ciudad para crecer. @param usual la que necesitan los demas */
     int foodToGrow(int usual) {
-        return this == MEADOW ? (int) Math.ceil(usual * FERTILITY) : usual;
+        return switch (this) {
+            case MEADOW -> (int) Math.ceil(usual * FERTILITY);
+            case RAIDERS -> (int) Math.ceil(usual * ROUGH_LIFE);
+            default -> usual;
+        };
     }
 
     /** Si los colonos salen de una ciudad sin que pierda un habitante. */

@@ -61,7 +61,7 @@ public class VictoryScreen extends Screen {
             Ui.panel(g, x, TOP, w, h);
             g.renderItem(new ItemStack(icon(victory)), x + 8, TOP + 7);
             Ui.heading(g, name(victory), x + 29, TOP + 11, w - 38);
-            int y = Ui.paragraph(g, Guise.text("civicraft.victory." + victory.id() + ".desc"), x + 9, TOP + 29, w - 18, Ui.PARCHMENT) + 6;
+            int y = Ui.paragraph(g, description(victory, game.race().standings()), x + 9, TOP + 29, w - 18, Ui.PARCHMENT) + 6;
             switch (victory) {
                 case MILITARY -> renderCapitals(g, game, x + 9, y, w - 18);
                 case SCIENTIFIC -> renderExpedition(g, game, x + 9, y, w - 18, TOP + h - 6);
@@ -71,6 +71,14 @@ public class VictoryScreen extends Screen {
         }
         Component hint = Component.translatable("civicraft.victory.hint");
         g.drawString(font, hint, (width - font.width(hint)) / 2, height - 13, Ui.MUTED, true);
+    }
+
+    /** En las partidas grandes no hace falta ir a por todos. */
+    private static Component description(Victory victory, List<Race.Standing> standings) {
+        String key = "civicraft.victory." + victory.id() + ".desc";
+        int rivals = victory == Victory.MILITARY ? standings.size() : (int) standings.stream().filter(Race.Standing::alive).count();
+        int needed = victory == Victory.MILITARY ? Victory.capitals(rivals) : Victory.flocks(rivals);
+        return victory == Victory.SCIENTIFIC || needed == rivals ? Guise.text(key) : Component.translatable(key + ".most", needed, rivals);
     }
 
     /** De quien es cada capital, por lo que sabe quien mira. */

@@ -63,7 +63,7 @@ public final class StartPositions {
                 continue;
             }
             Tile tile = map.tile(nb);
-            score += faction.hasHomeland() ? homeland(tile, faction) * 2 : tile.food();
+            score += homeland(tile, faction) * 2;
             score += tile.isPassable() ? 1.5 : 0;
             score += tile.terrain() == Terrain.COAST || tile.terrain() == Terrain.LAKE ? 0.5 : 0;
         }

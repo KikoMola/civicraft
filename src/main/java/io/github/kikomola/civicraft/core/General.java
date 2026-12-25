@@ -22,6 +22,9 @@ final class General {
     static final int LANDING_FORCE = 8;
     /** Tropas a bordo con las que sale la flota. */
     private static final int WAVE = 5;
+    /** Tropas a bordo con las que sale de todas formas de vez en cuando, y cada cuantos turnos. */
+    private static final int SQUAD = 3;
+    private static final int TIDE = 10;
     /** Hasta donde se navega para atacar, en casillas. */
     private static final int LONGEST_VOYAGE = 40;
     /** A que distancia de una ciudad propia se junta la flota. */
@@ -32,6 +35,13 @@ final class General {
     private static final int PATIENCE = 6;
     /** Fuerza que se le supone a la guarnicion que no se ve. */
     private static final UnitType EXPECTED_GARRISON = UnitType.MILITIA;
+
+    /** Tropas que hacen falta, ademas de dos por cada una que defienda, para tomar una ciudad a base de insistir. */
+    private static final int HORDE = 8;
+    /** A que distancia de una ciudad estan las tropas que la defenderan. */
+    private static final int RELIEF = 6;
+    /** Lo que quita las ganas de un asedio asi. */
+    private static final double RELUCTANCE = 40;
 
     enum Stage {
         /** Reunirse en casa hasta ser bastantes. */
@@ -99,6 +109,10 @@ final class General {
             int losses = losses(target, within(army, target, steps, THEATRE));
             double score = prize(target) - 4.0 * steps[base.tile()] - 5.0 * losses + MOMENTUM * Math.min(HOST, within(army, target, steps, CAMP_FAR).size())
                     + (City.MAX_HEALTH - target.health()) / 10.0;
+            if (losses < 0 && score - RELUCTANCE > bestScore && within(army, target, steps, THEATRE).size() >= HORDE + 2 * defenders(target)) {
+                bestScore = score - RELUCTANCE;
+                best = new Campaign(target, base, steps, within(army, target, steps, CAMP_FAR).size() >= HORDE ? Stage.STORM : Stage.MARCH);
+            }
             if (losses >= 0 && score > bestScore) {
                 bestScore = score;
                 best = new Campaign(target, base, steps, losses(target, within(army, target, steps, CAMP_FAR)) >= 0 ? Stage.STORM
@@ -144,7 +158,7 @@ final class General {
                     + (City.MAX_HEALTH - target.health()) / 10.0;
             if (losses >= 0 && score > bestScore) {
                 bestScore = score;
-                boolean full = aboard.size() >= Math.min(WAVE, aboard.size() + recruits.size());
+                boolean full = aboard.size() >= Math.min(WAVE, aboard.size() + recruits.size()) || aboard.size() >= SQUAD && view.turn() % TIDE == 0;
                 best = new Campaign(target, null, steps, losses(target, landed) >= 0 ? Stage.STORM : full || underWay ? Stage.MARCH : Stage.MUSTER);
             }
         }
@@ -224,6 +238,12 @@ final class General {
             }
         }
         return steps;
+    }
+
+    /** Tropas del dueno de una ciudad que hay cerca de ella. */
+    private long defenders(City city) {
+        return view.units().stream().filter(unit -> unit.owner() == city.owner() && unit.type().isTroop()
+                && map.grid().distance(unit.tile(), city.tile()) <= RELIEF).count();
     }
 
     /** Lo que se gana con una ciudad. Un portal en marcha es lo mas urgente: puede ser el final. */

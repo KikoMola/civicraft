@@ -39,7 +39,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     static final int SIEGE_STRENGTH = 3;
     static final int MOST_SIEGE = 6;
     /** Fuerza que gana quien sigue un rastro de sangre por cada diez de vida que le falten a su presa, y hasta cuanta. */
-    private static final int FRENZY_STRENGTH = 6;
+    private static final int FRENZY_STRENGTH = 4;
     private static final int HUNT_STRENGTH = 2;
     private static final int MOST_HUNT = 10;
     /** Movimiento que le queda tras atacar a quien no se detiene a luchar. */
@@ -585,9 +585,16 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (!seizes && city != null && !walled && city.health() == 0) {
             return null; // ya no quedan defensas que derribar: hay que entrar
         }
-        int from = approach(unit, target, ranged ? unit.type().range : 1, map, setup.faction(unit.owner()));
+        // A un clerigo nadie le levanta la mano, salvo los monstruos: solo se le aparta.
+        boolean pilgrim = city == null && victim.type() == UnitType.CLERIC && unit.owner() != Barbarians.OWNER;
+        int from = approach(unit, target, ranged && !pilgrim ? unit.type().range : 1, map, setup.faction(unit.owner()));
         if (from < 0) {
             return null;
+        }
+        if (pilgrim) {
+            int away = shove(from, victim, map);
+            return away >= 0 ? new Strike(unit.id(), from, target, 0, 0, false, false, false, false, away)
+                    : civilian ? new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1) : null;
         }
         if (civilian) {
             return new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1);
@@ -648,8 +655,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private int shove(int from, Unit victim, BoardMap map) {
         for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
             if (map.grid().neighbor(from, d) == victim.tile()) {
-                int beyond = map.grid().neighbor(victim.tile(), d);
-                return beyond >= 0 && canEnter(victim, beyond, map) && !isTaken(beyond, victim.owner()) ? beyond : -1;
+                // Quien va a pie y sin armas se aparta tambien a un lado.
+                for (int turn : victim.type() == UnitType.CLERIC ? new int[]{0, 1, 5} : new int[]{0}) {
+                    int beyond = map.grid().neighbor(victim.tile(), (d + turn) % HexGrid.DIRECTIONS);
+                    if (beyond >= 0 && canEnter(victim, beyond, map) && !isTaken(beyond, victim.owner())) {
+                        return beyond;
+                    }
+                }
             }
         }
         return -1;

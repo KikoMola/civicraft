@@ -101,9 +101,10 @@ class CityTest {
         City local = with(settler(0, 0, home)).foundCity(0, 0, SETUP, desert).cityAt(home);
         assertEquals(2, local.surplus(desert, Faction.SIROCCO, Research.NONE, 0));
         City stranger = with(settler(0, 1, home)).foundCity(0, 1, SETUP, desert).cityAt(home);
-        assertEquals(0, stranger.surplus(desert, Faction.BLIZZARD, Research.NONE, 0));
-        assertEquals(-1, stranger.turnsToGrow(stranger.surplus(desert, Faction.BLIZZARD, Research.NONE, 0), Faction.BLIZZARD));
-        assertTrue(stranger.worked(desert, Faction.BLIZZARD, Research.NONE).isEmpty());
+        assertEquals(0, stranger.surplus(desert, Faction.TAIGA, Research.NONE, 0));
+        assertEquals(-1, stranger.turnsToGrow(stranger.surplus(desert, Faction.TAIGA, Research.NONE, 0), Faction.TAIGA));
+        assertTrue(stranger.worked(desert, Faction.TAIGA, Research.NONE).isEmpty());
+        assertEquals(2, stranger.surplus(desert, Faction.BLIZZARD, Research.NONE, 0), "tiene la despensa llena");
     }
 
     @Test

@@ -267,7 +267,7 @@ class FactionTest {
         GameSetup setup = new GameSetup(MapSize.TINY, MapShape.PANGAEA, 0, List.of(Faction.RAIDERS, Faction.BLIZZARD));
         City victim = city(1, at(8, 5), List.of(at(8, 5), NEXT), new Improvement(NEXT, Improvement.Kind.FARM, false));
         GameState state = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, NEXT)), List.of(working(0, at(2, 5)), victim));
-        assertEquals(8, progress(state.work(0, 0, setup, MAP)), "saquee quien saquee");
+        assertEquals(6, progress(state.work(0, 0, setup, MAP)), "saquee quien saquee");
         assertEquals(0, progress(state.work(0, 0, SETUP, MAP)), "los demas, nada");
         assertTrue(Faction.RAIDERS.isHomeland(new Tile(Terrain.DESERT, Relief.HILLS, Feature.NONE)));
         assertFalse(Faction.RAIDERS.isHomeland(FLAT));
@@ -281,14 +281,14 @@ class FactionTest {
             GameState state = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, HOME)), List.of(working(0, at(2, 5)), fallen));
             Match after = Match.resume(new Board(setup, MAP, new TerrainShape(MAP)), state, List.of(), null).attack(0, NEXT, 0);
             assertEquals(0, after.state().cityAt(NEXT).owner());
-            assertEquals(faction == Faction.RAIDERS ? 30 : 0, progress(after.state()));
+            assertEquals(faction == Faction.RAIDERS ? 20 : 0, progress(after.state()));
         }
     }
 
     @Test
     void vindicatorHitsHarderThanItHolds() {
         GameState attacking = new GameState(1, List.of(unit(0, UnitType.VINDICATOR, 0, HOME), unit(1, UnitType.MILITIA, 1, NEXT)), List.of());
-        assertEquals(Strike.damage(24, 20), strike(attacking, NEXT, MAP).dealt());
+        assertEquals(Strike.damage(22, 20), strike(attacking, NEXT, MAP).dealt());
         GameState holding = new GameState(1, List.of(unit(0, UnitType.MILITIA, 0, HOME), unit(1, UnitType.VINDICATOR, 1, NEXT)), List.of());
         assertEquals(Strike.damage(20, 18), strike(holding, NEXT, MAP).dealt());
     }

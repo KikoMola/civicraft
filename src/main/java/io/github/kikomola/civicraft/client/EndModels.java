@@ -201,14 +201,12 @@ final class EndModels {
         UnitModels.layer(pose, buffers, dragon, "enderdragon/dragon_eyes");
         neck.visible = true;
         pose.popPose();
-        pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(stance.yaw()));
         BlockState cloth = BoardWorld.wool(stance.player()).defaultBlockState();
-        UnitModels.box(pose, buffers, cloth, 0, 2.05F - 0.3F * lift, -0.35F, 0.5F, 0.35F, 0.5F);
-        pose.translate(0, 2.1F - 0.3F * lift, -0.35F);
+        UnitModels.box(pose, buffers, cloth, 0, 0.3F, -0.35F, 0.5F, 0.35F, 0.5F);
+        pose.translate(0, 0.38F, -0.35F);
         pose.scale(0.7F, 0.7F, 0.7F);
         figure(pose, buffers, "rider", 0, stance.time(), 0);
-        pose.popPose();
         pose.popPose();
     }
 

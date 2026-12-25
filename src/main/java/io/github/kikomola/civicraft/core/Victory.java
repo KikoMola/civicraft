@@ -40,31 +40,46 @@ public enum Victory {
         return null;
     }
 
-    /** Si un jugador tiene todas las capitales. A quien nunca fundo una hay que haberlo eliminado. */
-    private static boolean dominates(int player, GameState state, int players) {
-        if (players < 2 || !state.isAlive(player)) {
-            return false;
-        }
-        for (int other = 0; other < players; other++) {
-            City capital = state.capital(other);
-            if (capital == null ? other != player && state.isAlive(other) : capital.owner() != player) {
-                return false;
-            }
-        }
-        return true;
+    /** Por cada cuantos jugadores se perdona a uno: en las partidas grandes no hace falta ir a por el ultimo. */
+    private static final int SPARED = 4;
+
+    /** Capitales que hacen falta para la victoria militar. */
+    public static int capitals(int players) {
+        return players - players / SPARED;
     }
 
-    /** Si la fe de un jugador es la de todos los pueblos que quedan. Quien no tiene ciudades no sigue ninguna. */
-    private static boolean unites(int player, GameState state, int players) {
-        if (players < 2 || !state.isAlive(player)) {
+    /** Pueblos que tienen que seguir una fe para la victoria religiosa. @param alive los que quedan */
+    public static int flocks(int alive) {
+        return alive - alive / SPARED;
+    }
+
+    /** Si un jugador tiene las capitales que hacen falta, y entre ellas la suya. Quien nunca fundo una cuenta cuando ya no le queda nada. */
+    private static boolean dominates(int player, GameState state, int players) {
+        if (players < 2 || !state.isAlive(player) || state.capital(player) != null && state.capital(player).owner() != player) {
             return false;
         }
+        int held = 0;
         for (int other = 0; other < players; other++) {
-            if (state.isAlive(other) && state.religionOf(other) != player) {
-                return false;
+            City capital = state.capital(other);
+            held += (capital == null ? other == player || !state.isAlive(other) : capital.owner() == player) ? 1 : 0;
+        }
+        return held >= capitals(players);
+    }
+
+    /** Si la fe de un jugador es la de los pueblos que hacen falta, y entre ellos el suyo. Sin ciudades no se sigue ninguna. */
+    private static boolean unites(int player, GameState state, int players) {
+        if (players < 2 || !state.isAlive(player) || state.religionOf(player) != player) {
+            return false;
+        }
+        int alive = 0;
+        int faithful = 0;
+        for (int other = 0; other < players; other++) {
+            if (state.isAlive(other)) {
+                alive++;
+                faithful += state.religionOf(other) == player ? 1 : 0;
             }
         }
-        return true;
+        return faithful >= flocks(alive);
     }
 
     /**

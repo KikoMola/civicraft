@@ -56,6 +56,8 @@ public final class Bot {
     private static final double WOUND = 0.04;
     /** Cuantas casillas mas lejos se va a buscar para una guardia a quien rinde mas en casa. */
     private static final int HOMEBODY = 4;
+    /** Cuantas tropas puede haber en una cola para que avance entera. */
+    private static final int LONGEST_QUEUE = 4;
     /** Hasta donde va a buscar pareja un explorador que ya no tiene nada que descubrir. */
     private static final int COURTSHIP = 12;
 
@@ -681,7 +683,7 @@ public final class Bot {
                 continue;
             }
             int missing = city.population() / 2 + 1 - city.faith().of(player);
-            int sermons = Math.ceilDiv(missing, city.isWaryOf(player) ? Faith.WARY_SERMON : Faith.SERMON);
+            int sermons = Math.ceilDiv(missing, city.sermon(player));
             for (int tile : grid.within(city.tile(), Faith.EARSHOT)) {
                 if (routes.reaches(tile) && (view.unitAt(tile) == null || tile == cleric.tile())) {
                     double score = (city.owner() == player ? 10 : 0) - sermons - 2.0 * routes.cost(tile) / cleric.type().movement;
@@ -714,7 +716,8 @@ public final class Bot {
      * la suya. A los demas basta con la mitad de sus ciudades.
      */
     private boolean isHeathen(City city) {
-        return city.religion() != player && (city.owner() == player || ambition == Ambition.FAITH && view.religionOf(city.owner()) != player);
+        return city.religion() != player && (city.owner() == player || ambition == Ambition.FAITH && view.turn() > skill.truce
+                && view.religionOf(city.owner()) != player);
     }
 
     // --- Tropas ---
@@ -763,7 +766,7 @@ public final class Bot {
     /** Quien pisa las tierras propias, quien se planta al lado de una tropa y los civiles, que se dejan capturar. */
     private boolean isIntruder(Unit unit, Unit rival) {
         City land = view.territoryOf(rival.tile());
-        return land != null && land.owner() == player || rival.type().isCivilian()
+        return land != null && land.owner() == player || rival.type().isCivilian() && rival.type() != UnitType.CLERIC
                 || !unit.type().isScout() && grid.distance(unit.tile(), rival.tile()) <= 1;
     }
 
@@ -771,6 +774,9 @@ public final class Bot {
     private double merit(Strike strike, Unit unit, Unit rival, double caution) {
         if (rival.type().isScout() && !strike.targetFalls() && strike.dealt() < NUISANCE) {
             return 0;
+        }
+        if (rival.type() == UnitType.CLERIC && strike.pushedTo() >= 0 && !isIntruder(unit, rival)) {
+            return 0; // que predique lejos de aqui
         }
         double gain = strike.captured() ? 60 : strike.targetFalls() ? 50 + rival.type().strength : strike.dealt();
         double loss = strike.attackerFalls() ? 100 : strike.taken() * (unit.health() - strike.taken() < WOUNDED / 2 ? 1.6 : caution);
@@ -984,7 +990,11 @@ public final class Bot {
         if (goal < 0) {
             return false;
         }
-        advance(unit, routes.to(goal));
+        List<Integer> path = routes.to(goal);
+        advance(unit, path);
+        if (view.unit(unit.id()) == unit) {
+            jostle(unit, path, LONGEST_QUEUE);
+        }
         if (view.unit(unit.id()) == unit) {
             // Hay cola en el camino: se adelanta por donde pueda.
             view.reachable(unit, map, faction).keySet().stream()
@@ -993,6 +1003,27 @@ public final class Bot {
                     .ifPresent(tile -> act(match.march(unit.id(), tile, player)));
         }
         return true;
+    }
+
+    /**
+     * Quien va delante y tapa el paso se adelanta para dejar sitio, aunque sea la guardia de una ciudad: la releva quien
+     * viene detras.
+     *
+     * @param deep cuantos puede haber en la cola
+     */
+    private void jostle(Unit unit, List<Integer> path, int deep) {
+        Unit plug = path.size() < 3 ? null : view.unitAt(path.get(1));
+        if (plug == null || plug.owner() != player || plug.movesLeft() <= 0) {
+            return;
+        }
+        List<Integer> rest = path.subList(1, path.size());
+        advance(plug, rest);
+        if (view.unit(plug.id()) == plug && deep > 1) {
+            jostle(plug, rest, deep - 1);
+        }
+        if (view.unit(plug.id()) != plug) {
+            advance(unit, path);
+        }
     }
 
     // --- Ciudades ---

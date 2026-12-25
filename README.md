@@ -19,18 +19,18 @@ victoria, y [bárbaros](#bárbaros) para quien los quiera.
 
 ## Facciones
 
-Todas comparten el árbol de tecnologías y casi todas tienen una **tierra de origen**, donde moverse cuesta siempre 1 y cada casilla
-da al menos 2 de comida. Las distinguen una habilidad y tres tropas propias: un explorador, una tropa temprana y una
-pesada. Cada tropa tiene como mucho una rareza.
+Todas comparten el árbol de tecnologías y casi todas tienen una **tierra de origen**, donde moverse cuesta siempre 1 y
+cada casilla da al menos 2 de comida. Las distinguen una habilidad y tres tropas propias: un explorador, una tropa
+temprana y una pesada. Cada tropa tiene como mucho una rareza.
 
 | Facción | Tierra | Habilidad |
 | --- | --- | --- |
 | Liga del Siroco | Desierto | Cada ciudad gana 1 de producción por cada recurso distinto que explote |
-| Hermandad de la Ventisca | Tundra y nieve | Ciudades con 5 de fuerza más, que reparan el doble (también murallas) |
+| Hermandad de la Ventisca | Tundra y nieve | Ciudades con 2 de comida y 5 de fuerza más, que reparan el doble (también murallas) |
 | Comuna de la Pradera | Pradera | Sus ciudades necesitan una cuarta parte menos de comida para crecer |
 | Clanes de la Sabana | Llanura | Sus colonos no le quitan ningún habitante a la ciudad (que sigue necesitando dos) |
 | Custodios de la Taiga | Bosque, en cualquier clima | Sus tropas luchan con 5 de fuerza más dentro de un bosque |
-| Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 8 de producción en su ciudad más cercana; tomar una ciudad, 30 |
+| Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 6 de producción en su ciudad más cercana; tomar una ciudad, 20. Necesitan una cuarta parte más de comida para crecer |
 | Tesoro de Hocicorroto (piglins) | Selva, en cualquier clima | Reúne oro, con el que paga tropas al momento |
 | Cónclave del Vacío (endermen) | Ninguna: toda casilla les cuesta 1 | Sus unidades van de una ciudad suya a otra por 1 de movimiento |
 
@@ -56,7 +56,7 @@ pesada. Cada tropa tiene como mucho una rareza.
 - **Coraza** (armadillo): cuando le atacan, recibe la mitad de daño.
 - **Ladrón** (zorro): al saquear una mejora, adelanta 8 de producción de lo que esté haciendo la ciudad propia más
   cercana.
-- **Furia** (vindicador): 6 de fuerza más cuando ataca él.
+- **Furia** (vindicador): 4 de fuerza más cuando ataca él.
 - **Pies de strider** (jinete): cruza costas y lagos a pie, sin embarcar, y la orilla de la lava no le quema.
 - **Estampida** (hoglin): si mata a quien ataca, conserva 1 de movimiento y puede volver a atacar.
 - **Implacable** (piglin bruto): las heridas no le quitan fuerza.
@@ -65,12 +65,12 @@ pesada. Cada tropa tiene como mucho una rareza.
 - **Parásitos** (endermites): al atacar a una unidad recuperan la mitad del daño que le hacen.
 - **Levitación** (shulker): dispara a 2 casillas, y su víctima empieza el turno siguiente con 1 solo de movimiento.
 
-El **oro** de los piglins: cada ciudad y cada mina sin saquear dan 1 por turno. En el panel de la ciudad, el lingote
+El **oro** de los piglins: cada ciudad da 3 por turno, y cada mina sin saquear, 1. En el panel de la ciudad, el lingote
 junto a la tropa que se esté formando la paga por 1 de oro cada punto de producción que falte, y sale al pasar turno. No
 paga civiles, zonas ni edificios, y los rivales no ven cuánto hay.
 
-Las **perlas de ender** de los endermen: quien esté en una de sus ciudades puede pasar a cualquier otra de las suyas como
-si estuviera al lado. Su bombardero no es un ghast, sino una cría de dragón, que hace lo mismo.
+Las **perlas de ender** de los endermen: quien esté en una de sus ciudades puede pasar a cualquier otra de las suyas
+como si estuviera al lado. Su bombardero no es un ghast, sino una cría de dragón, que hace lo mismo.
 
 Al pasar el ratón por la ficha de una unidad se lee lo que hace.
 
@@ -136,20 +136,21 @@ jugador, así que lo que tapa la niebla también se lo tapa a ellos, y no recibe
   tierras si les compensa.
 - **Hacen la guerra**: eligen la ciudad ajena que más vale para lo que cuesta llegar a ella y tomarla (antes una capital
   o una con un portal del End), se reúnen en su ciudad más próxima, salen cuando son bastantes y no la asaltan hasta que
-  están delante las que hacen falta. Si les sobran tropas, van a por varias a la vez. Primero atacan las que disparan y
-  después las que se pegan a la ciudad, y las que no caben a su alrededor se unen. Saquean lo que pisan, y las heridas
-  vuelven a casa. A sus exploradores, cuando ya no les queda nada por ver, les buscan una montura.
+  están delante las que hacen falta. Contra una ciudad muy defendida insisten si son más del doble. Si les sobran
+  tropas, van a por varias a la vez. Primero atacan las que disparan y después las que se pegan a la ciudad, y las que
+  no caben a su alrededor se unen. Saquean lo que pisan, y las heridas vuelven a casa. A sus exploradores, cuando ya no
+  les queda nada por ver, les buscan una montura.
 - **Invaden por mar** cuando no hay ningún objetivo al que ir a pie y conocen la ruta. Arman hasta ocho barcas y tres
   guardianes que las escoltan, y embarcan antes a las tropas más fuertes. La flota espera cerca de casa hasta que lleva
-  cinco tropas, zarpa junta, desembarca en las playas próximas a la ciudad y la asalta desde allí. Los barcos de guerra
-  disparan a lo que se ponga a tiro.
+  cinco tropas (o tres, si se le hace tarde), zarpa junta, desembarca en las playas próximas a la ciudad y la asalta
+  desde allí. Los barcos de guerra disparan a lo que se ponga a tiro.
 - **Buscan la victoria** cada uno a su manera, que depende de la semilla y se reparte entre los jugadores: el
   conquistador forma el triple de tropas, el sabio va directo a El End y el predicador manda clérigos a las ciudades de
   los demás, también en barca. Desde el turno 160, quien no haya ganado así prueba también con la ciencia.
 
 Los ataques de los rivales se ven uno detrás de otro. Mientras tanto, el botón de pasar turno dice **Juegan los
-rivales…**: con él, o con Intro, te saltas los que falten. Los que hagan entre ellos solo se representan si los tienes en
-pantalla. Los paneles de la ciudad y de la unidad se apartan hasta que terminan, para que se vea el ataque.
+rivales…**: con él, o con Intro, te saltas los que falten. Los que hagan entre ellos solo se representan si los tienes
+en pantalla. Los paneles de la ciudad y de la unidad se apartan hasta que terminan, para que se vea el ataque.
 
 Al crear la partida se elige cómo juegan todos. El nivel no cambia las reglas ni les da nada, solo cómo deciden:
 
@@ -192,8 +193,8 @@ Vienen apagados: se encienden al elegir facción, con **Poblados bárbaros**, o 
 En el [Nether](#mundos), los zombis son piglins zombificados, los esqueletos son blazes y los ahogados, cubos de magma.
 No hay arañas ni creepers: en su lugar salen esqueletos del Wither.
 
-En [El End](#mundos), los zombis son lepismas, los esqueletos son breezes y los creepers, cristales del End. No hay arañas
-ni ahogados: en su lugar salen phantoms, que cruzan el vacío de isla en isla.
+En [El End](#mundos), los zombis son lepismas, los esqueletos son breezes y los creepers, cristales del End. No hay
+arañas ni ahogados: en su lugar salen phantoms, que cruzan el vacío de isla en isla.
 
 Los rivales también los sufren: sus civiles dan un rodeo para no acercarse, y mandan a arrasar los campamentos que
 tengan a 9 casillas o menos de casa.
@@ -239,12 +240,12 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 | Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
 | Cantería | 30 | Minería | Murallas |
 | Fundición | 36 | Minería y adiestramiento | Cuartel y la tropa pesada de la facción |
-| Monumentos | 100 | Cartografía | Guardianes ancianos |
-| Alquimia | 80 | Escritura | Allays, y las unidades que descansan recuperan 10 de vida más |
-| Doma de ghasts | 90 | Regadío y fundición | Ghasts y [manadas](#uniones) |
-| Redstone | 80 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
-| Resonancia | 90 | Cantería y fundición | Wardens |
-| El End | 1500 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
+| Monumentos | 200 | Cartografía | Guardianes ancianos |
+| Alquimia | 160 | Escritura | Allays, y las unidades que descansan recuperan 10 de vida más |
+| Doma de ghasts | 180 | Regadío y fundición | Ghasts y [manadas](#uniones) |
+| Redstone | 160 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
+| Resonancia | 180 | Cantería y fundición | Wardens |
+| El End | 2400 | Las cinco anteriores | El portal y la expedición de la [victoria científica](#victoria) |
 
 - Al elegir una lejana se planean también las que hacen falta. Con Mayús + clic se añade al final del plan.
 - Lo dedicado a una tecnología se guarda al cambiar de plan, y lo que sobra al terminarla pasa a la siguiente. Sin plan,
@@ -325,9 +326,9 @@ el desierto; con más producción bajan. Todo menos el colono, el constructor y 
 | Taller | 24 | 8 | | +2 de producción |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
-| Portal del End | 225 | 75 | Una casilla propia | Segundo paso de la victoria científica |
-| Ojos de ender | 375 | 125 | Portal del End | Abren el portal |
-| Expedición al End | 600 | 200 | Ojos de ender | Gana la partida |
+| Portal del End | 300 | 100 | Una casilla propia | Segundo paso de la victoria científica |
+| Ojos de ender | 500 | 167 | Portal del End | Abren el portal |
+| Expedición al End | 800 | 267 | Ojos de ender | Gana la partida |
 
 Al quitar un trabajo de la cola se guarda lo avanzado. Los costes están en `core/Project.java`.
 
@@ -374,7 +375,7 @@ y con clic derecho se ataca. Se ataca una vez por turno, y eso gasta todo el mov
   defiende, y se pierde 1 de fuerza por cada 10 de vida perdida.
 - Quien ataca cuerpo a cuerpo recibe la respuesta; a distancia, no.
 - Los civiles y las barcas no luchan: se los queda quien pueda entrar en su casilla. Desde el mar a tierra, desde tierra
-  al mar o desde el aire solo se les puede disparar.
+  al mar o desde el aire solo se les puede disparar. A los [clérigos](#religión) no se les captura: se les aparta.
 - Se pasa entre las unidades propias, pero no se puede acabar el movimiento en la casilla de otra.
 - Una unidad que no se mueve ni ataca recupera 10 de vida por turno, 15 en territorio propio y 20 en una ciudad propia.
 - Las ciudades tienen 200 de vida, reparan 20 por turno y se defienden con 10 de fuerza, más la mitad de sus habitantes
@@ -384,15 +385,15 @@ y con clic derecho se ataca. Se ataca una vez por turno, y eso gasta todo el mov
 ### Cerco
 
 Quien ataca gana 3 de fuerza por cada otra tropa propia que esté pegada a su objetivo, hasta 6. Cuentan tropas y barcos
-de guerra, no los civiles, y vale para todos los ataques: cuerpo a cuerpo, a distancia y contra ciudades. Los lobos valen
-por dos, ataquen ellos o acompañen. Al pasar el ratón por el objetivo se lee cuánto suma.
+de guerra, no los civiles, y vale para todos los ataques: cuerpo a cuerpo, a distancia y contra ciudades. Los lobos
+valen por dos, ataquen ellos o acompañen. Al pasar el ratón por el objetivo se lee cuánto suma.
 
 ### Uniones
 
 Dos unidades vecinas que hagan buena pareja pueden unirse **para siempre**: con U, con el botón de la unidad o con clic
 derecho en la compañera, marcada en dorado. Antes de hacerlo se ve en qué se convierten. La que resulta se queda en la
-casilla de la segunda, con la media de vida de las dos y sin movimientos hasta el turno siguiente. Lo que ya está unido no
-se une otra vez.
+casilla de la segunda, con la media de vida de las dos y sin movimientos hasta el turno siguiente. Lo que ya está unido
+no se une otra vez.
 
 - **Manadas**, con doma de ghasts: dos tropas iguales pasan a ser una con 8 de fuerza más. No valen exploradores, barcos
   de transporte ni monturas.
@@ -446,9 +447,10 @@ Cada jugador tiene su fe, con su nombre y su símbolo. Los habitantes de una ciu
 ciudad sigue la de más de la mitad: su símbolo sale junto al nombre. Quien nace sigue la fe de su ciudad.
 
 - **Templo:** al terminarlo, toda la ciudad pasa a seguir la fe de su dueño.
-- **Clérigo:** tiene tres sermones, uno por turno. A 2 casillas o menos de una ciudad convierte a 2 habitantes,
-  antes a los que no creen en nada; en una ciudad con templo que sigue otra fe, a 1. Es un civil: cualquier tropa puede
-  capturarlo, y entonces desaparece.
+- **Clérigo:** tiene tres sermones, uno por turno. A 2 casillas o menos de una ciudad convierte a uno de cada tres
+  habitantes, hasta 3, antes a los que no creen en nada. En una ciudad con templo que sigue otra fe, a uno menos.
+  Siempre convence al menos a uno. Nadie le levanta la mano: una tropa solo puede apartarlo una casilla, a costa de su
+  turno, y si no hay sitio detrás, desaparece. Los monstruos no tienen tantos miramientos.
 - **Contagio:** cada 5 turnos, un habitante de cada ciudad se pasa a la fe que más influye en ella. Influyen las
   ciudades a 8 casillas o menos, ella incluida: 1 cada una, o 3 si tiene templo. Con un empate no cambia nadie.
 
@@ -458,14 +460,15 @@ Conquistar una ciudad no cambia la fe de nadie. Las reglas están en `core/Faith
 
 Gana quien antes cumpla una de estas condiciones. La corona junto a las tecnologías (V) abre cómo va cada jugador.
 
-- **Militar:** controlar la capital de todos los jugadores, incluida la propia. La capital es la primera ciudad que
-  fundó cada uno, lleva una corona y lo sigue siendo aunque cambie de manos. Un rival que no fundó ninguna cuenta como
-  vencido cuando no le queda nada.
+- **Militar:** controlar la capital de todos los jugadores, incluida la propia; con 4 a 7 jugadores se perdona una, y
+  con 8, dos. La capital es la primera ciudad que fundó cada uno, lleva una corona y lo sigue siendo aunque cambie de
+  manos. Un rival que no fundó ninguna cuenta como vencido cuando no le queda nada.
 - **Científica:** descubrir El End, levantar un portal, llenarlo de ojos de ender y enviar la expedición. Los tres
   proyectos van en la misma ciudad y el portal ocupa una casilla de su territorio. En una partida en El End es al revés:
   el portal lleva a la Superficie.
-- **Religiosa:** que más de la mitad de las ciudades de cada pueblo, el propio incluido, siga tu fe. Los pueblos
-  eliminados no cuentan, pero a uno que aún no tiene ciudades no se le puede convertir.
+- **Religiosa:** que más de la mitad de las ciudades de cada pueblo, el propio incluido, siga tu fe. Se perdona a un
+  pueblo si quedan entre 4 y 7, y a dos si quedan 8. Los pueblos eliminados no cuentan, pero a uno que aún no tiene
+  ciudades no se le puede convertir.
 
 De la carrera al End se entera todo el mundo: hay un aviso cada vez que un rival da un paso. Quien toma la ciudad se
 queda con el portal, pero no puede seguir hasta descubrir El End. También se avisa cuando a la fe de un rival le falta
@@ -481,9 +484,9 @@ De 2 a 8 jugadores, según el tamaño del mapa. Todos necesitan el mod.
 - **En red local**: en la partida, pantalla **Jugadores** (P) y **Abrir en red local**. Los demás la encuentran en el
   menú Multijugador de Minecraft; si no sale, con la dirección del ordenador y el puerto que indica la pantalla.
 - **En un servidor dedicado**: pon `level-type=civicraft\:board` en `server.properties` antes de que se cree el mundo.
-  La partida se configura en `config/civicraft-new-game.toml` (mundo, forma, tamaño, jugadores, facciones,
-  nivel de los rivales, bárbaros y semilla), que aparece al arrancar por primera vez. Los cambios valen para la siguiente
-  partida: para empezarla, borra la carpeta de la anterior con el servidor parado.
+  La partida se configura en `config/civicraft-new-game.toml` (mundo, forma, tamaño, jugadores, facciones, nivel de los
+  rivales, bárbaros y semilla), que aparece al arrancar por primera vez. Los cambios valen para la siguiente partida:
+  para empezarla, borra la carpeta de la anterior con el servidor parado.
 
 Quien entra ocupa el primer jugador libre, y lo conserva aunque se vaya: al volver sigue donde estaba. A quien no está
 no se le espera, y sus ciudades siguen con lo que tenían encargado. Si no queda sitio, se entra de observador y se ve
@@ -541,8 +544,8 @@ Requiere JDK 21. En Windows, usa `gradlew.bat` en lugar de `./gradlew`.
 | `./gradlew test` | Pasa los tests del núcleo |
 | `./gradlew build` | Genera el `.jar` en `build/libs/` |
 
-Para publicar una versión: se cambia `mod_version` en `gradle.properties`, se cuenta en `CHANGELOG.md` bajo un título con
-ese número y, ya en `main`, se sube la etiqueta `v` más el número. GitHub pasa las pruebas, genera el `.jar` y lo cuelga
-en Releases; si los números no coinciden, no publica nada.
+Para publicar una versión: se cambia `mod_version` en `gradle.properties`, se cuenta en `CHANGELOG.md` bajo un título
+con ese número y, ya en `main`, se sube la etiqueta `v` más el número. GitHub pasa las pruebas, genera el `.jar` y lo
+cuelga en Releases; si los números no coinciden, no publica nada.
 
 Documentación de NeoForge para 1.21.1: https://docs.neoforged.net/docs/1.21.1/gettingstarted/
