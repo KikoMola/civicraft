@@ -218,16 +218,15 @@ final class General {
         int[] steps = new int[grid.tileCount()];
         Arrays.fill(steps, Integer.MAX_VALUE);
         steps[target.tile()] = 0;
-        int[] pearls = Ways.pearls(view, player, factions.get(player));
         ArrayDeque<Integer> queue = new ArrayDeque<>(List.of(target.tile()));
         while (!queue.isEmpty()) {
             int tile = queue.poll();
             if (steps[tile] > THEATRE) {
                 continue;
             }
-            // Por los portales y las perlas se pasa en los dos sentidos.
+            // Por los portales se pasa en los dos sentidos.
             for (int nb : IntStream.concat(IntStream.range(0, HexGrid.DIRECTIONS).map(d -> grid.neighbor(tile, d)),
-                    IntStream.of(Ways.links(tile, map, pearls))).toArray()) {
+                    IntStream.of(Ways.gateways(tile, map))).toArray()) {
                 if (nb >= 0 && steps[nb] == Integer.MAX_VALUE && view.fog().isExplored(nb) && map.tile(nb).isPassable()) {
                     City city = view.cityAt(nb);
                     if (city == null || city.owner() == player) {

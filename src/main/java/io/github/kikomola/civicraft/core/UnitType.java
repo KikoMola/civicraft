@@ -73,8 +73,8 @@ public enum UnitType {
     SIEGE_BEAST(2, 26, 2, 2, 0.8, Medium.LAND, Trait.NONE),
     /** La carga mas fuerte que hay. */
     BRUTE_RIDER(3, 36, 1, 2, 0.4, Medium.LAND, Trait.CHARGE),
-    /** Un enderman que se lleva la caja a donde haga falta. */
-    PORTER(3, 26, 2, 2, 0.4, Medium.LAND, Trait.TELEPORT),
+    /** Con la caja en brazos ya no se teletransporta, pero la lleva a donde haga falta. */
+    PORTER(3, 26, 2, 2, 0.4, Medium.LAND, Trait.LEVITATION),
 
     // Los de los campamentos.
     /** A quien captura lo convierte en otro como el. */

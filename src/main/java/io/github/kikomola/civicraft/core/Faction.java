@@ -137,7 +137,7 @@ public enum Faction {
         return this == RAIDERS ? SACK : 0;
     }
 
-    /** Si sus unidades pasan de cualquiera de sus ciudades a cualquier otra como si estuvieran pegadas. */
+    /** Si sus civiles y exploradores pasan de cualquiera de sus ciudades a cualquier otra como si estuvieran pegadas. */
     boolean throwsPearls() {
         return this == ENDERMEN;
     }
