@@ -410,6 +410,8 @@ final class CityPanel {
             case IRON_GOLEM -> Items.IRON_BLOCK;
             case WARDEN -> Items.SCULK_SHRIEKER;
             case GHAST -> faction == Faction.ENDERMEN ? Items.DRAGON_BREATH : Items.FIRE_CHARGE;
+            case HARBOR -> Items.BARREL;
+            case SHIPYARD -> Guise.isNether() ? Items.STONECUTTER : Items.OAK_BOAT;
             case BOAT -> Guise.isNether() ? Items.SADDLE : Look.of(faction).boatItem();
             case DOLPHIN -> Guise.isNether() ? Items.WARPED_FUNGUS : Items.HEART_OF_THE_SEA;
             case ALLAY -> Items.GOLDEN_APPLE;

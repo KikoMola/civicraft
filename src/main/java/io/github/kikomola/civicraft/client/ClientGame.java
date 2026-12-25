@@ -1139,7 +1139,7 @@ public final class ClientGame {
     /** Casillas donde se puede colocar la zona elegida. */
     public List<Integer> placementSites() {
         City city = selectedCity();
-        return placing == null || city == null ? List.of() : city.zoneSites(board.map());
+        return placing == null || city == null ? List.of() : city.zoneSites(placing, board.map());
     }
 
     public void placeAt(int tile) {

@@ -174,9 +174,9 @@ class ResourceTest {
         BoardMap onIron = map(Map.of(HOME, HILL.with(Resource.IRON), EAST, MEADOW.with(Resource.WHEAT)));
         City city = city(1, Industry.EMPTY).with(new Improvement(WEST, Improvement.Kind.FARM, false));
         assertEquals(1, state(city).sources(0, Resource.IRON, onIron));
-        assertFalse(city.zoneSites(onIron).contains(EAST));
-        assertFalse(city.zoneSites(onIron).contains(WEST));
-        assertEquals(4, city.zoneSites(onIron).size());
+        assertFalse(city.zoneSites(Project.CAMP, onIron).contains(EAST));
+        assertFalse(city.zoneSites(Project.CAMP, onIron).contains(WEST));
+        assertEquals(4, city.zoneSites(Project.CAMP, onIron).size());
         City taken = city.capturedBy(1);
         assertEquals(city.improvements(), taken.improvements());
         assertEquals(1, state(taken).sources(1, Resource.IRON, onIron));

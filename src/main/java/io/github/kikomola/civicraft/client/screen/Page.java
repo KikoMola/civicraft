@@ -358,7 +358,7 @@ record Page(Enum<?> subject) {
             case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, Technology.BREWING};
             case SIEGE -> new Enum<?>[] {Project.WALLS, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
-            case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
+            case BOATS -> new Enum<?>[] {UnitType.BOAT, UnitType.DOLPHIN, UnitType.GUARDIAN, UnitType.ELDER_GUARDIAN, Project.HARBOR, Project.SHIPYARD, Technology.CARTOGRAPHY, Improvement.Kind.PLATFORM};
             case RELIGION -> new Enum<?>[] {Project.TEMPLE, UnitType.CLERIC, Technology.WRITING, Topic.VICTORY};
             case VICTORY -> new Enum<?>[] {Topic.SIEGE, Topic.RELIGION, Technology.THE_END, Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION};
             case WORLD -> switch (Guise.world()) {

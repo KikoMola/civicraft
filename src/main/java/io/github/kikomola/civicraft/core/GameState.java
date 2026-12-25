@@ -189,7 +189,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public int production(int index, BoardMap map) {
         Improvement improvement = improvementAt(index);
         return tile(index, map).production() + (improvement == null ? 0 : improvement.production())
-                + landlord(index).production(improvement);
+                + landlord(index).production(tile(index, map), improvement);
     }
 
     /** Lo que sabe el dueno de una casilla, que es quien le saca partido. */
@@ -948,16 +948,22 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (!research(city.owner()).allows(project)) {
             return ProjectProblem.MISSING_TECHNOLOGY;
         }
+        ProjectProblem problem = city.problem(project);
+        if (project.isMarine()) {
+            return problem == null && city.zoneSites(project, map).isEmpty() ? ProjectProblem.NO_COAST : problem;
+        }
         if (project.isNaval() && !hasWater(city, project.isSeagoing(), map)) {
             return ProjectProblem.NO_WATER;
         }
-        ProjectProblem problem = city.problem(project);
         boolean lacking = lacksResource(project, city.owner(), map);
         return (problem == null || problem == ProjectProblem.QUEUE_FULL) && lacking ? ProjectProblem.MISSING_RESOURCE : problem;
     }
 
-    /** Si una ciudad tiene agua navegable al lado. @param salt que no sea un lago */
-    private static boolean hasWater(City city, boolean salt, BoardMap map) {
+    /** Si una ciudad tiene agua navegable al lado, o un puerto o un astillero en su costa. @param salt que no sea un lago */
+    static boolean hasWater(City city, boolean salt, BoardMap map) {
+        if (city.industry().has(Project.HARBOR) || city.industry().has(Project.SHIPYARD)) {
+            return true;
+        }
         for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
             int nb = map.grid().neighbor(city.tile(), d);
             if (nb >= 0 && map.tile(nb).isNavigable() && !(salt && map.tile(nb).terrain() == Terrain.LAKE)) {
@@ -983,7 +989,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return this;
         }
         boolean zone = project.kind == Project.Kind.ZONE;
-        if (zone && !city.zoneSites(map).contains(site)) {
+        if (zone && !city.zoneSites(project, map).contains(site)) {
             return this;
         }
         return withCity(city.with(city.industry().add(project, zone ? site : -1)));
@@ -1085,7 +1091,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         }
         UnitType type = project.unit(faction);
         Unit recruit = new Unit(nextUnit, type, city.owner(), city.tile(), type.movement);
-        int exit = exitFor(recruit, map);
+        int exit = exitFor(recruit, city, map);
         boolean settler = project == Project.SETTLER;
         if (exit < 0 || settler && city.population() < 2) {
             return waiting; // terminado, pero espera sitio o un habitante que se marche
@@ -1101,8 +1107,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withCity(after).withUnits(more);
     }
 
-    /** Casilla libre en la que aparece una unidad nueva: la ciudad o una pegada a ella, y los barcos antes en el agua; -1 si no hay. */
-    private int exitFor(Unit recruit, BoardMap map) {
+    /** Casilla libre en la que aparece una unidad nueva: la ciudad o una pegada a ella, y los barcos antes en el agua o en sus muelles; -1 si no hay. */
+    private int exitFor(Unit recruit, City city, BoardMap map) {
         int center = recruit.tile();
         boolean free = unitAt(center) == null;
         if (free && !recruit.type().sails) {
@@ -1112,6 +1118,14 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int nb = map.grid().neighbor(center, d);
             if (nb >= 0 && canEnter(recruit, nb, map) && unitAt(nb) == null && cityAt(nb) == null) {
                 return nb;
+            }
+        }
+        for (Project zone : recruit.type().sails ? List.of(Project.SHIPYARD, Project.HARBOR) : List.<Project>of()) {
+            int dock = city.industry().built().getOrDefault(zone, -1);
+            for (int tile : dock < 0 ? List.<Integer>of() : map.grid().within(dock, 1)) {
+                if (canEnter(recruit, tile, map) && unitAt(tile) == null && cityAt(tile) == null) {
+                    return tile;
+                }
             }
         }
         return free ? center : -1;

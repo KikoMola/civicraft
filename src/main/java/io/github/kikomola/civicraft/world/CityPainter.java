@@ -190,6 +190,12 @@ final class CityPainter {
         if (site.city.industry().siteOf(Project.END_PORTAL) >= 0) {
             portal(canvas, site, style);
         }
+        for (Project zone : new Project[] {Project.HARBOR, Project.SHIPYARD}) {
+            int tile = site.city.industry().siteOf(zone);
+            if (tile >= 0) {
+                new HarborPainter(board, canvas, site.city, style).paint(zone, zoneX(tile, site.centerX), zoneZ(tile));
+            }
+        }
         if (wall != null) {
             wall.paint(BoardWorld.wool(site.city.owner()));
         }

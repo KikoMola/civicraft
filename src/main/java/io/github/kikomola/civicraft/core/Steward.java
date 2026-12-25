@@ -85,6 +85,7 @@ final class Steward {
             case MINING -> 2 + 1.5 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.MINE);
             case DRILL -> cities.stream().anyMatch(city -> !threats(city).isEmpty()) ? 20 : 5;
             case CARTOGRAPHY -> fleet > 0 ? 20 : 9;
+            case CARPENTRY -> (fleet > 0 ? 20 : 3) + landscape(t -> t.feature() == Feature.FOREST && t.isPassable());
             case WRITING -> ambition == Ambition.FAITH ? 24 : 14;
             case IRRIGATION -> 4 + 2 * view.cities().stream().filter(city -> city.owner() == player).flatMap(c -> c.improvements().stream())
                     .filter(improvement -> improvement.kind() == Improvement.Kind.FARM).count();
@@ -123,7 +124,7 @@ final class Steward {
             if (project.kind != Project.Kind.ZONE) {
                 return new Commission(project, -1);
             }
-            int site = zoneSite(city);
+            int site = zoneSite(city, project);
             if (site >= 0) {
                 return new Commission(project, site);
             }
@@ -150,6 +151,10 @@ final class Steward {
         if (view.turn() < AGE_OF_DISCOVERY && count(faction.scout) < SCOUTS) {
             wishes.add(Project.SCOUT);
         }
+        if (view.turn() > AGE_OF_DISCOVERY / 4 && cities.stream()
+                .noneMatch(other -> GameState.hasWater(other, false, map) || isPlanned(other, Project.HARBOR))) {
+            wishes.add(Project.HARBOR); // sin costa en ninguna, por alguna hay que salir al mar
+        }
         if (view.turn() > AGE_OF_DISCOVERY / 4 && count(UnitType.BOAT) < boats) {
             wishes.add(Project.BOAT);
         }
@@ -167,7 +172,7 @@ final class Steward {
         if (troops() < cities.size() + 1) {
             addTroops(wishes);
         }
-        wishes.addAll(List.of(Project.WORKSHOP, Project.BARRACKS, Project.TEMPLE));
+        wishes.addAll(List.of(Project.WORKSHOP, Project.BARRACKS, Project.HARBOR, Project.TEMPLE));
         if (count(UnitType.CLERIC) < clericsWanted()) {
             wishes.add(Project.CLERIC);
         }
@@ -177,6 +182,7 @@ final class Steward {
         if (isBorder(city)) {
             wishes.add(Project.WALLS);
         }
+        wishes.add(Project.SHIPYARD);
         // El portal, en la ciudad que antes lo termine; las demas, a protegerla.
         boolean chosen = city == spaceport();
         if (ambition == Ambition.SCIENCE && chosen) {
@@ -210,6 +216,9 @@ final class Steward {
 
     /** Las que rompen murallas, si las sabe formar y no tiene ya de sobra; si no, las de siempre. */
     private void addTroops(List<Project> wishes) {
+        if (fleet > 0 && cities.stream().noneMatch(city -> isPlanned(city, Project.SHIPYARD))) {
+            wishes.add(Project.SHIPYARD);
+        }
         long siege = count(UnitType.WARDEN) + count(UnitType.GHAST) + count(UnitType.ELDER_GUARDIAN);
         if (2 * siege < troops()) {
             // Contra quien esta al otro lado del mar, antes los que lo cruzan solos.
@@ -223,6 +232,10 @@ final class Steward {
         // De las tempranas, mitad y mitad.
         wishes.addAll(count(faction.vanguard) <= count(UnitType.MILITIA) ? List.of(Project.VANGUARD, Project.MILITIA)
                 : List.of(Project.MILITIA, Project.VANGUARD));
+    }
+
+    private static boolean isPlanned(City city, Project zone) {
+        return city.industry().siteOf(zone) >= 0;
     }
 
     /** Unidades de un tipo que tiene o ha encargado. */
@@ -265,9 +278,9 @@ final class Steward {
     }
 
     /** Casilla para una zona: la que menos da de las que valen, o -1. */
-    private int zoneSite(City city) {
+    private int zoneSite(City city, Project zone) {
         Research research = view.research(player);
-        return city.zoneSites(map).stream().min(Comparator.<Integer>comparingInt(
+        return city.zoneSites(zone, map).stream().min(Comparator.<Integer>comparingInt(
                 tile -> 2 * city.food(tile, map, faction, research) + city.production(tile, map, research))
                 .thenComparingInt(tile -> tile)).orElse(-1);
     }
