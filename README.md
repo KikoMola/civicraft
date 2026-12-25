@@ -34,9 +34,9 @@ temprana y una pesada. Cada tropa tiene como mucho una rareza.
 | Comuna de la Pradera | Pradera | Sus ciudades necesitan una cuarta parte menos de comida para crecer |
 | Clanes de la Sabana | Llanura | Sus colonos no le quitan ningún habitante a la ciudad (que sigue necesitando dos) |
 | Custodios de la Taiga | Bosque, en cualquier clima | Sus tropas luchan con 5 de fuerza más dentro de un bosque |
-| Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 6 de producción en su ciudad más cercana; tomar una ciudad, 20. Necesitan una cuarta parte más de comida para crecer |
-| Tesoro de Hocicorroto (piglins) | Selva, en cualquier clima | Paga la mitad por todo lo que compra con [esmeraldas](#economía), y cada mina sin saquear le da 1 más |
-| Cónclave del Vacío (endermen) | Ninguna: toda casilla les cuesta 1 | Sus unidades van de una ciudad suya a otra por 1 de movimiento |
+| Hueste del Estandarte (saqueadores) | Colinas, en cualquier clima | Saquear una mejora adelanta 6 de producción en su ciudad más cercana; tomar una ciudad, 20. Necesitan un 15 % más de comida para crecer |
+| Tesoro de Hocicorroto (piglins) | Selva, en cualquier clima | Paga la mitad por todo lo que compra con [esmeraldas](#economía), y saca 2 más de cada ciudad y 1 de cada mina sin saquear |
+| Cónclave del Vacío (endermen) | Ninguna: las casillas difíciles le cuestan 1 menos | Sus civiles y exploradores van de una ciudad suya a otra por 1 de movimiento |
 
 | Facción | Explorador | Tropa temprana | Tropa pesada |
 | --- | --- | --- | --- |
@@ -255,7 +255,7 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 - **Sueldos:** cada ciudad mantiene 2 tropas gratis, y las demás cobran 1 por turno. Civiles, exploradores y barcas no
   cobran. Un ejército enorme nunca se lleva más de la mitad de lo que entra, ni toca lo ahorrado, y nadie se marcha ni
   lucha peor.
-- Los piglins lo pagan todo a mitad de precio y sacan 1 más por turno de cada mina sin saquear.
+- Los piglins lo pagan todo a mitad de precio y sacan 2 más por turno de cada ciudad y 1 de cada mina sin saquear.
 
 ## Tecnologías
 
@@ -525,9 +525,9 @@ ya construido queda arriba, en una fila de iconos.
 | Gramola | 20 | 7 | | +2 de cultura |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
-| Portal del End | 300 | 100 | Una casilla propia | Primer paso de la victoria científica |
-| Ojos de ender | 500 | 167 | Portal del End | Abren el portal |
-| Expedición al End | 800 | 267 | Ojos de ender | Gana la partida |
+| Portal del End | 350 | 117 | Una casilla propia | Primer paso de la victoria científica |
+| Ojos de ender | 550 | 184 | Portal del End | Abren el portal |
+| Expedición al End | 900 | 300 | Ojos de ender | Gana la partida |
 
 Algunos se mejoran después. La lista enseña solo el nivel que toca, y las cifras son lo que dan en total, no lo que
 suman:
@@ -806,14 +806,17 @@ cuándo está en `core/Tip.java`, y los ya leídos se guardan en `config/civicra
 
 El botón **Pruebas** del menú principal abre un escenario sin partida ni mundo detrás, para ver animaciones y efectos.
 Se elige quién **actúa** y quién está **enfrente**: cualquier unidad de las ocho facciones o de los bárbaros, sola o en
-manada, o una ciudad con murallas o sin ellas. Arriba se cambia de mundo, y abajo están las escenas:
+manada, o una ciudad con murallas o sin ellas. La ciudad puede tener al lado cualquier zona, barrio o maravilla, y ser
+**grande**, con todos los edificios al último nivel. Otro botón cambia la armadura de las tropas. Arriba se cambia de
+mundo, y abajo están las escenas:
 
 - **Atacar** y **Defender**. Con **Mortal**, a quien recibe el golpe le queda un punto de vida, así que se ve cómo cae.
-- **Andar**, **Unirse**, **Emerger**, **Veneno**, **Levitar**, **Arrasar** un campamento, **Predicar** y **Partir** por
-  el portal. Las que no se pueden con ese reparto salen apagadas y dicen qué falta.
+- **Andar**, **Unirse**, **Emerger**, **Veneno**, **Levitar**, **Arrasar** un campamento, **Predicar**, **Partir** por
+  el portal y **Levantar** lo que la ciudad tiene al lado. Las que no se pueden con ese reparto salen apagadas y dicen
+  qué falta.
 
 Se puede pausar, repetir y ver a ¼, a ½ o al doble de velocidad. Con las teclas: espacio para la pausa, R para repetir y
-del 1 al 0 las escenas. La rueda acerca y arrastrar mueve la vista.
+del 1 al 0 las escenas, con la tecla siguiente para la última. La rueda acerca y arrastrar mueve la vista.
 
 Las escenas pasan por las mismas reglas y el mismo dibujo que una partida (`core/Rehearsal` y `client/Playground`), así
 que también sirve para depurar.

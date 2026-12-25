@@ -46,8 +46,18 @@ public class UiButton extends AbstractButton {
         }
         int color = !active ? 0xFF6E6A60 : style == Style.PRIMARY ? 0xFF20160A : selected ? Ui.GOLD : Ui.PARCHMENT;
         var font = Minecraft.getInstance().font;
-        g.drawString(font, getMessage(), x + (width - font.width(getMessage())) / 2 + (width % 2 == 0 ? 0 : 1),
-                y + (height - 8) / 2, color, style != Style.PRIMARY);
+        int room = width - 6;
+        int length = font.width(getMessage());
+        if (length > room) {
+            float scale = (float) room / length;
+            g.pose().pushPose();
+            g.pose().translate(x + 3, y + (height - 8 * scale) / 2, 0);
+            g.pose().scale(scale, scale, 1);
+            g.drawString(font, getMessage(), 0, 0, color, style != Style.PRIMARY);
+            g.pose().popPose();
+            return;
+        }
+        g.drawString(font, getMessage(), x + (width - length) / 2 + (width % 2 == 0 ? 0 : 1), y + (height - 8) / 2, color, style != Style.PRIMARY);
     }
 
     @Override

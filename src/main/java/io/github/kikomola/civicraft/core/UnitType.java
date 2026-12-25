@@ -37,8 +37,8 @@ public enum UnitType {
     WOLVES(3, 17, 1, 2, Trait.PACK),
     VINDICATOR(2, 18, 1, 2, Trait.FRENZY),
 
-    HOGLIN(2, 19, 1, 2, Trait.RAMPAGE),
-    ENDERMITES(3, 16, 1, 2, Trait.LEECH),
+    HOGLIN(2, 20, 1, 2, Trait.RAMPAGE),
+    ENDERMITES(3, 15, 1, 2, Trait.LEECH),
 
     // Tropas pesadas, una por faccion.
     SNIFFER(2, 34, 1, 2, 0.4, Medium.LAND, Trait.FORAGER),

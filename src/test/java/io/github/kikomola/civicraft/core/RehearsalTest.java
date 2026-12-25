@@ -116,4 +116,42 @@ class RehearsalTest {
         Role cat = role(Faction.SIROCCO, UnitType.CAT);
         assertEquals(new Cast(World.NETHER, cat, MILITIA, false).decor(), new Cast(World.NETHER, cat, FORTRESS, true).decor());
     }
+
+    @Test
+    void citiesRaiseAnythingBesideThem() {
+        for (World world : World.values()) {
+            for (Project landmark : Rehearsal.landmarks(world)) {
+                Rehearsal rehearsal = Rehearsal.of(new Cast(world, MILITIA, TOWN, false, 0, false, landmark));
+                Scene scene = rehearsal.play(Act.RAISE);
+                City works = scene.before().cities().getFirst();
+                City done = scene.after().cities().getFirst();
+                assertTrue(works.industry().isQueued(landmark) && !works.industry().has(landmark), world + " " + landmark);
+                assertTrue(done.industry().has(landmark) && !done.looksLike(works), world + " " + landmark);
+                assertEquals(landmark.isNaval(), rehearsal.board().map().tile(done.industry().siteOf(landmark)).isNavigable(), world + " " + landmark);
+                assertTrue(rehearsal.acts().containsAll(List.of(Act.ATTACK, Act.MARCH, Act.DEPART)), world + " " + landmark);
+            }
+        }
+        assertNull(with(MILITIA, TOWN, false).play(Act.RAISE));
+        assertNull(Rehearsal.of(new Cast(World.OVERWORLD, MILITIA, MILITIA, false, 0, false, Project.CAMPUS)).play(Act.RAISE));
+        assertNull(new Cast(World.END, MILITIA, TOWN, false, 0, false, Project.HARBOR).landmark());
+    }
+
+    @Test
+    void grownCitiesHaveItAll() {
+        City city = Rehearsal.of(new Cast(World.OVERWORLD, MILITIA, FORTRESS, false, 0, true, Project.CAMPUS)).idle().cities().getFirst();
+        assertEquals(3, city.industry().level(Project.LIBRARY));
+        assertEquals(3, city.industry().level(Project.GRANARY));
+        assertEquals(3, city.industry().level(Project.WALLS));
+        assertEquals(city.maxWalls(), city.walls());
+        assertEquals(1, city.industry().level(Project.MARKET), "El banco va en el barrio comercial");
+        assertFalse(Rehearsal.of(new Cast(World.OVERWORLD, MILITIA, TOWN, false, 0, true, null)).idle().cities().getFirst().industry().has(Project.WALLS));
+    }
+
+    @Test
+    void troopsWearTheArmorTheyAreGiven() {
+        GameState state = Rehearsal.of(new Cast(World.OVERWORLD, role(Faction.SIROCCO, UnitType.CAT), MILITIA, false, 3, false, null)).idle();
+        assertEquals(List.of(3, 3), state.units().stream().map(Unit::armor).toList());
+        assertEquals(0, Rehearsal.of(new Cast(World.OVERWORLD, role(Faction.SIROCCO, UnitType.SETTLER), MILITIA, false, 3, false, null)).idle().unit(0).armor());
+        assertEquals(0, Rehearsal.of(new Cast(World.OVERWORLD, role(Faction.BARBARIANS, UnitType.ZOMBIE), MILITIA, false, 3, false, null)).idle().unit(0).armor());
+    }
 }

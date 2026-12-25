@@ -31,6 +31,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,6 +44,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.BeaconBeamBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -82,7 +84,11 @@ final class Landscape implements AutoCloseable {
     private record Prop(BlockPos pos, BlockState state) {
     }
 
-    private record Mesh(Map<RenderType, VertexBuffer> layers, List<Prop> props) {
+    /** El haz de un faro. */
+    private record Beam(BlockPos pos, int color) {
+    }
+
+    private record Mesh(Map<RenderType, VertexBuffer> layers, List<Prop> props, List<Beam> beams) {
         void close() {
             layers.values().forEach(VertexBuffer::close);
         }
@@ -191,6 +197,7 @@ final class Landscape implements AutoCloseable {
         View view = new View();
         Map<RenderType, BufferBuilder> layers = new HashMap<>();
         List<Prop> props = new ArrayList<>();
+        List<Beam> beams = new ArrayList<>();
         PoseStack pose = new PoseStack();
         RandomSource random = RandomSource.create();
         BoardBuilder.Picture picture = picture(pos);
@@ -202,6 +209,9 @@ final class Landscape implements AutoCloseable {
                         continue;
                     }
                     BlockPos at = new BlockPos(x, y, z);
+                    if (state.is(Blocks.BEACON)) {
+                        beams.add(new Beam(at, picture.at(x, y + 1, z).getBlock() instanceof BeaconBeamBlock glass ? glass.getColor().getTextureDiffuseColor() : -1));
+                    }
                     FluidState fluid = state.getFluidState();
                     if (!fluid.isEmpty()) {
                         blocks.renderLiquid(at, view, new Raised(layer(layers, ItemBlockRenderTypes.getRenderLayer(fluid)), y & ~15), state, fluid);
@@ -231,7 +241,7 @@ final class Landscape implements AutoCloseable {
             }
         });
         VertexBuffer.unbind();
-        return new Mesh(uploaded, props);
+        return new Mesh(uploaded, props, beams);
     }
 
     private BufferBuilder layer(Map<RenderType, BufferBuilder> layers, RenderType type) {
@@ -395,6 +405,22 @@ final class Landscape implements AutoCloseable {
         });
         VertexBuffer.unbind();
         type.clearRenderState();
+    }
+
+    /** Los haces de los faros. Suben mas alla de lo que se ve. */
+    void drawBeams(Vec3 eye, double reach, MultiBufferSource.BufferSource buffers) {
+        PoseStack pose = new PoseStack();
+        long time = Clock.now() / 50;
+        float part = Clock.now() % 50 / 50F;
+        forEachCopy(eye, reach, (mesh, x, z) -> {
+            for (Beam beam : mesh.beams) {
+                pose.pushPose();
+                pose.translate(x + (beam.pos.getX() & 15), beam.pos.getY() - eye.y, z + (beam.pos.getZ() & 15));
+                BeaconRenderer.renderBeaconBeam(pose, buffers, BeaconRenderer.BEAM_LOCATION, part, 1, time, 0, 256, beam.color, 0.2F, 0.25F);
+                pose.popPose();
+            }
+        });
+        buffers.endBatch();
     }
 
     /** Lo que Minecraft no dibuja como un bloque normal: los cofres y el interior de los portales. */

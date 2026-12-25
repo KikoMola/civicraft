@@ -180,9 +180,12 @@ class EndTest {
     }
 
     @Test
-    void anyGroundCostsThemTheSame() {
+    void roughGroundSlowsThemLess() {
         Tile rough = new Tile(Terrain.GRASSLAND, Relief.HILLS, Feature.JUNGLE);
-        assertEquals(1, Faction.ENDERMEN.movementCost(rough));
+        assertEquals(3, rough.movementCost());
+        assertEquals(2, Faction.ENDERMEN.movementCost(rough));
+        assertEquals(1, Faction.ENDERMEN.movementCost(new Tile(Terrain.GRASSLAND, Relief.FLAT, Feature.JUNGLE)));
+        assertEquals(1, Faction.ENDERMEN.movementCost(new Tile(Terrain.GRASSLAND, Relief.FLAT, Feature.NONE)));
         assertEquals(rough.food(), Faction.ENDERMEN.food(rough));
         assertTrue(Arrays.stream(Terrain.values()).noneMatch(terrain -> Faction.ENDERMEN.isHomeland(new Tile(terrain, Relief.FLAT, Feature.NONE))));
     }
