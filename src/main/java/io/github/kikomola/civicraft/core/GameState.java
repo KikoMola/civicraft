@@ -20,11 +20,12 @@ import java.util.stream.IntStream;
  * @param research lo que sabe cada jugador. A quien no aparezca se le supone sin tecnologias
  * @param emeralds las que ha reunido cada jugador. A quien no aparezca se le supone sin nada
  * @param camps campamentos de los barbaros
+ * @param roads los caminos abiertos, de quien sean
  * @param fog lo que alcanza a ver quien mira este estado. El estado real no tiene niebla; las reglas solo se
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
 public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
-        List<Integer> emeralds, List<Camp> camps, Fog fog) {
+        List<Integer> emeralds, List<Camp> camps, List<Road> roads, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -69,12 +70,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         research = List.copyOf(research);
         emeralds = List.copyOf(emeralds);
         camps = List.copyOf(camps);
+        roads = List.copyOf(roads);
         // Los identificadores no se reutilizan: asi nadie confunde una unidad nueva con una desaparecida.
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research) {
-        this(turn, units, cities, nextUnit, research, List.of(), List.of(), Fog.CLEAR);
+        this(turn, units, cities, nextUnit, research, List.of(), List.of(), List.of(), Fog.CLEAR);
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities) {
@@ -83,21 +85,25 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, research, emeralds, camps, fog);
+        return new GameState(turn, units, cities, nextUnit, research, emeralds, camps, roads, fog);
     }
 
     GameState with(List<Camp> newCamps, List<Unit> newUnits, int newNextUnit) {
-        return new GameState(turn, newUnits, cities, newNextUnit, research, emeralds, newCamps, fog);
+        return new GameState(turn, newUnits, cities, newNextUnit, research, emeralds, newCamps, roads, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit, research, emeralds, camps, fog);
+        return new GameState(turn, newUnits, cities, nextUnit, research, emeralds, camps, roads, fog);
+    }
+
+    private GameState withRoads(List<Road> newRoads) {
+        return new GameState(turn, units, cities, nextUnit, research, emeralds, camps, newRoads, fog);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
-                research, emeralds, camps, fog);
+                research, emeralds, camps, roads, fog);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -130,6 +136,11 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** El campamento de una casilla, o {@code null}. */
     public Camp campAt(int tile) {
         return camps.stream().filter(camp -> camp.tile() == tile).findFirst().orElse(null);
+    }
+
+    /** El camino de una casilla, o {@code null}. */
+    public Road roadAt(int tile) {
+        return roads.stream().filter(road -> road.tile() == tile).findFirst().orElse(null);
     }
 
     public Unit unitAt(int tile) {
@@ -230,12 +241,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return unit.type().medium != UnitType.Medium.LAND || unit.type().trait == UnitType.Trait.CLIMBER || unit.type().trait == UnitType.Trait.TELEPORT;
     }
 
-    /** Lo que gasta una unidad en entrar en una casilla. Navegar y volar cuestan siempre 1. */
-    int movementCost(Unit unit, int index, BoardMap map, Faction faction) {
-        return isSurefooted(unit) ? 1 : faction.movementCost(tile(index, map));
-    }
-
-    /** {@link #movementCost} para mirar muchas casillas seguidas sin repasar en cada una todas las ciudades. */
+    /** Lo que gasta una unidad en entrar en cada casilla campo a traves. Navegar y volar cuestan siempre 1. */
     IntUnaryOperator movementCosts(Unit unit, BoardMap map, Faction faction) {
         if (isSurefooted(unit)) {
             return tile -> 1;
@@ -446,7 +452,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, emeralds, camps, fog);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, emeralds, camps, roads, fog);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -454,7 +460,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, emeralds, camps, fog);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, emeralds, camps, roads, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             next = next.withCity(next.expanded(next.fed(city, setup, map), setup, map).repaired(setup.faction(city.owner())));
@@ -469,7 +475,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (int player = 0; player < setup.players().size(); player++) {
             learned.add(research(player).advanced(science(player)));
         }
-        return Barbarians.muster(next.withResearch(learned).collected(setup, map).armored(), setup, map);
+        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).collected(setup, map).armored(), setup, map);
     }
 
     /** Este estado con cada tropa vestida como sabe su pueblo. Los monstruos se arman cuando ya lo han hecho todos los demas. */
@@ -518,7 +524,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withResearch(List<Research> newResearch) {
-        return new GameState(turn, units, cities, nextUnit, newResearch, emeralds, camps, fog);
+        return new GameState(turn, units, cities, nextUnit, newResearch, emeralds, camps, roads, fog);
     }
 
     /** Ciencia que reune un jugador por turno. */
@@ -853,7 +859,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int strongest = Faith.strongestAround(city, cities, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
-        return new GameState(turn, units, after, nextUnit, research, emeralds, camps, fog);
+        return new GameState(turn, units, after, nextUnit, research, emeralds, camps, roads, fog);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -1064,7 +1070,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             hoards.add(0);
         }
         hoards.set(player, amount);
-        return new GameState(turn, units, cities, nextUnit, research, hoards, camps, fog);
+        return new GameState(turn, units, cities, nextUnit, research, hoards, camps, roads, fog);
     }
 
     /** Este estado con lo que cada jugador ha ganado este turno. */

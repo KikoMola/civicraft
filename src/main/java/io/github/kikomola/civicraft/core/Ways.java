@@ -1,11 +1,13 @@
 package io.github.kikomola.civicraft.core;
 
+import java.util.BitSet;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.IntStream;
 
 /**
  * Por donde va una unidad de una casilla a otra: a las vecinas y, ademas, a las que tenga un portal o una perla en medio, por
- * lejos que esten. Quien se teletransporta va directamente a cualquiera que le quede cerca. No mira si puede entrar en ellas.
+ * lejos que esten, y entre ciudades unidas por una via. De un camino a otro no importa el terreno. Quien se teletransporta va
+ * directamente a cualquiera que le quede cerca. No mira si puede entrar en ellas.
  */
 final class Ways {
     interface Visitor {
@@ -15,6 +17,8 @@ final class Ways {
 
     private static final int[] NONE = {};
 
+    private final GameState view;
+    private final int player;
     private final HexGrid grid;
     private final BoardMap map;
     private final IntUnaryOperator costs;
@@ -22,14 +26,22 @@ final class Ways {
     private final int leap;
     /** Ciudades unidas entre si por perlas. */
     private final int[] pearls;
+    /** Las casillas con camino o con calles, si le sirven. */
+    private final BitSet paved;
 
     Ways(GameState view, Unit unit, BoardMap map, Faction faction) {
+        this.view = view;
+        player = unit.owner();
         this.map = map;
         grid = map.grid();
         costs = view.movementCosts(unit, map, faction);
         leap = unit.type().trait == UnitType.Trait.TELEPORT ? unit.type().movement : 0;
         pearls = faction.throwsPearls() && isLight(unit.type()) ? view.cities().stream().filter(city -> city.owner() == unit.owner())
                 .mapToInt(City::tile).toArray() : NONE;
+        paved = unit.type().medium == UnitType.Medium.LAND && leap == 0 ? Road.tiles(view.roads(), false) : new BitSet();
+        if (!paved.isEmpty()) {
+            view.cities().forEach(city -> paved.set(city.tile()));
+        }
     }
 
     void from(int tile, Visitor visitor) {
@@ -43,7 +55,7 @@ final class Ways {
             for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
                 int nb = grid.neighbor(tile, d);
                 if (nb >= 0) {
-                    visitor.reach(nb, costs.applyAsInt(nb));
+                    visitor.reach(nb, paved.get(tile) && paved.get(nb) ? 1 : costs.applyAsInt(nb));
                 }
             }
         }
@@ -59,8 +71,13 @@ final class Ways {
 
     /** Las casillas unidas a otra aunque no sean sus vecinas. */
     private int[] links(int tile) {
-        return IntStream.of(pearls).anyMatch(city -> city == tile) ? IntStream.concat(others(pearls, tile), others(gateways(tile, map), tile)).toArray()
-                : gateways(tile, map);
+        int[] gateways = gateways(tile, map);
+        City city = paved.get(tile) || pearls.length > 0 ? view.cityAt(tile) : null;
+        if (city == null || city.owner() != player) {
+            return gateways;
+        }
+        IntStream stations = paved.isEmpty() ? IntStream.empty() : IntStream.of(Road.stations(view, tile, player, grid));
+        return IntStream.concat(IntStream.of(gateways), IntStream.concat(others(pearls, tile), stations)).distinct().toArray();
     }
 
     /** Los portales a los que lleva el de una casilla. */

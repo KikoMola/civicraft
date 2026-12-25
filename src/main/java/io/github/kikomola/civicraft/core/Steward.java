@@ -89,6 +89,9 @@ final class Steward {
             case CARTOGRAPHY -> fleet > 0 ? 20 : cities.size() < CRAMPED ? 30 : 9;
             case CARPENTRY -> (fleet > 0 ? 20 : 3) + landscape(t -> t.feature() == Feature.FOREST && t.isPassable());
             case CAMPFIRES -> 3;
+            case TRAILS -> cities.size() < CRAMPED ? 2 : 9;
+            case FORESTRY -> 3 + 2 * landscape(t -> Improvement.fitting(t, faction) == Improvement.Kind.SAWMILL);
+            case RAILWAYS -> 4 * cities.size();
             case WRITING -> 14;
             case RITES -> ambition == Ambition.FAITH ? 30 : 8;
             case TRADE -> 14;

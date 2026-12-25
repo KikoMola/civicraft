@@ -7,6 +7,7 @@ import java.util.function.Function;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.Road;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
@@ -28,6 +29,7 @@ public final class BoardBuilder {
     private final BoardPainter land;
     private final CityPainter cities;
     private final CampPainter camps;
+    private final RoadPainter roads;
 
     /** @param templates de donde salen las casas de aldea */
     public BoardBuilder(Board board, Function<ResourceLocation, StructureTemplate> templates) {
@@ -35,6 +37,7 @@ public final class BoardBuilder {
         this.land = new BoardPainter(board);
         this.cities = new CityPainter(board, templates);
         this.camps = new CampPainter(board);
+        this.roads = new RoadPainter(board);
     }
 
     /** Si algun bloque de la ciudad puede caer en ese chunk. */
@@ -46,20 +49,26 @@ public final class BoardBuilder {
         return CampPainter.touches(board.grid(), camp, pos);
     }
 
+    /** Si en ese chunk puede cambiar algo al abrir un camino. */
+    public boolean touches(Road road, ChunkPos pos) {
+        return RoadPainter.touches(board.grid(), road.tile(), pos);
+    }
+
     /**
      * Compara un chunk con lo que le toca.
      *
      * @param known  ciudades que se conocen y lo tocan
      * @param dens   campamentos que se conocen y lo tocan
+     * @param ways   caminos que se conocen y lo tocan
      * @param change recibe cada bloque que no es el que deberia, con el que va en su lugar
      */
-    public void build(LevelChunk chunk, List<City> known, List<Camp> dens, BiConsumer<BlockPos, BlockState> change) {
-        paint(chunk.getPos(), known, dens).compare(chunk, change);
+    public void build(LevelChunk chunk, List<City> known, List<Camp> dens, List<Road> ways, BiConsumer<BlockPos, BlockState> change) {
+        paint(chunk.getPos(), known, dens, ways).compare(chunk, change);
     }
 
     /** Los bloques de un chunk que no es de ningun mundo. */
     public Picture picture(ChunkPos pos, List<City> known, List<Camp> dens) {
-        return paint(pos, known, dens)::read;
+        return paint(pos, known, dens, List.of())::read;
     }
 
     /** Los bloques de un chunk, en coordenadas del mundo y con {@code y} entre 0 y {@link #HEIGHT}. */
@@ -67,10 +76,12 @@ public final class BoardBuilder {
         BlockState at(int x, int y, int z);
     }
 
-    private Canvas.InMemory paint(ChunkPos pos, List<City> known, List<Camp> dens) {
+    private Canvas.InMemory paint(ChunkPos pos, List<City> known, List<Camp> dens, List<Road> ways) {
         Canvas.InMemory target = new Canvas.InMemory(pos);
         List<CityPainter.Site> sites = known.stream().map(city -> cities.site(city, pos.getMinBlockX() + 8)).toList();
-        land.paint(target, sites);
+        RoadPainter.Layout layout = roads.layout(pos, ways, known);
+        land.paint(target, sites, layout);
+        roads.paint(target, layout);
         sites.forEach(site -> cities.paint(target, site));
         dens.forEach(camp -> camps.paint(target, camp));
         return target;

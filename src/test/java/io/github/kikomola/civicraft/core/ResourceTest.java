@@ -112,7 +112,7 @@ class ResourceTest {
         assertEquals(Improvement.Kind.FARM, Improvement.fitting(dune.with(Resource.WHEAT), Faction.BLIZZARD));
         assertEquals(Improvement.Kind.MINE, Improvement.fitting(HILL, Faction.SIROCCO));
         assertEquals(Improvement.Kind.MINE, Improvement.fitting(dune.with(Resource.GHAST_TEARS), Faction.BLIZZARD));
-        assertNull(Improvement.fitting(forest, Faction.SIROCCO));
+        assertEquals(Improvement.Kind.SAWMILL, Improvement.fitting(forest, Faction.SIROCCO));
         assertNull(Improvement.fitting(new Tile(Terrain.COAST, Relief.FLAT, Feature.NONE), Faction.SIROCCO));
         assertEquals(Improvement.Kind.PLATFORM, Improvement.fitting(new Tile(Terrain.COAST, Relief.FLAT, Feature.NONE, Resource.FISH), Faction.SIROCCO));
         assertEquals(3, Faction.SIROCCO.food(dune.with(Resource.WHEAT)), "el recurso se suma a lo que da su tierra");

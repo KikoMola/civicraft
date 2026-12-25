@@ -8,12 +8,13 @@ import java.util.List;
  * Lo que un jugador sabe de la partida: que ve, que ha explorado y como eran las ciudades y donde estaban
  * los campamentos la ultima vez que los vio. Inmutable, como {@link GameState}.
  */
-public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List<Camp> camps) {
-    public static final Knowledge NONE = new Knowledge(new BitSet(), new BitSet(), List.of(), List.of());
+public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List<Camp> camps, List<Road> roads) {
+    public static final Knowledge NONE = new Knowledge(new BitSet(), new BitSet(), List.of(), List.of(), List.of());
 
     public Knowledge {
         cities = List.copyOf(cities);
         camps = List.copyOf(camps);
+        roads = List.copyOf(roads);
     }
 
     /** Lo que sabe tras mirar el tablero tal y como esta. @param seen lo que ve ahora */
@@ -37,14 +38,18 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
         }
         List<Camp> dens = new ArrayList<>(camps.stream().filter(camp -> !seen.get(camp.tile())).toList());
         state.camps().stream().filter(camp -> seen.get(camp.tile())).forEach(dens::add);
-        return new Knowledge(all, seen, known, dens);
+        // Los propios los conoce siempre. De los demas, lo ultimo que vio de cada tramo.
+        List<Road> ways = new ArrayList<>(state.roads().stream().filter(road -> road.owner() == player || seen.get(road.tile())).toList());
+        BitSet fresh = Road.tiles(ways, false);
+        roads.stream().filter(road -> !fresh.get(road.tile())).forEach(ways::add);
+        return new Knowledge(all, seen, known, dens, ways);
     }
 
     /** Lo que sabe tras enterarse de que existe una ciudad que no veia. */
     Knowledge learning(City city) {
         List<City> known = new ArrayList<>(cities);
         known.add(city);
-        return new Knowledge(explored, visible, known, camps);
+        return new Knowledge(explored, visible, known, camps, roads);
     }
 
     City memoryOf(int tile) {
@@ -83,6 +88,6 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
         return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile()) && !isHidden(u, player, state, grid))
                 .map(u -> u.owner() != player && u.order() == Order.TRAVEL ? u.with(Order.NONE) : u).toList(), // adonde van es cosa suya
                
-                cities, state.nextUnit(), own, emeralds, camps, new Fog(explored, visible));
+                cities, state.nextUnit(), own, emeralds, camps, roads, new Fog(explored, visible));
     }
 }

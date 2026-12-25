@@ -31,6 +31,7 @@ import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.Research;
 import io.github.kikomola.civicraft.core.Resource;
+import io.github.kikomola.civicraft.core.Road;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Task;
@@ -567,6 +568,11 @@ public class BoardScreen extends Screen {
                 extra.append(" ").append(Component.translatable("civicraft.improvement.pillaged"));
             }
         }
+        Road road = game.state().roadAt(game.hovered());
+        if (road != null) {
+            extra.append(tile.resource() == Resource.NONE && improvement == null ? "" : " · ")
+                    .append(Component.translatable(road.rails() ? "civicraft.board.rails" : "civicraft.board.road"));
+        }
         boolean camp = game.state().campAt(game.hovered()) != null;
         if (camp) {
             extra.append(Component.translatable("civicraft.board.camp"));
@@ -575,7 +581,7 @@ public class BoardScreen extends Screen {
         if (gateway) {
             extra.append(Component.translatable("civicraft.board.gateway"));
         }
-        boolean special = camp || gateway || tile.resource() != Resource.NONE || improvement != null;
+        boolean special = camp || gateway || road != null || tile.resource() != Resource.NONE || improvement != null;
         int player = Math.max(0, game.viewer());
         City land = game.state().territoryOf(game.hovered());
         boolean burns = tile.isPassable() && game.board().map().isScorching(game.hovered()) && (land == null || land.owner() != player);

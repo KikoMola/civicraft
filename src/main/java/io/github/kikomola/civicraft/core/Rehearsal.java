@@ -286,7 +286,7 @@ public record Rehearsal(Cast cast, Board board) {
     }
 
     private static GameState state(List<Unit> units, List<City> cities, List<Camp> camps) {
-        return new GameState(1, units, cities, 0, List.of(Research.NONE, Research.NONE), List.of(0, 0), camps, Fog.CLEAR);
+        return new GameState(1, units, cities, 0, List.of(Research.NONE, Research.NONE), List.of(0, 0), camps, List.of(), Fog.CLEAR);
     }
 
     // --- Decorado ---

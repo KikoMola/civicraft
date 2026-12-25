@@ -33,8 +33,8 @@ final class BoardPainter {
         this.dress = Scenery.dress(board.setup().world());
     }
 
-    /** @param sites ciudades cercanas: su casilla se desbroza y sus casas quitan los arboles que estorban */
-    void paint(Canvas canvas, List<CityPainter.Site> sites) {
+    /** @param sites ciudades cercanas: su casilla se desbroza y sus casas quitan los arboles que estorban @param roads caminos, que tambien los quitan */
+    void paint(Canvas canvas, List<CityPainter.Site> sites, RoadPainter.Layout roads) {
         ChunkPos pos = canvas.pos;
         for (int x = pos.getMinBlockX(); x <= pos.getMaxBlockX(); x++) {
             for (int z = pos.getMinBlockZ(); z <= pos.getMaxBlockZ(); z++) {
@@ -47,7 +47,7 @@ final class BoardPainter {
         int lastRow = Math.floorDiv(pos.getMaxBlockZ() + OVERHANG, HexGrid.ROW_SPACING) + 1;
         for (int row = firstRow; row <= lastRow; row++) {
             for (int col = pos.x - 2; col <= pos.x + 1; col++) {
-                plantTrees(canvas, col, row, sites);
+                plantTrees(canvas, col, row, sites, roads);
                 paintLand(dressed, col, row, sites);
             }
         }
@@ -80,7 +80,7 @@ final class BoardPainter {
 
     // --- Arboles ---
 
-    private void plantTrees(Canvas canvas, int col, int row, List<CityPainter.Site> sites) {
+    private void plantTrees(Canvas canvas, int col, int row, List<CityPainter.Site> sites, RoadPainter.Layout roads) {
         Tile tile = board.map().tile(col, row);
         int count = scenery.trees(featureAt(col, row, sites));
         if (count == 0) {
@@ -88,6 +88,8 @@ final class BoardPainter {
         }
         double cx = HexGrid.centerX(col, row);
         double cz = HexGrid.centerZ(row);
+        int index = board.grid().index(col, row);
+        boolean logged = sites.stream().anyMatch(s -> s.city().improvementAt(index) != null); // hace falta sitio para la sierra
         RandomSource random = randomAt(col * HexGrid.TILE_WIDTH + 7, row * 1009 + 13);
         double turn = random.nextDouble() * Math.PI * 2;
         for (int i = 0; i < count; i++) {
@@ -99,7 +101,7 @@ final class BoardPainter {
             int y = board.shape().column(x, z).topY() + 1;
             int size = random.nextInt(3);
             boolean variant = random.nextInt(4) == 0;
-            if (sites.stream().anyMatch(s -> s.covers(x, z, 2))) {
+            if (sites.stream().anyMatch(s -> s.covers(x, z, 2)) || roads.covers(x, z) || logged && z < cz) {
                 continue;
             }
             scenery.tree(canvas, tile, x, y, z, size, variant);

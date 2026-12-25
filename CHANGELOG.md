@@ -3,9 +3,12 @@
 ## Sin publicar
 
 - **Árbol de tecnologías nuevo**: ocho edades, de la madera a El End, con siete ramas. La pantalla se mueve de lado y
-  tiene un buscador. Por ahora son 32 tecnologías en vez de 18.
+  tiene un buscador. Por ahora son 35 tecnologías en vez de 18.
 - **Armaduras**: con ellas, y después con diamante y netherita, todas las tropas son más fuertes. La llevan puesta, así
   que los demás la ven venir.
+- **Caminos**: con los senderos, las ciudades se unen solas, casilla a casilla, y por ellos cada paso cuesta 1. Con los
+  raíles se viaja de una ciudad propia a otra por 1 de movimiento.
+- **Aserradero**: una mejora para bosques y selvas, que siguen en pie. Da +2 de producción.
 - **Tecnologías que mejoran lo que ya hay**: hogueras, cría selectiva, imprenta, conductos, harina de hueso, cartas
   estelares y cofres de ender.
 - **La victoria científica ya no pide saberlo todo**: el portal, los ojos y la expedición tienen cada uno su tecnología

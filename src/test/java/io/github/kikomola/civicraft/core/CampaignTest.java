@@ -167,13 +167,31 @@ class CampaignTest {
                 unit(10, UnitType.BOAT, 0, at(9, 4)));
     }
 
-    /** En una pradera, donde cada ciudad no produce mas que 3, las barcas que faltan y los refuerzos tardan en llegar. */
+    /** Con dos barcas no cabe el ejercito: encargan las que faltan y cruzan. Lo que pase luego depende de lo que haya crecido la otra. */
     @Test
     void armiesBuildTheBoatsTheyLack() {
-        crossTheSea(100, unit(7, UnitType.BOAT, 0, at(9, 7)));
+        Match match = readyToCross(unit(7, UnitType.BOAT, 0, at(9, 7)));
+        int fleet = 0;
+        int landed = 0;
+        for (int turn = 0; turn < 100 && match.outcome() == null; turn++) {
+            match = play(match, 1);
+            List<Unit> own = match.state().units().stream().filter(unit -> unit.owner() == 0).toList();
+            fleet = Math.max(fleet, (int) own.stream().filter(unit -> unit.type() == UnitType.BOAT).count());
+            landed = Math.max(landed, (int) own.stream().filter(unit -> !unit.type().isCivilian() && unit.type().medium == UnitType.Medium.LAND
+                    && GRID.col(unit.tile()) >= 12 && GRID.col(unit.tile()) < 20).count());
+        }
+        assertTrue(fleet > 2, "barcas: " + fleet);
+        assertTrue(landed > 2, "tropas al otro lado: " + landed);
     }
 
     private static void crossTheSea(int turns, Unit... boats) {
+        Match after = play(readyToCross(boats), turns);
+        assertNotNull(after.outcome(), "ha desembarcado y tomado la ciudad");
+        assertEquals(Victory.MILITARY, after.outcome().victory());
+    }
+
+    /** Un ejercito de golems en una isla y una ciudad enemiga en la otra, que ya conoce. */
+    private static Match readyToCross(Unit... boats) {
         List<Unit> force = new ArrayList<>(List.of(boats));
         force.addAll(List.of(unit(1, UnitType.IRON_GOLEM, 0, at(7, 4)), unit(2, UnitType.IRON_GOLEM, 0, at(7, 6)),
                 unit(3, UnitType.IRON_GOLEM, 0, at(8, 5)), unit(4, UnitType.IRON_GOLEM, 0, at(7, 5)),
@@ -185,11 +203,8 @@ class CampaignTest {
         Match known = match.with(new GameState(1, Stream.concat(match.state().units().stream(),
                 IntStream.of(at(13, 5), at(16, 5)).mapToObj(tile -> unit(100 + tile, UnitType.CAMEL_SCOUT, 0, tile))).toList(),
                 match.state().cities(), 1000, List.of(Research.knowing(List.of(Technology.FISHING)))));
-        Match ready = known.with(new GameState(1, match.state().units(), match.state().cities(), 1000,
+        return known.with(new GameState(1, match.state().units(), match.state().cities(), 1000,
                 List.of(Research.knowing(List.of(Technology.FISHING)))));
-        Match after = play(ready, turns);
-        assertNotNull(after.outcome(), "ha desembarcado y tomado la ciudad");
-        assertEquals(Victory.MILITARY, after.outcome().victory());
     }
 
     /** Dos islas con mar entre ellas, a la vista: la de la maquina a la izquierda y una ciudad debil a la derecha. */

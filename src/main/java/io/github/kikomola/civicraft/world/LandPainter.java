@@ -16,6 +16,8 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RailBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.StonecutterBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RailShape;
 
@@ -224,6 +226,7 @@ final class LandPainter {
             case FARM -> farm(canvas, col, row, improvement.pillaged(), resource, timber, salt);
             case MINE -> mine(canvas, col, row, improvement.pillaged(), resource, timber, salt);
             case PASTURE -> pasture(canvas, col, row, improvement.pillaged(), timber, salt);
+            case SAWMILL -> sawmill(canvas, col, row, improvement.pillaged(), timber, salt);
             case PLATFORM -> {
                 resource(canvas, col, row, resource, random);
                 platform(canvas, col, row, improvement.pillaged(), resource, timber, salt);
@@ -338,6 +341,44 @@ final class LandPainter {
             case GHAST_TEARS -> Blocks.CRYING_OBSIDIAN;
             default -> Blocks.COAL_BLOCK;
         };
+    }
+
+    /** Un cobertizo con la sierra en el claro del norte, y los troncos apilados a los lados. */
+    private void sawmill(Canvas canvas, int col, int row, boolean pillaged, Timber timber, long salt) {
+        int cx = (int) HexGrid.centerX(col, row);
+        int cz = (int) HexGrid.centerZ(row);
+        each(canvas, col, row, 1, (x, z, dx, dz, column) -> {
+            if (dz < 0 && Math.hypot(dx + 0.5, dz + 0.5) > CLEAR - 1) {
+                canvas.write(x, column.topY() + 1, z, dz > -7 && roll(salt, dx, dz) < 5 ? timber.log.defaultBlockState() : AIR); // tocones
+                if (roll(salt, dz, dx) < 55) {
+                    canvas.write(x, column.topY(), z, Blocks.COARSE_DIRT.defaultBlockState());
+                }
+            }
+        });
+        BlockState log = timber.log.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
+        for (int[] pile : new int[][] {{2, -4, 2}, {2, -5, pillaged ? 0 : 2}, {-6, 1, 1}, {-6, 2, pillaged ? 0 : 2}}) {
+            int y = ground(cx + pile[0] + 1, cz + pile[1]);
+            for (int i = 0; i < 3 * pile[2]; i++) {
+                canvas.set(cx + pile[0] + i % 3, y + i / 3, cz + pile[1], log);
+            }
+        }
+        if (pillaged) {
+            return;
+        }
+        int floor = ground(cx - 3, cz - 5);
+        for (int dx = -5; dx <= -1; dx++) {
+            for (int dz = -7; dz <= -4; dz++) {
+                boolean corner = (dx == -5 || dx == -1) && (dz == -7 || dz == -4);
+                canvas.set(cx + dx, floor - 1, cz + dz, timber.planks.defaultBlockState());
+                for (int i = 0; i < 3; i++) {
+                    canvas.set(cx + dx, floor + i, cz + dz, corner ? timber.fence.defaultBlockState() : AIR);
+                }
+                canvas.set(cx + dx, floor + 3, cz + dz, timber.planks.defaultBlockState());
+            }
+        }
+        canvas.set(cx - 3, floor, cz - 5, Blocks.STONECUTTER.defaultBlockState().setValue(StonecutterBlock.FACING, Direction.EAST));
+        canvas.set(cx - 2, floor, cz - 5, log);
+        canvas.set(cx - 4, floor, cz - 5, timber.planks.defaultBlockState());
     }
 
     private void pasture(Canvas canvas, int col, int row, boolean pillaged, Timber timber, long salt) {

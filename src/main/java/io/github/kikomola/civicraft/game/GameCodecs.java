@@ -30,6 +30,7 @@ import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Research;
+import io.github.kikomola.civicraft.core.Road;
 import io.github.kikomola.civicraft.core.Skill;
 import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Table;
@@ -156,12 +157,19 @@ public final class GameCodecs {
             Codec.INT.fieldOf("age").forGetter(Camp::age)
     ).apply(i, Camp::new));
 
+    private static final Codec<Road> ROAD = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("tile").forGetter(Road::tile),
+            Codec.INT.fieldOf("owner").forGetter(Road::owner),
+            Codec.BOOL.fieldOf("rails").forGetter(Road::rails)
+    ).apply(i, Road::new));
+
     /** Lo que se ve en cada momento no se guarda: sale del estado. */
     public static final Codec<Knowledge> KNOWLEDGE = RecordCodecBuilder.create(i -> i.group(
             TILES.fieldOf("explored").forGetter(Knowledge::explored),
             CITY.listOf().fieldOf("cities").forGetter(Knowledge::cities),
-            CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(Knowledge::camps)
-    ).apply(i, (explored, cities, camps) -> new Knowledge(explored, new BitSet(), cities, camps)));
+            CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(Knowledge::camps),
+            ROAD.listOf().optionalFieldOf("roads", List.of()).forGetter(Knowledge::roads)
+    ).apply(i, (explored, cities, camps, roads) -> new Knowledge(explored, new BitSet(), cities, camps, roads)));
 
     /** Quien observa lo ve todo, y entonces no hay casillas que enumerar. */
     public static final Codec<Fog> FOG = RecordCodecBuilder.create(i -> i.group(
@@ -201,9 +209,10 @@ public final class GameCodecs {
             RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research),
             // Se llama asi desde que solo las tenian los piglins, y eran de oro.
             Codec.INT.listOf().optionalFieldOf("gold", List.of()).forGetter(GameState::emeralds),
-            CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps)
-    ).apply(i, (turn, units, cities, next, research, emeralds, camps) ->
-            new GameState(turn, units, cities, next, research, emeralds, camps, Fog.CLEAR)));
+            CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps),
+            ROAD.listOf().optionalFieldOf("roads", List.of()).forGetter(GameState::roads)
+    ).apply(i, (turn, units, cities, next, research, emeralds, camps, roads) ->
+            new GameState(turn, units, cities, next, research, emeralds, camps, roads, Fog.CLEAR)));
 
     public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),
