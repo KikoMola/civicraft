@@ -39,7 +39,7 @@ public record Fusion(Unit partner, Unit result, Technology missing) {
         }
         Technology needed = herd ? HERDING : RIDING;
         return new Fusion(partner, new Unit(unit.id(), type, unit.owner(), partner.tile(), 0, Order.NONE,
-                (unit.health() + partner.health() + 1) / 2, 0, null, Math.max(unit.poison(), partner.poison()), herd, true, unit.adrift() || partner.adrift()),
+                (unit.health() + partner.health() + 1) / 2, 0, null, Math.max(unit.poison(), partner.poison()), herd, true, unit.adrift() || partner.adrift(), -1),
                 known.has(needed) ? null : needed);
     }
 

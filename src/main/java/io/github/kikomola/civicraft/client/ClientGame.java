@@ -24,6 +24,7 @@ import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.Fusion;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.Improvement;
+import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.ProjectProblem;
@@ -147,6 +148,13 @@ public final class ClientGame {
     private boolean closeWhenBusy;
     /** Casilla bajo el raton, o -1. */
     private int hovered = -1;
+    /** El camino que se dibuja, y para que estado, unidad y casilla se calculo. */
+    @Nullable
+    private Route route;
+    @Nullable
+    private GameState routeState;
+    private int routeUnit = -1;
+    private int routeTile = -1;
     private boolean showGrid = true;
     /** Si se ven los iconos de los recursos sobre el tablero. */
     private boolean showResources = true;
@@ -321,7 +329,7 @@ public final class ClientGame {
                     if (unit.owner() == viewer) {
                         scouts.put(walk, unit);
                     }
-                    if (unit.id() == selected && unit.order() == Order.EXPLORE) {
+                    if (unit.id() == selected && (unit.order() == Order.EXPLORE || unit.order() == Order.TRAVEL)) {
                         camera.lookAt(unit.tile());
                     }
                 }
@@ -355,11 +363,12 @@ public final class ClientGame {
         }
         for (Unit unit : next.units()) {
             Unit before = previous.unit(unit.id());
-            // Solo la detiene el jugador, un golpe o, al pasar turno o en plena marcha, no tener ya adonde ir.
+            // Solo la detiene el jugador, un golpe o, al pasar turno o en plena marcha, no tener ya adonde ir o ver a alguien.
             boolean roamed = events.trails().stream().anyMatch(trail -> trail.unit() == unit.id())
-                    || before != null && before.order() == Order.EXPLORE && previous.turn() != next.turn();
-            if (unit.owner() == viewer && unit.order() == Order.NONE && roamed) {
-                notify(Component.translatable("civicraft.notice.explored", unitName(unit)));
+                    || before != null && (before.order() == Order.EXPLORE || before.order() == Order.TRAVEL) && previous.turn() != next.turn();
+            if (unit.owner() == viewer && unit.order() == Order.NONE && roamed && before != null && unit.tile() != before.goal()) {
+                boolean explored = before.goal() < 0 && unit.type().isScout() && Explorer.route(next, unit, board.map(), faction(viewer)) == null;
+                notify(Component.translatable(explored ? "civicraft.notice.explored" : "civicraft.notice.stopped", unitName(unit)));
             }
         }
         for (Technology technology : Technology.values()) {
@@ -1235,6 +1244,62 @@ public final class ClientGame {
                 : state.reachable(unit, board.map(), faction(unit.owner()));
     }
 
+    /** Por donde iria la unidad propia seleccionada hasta una casilla, aunque tarde varios turnos, o {@code null}. */
+    @Nullable
+    private Journey journeyTo(int tile) {
+        Unit unit = selected();
+        return tile < 0 || unit == null || unit.owner() != viewer ? null : Journey.of(state, unit, tile, board.map(), faction(viewer));
+    }
+
+    /**
+     * El camino que se dibuja en el tablero.
+     *
+     * @param target casilla que se atacaria al llegar, o -1
+     * @param active si es el de la casilla que hay bajo el raton; si no, el que ya esta recorriendo la unidad
+     */
+    public record Route(Unit unit, List<Journey.Leg> legs, int target, boolean active) {
+        /** Turnos que faltan para llegar, siendo 0 que llega en este. */
+        public int turns() {
+            return legs.isEmpty() ? 0 : legs.getLast().turn();
+        }
+
+        /** Movimiento que gasta en el turno en el que llega. */
+        public int spent() {
+            return Math.min(unit.type().movement, legs.stream().filter(leg -> leg.turn() == turns()).mapToInt(Journey.Leg::cost).sum());
+        }
+    }
+
+    /** Lo que haria la unidad seleccionada con un clic derecho en la casilla que hay bajo el raton o, si nada, el camino que lleva. */
+    @Nullable
+    public Route route() {
+        if (routeState != state || routeUnit != selected || routeTile != hovered) {
+            routeState = state;
+            routeUnit = selected;
+            routeTile = hovered;
+            route = findRoute();
+        }
+        return isFighting() ? null : route;
+    }
+
+    @Nullable
+    private Route findRoute() {
+        Unit unit = selected();
+        if (unit == null || unit.owner() != viewer) {
+            return null;
+        }
+        Strike strike = strikes().get(hovered);
+        if (strike != null) {
+            Journey approach = journeyTo(strike.from());
+            return new Route(unit, approach == null ? List.of() : approach.legs(), hovered, true);
+        }
+        Journey journey = landings().contains(hovered) ? null : journeyTo(hovered);
+        if (journey != null) {
+            return new Route(unit, journey.legs(), -1, true);
+        }
+        Journey current = journeyTo(unit.goal());
+        return current == null ? null : new Route(unit, current.legs(), -1, false);
+    }
+
     public void select(@Nullable Unit unit) {
         selected = unit == null ? -1 : unit.id();
         selectedCity = -1;
@@ -1365,10 +1430,8 @@ public final class ClientGame {
     public void orderTo(int tile) {
         if (strikes().containsKey(tile)) {
             PacketDistributor.sendToServer(new Payloads.Attack(selected, tile));
-        } else if (reachable().containsKey(tile) || landings().contains(tile)) {
+        } else if (reachable().containsKey(tile) || landings().contains(tile) || !propose(tile) && journeyTo(tile) != null) {
             PacketDistributor.sendToServer(new Payloads.MoveUnit(selected, tile));
-        } else {
-            propose(tile);
         }
     }
 

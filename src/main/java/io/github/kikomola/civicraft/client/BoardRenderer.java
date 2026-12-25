@@ -14,6 +14,7 @@ import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
+import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Improvement;
 import io.github.kikomola.civicraft.core.Resource;
 import io.github.kikomola.civicraft.core.Terrain;
@@ -36,6 +37,14 @@ final class BoardRenderer {
     /** Por debajo del bloque mas profundo que coloca el generador. */
     static final double UNDERGROUND_Y = 43;
     /** Trozos en que se parte cada lado para que las lineas se adapten al relieve. */
+    /** Medio ancho del trazo de un camino y largo de cada tramo recto, en bloques. */
+    private static final double LINE_WIDTH = 0.35;
+    private static final double LINE_STEP = 1;
+    /** Borde oscuro del trazo, para que se vea igual en la arena que en la nieve. */
+    private static final double LINE_EDGE = 0.25;
+    private static final int LINE_SHADE = 0x101420;
+    /** Lo mas lejos que se teletransporta alguien por su cuenta. */
+    private static final int LONGEST_LEAP = 3;
     private static final int EDGE_PARTS = 4;
     /** Medio lado del estanque de un portal. */
     private static final double POOL = 3.1;
@@ -395,6 +404,10 @@ final class BoardRenderer {
                 }
             }
         }
+        ClientGame.Route route = game.route();
+        if (route != null) {
+            forEachCopy(game.board(), tileCenter(game.board(), route.unit().tile()).x, eye.x, reach, x -> route(ribbon, game, route, x));
+        }
         for (Battle.Actor actor : game.actors()) {
             Unit unit = actor.unit();
             Vec3 at = position(game, actor);
@@ -409,6 +422,36 @@ final class BoardRenderer {
             });
         }
         buffers.endBatch(RenderType.debugQuads());
+    }
+
+    /** El camino de la unidad seleccionada: mas vivo lo que anda este turno, con un anillo donde acaba cada uno. @param x donde esta la copia de la unidad de la que sale */
+    private static void route(Ribbon ribbon, ClientGame game, ClientGame.Route route, double x) {
+        HexGrid grid = game.board().grid();
+        double z = tileCenter(game.board(), route.unit().tile()).z;
+        int from = route.unit().tile();
+        for (int i = 0; i < route.legs().size(); i++) {
+            Journey.Leg leg = route.legs().get(i);
+            boolean ends = i + 1 == route.legs().size() || route.legs().get(i + 1).turn() > leg.turn();
+            Vec3 to = tileCenter(game.board(), leg.tile());
+            double nx = grid.nearestCopyX(to.x, x);
+            int color = (!route.active() ? 0x90000000 : leg.turn() == 0 ? 0xF0000000 : 0xB0000000) | (leg.turn() == 0 ? 0xFFF2C0 : 0xF2CF7A);
+            if (grid.distance(from, leg.tile()) <= LONGEST_LEAP) { // por un portal o con una perla no hay linea que valga
+                ribbon.line(x, z, nx, to.z, i == 0 ? 0.42 : route.legs().get(i - 1).turn() < leg.turn() ? 0.29 : 0.15, ends ? 0.29 : 0.15, color);
+            }
+            double edge = ends ? 0.26 : 0.12;
+            ribbon.hexagon(nx, to.z, ends ? 0.18 : 0, edge, 6, color);
+            ribbon.hexagon(nx, to.z, edge, edge + 0.03, 6, color & 0xC0000000 | LINE_SHADE);
+            if (ends) {
+                ribbon.hexagon(nx, to.z, 0.15, 0.18, 6, color & 0xC0000000 | LINE_SHADE);
+            }
+            x = nx;
+            z = to.z;
+            from = leg.tile();
+        }
+        if (route.target() >= 0) {
+            Vec3 to = tileCenter(game.board(), route.target());
+            ribbon.line(x, z, grid.nearestCopyX(to.x, x), to.z, route.legs().isEmpty() ? 0.42 : 0.29, 0.42, 0xF0FF5040);
+        }
     }
 
     /** Frontera: solo los lados que dan a una casilla que no es del mismo jugador. */
@@ -452,6 +495,38 @@ final class BoardRenderer {
                 vertex(cx + x0 * outer, y, cz + z0 * outer, argb);
                 vertex(cx + x1 * outer, y, cz + z1 * outer, argb);
                 vertex(cx + x1 * inner, y, cz + z1 * inner, argb);
+            }
+        }
+
+        /** Trazo recto entre dos puntos. @param start lo que se deja sin pintar al principio, siendo 1 el radio de una casilla */
+        void line(double x0, double z0, double x1, double z1, double start, double end, int argb) {
+            stroke(x0, z0, x1, z1, start, end, LINE_WIDTH + LINE_EDGE, 0.06, argb & 0xC0000000 | LINE_SHADE);
+            stroke(x0, z0, x1, z1, start, end, LINE_WIDTH, 0.12, argb);
+        }
+
+        private void stroke(double x0, double z0, double x1, double z1, double start, double end, double width, double lift, int argb) {
+            double length = Math.hypot(x1 - x0, z1 - z0);
+            double dx = (x1 - x0) / length;
+            double dz = (z1 - z0) / length;
+            double from = start * HexGrid.TILE_WIDTH / 2;
+            double span = length - from - end * HexGrid.TILE_WIDTH / 2;
+            int parts = Math.max(1, (int) Math.ceil(span / LINE_STEP));
+            double[] heights = new double[parts + 1];
+            for (int i = 0; i <= parts; i++) {
+                double x = x0 + dx * (from + span * i / parts);
+                double z = z0 + dz * (from + span * i / parts);
+                heights[i] = lift + Math.max(surface.applyAsDouble(x - dz * width, z + dx * width), surface.applyAsDouble(x + dz * width, z - dx * width));
+            }
+            for (int i = 0; i < parts; i++) {
+                double xa = x0 + dx * (from + span * i / parts);
+                double za = z0 + dz * (from + span * i / parts);
+                double xb = x0 + dx * (from + span * (i + 1) / parts);
+                double zb = z0 + dz * (from + span * (i + 1) / parts);
+                double y = Math.max(heights[i], heights[i + 1]);
+                vertex(xa - dz * width, y, za + dx * width, argb);
+                vertex(xa + dz * width, y, za - dx * width, argb);
+                vertex(xb + dz * width, y, zb - dx * width, argb);
+                vertex(xb - dz * width, y, zb + dx * width, argb);
             }
         }
 

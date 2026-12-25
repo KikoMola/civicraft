@@ -116,8 +116,14 @@ entre sí:
 
 Un turno pasa cuando el jugador quiere o, con **Auto** activado, solo: en cuanto ninguna unidad espera órdenes, todas
 las ciudades tienen trabajo y hay algo en investigación. Una unidad deja de esperarlas al gastar sus movimientos, al
-esperar (hasta el turno siguiente), al dormir (hasta que se la despierta o se la mueve) o al explorar sola. Con una
-ciudad abierta, el paso automático se detiene.
+esperar (hasta el turno siguiente), al dormir (hasta que se la despierta o se la mueve), al explorar sola o al ir de
+camino a un sitio lejano. Con una ciudad abierta, el paso automático se detiene.
+
+Con una unidad seleccionada, pasar el ratón por una casilla dibuja el **camino** hasta ella: lo que cuesta cada paso, un
+anillo donde acaba cada turno y, en un panel, lo que gasta o en cuántos turnos llega. Lo que se anda este turno sale en
+claro y el resto en dorado; si se va a atacar, el último tramo es rojo. El clic derecho en una casilla a varios turnos
+**manda la unidad hasta allí**: sigue sola cada turno, por donde sea más corto según lo que su jugador conoce. Se para al
+llegar, al recibir un golpe, si no puede seguir o si aparece una tropa ajena a 2 casillas o en mitad del camino.
 
 Con más gente, los turnos son simultáneos: todos juegan a la vez y el turno pasa cuando han terminado todos los que
 están conectados y siguen en la partida. El botón dice cuántos han acabado y, al pasar el ratón, a quién se espera.

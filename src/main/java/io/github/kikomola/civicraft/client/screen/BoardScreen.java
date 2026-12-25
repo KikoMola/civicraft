@@ -25,6 +25,7 @@ import io.github.kikomola.civicraft.core.Fusion;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Improvement;
+import io.github.kikomola.civicraft.core.Journey;
 import io.github.kikomola.civicraft.core.Order;
 import io.github.kikomola.civicraft.core.Relief;
 import io.github.kikomola.civicraft.core.Research;
@@ -225,6 +226,7 @@ public class BoardScreen extends Screen {
         g.pose().translate(0, 0, -50); // detras de los paneles: si no, su texto los atraviesa
         renderResources(g, game);
         renderHealth(g, game);
+        renderTolls(g, game);
         renderPlates(g, game);
         g.pose().popPose();
         boolean governing = CityPanel.own(game) != null;
@@ -573,7 +575,9 @@ public class BoardScreen extends Screen {
     private void renderForecast(GuiGraphics g, ClientGame game) {
         Strike strike = game.strikes().get(game.hovered());
         if (strike == null || game.isFighting()) {
-            renderFerry(g, game);
+            if (!renderFerry(g, game)) {
+                renderRoute(g, game);
+            }
             return;
         }
         City city = game.state().cityAt(strike.target());
@@ -608,16 +612,49 @@ public class BoardScreen extends Screen {
     }
 
     /** Si el clic derecho en la casilla que hay bajo el raton haria subir o bajar a alguien de una barca, quien. */
-    private void renderFerry(GuiGraphics g, ClientGame game) {
+    private boolean renderFerry(GuiGraphics g, ClientGame game) {
         boolean landing = game.landings().contains(game.hovered());
         if (!landing && game.ferryAt(game.hovered()) == null) {
-            return;
+            return false;
         }
         Unit passenger = landing ? game.selected().cargo() : game.selected();
         Component text = Component.translatable(landing ? "civicraft.board.land" : "civicraft.board.embark", ClientGame.unitName(passenger));
         int w = font.width(text) + 16;
         Ui.panel(g, width - MARGIN - w, MARGIN + 45, w, 20);
         g.drawString(font, text, width - MARGIN - w + 8, MARGIN + 51, GREEN, true);
+        return true;
+    }
+
+    /** Lo que gasta y cuando llega la unidad que iria por el camino dibujado. */
+    private void renderRoute(GuiGraphics g, ClientGame game) {
+        ClientGame.Route route = game.route();
+        if (route == null) {
+            return;
+        }
+        Component text = switch (route.turns()) {
+            case 0 -> Component.translatable("civicraft.route.now", route.spent(), route.unit().movesLeft());
+            case 1 -> Component.translatable("civicraft.route.tomorrow");
+            default -> Component.translatable("civicraft.route.turns", route.turns());
+        };
+        int w = font.width(text) + 16;
+        Ui.panel(g, width - MARGIN - w, MARGIN + 45, w, 20);
+        g.drawString(font, text, width - MARGIN - w + 8, MARGIN + 51, route.turns() == 0 ? Ui.TEAL : Ui.GOLD, true);
+    }
+
+    /** Lo que cuesta entrar en cada casilla del camino. */
+    private void renderTolls(GuiGraphics g, ClientGame game) {
+        ClientGame.Route route = game.route();
+        if (route == null || !route.active()) {
+            return;
+        }
+        for (Journey.Leg leg : route.legs()) {
+            Vec2 at = onScreen(game, leg.tile(), 0, -4.5);
+            String text = String.valueOf(leg.cost());
+            int x = (int) at.x - font.width(text) / 2;
+            int y = (int) at.y;
+            g.fill(x - 3, y - 2, x + font.width(text) + 2, y + 9, Ui.INK);
+            g.drawString(font, text, x, y, leg.turn() == 0 ? Ui.TEAL : Ui.GOLD, true);
+        }
     }
 
     private void renderMinimap(GuiGraphics g, ClientGame game) {
@@ -847,6 +884,7 @@ public class BoardScreen extends Screen {
                 ? Component.translatable(switch (unit.order()) {
                     case SLEEP -> "civicraft.order.asleep";
                     case EXPLORE -> "civicraft.order.exploring";
+                    case TRAVEL -> "civicraft.order.traveling";
                     default -> "civicraft.board.moves";
                 },
                         unit.movesLeft(), unit.type().movement)

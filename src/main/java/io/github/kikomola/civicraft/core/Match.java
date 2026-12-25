@@ -2,6 +2,8 @@ package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * La partida entera: el estado real y lo que cada jugador sabe de el. Las ordenes se deciden con lo que sabe
@@ -11,6 +13,9 @@ import java.util.List;
  * @param outcome como ha acabado, o {@code null}. Se puede seguir jugando, pero el resultado ya no cambia
  */
 public record Match(Board board, GameState state, List<Knowledge> knowledge, Victory.Outcome outcome) {
+    /** A que distancia de una tropa ajena se detiene quien va de camino. */
+    private static final int CAUTION = 2;
+
     public Match {
         knowledge = List.copyOf(knowledge);
     }
@@ -148,16 +153,78 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return new Roaming(next, trails);
     }
 
-    /** Pasa turno y pone en marcha a las unidades que exploran solas. */
+    /**
+     * Manda a una unidad a una casilla a la que no llega este turno. Empieza ya, y cada turno sigue sola por donde sea mas corto
+     * hasta que llegue, se quede sin camino o alguien le salga al paso.
+     */
+    public Roaming travel(int unitId, int destination, int player) {
+        Unit unit = view(player).unit(unitId);
+        if (unit == null || unit.owner() != player || Journey.of(view(player), unit, destination, board.map(), board.setup().faction(player)) == null) {
+            return new Roaming(this, List.of());
+        }
+        List<Trail> trails = new ArrayList<>();
+        return new Roaming(with(state.heading(unitId, destination)).advance(unitId, trails), trails);
+    }
+
+    /** Pasa turno y pone en marcha a las unidades que exploran solas o van de camino. */
     public Roaming endTurn() {
         Match next = with(state.endTurn(board.setup(), board.map()));
         List<Trail> trails = new ArrayList<>();
         for (Unit unit : next.state.units()) {
             if (unit.order() == Order.EXPLORE) {
                 next = next.roam(unit.id(), trails);
+            } else if (unit.order() == Order.TRAVEL) {
+                next = next.menaces(unit).isEmpty() ? next.advance(unit.id(), trails)
+                        : next.with(next.state.order(unit.id(), Order.NONE, unit.owner()));
             }
         }
         return new Roaming(next, trails);
+    }
+
+    /** Sigue su camino mientras le queden movimientos. Si no puede llegar o ve acercarse a alguien, espera ordenes. */
+    private Match advance(int unitId, List<Trail> trails) {
+        Unit unit = state.unit(unitId);
+        int player = unit.owner();
+        int goal = unit.goal();
+        List<Integer> walked = new ArrayList<>(List.of(unit.tile()));
+        Match match = this;
+        while (true) {
+            Journey journey = Journey.of(match.view(player), unit, goal, board.map(), board.setup().faction(player));
+            if (journey == null) {
+                match = match.with(match.state.order(unitId, Order.NONE, player));
+                break;
+            }
+            int stop = journey.nextStop();
+            Roaming step = stop < 0 ? new Roaming(match, List.of()) : match.march(unitId, stop, player);
+            if (step.match == match) {
+                break; // no le llega para dar ese paso, o alguien oculto se lo impide: ya seguira
+            }
+            Set<Integer> before = match.menaces(unit);
+            match = step.match;
+            step.trails.forEach(trail -> walked.addAll(trail.path().subList(1, trail.path().size())));
+            unit = match.state.unit(unitId);
+            if (unit == null || unit.tile() == goal || !before.containsAll(match.menaces(unit)) || match.isCut(journey, player)) {
+                break;
+            }
+            match = match.with(match.state.heading(unitId, goal));
+            unit = match.state.unit(unitId);
+        }
+        if (walked.size() > 1) {
+            trails.add(new Trail(unitId, walked));
+        }
+        return match;
+    }
+
+    /** Si alguien ajeno ocupa ya un camino que se creia libre. Sin pararse, daria la vuelta y, al perderlo de vista, volveria. */
+    private boolean isCut(Journey journey, int player) {
+        GameState view = view(player);
+        return journey.legs().stream().map(leg -> view.unitAt(leg.tile())).anyMatch(other -> other != null && other.owner() != player);
+    }
+
+    /** Las tropas ajenas que ve su jugador tan cerca de una unidad como para que se lo piense. */
+    private Set<Integer> menaces(Unit unit) {
+        return view(unit.owner()).units().stream().filter(other -> other.owner() != unit.owner() && !other.type().isCivilian()
+                && board.grid().distance(other.tile(), unit.tile()) <= CAUTION).map(Unit::id).collect(Collectors.toSet());
     }
 
     /** Explora mientras le queden movimientos, decidiendo de nuevo en cada casilla. Si no queda nada, espera ordenes. */
