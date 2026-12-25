@@ -17,6 +17,8 @@
   los portales, que unen todas las islas entre sí. Para ganar con la ciencia hay que salir a la Superficie.
 - **Los endermen**: saltan de una ciudad suya a otra con perlas. Tienen exploradores que se teletransportan, endermites
   que se curan con lo que muerden, shulkers que hacen levitar y una cría de dragón en vez del ghast.
+- **Enciclopedia** (H) con todas las reglas, facciones, unidades, obras, tecnologías y terrenos, enlazadas entre sí.
+- **Consejos** para quien empieza, que salen cuando vienen a cuento y se pueden apagar.
 - **Uniones**: dos unidades vecinas pueden formar una montura, distinta en cada facción, o una manada, dos tropas en una
   más fuerte.
 - **Poblados bárbaros**, si se encienden al crear la partida: campamentos de zombis, esqueletos, arañas, ahogados y

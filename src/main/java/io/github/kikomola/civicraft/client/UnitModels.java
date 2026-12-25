@@ -311,6 +311,7 @@ public final class UnitModels {
             case SHULKER -> 14;
             case PHANTOM -> 8;
             case SPIDER_JOCKEY -> 9.5F;
+            case CREEPER -> Guise.isEnd() ? 7.5F : 9;
             case RAVAGER -> 9.5F;
             case SIEGE_BEAST -> 7.5F;
             default -> 14;

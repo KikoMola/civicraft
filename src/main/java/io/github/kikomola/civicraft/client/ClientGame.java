@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntToLongFunction;
 
 import javax.annotation.Nullable;
@@ -34,6 +35,7 @@ import io.github.kikomola.civicraft.core.Strike;
 import io.github.kikomola.civicraft.core.Table;
 import io.github.kikomola.civicraft.core.Task;
 import io.github.kikomola.civicraft.core.Technology;
+import io.github.kikomola.civicraft.core.Tip;
 import io.github.kikomola.civicraft.core.Trail;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
@@ -72,6 +74,11 @@ public final class ClientGame {
 
     @Nullable
     private static ClientGame current;
+
+    /** Turnos que se queda un consejo, lo que hay que tenerlo delante para darlo por leido y lo que tarda el siguiente si se cierra. */
+    private static final int TIP_TURNS = 3;
+    private static final long TIP_MILLIS = 4_000;
+    private static final long TIP_PAUSE_MILLIS = 12_000;
 
     /** Unidad en marcha: casillas por las que pasa y momento en que empezo. */
     private record Walk(List<Integer> path, long start) {
@@ -159,6 +166,14 @@ public final class ClientGame {
     /** Ultimo ataque recibido: donde y cuando. */
     private int alarmTile = -1;
     private long alarmTime;
+
+    /** Consejo que viene a cuento, o {@code null}, y desde cuando. */
+    @Nullable
+    private Tip tip;
+    private long tipTime;
+    private int tipTurn;
+    /** Hasta cuando no dar otro, tras cerrar uno. */
+    private long tipPause;
 
     private ClientGame(Payloads.Sync message) {
         this.board = Board.of(message.setup());
@@ -886,6 +901,7 @@ public final class ClientGame {
         if (++ticks % 12 == 0) {
             state().units().stream().filter(unit -> unit.poison() > 0).forEach(unit -> BattleEffects.sicken(this, unit.tile()));
             state().units().stream().filter(Unit::adrift).forEach(unit -> BattleEffects.lift(this, unit.tile()));
+            advise();
         }
         if (battle != null || Util.getMillis() - workedAt < WORK_MILLIS || walks.values().stream().anyMatch(walk -> !walk.finished())) {
             touch();
@@ -901,6 +917,51 @@ public final class ClientGame {
         }
         if (endingAlone() && Util.getMillis() - lastActivity > AUTO_TURN_MILLIS) {
             endTurn();
+        }
+    }
+
+    // --- Consejos ---
+
+    /** El consejo que toca leer, o {@code null}. Mientras pasa algo en el tablero no se dan. */
+    @Nullable
+    public Tip tip() {
+        return isFighting() || isWatchingRivals() || !ClientSettings.tips() ? null : tip;
+    }
+
+    /** Retira el que hay y busca otro cuando toca. Lo leido no vuelve; lo que dura un suspiro, si. */
+    private void advise() {
+        if (viewer < 0 || !ClientSettings.tips() || race.outcome() != null || isFighting()) {
+            tip = null;
+            return;
+        }
+        long now = Util.getMillis();
+        if (tip != null && (!tip.applies(state, viewer, board.setup(), board.map()) || state.turn() >= tipTurn + TIP_TURNS)) {
+            if (now - tipTime > TIP_MILLIS) {
+                ClientSettings.setRead(tip);
+            }
+            tip = null;
+        }
+        if (now < tipPause) {
+            return;
+        }
+        Set<Tip> read = ClientSettings.readTips();
+        if (!ClientSettings.autoTurn()) {
+            read.add(Tip.TURNS); // es para quien se sorprende de que el turno pase solo
+        }
+        Tip next = Tip.next(state, viewer, read, board.setup(), board.map());
+        if (next != null && next != tip && (tip == null || next.isUrgent() && !tip.isUrgent())) {
+            tip = next;
+            tipTime = now;
+            tipTurn = state.turn();
+        }
+    }
+
+    /** Da por leido el consejo que hay. */
+    public void closeTip() {
+        if (tip != null) {
+            ClientSettings.setRead(tip);
+            tip = null;
+            tipPause = Util.getMillis() + TIP_PAUSE_MILLIS;
         }
     }
 

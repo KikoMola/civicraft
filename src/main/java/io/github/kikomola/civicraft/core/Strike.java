@@ -36,7 +36,8 @@ public record Strike(int attacker, int from, int target, int dealt, int taken, b
                 - (unit.type().trait == UnitType.Trait.RELENTLESS ? 0 : (Unit.MAX_HEALTH - unit.health()) / 10));
     }
 
-    static int cover(Tile tile) {
+    /** Fuerza que da una casilla a quien se defiende en ella. */
+    public static int cover(Tile tile) {
         return (tile.relief() == Relief.HILLS ? COVER : 0) + (tile.feature() == Feature.FOREST ? COVER : 0);
     }
 }

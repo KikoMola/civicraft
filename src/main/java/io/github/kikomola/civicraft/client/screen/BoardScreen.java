@@ -35,6 +35,7 @@ import io.github.kikomola.civicraft.core.Task;
 import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
+import io.github.kikomola.civicraft.core.Tip;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.Util;
@@ -62,6 +63,7 @@ public class BoardScreen extends Screen {
     private static final int PLATE_HEIGHT = 15;
     private static final int RESEARCH_Y = MARGIN + 23;
     private static final int RESEARCH_HEIGHT = 18;
+    private static final int GUIDE_WIDTH = 20;
     private static final int PENDING_Y = RESEARCH_Y + RESEARCH_HEIGHT + 4;
     private static final int PENDING_ROW = 14;
     private static final int PENDING_MAX = 5;
@@ -90,6 +92,9 @@ public class BoardScreen extends Screen {
     private UiButton explore;
     private UiButton auto;
     private UiButton merge;
+    private UiButton guide;
+    /** El consejo que se esta leyendo, si hay alguno. */
+    private final TipPanel tips = new TipPanel(this::openGuide);
     /** Carteles de ciudad dibujados en este fotograma, para saber en cual se hace clic. */
     private final List<Plate> plates = new ArrayList<>();
 
@@ -139,6 +144,15 @@ public class BoardScreen extends Screen {
                 Component.empty(), UiButton.Style.NORMAL, () -> propose(game)));
         merge.setTooltip(Tooltip.create(Component.translatable("civicraft.fusion.hint")));
         merge.visible = false;
+        guide = addRenderableWidget(new UiButton(0, MARGIN, GUIDE_WIDTH, 20, Component.literal("?"), UiButton.Style.NORMAL, () -> openGuide(game)));
+        guide.setTooltip(Tooltip.create(Component.translatable("civicraft.guide.open")));
+    }
+
+    /** Por el consejo que se este leyendo o, si no hay, por donde se dejo. */
+    private void openGuide(ClientGame game) {
+        Tip tip = game.tip();
+        game.closeTip();
+        minecraft.setScreen(new GuideScreen(null, tip == null ? null : new Page(tip.topic)));
     }
 
     @Override
@@ -232,6 +246,7 @@ public class BoardScreen extends Screen {
         }
         renderUnit(g, game, mouseX, mouseY);
         renderNotices(g, game);
+        tips.render(g, font, game, mapX + mapWidth + 10, width - MARGIN - PANEL_WIDTH - 6, height - MARGIN, mouseX, mouseY);
         cityPanel.render(g, font, game, mouseX, mouseY);
         super.render(g, mouseX, mouseY, partialTick);
     }
@@ -276,7 +291,7 @@ public class BoardScreen extends Screen {
                 : Component.translatable("civicraft.faction." + game.faction(game.viewer()).id());
         int swatch = game.viewer() < 0 ? 0 : 12;
         int w = font.width(turn) + font.width(who) + 22 + swatch;
-        if (game.viewer() >= 0 && MARGIN + w + 4 + STOCKS_WIDTH > width - MARGIN - TILE_WIDTH) {
+        if (game.viewer() >= 0 && MARGIN + w + 4 + STOCKS_WIDTH + 4 + GUIDE_WIDTH > width - MARGIN - TILE_WIDTH) {
             // No cabria al lado de los datos de la casilla.
             who = Component.translatable("civicraft.faction." + game.faction(game.viewer()).id() + ".short");
             w = font.width(turn) + font.width(who) + 34;
@@ -290,6 +305,7 @@ public class BoardScreen extends Screen {
         if (game.viewer() >= 0) {
             renderStocks(g, game, MARGIN + w + 4);
         }
+        guide.setX(MARGIN + w + 4 + (game.viewer() < 0 ? 0 : STOCKS_WIDTH + 4));
     }
 
     /** Yacimientos que explota el jugador de cada recurso estrategico. */
@@ -873,7 +889,7 @@ public class BoardScreen extends Screen {
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null
                 || overResearch(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
-                || overPlayers(game, mouseX, mouseY)
+                || overPlayers(game, mouseX, mouseY) || tips.contains(mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
                 || game != null && pendingAt(game, mouseX, mouseY) != null
                 || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
@@ -941,6 +957,8 @@ public class BoardScreen extends Screen {
             game.openVictory();
         } else if (button == 0 && overPlayers(game, mouseX, mouseY)) {
             game.openPlayers();
+        } else if (button == 0 && tips.click(game, mouseX, mouseY)) {
+            panned = true;
         } else if (button == 0 && cityPanel.click(game, mouseX, mouseY)) {
             panned = true; // al soltar el boton no hay que elegir la casilla de detras
         } else if (button == 1 && game.placing() != null) {
@@ -1041,6 +1059,7 @@ public class BoardScreen extends Screen {
             case GLFW.GLFW_KEY_I -> game.openResearch();
             case GLFW.GLFW_KEY_V -> game.openVictory();
             case GLFW.GLFW_KEY_P -> game.openPlayers();
+            case GLFW.GLFW_KEY_H -> openGuide(game);
             case GLFW.GLFW_KEY_G -> game.toggleGrid();
             case GLFW.GLFW_KEY_B -> act(game);
             case GLFW.GLFW_KEY_U -> propose(game);

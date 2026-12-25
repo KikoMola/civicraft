@@ -9,6 +9,7 @@ import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapGenerator;
 import io.github.kikomola.civicraft.core.MapShape;
 import io.github.kikomola.civicraft.core.MapSize;
+import io.github.kikomola.civicraft.core.Topic;
 import io.github.kikomola.civicraft.core.World;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -95,6 +96,9 @@ public class SetupScreen extends Screen {
 
         addRenderableWidget(new UiButton(MARGIN, height - 26, 80, 18,
                 Component.translatable("gui.back"), UiButton.Style.NORMAL, this::onClose));
+        addRenderableWidget(new UiButton(MARGIN + 86, height - 26, 100, 18,
+                Component.translatable("civicraft.guide.how"), UiButton.Style.NORMAL,
+                () -> minecraft.setScreen(new GuideScreen(this, new Page(Topic.START)))));
         addRenderableWidget(new UiButton(width - MARGIN - 130, height - 26, 130, 18,
                 Component.translatable("civicraft.setup.next"), UiButton.Style.PRIMARY,
                 () -> minecraft.setScreen(new FactionScreen(this, draft))));

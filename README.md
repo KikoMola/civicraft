@@ -15,7 +15,7 @@ habilidades propias, mapa cilíndrico con polos, cámara de tablero, minimapa, m
 ciudades que crecen, recursos y constructores, producción con colas, zonas y tropas, combate, conquista de ciudades,
 murallas, unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar, científica y
 religiosa, [multijugador](#multijugador), [rivales que lleva la máquina](#rivales), que hacen la guerra y buscan la
-victoria, y [bárbaros](#bárbaros) para quien los quiera.
+victoria, [bárbaros](#bárbaros) para quien los quiera y una [enciclopedia](#ayuda) con consejos para quien empieza.
 
 ## Facciones
 
@@ -500,6 +500,19 @@ solo lo ven si tienen a la vista a la víctima.
 | `/meridiano jugador <n>` | Juegas con ese jugador. Si lo llevaba alguien, os cambiáis el sitio |
 | `/meridiano liberar <n>` | Deja libre su sitio: lo lleva la máquina hasta que lo ocupe otra persona |
 
+## Ayuda
+
+La **enciclopedia** se abre con H, con el botón **?** de arriba o, antes de empezar, con **¿Cómo se juega?**. Tiene las
+reglas, las facciones, las unidades, las obras, las tecnologías y el terreno, con enlaces de unas páginas a otras y con
+los nombres del [mundo](#mundos) de la partida. Los datos salen de las propias reglas; lo único escrito aparte son los
+textos, y un test comprueba que no falte ninguno en ningún idioma.
+
+Los **consejos** salen al pie del tablero la primera vez que vienen a cuento: qué hacer con el colono, un bárbaro a la
+vista, una tropa herida, dos unidades que hacen buena pareja… Hay 21, y se quedan hasta que se les hace caso, se
+cierran o pasan 3 turnos. Los peligros se cuelan delante de los demás. Con H, o con **Saber más**, la enciclopedia se
+abre por la página que lo explica. Se apagan allí mismo, y al volver a encenderlos se repiten todos. Cuáles salen y
+cuándo está en `core/Tip.java`, y los ya leídos se guardan en `config/civicraft-client.toml`.
+
 ## Controles
 
 | Acción | Control |
@@ -517,6 +530,7 @@ solo lo ven si tienen a la vista a la víctima.
 | Encargar algo a una ciudad | Clic en la ciudad y en la lista; Mayús + clic para seguir encargando |
 | Abrir el árbol de tecnologías | I |
 | Ver cómo va la victoria | V |
+| Abrir la enciclopedia | H |
 | Ver los jugadores, cambiar de sitio o abrir en red local | P |
 | Pasar turno, volver a él mientras se espera a los demás, o saltarse los ataques de los rivales | Intro |
 | Mostrar u ocultar la rejilla / los recursos | G / R |
