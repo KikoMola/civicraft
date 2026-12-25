@@ -330,13 +330,13 @@ record Page(Enum<?> subject) {
 
     /** Lo que pide un proyecto: tecnologia, edificio y recurso. */
     private static List<Page> needs(Project project) {
-        return pages(Stream.<Enum<?>>of(Technology.of(project), project.requires, project.resource == Resource.NONE ? null : project.resource)
+        return pages(Stream.<Enum<?>>of(Technology.of(project), project.requires, project.district(), project.resource == Resource.NONE ? null : project.resource)
                 .filter(need -> need != null));
     }
 
     /** Lo que pide un edificio como este. */
     private static List<Page> projects(Project building) {
-        return Stream.of(Project.values()).filter(project -> project.requires == building).flatMap(project -> made(project).stream()).toList();
+        return Stream.of(Project.values()).filter(project -> project.requires == building || project.district() == building).flatMap(project -> made(project).stream()).toList();
     }
 
     /** Las paginas de lo que sale de un proyecto. Las tropas propias, solo las de quien mira; si no hay partida, las de todos. */
@@ -357,10 +357,11 @@ record Page(Enum<?> subject) {
             case TURNS -> new Enum<?>[] {Topic.CONTROLS, Topic.RIVALS};
             case EXPLORING -> new Enum<?>[] {Topic.WORLD, Technology.CARTOGRAPHY};
             case CITIES -> new Enum<?>[] {UnitType.SETTLER, Project.GRANARY, Project.MILL, Project.GREENHOUSE, Improvement.Kind.FARM, Technology.FISHING, Technology.IRRIGATION};
-            case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Project.ARMORY, Project.ACADEMY, Improvement.Kind.MINE, Topic.ECONOMY};
+            case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Project.ARMORY, Project.ACADEMY, Improvement.Kind.MINE, Topic.DISTRICTS, Topic.ECONOMY};
+            case DISTRICTS -> new Enum<?>[] {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.LIBRARY, Project.WORKSHOP, Project.MARKET, Relief.MOUNTAIN};
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
             case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
-            case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END};
+            case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END};
             case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, Technology.BREWING, Technology.ARMOR};
             case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
             case UNIONS -> new Enum<?>[] {Technology.HUSBANDRY, Technology.TAMING};
@@ -416,6 +417,7 @@ record Page(Enum<?> subject) {
                 case EXPLORING -> Items.SPYGLASS;
                 case CITIES -> Items.BELL;
                 case PRODUCTION -> Items.CRAFTING_TABLE;
+                case DISTRICTS -> Items.LECTERN;
                 case LAND -> Items.IRON_SHOVEL;
                 case ECONOMY -> Items.EMERALD;
                 case SCIENCE -> Items.BOOK;

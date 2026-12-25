@@ -26,6 +26,10 @@ public enum Project {
     HARBOR(Kind.ZONE, 26, null),
     /** Zona de mar en la que se arman los barcos de guerra. Tambien sirve de salida. */
     SHIPYARD(Kind.ZONE, 34, null),
+    /** Barrios: una ciudad tiene uno por cada tantos habitantes. Rinden mas segun lo que tengan al lado y abren los mejores edificios. */
+    CAMPUS(Kind.ZONE, 40, null),
+    INDUSTRIAL_QUARTER(Kind.ZONE, 50, null),
+    COMMERCIAL_QUARTER(Kind.ZONE, 45, null),
     /** Los barcos solo salen de ciudades con agua al lado, o con puerto o astillero. */
     BOAT(Kind.UNIT, 14, null),
     DOLPHIN(Kind.UNIT, 9, null),
@@ -42,6 +46,13 @@ public enum Project {
     GREENHOUSE(Kind.BUILDING, 120, MILL),
     REINFORCED_WALLS(Kind.BUILDING, 70, WALLS),
     OBSIDIAN_WALLS(Kind.BUILDING, 140, REINFORCED_WALLS),
+    // Estos van en su barrio.
+    ENCHANTING_HALL(Kind.BUILDING, 60, LIBRARY),
+    OBSERVATORY(Kind.BUILDING, 140, ENCHANTING_HALL),
+    BLAST_FURNACE(Kind.BUILDING, 70, WORKSHOP),
+    FACTORY(Kind.BUILDING, 160, BLAST_FURNACE),
+    BANK(Kind.BUILDING, 70, MARKET),
+    GRAND_BAZAAR(Kind.BUILDING, 150, BANK),
     /** Las tropas de su ciudad cuestan menos. */
     ARMORY(Kind.BUILDING, 65, BARRACKS),
     /** Las tropas de su ciudad salen mas fuertes. */
@@ -131,7 +142,22 @@ public enum Project {
 
     /** Zona dentro de la que se levanta, o {@code null} si va en la propia ciudad. */
     Project zone() {
-        return kind == Kind.ZONE ? this : requires == null ? null : requires.zone();
+        return kind == Kind.ZONE ? this : district() != null ? district() : requires == null ? null : requires.zone();
+    }
+
+    /** Barrio que hace falta para levantarlo, y en el que va, o {@code null}. */
+    public Project district() {
+        return switch (this) {
+            case ENCHANTING_HALL, OBSERVATORY -> CAMPUS;
+            case BLAST_FURNACE, FACTORY -> INDUSTRIAL_QUARTER;
+            case BANK, GRAND_BAZAAR -> COMMERCIAL_QUARTER;
+            default -> null;
+        };
+    }
+
+    /** Si es un barrio, de los que cada ciudad tiene un numero limitado. */
+    public boolean isDistrict() {
+        return this == CAMPUS || this == INDUSTRIAL_QUARTER || this == COMMERCIAL_QUARTER;
     }
 
     /** Lo que mejora, que es su nivel anterior, o {@code null} si es el primero. */

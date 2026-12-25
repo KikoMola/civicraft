@@ -12,6 +12,12 @@ public enum ProjectProblem {
     NO_COAST,
     /** Falta el proyecto del que depende. */
     MISSING_REQUIREMENT,
+    /** Falta el barrio en el que va. */
+    MISSING_DISTRICT,
+    /** La ciudad ya tiene todos los barrios que permiten sus habitantes. */
+    TOO_FEW_CITIZENS,
+    /** No queda en su territorio una casilla en la que quepa. */
+    NO_SITE,
     /** El jugador no explota el recurso que pide. */
     MISSING_RESOURCE,
     /** Ya esta construido o en la cola y solo puede haber uno. */

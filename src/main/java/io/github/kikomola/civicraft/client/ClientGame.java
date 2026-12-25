@@ -1103,7 +1103,7 @@ public final class ClientGame {
     }
 
     public int science() {
-        return state.science(viewer);
+        return state.science(viewer, board.map());
     }
 
     /** Lo que habria que investigar para conocer una tecnologia, con ella al final. */
@@ -1184,6 +1184,13 @@ public final class ClientGame {
     public void cancelPlacing() {
         placing = null;
         browsingLand = false;
+    }
+
+    /** Lo que daria en cada casilla el barrio que se esta colocando, o nada si no es un barrio. */
+    public Map<Integer, Integer> placementYields() {
+        City city = selectedCity();
+        return city == null || placing == null || !placing.isDistrict() ? Map.of() : placementSites().stream()
+                .collect(Collectors.toMap(tile -> tile, tile -> city.districtYield(placing, tile, board.map())));
     }
 
     /** Si se esta eligiendo una casilla que comprar. */

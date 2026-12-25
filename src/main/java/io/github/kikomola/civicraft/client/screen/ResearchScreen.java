@@ -382,6 +382,14 @@ public class ResearchScreen extends Screen {
             case REDSTONE -> Items.REDSTONE;
             case RESONANCE -> Items.ECHO_SHARD;
             case CAMPFIRES -> Items.CAMPFIRE;
+            case TEACHING -> Items.KNOWLEDGE_BOOK;
+            case ENCHANTING -> Items.LAPIS_LAZULI;
+            case ASTRONOMY -> Items.AMETHYST_SHARD;
+            case COINAGE -> Items.GOLD_NUGGET;
+            case BANKING -> Items.GOLD_INGOT;
+            case BAZAARS -> Items.CHEST_MINECART;
+            case BLAST_FURNACES -> Items.LAVA_BUCKET;
+            case AUTOMATION -> Items.CRAFTER;
             case TRAILS -> Items.LEATHER_BOOTS;
             case MILLING -> Items.WHEAT;
             case LIGHTHOUSES -> Items.LANTERN;

@@ -3,7 +3,7 @@
 ## Sin publicar
 
 - **Árbol de tecnologías nuevo**: ocho edades, de la madera a El End, con siete ramas. La pantalla se mueve de lado y
-  tiene un buscador. Por ahora son 40 tecnologías en vez de 18.
+  tiene un buscador. Por ahora son 48 tecnologías en vez de 18.
 - **Armaduras**: con ellas, y después con diamante y netherita, todas las tropas son más fuertes. La llevan puesta, así
   que los demás la ven venir.
 - **Caminos**: con los senderos, las ciudades se unen solas, casilla a casilla, y por ellos cada paso cuesta 1. Con los
@@ -11,6 +11,10 @@
 - **Aserradero**: una mejora para bosques y selvas, que siguen en pie. Da +2 de producción.
 - **Edificios con niveles**: el granero pasa a molino y a invernadero; las murallas, a reforzadas y de obsidiana; el
   cuartel, a armería y academia; el puerto, a faro, y el astillero, a dique seco. Cada nivel se ve en el tablero.
+- **Barrios**: campus, barrio industrial y barrio comercial. Cada uno ocupa una casilla y da más según lo que tenga al
+  lado: montañas, minas u otras zonas. Cabe uno por cada 3 habitantes, y al colocarlo se ve lo que daría en cada sitio.
+- **Biblioteca, taller y mercado** también tienen tres niveles: sala de encantamientos y observatorio, alto horno y
+  fábrica de redstone, banco y gran bazar. Se levantan en su barrio.
 - **Lista de producción más corta**: lo ya construido pasa a una fila de iconos, y de lo que tiene niveles solo sale el
   siguiente.
 - **Tecnologías que mejoran lo que ya hay**: hogueras, cría selectiva, imprenta, conductos, harina de hueso, cartas

@@ -119,7 +119,7 @@ final class CityPainter {
         // Barrios: una casa por casilla vecina propia sin otro uso, al norte de su centro para que no tape a las unidades.
         for (int d = 0; d < HexGrid.DIRECTIONS && buildings.size() < houses; d++) {
             int nb = grid.neighbor(city.tile(), d);
-            if (nb >= 0 && nb != camp && nb != portal && city.territory().contains(nb) && board.map().tile(nb).isPassable()
+            if (nb >= 0 && !city.industry().isZone(nb) && city.territory().contains(nb) && board.map().tile(nb).isPassable()
                     && board.map().tile(nb).resource() == Resource.NONE && city.improvementAt(nb) == null) {
                 int nc = grid.col(nb);
                 int nr = grid.row(nb);
@@ -209,13 +209,19 @@ final class CityPainter {
                 new HarborPainter(board, canvas, site.city, style).paint(zone, zoneX(tile, site.centerX), zoneZ(tile));
             }
         }
+        for (Project district : DistrictPainter.ALL) {
+            int tile = site.city.industry().siteOf(district);
+            if (tile >= 0) {
+                new DistrictPainter(board, canvas, site.city, style).paint(district, zoneX(tile, site.centerX), zoneZ(tile));
+            }
+        }
         if (wall != null) {
             wall.paint(BoardWorld.wool(site.city.owner()));
         }
         for (Building building : site.buildings) {
             for (int x = building.x; x < building.x + building.blueprint.width(); x++) {
                 for (int z = building.z; z < building.z + building.blueprint.depth(); z++) {
-                    level(canvas, x, building.y, z, style);
+                    level(board, canvas, x, building.y, z, style);
                 }
             }
         }
@@ -224,7 +230,7 @@ final class CityPainter {
             for (int dz = -PLAZA; dz < PLAZA; dz++) {
                 double radius = Math.hypot(dx + 0.5, dz + 0.5);
                 if (radius < 3.3) {
-                    level(canvas, site.centerX + dx, plazaY, site.centerZ + dz, style);
+                    level(board, canvas, site.centerX + dx, plazaY, site.centerZ + dz, style);
                     if (radius < 1.6) {
                         canvas.set(site.centerX + dx, plazaY - 1, site.centerZ + dz,
                                 style.plaza().defaultBlockState());
@@ -407,7 +413,7 @@ final class CityPainter {
             for (int dz = -3; dz <= 3; dz++) {
                 int side = Math.max(Math.abs(dx), Math.abs(dz));
                 boolean corner = Math.abs(dx) == Math.abs(dz);
-                level(canvas, cx + dx, y, pz + dz, style);
+                level(board, canvas, cx + dx, y, pz + dz, style);
                 canvas.set(cx + dx, y - 1, pz + dz, side < 2 ? Blocks.OBSIDIAN.defaultBlockState() : masonry(cx + dx, pz + dz, false));
                 if (side < 2 && open) {
                     canvas.set(cx + dx, y, pz + dz, Blocks.END_PORTAL.defaultBlockState());
@@ -457,7 +463,7 @@ final class CityPainter {
     }
 
     /** Deja una columna libre a partir de {@code y} y maciza por debajo, conservando el tipo de suelo. */
-    private void level(Canvas canvas, int x, int y, int z, Style style) {
+    static void level(Board board, Canvas canvas, int x, int y, int z, Style style) {
         if (!canvas.contains(x, z)) {
             return;
         }
