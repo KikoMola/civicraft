@@ -1,4 +1,4 @@
-# Publica una version: git tag v1.0.0 && git push origin v1.0.0
+# Publica una version: git tag v1.0.0 && git push origin v1.0.0, o crear la etiqueta con una Release desde la web de GitHub
 name: Release
 
 on:
@@ -40,5 +40,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "build/libs/civicraft-1.21.1-$version.jar" \
-            --verify-tag --title "Meridiano $version" --notes-file notes.md
+          jar="build/libs/civicraft-1.21.1-$version.jar"
+          # Quien crea la etiqueta desde la web ya ha creado la Release: solo hay que completarla.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$jar" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Meridiano $version" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" "$jar" --verify-tag --title "Meridiano $version" --notes-file notes.md
+          fi
