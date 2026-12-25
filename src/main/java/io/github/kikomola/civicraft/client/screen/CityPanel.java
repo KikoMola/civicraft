@@ -379,13 +379,16 @@ final class CityPanel {
             Ui.frame(g, margin + 5, y, WIDTH - 10, LIST_ROW - 1, Ui.GOLD);
         }
         g.renderItem(new ItemStack(icon(project, game.faction(city.owner()))), margin + 7, y + 1);
-        g.drawString(font, name(game, city, project), margin + 27, y + (problem == null ? 6 : 1),
-                problem == null ? Ui.PARCHMENT : 0xFF77746A, true);
+        Component name = name(game, city, project);
         if (problem == null) {
             int left = Math.max(0, city.industry().cost(project) - city.industry().shelved().getOrDefault(project, 0));
             Component turns = turns(game, city, left);
-            g.drawString(font, turns, margin + WIDTH - 9 - font.width(turns), y + 6, COPPER, true);
+            int from = margin + WIDTH - 9 - font.width(turns);
+            boolean fits = margin + 27 + font.width(name) + 4 <= from;
+            Ui.scaled(g, name, margin + 27, y + (fits ? 6 : 7), fits ? 1 : Ui.smallTextScale(), Ui.PARCHMENT);
+            g.drawString(font, turns, from, y + 6, COPPER, true);
         } else {
+            g.drawString(font, name, margin + 27, y + 1, 0xFF77746A, true);
             Component reason = reason(game, city, project, problem);
             boolean fits = font.width(reason) <= WIDTH - 27 - 6;
             Ui.scaled(g, reason, margin + 27, y + (fits ? 10 : 11), fits ? 1 : Ui.smallTextScale(), 0xFF9A6A60);
@@ -512,6 +515,9 @@ final class CityPanel {
             case IRON_GOLEM -> Items.IRON_BLOCK;
             case WARDEN -> Items.SCULK_SHRIEKER;
             case GHAST -> faction == Faction.ENDERMEN ? Items.DRAGON_BREATH : Items.FIRE_CHARGE;
+            case WITCH -> Items.BREWING_STAND;
+            case BREEZE -> Items.WIND_CHARGE;
+            case EVOKER -> Items.TOTEM_OF_UNDYING;
             case HARBOR -> Items.BARREL;
             case SHIPYARD -> Guise.isNether() ? Items.STONECUTTER : Items.OAK_BOAT;
             case BOAT -> Guise.isNether() ? Items.SADDLE : Look.of(faction).boatItem();

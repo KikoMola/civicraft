@@ -118,6 +118,11 @@ public record HexGrid(int cols, int rows) {
         return col * TILE_WIDTH + TILE_WIDTH / 2.0 + ((row & 1) == 0 ? 0 : TILE_WIDTH / 2.0);
     }
 
+    /** El centro de una casilla de este a oeste. */
+    double centerX(int index) {
+        return centerX(col(index), row(index));
+    }
+
     public static double centerZ(int row) {
         return row * ROW_SPACING + ROW_SPACING / 2.0;
     }

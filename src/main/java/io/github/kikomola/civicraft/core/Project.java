@@ -22,6 +22,9 @@ public enum Project {
     IRON_GOLEM(Kind.UNIT, 36, BARRACKS, Resource.IRON),
     WARDEN(Kind.UNIT, 36, BARRACKS, Resource.SCULK),
     GHAST(Kind.UNIT, 40, BARRACKS, Resource.GHAST_TEARS),
+    WITCH(Kind.UNIT, 24, CAMP),
+    BREEZE(Kind.UNIT, 40, BARRACKS),
+    EVOKER(Kind.UNIT, 54, BARRACKS),
     /** Zona de mar: saca barcos de una ciudad de interior y le trae comida. */
     HARBOR(Kind.ZONE, 26, null),
     /** Zona de mar en la que se arman los barcos de guerra. Tambien sirve de salida. */
@@ -131,6 +134,9 @@ public enum Project {
             case IRON_GOLEM -> UnitType.IRON_GOLEM;
             case WARDEN -> UnitType.WARDEN;
             case GHAST -> UnitType.GHAST;
+            case WITCH -> UnitType.WITCH;
+            case BREEZE -> UnitType.BREEZE;
+            case EVOKER -> UnitType.EVOKER;
             case BOAT -> UnitType.BOAT;
             case DOLPHIN -> UnitType.DOLPHIN;
             case ALLAY -> UnitType.ALLAY;

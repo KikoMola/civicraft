@@ -107,7 +107,9 @@ public final class Bot {
     }
 
     private void play() {
+        shoot();
         wage();
+        shoot(); // a quien se haya dejado ver mientras tanto
         for (Unit boat : own(unit -> unit.cargo() != null)) {
             ferry(boat);
         }
@@ -784,6 +786,25 @@ public final class Bot {
         }
     }
 
+    /** Las ciudades y los cuarteles disparan: antes a quien puedan rematar y, si no, a quien mas dano le hagan. */
+    private void shoot() {
+        for (City city : cities()) {
+            Strike shot;
+            do {
+                shot = view.volleys(view.cityAt(city.tile()), match.board().setup(), map).values().stream().filter(this::isWorthShooting)
+                        .max(Comparator.<Strike>comparingInt(strike -> strike.targetFalls() ? 1000 + view.unitAt(strike.target()).type().strength : strike.dealt())
+                                .thenComparingInt(Strike::target)).orElse(null);
+            } while (shot != null && record(new Deed(match, match.fire(city.tile(), shot.target(), player), shot, List.of(), Table.OBSERVER)));
+        }
+    }
+
+    /** Si quien esta a tiro es un enemigo y no alguien que va de paso. */
+    private boolean isWorthShooting(Strike shot) {
+        Unit rival = view.unitAt(shot.target());
+        City land = view.territoryOf(rival.tile());
+        return rival.owner() == Barbarians.OWNER || !rival.type().isScout() && (land != null && land.owner() == player || isAtWar());
+    }
+
     /** Quien pisa las tierras propias, quien se planta al lado de una tropa y los civiles, que se dejan capturar. */
     private boolean isIntruder(Unit unit, Unit rival) {
         City land = view.territoryOf(rival.tile());
@@ -803,7 +824,7 @@ public final class Bot {
         double loss = strike.attackerFalls() ? 100 : strike.taken() * (unit.health() - strike.taken() < WOUNDED / 2 ? 1.6 : caution);
         City left = view.cityAt(unit.tile());
         boolean exposed = left != null && (strike.advances() || strike.from() != unit.tile());
-        return gain - loss - (exposed ? 25 : 0) + (strike.pushedTo() >= 0 ? SHOVE : 0)
+        return gain - loss - (exposed ? 25 : 0) + strike.splash() + (strike.pushedTo() >= 0 ? SHOVE : 0)
                 + switch (unit.type().trait) {
                     case VENOM -> !strike.targetFalls() && rival.poison() == 0 ? SICKNESS : 0;
                     case LEVITATION -> !strike.targetFalls() && !rival.adrift() && rival.type().movement > 1 ? FLOATING : 0;

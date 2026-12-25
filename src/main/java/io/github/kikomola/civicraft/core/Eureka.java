@@ -7,7 +7,7 @@ import java.util.stream.Stream;
 
 /**
  * La chispa de una tecnologia: algo concreto que, una vez hecho, la abarata para siempre. Casi todas se miran en como van
- * las cosas; unas pocas saltan en el momento ({@link #sinking}, {@link #breaching}, {@link #splurging}).
+ * las cosas; unas pocas saltan en el momento ({@link #kindled}, {@link #splurging}).
  *
  * @param have lo que ya se tiene de ello
  * @param need lo que hace falta
@@ -57,8 +57,10 @@ public record Eureka(int have, int need) {
             case BANKING -> sum.built(2, Project.MARKET);
             case FORGING -> sum.improvements(3, Improvement.Kind.MINE);
             case FORTIFICATION -> sum.built(2, Project.WALLS);
-            case BREWING -> sum.units(1, unit -> unit.type() == UnitType.CLERIC);
-            case MONUMENTS, ENDER_CHESTS -> DEED;
+            case HERBALISM -> sum.land(1, tile -> tile.feature() == Feature.MARSH || tile.feature() == Feature.JUNGLE);
+            case BREWING -> sum.units(1, unit -> unit.type() == UnitType.WITCH);
+            case INVOCATION -> sum.units(1, unit -> unit.type() == UnitType.WARDEN || unit.type() == UnitType.GHAST);
+            case ARCHERY, MONUMENTS, ENDER_CHESTS, TRIAL_CHAMBERS -> DEED;
             case BREEDING -> sum.improvements(3, Improvement.Kind.PASTURE);
             case PRINTING -> sum.built(3, Project.LIBRARY);
             case RAILWAYS -> new Eureka((int) view.roads().stream().filter(road -> road.owner() == player).count(), 10);
@@ -82,16 +84,35 @@ public record Eureka(int have, int need) {
         };
     }
 
-    /** Si un ataque de esta partida hunde un barco de otro. */
-    static boolean sinking(GameState before, Strike strike) {
+    /**
+     * Las que saltan con un ataque: hundir un barco, derribar una muralla y vencer a una tropa, sobre todo si es mas fuerte. Tambien vence
+     * quien la ve caer al defenderse.
+     *
+     * @param after el estado tras el ataque
+     */
+    static GameState kindled(GameState before, Strike strike, int player, GameState after) {
+        City city = before.cityAt(strike.target());
+        Unit attacker = before.unit(strike.attacker());
         Unit target = before.unitAt(strike.target());
-        return strike.targetFalls() && target != null && target.type().sails && before.cityAt(strike.target()) == null;
+        GameState next = after;
+        if (city != null && city.walls() > 0 && strike.dealt() >= city.walls()) {
+            next = next.sparked(Technology.RESONANCE, player);
+        }
+        if (city == null && target != null && strike.targetFalls()) {
+            next = target.type().sails ? next.sparked(Technology.MONUMENTS, player) : next;
+            next = defeated(target, attacker, player, next);
+        }
+        return strike.attackerFalls() && attacker.type().trait != UnitType.Trait.EXPLOSIVE
+                ? defeated(attacker, target, city != null ? city.owner() : target.owner(), next) : next;
     }
 
-    /** Si derriba una muralla. */
-    static boolean breaching(GameState before, Strike strike) {
-        City city = before.cityAt(strike.target());
-        return city != null && city.walls() > 0 && strike.dealt() >= city.walls();
+    /** @param winner quien la ha vencido, o {@code null} si ha sido una ciudad */
+    private static GameState defeated(Unit fallen, Unit winner, int player, GameState state) {
+        if (!fallen.type().isTroop()) {
+            return state;
+        }
+        GameState next = state.sparked(Technology.ARCHERY, player);
+        return winner != null && fallen.type().strength > winner.type().strength ? next.sparked(Technology.TRIAL_CHAMBERS, player) : next;
     }
 
     /** Si entre dos momentos de un mismo turno ha hecho un gran gasto. */

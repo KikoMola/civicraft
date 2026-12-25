@@ -11,6 +11,7 @@ import com.mojang.math.Axis;
 
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
+import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import io.github.kikomola.civicraft.world.BoardWorld;
 import net.minecraft.client.Minecraft;
@@ -31,6 +32,8 @@ import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
@@ -48,9 +51,12 @@ public final class UnitModels {
     private static final ItemStack BOOK = new ItemStack(Items.ENCHANTED_BOOK);
     private static final ItemStack SNOWBALL = new ItemStack(Items.SNOWBALL);
     private static final ItemStack ARROW = new ItemStack(Items.ARROW);
-
+    private static final ItemStack POTION = PotionContents.createItemStack(Items.SPLASH_POTION, Potions.POISON);
+    private static final ItemStack WIND_CHARGE = new ItemStack(Items.WIND_CHARGE);
     private static final ItemStack BULLET = new ItemStack(Items.POPPED_CHORUS_FRUIT);
     private static final ItemStack FIREBALL = new ItemStack(Items.FIRE_CHARGE);
+    /** Hacia donde apunta la flecha en su dibujo. */
+    private static final float ARROW_ANGLE = -0.75F * Mth.PI;
     /** Lo que duran las animaciones originales del warden. La de salir de la tierra va el doble de rapida. */
     static final long SONIC_BOOM_MILLIS = 3000;
     static final long EMERGE_MILLIS = 3340;
@@ -70,6 +76,14 @@ public final class UnitModels {
     /** Capa que se superpone a lo que se esta dibujando: el rojo de los golpes. */
     private static int overlay = OverlayTexture.NO_OVERLAY;
 
+    /** Lo que lleva puesto cada nivel de armadura. */
+    private static final BlockState[] PLATES = {null, Blocks.IRON_BLOCK.defaultBlockState(), Blocks.DIAMOND_BLOCK.defaultBlockState(),
+            Blocks.NETHERITE_BLOCK.defaultBlockState()};
+    /** La armadura de quien se esta dibujando, o {@code null}. */
+    @Nullable
+    private static BlockState plate;
+
+    private static ModelPart witch;
     private static ModelPart villager;
     private static ModelPart camel;
     private static ModelPart snowGolem;
@@ -88,6 +102,7 @@ public final class UnitModels {
     /** Se llama en cada recarga de recursos. */
     static void bake(EntityModelSet models) {
         villager = models.bakeLayer(ModelLayers.VILLAGER);
+        witch = models.bakeLayer(ModelLayers.WITCH);
         camel = models.bakeLayer(ModelLayers.CAMEL);
         snowGolem = models.bakeLayer(ModelLayers.SNOW_GOLEM);
         ironGolem = models.bakeLayer(ModelLayers.IRON_GOLEM);
@@ -203,6 +218,9 @@ public final class UnitModels {
             case CAVALRY -> MountModels.cavalry(pose, buffers, faction, stance);
             case FALCONER -> MountModels.falconer(pose, buffers, faction, stance);
             case TRACKER -> MountModels.tracker(pose, buffers, faction, stance);
+            case WITCH -> witch(pose, buffers, stance);
+            case BREEZE -> EndModels.breeze(pose, buffers, stance);
+            case EVOKER -> IllagerModels.evoker(pose, buffers, stance);
             case PATROL -> IllagerModels.patrol(pose, buffers, stance);
             case VINDICATOR -> IllagerModels.vindicator(pose, buffers, stance);
             case RAVAGER -> IllagerModels.ravager(pose, buffers, stance);
@@ -256,7 +274,13 @@ public final class UnitModels {
     }
 
     /** Una unidad o, si es una manada, dos juntas y algo mas pequenas. */
-    static void troop(PoseStack pose, MultiBufferSource buffers, UnitType type, boolean herd, Faction faction, Stance stance) {
+    static void troop(PoseStack pose, MultiBufferSource buffers, Unit unit, Faction faction, Stance stance) {
+        plate = PLATES[unit.armor()];
+        troop(pose, buffers, unit.type(), unit.herd(), faction, stance);
+        plate = null;
+    }
+
+    private static void troop(PoseStack pose, MultiBufferSource buffers, UnitType type, boolean herd, Faction faction, Stance stance) {
         if (!herd) {
             unit(pose, buffers, type, faction, stance);
             return;
@@ -297,6 +321,8 @@ public final class UnitModels {
             case ARMADILLO -> 11.5F;
             case WOLVES, FOX -> 10.5F;
             case PANDA -> 11;
+            case WITCH -> 12;
+            case BREEZE -> 13;
             case ALLAY -> 13;
             case DOLPHIN -> 10;
             case DUNE_LANCER, BEAR_GUNNER -> 8.5F;
@@ -351,6 +377,27 @@ public final class UnitModels {
             layer(pose, buffers, villager, "villager/profession_level/diamond");
         }
         pose.popPose();
+    }
+
+    /** Una bruja con la pocion en la mano: la levanta por encima del sombrero antes de tirarla. */
+    private static void witch(PoseStack pose, MultiBufferSource buffers, Stance stance) {
+        witch.getAllParts().forEach(ModelPart::resetPose);
+        float time = stance.time;
+        ModelPart head = witch.getChild("head");
+        head.yRot = Mth.sin(time * 0.7F) * 0.18F * (1 - stance.walk);
+        head.xRot = Mth.sin(time * 1.1F) * 0.04F - 0.25F * stance.swing();
+        head.getChild("nose").zRot = 0.04F * Mth.cos(time * 5);
+        swingLegs(witch.getChild("right_leg"), witch.getChild("left_leg"), time, stance.walk);
+        beginModel(pose, stance.yaw, 0.9375F);
+        layer(pose, buffers, witch, "witch");
+        pose.popPose();
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw));
+        box(pose, buffers, BoardWorld.wool(stance.player).defaultBlockState(), 0, 1.36F, 0, 0.54F, 0.16F, 0.42F); // panuelo al cuello
+        pose.popPose();
+        if (stance.strike < 0.7F) {
+            IllagerModels.held(pose, buffers, stance, POTION, 0.1F, 1.1F + 1.3F * stance.swing(), 0.52F, 0, 0);
+        }
     }
 
     private static void camelRider(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time,
@@ -683,8 +730,8 @@ public final class UnitModels {
         pose.popPose();
     }
 
-    /** Lo que lanza una unidad a distancia, centrado en el origen y de cara a +Z. */
-    static void projectile(PoseStack pose, MultiBufferSource buffers, UnitType type) {
+    /** Lo que lanza una unidad a distancia, centrado en el origen y de cara a +Z. @param type {@code null} si es una ciudad @param course angulo de vuelo, en radianes */
+    static void projectile(PoseStack pose, MultiBufferSource buffers, @Nullable UnitType type, float course) {
         if (type == UnitType.LLAMA) {
             spit.resetPose();
             beginModel(pose, 0, 2.6F);
@@ -692,12 +739,17 @@ public final class UnitModels {
             pose.popPose();
             return;
         }
-        ItemStack shot = switch (type) {
+        ItemStack shot = type == null ? ARROW : switch (type) {
+            case WITCH -> POTION;
+            case BREEZE -> WIND_CHARGE;
             case GHAST -> FIREBALL;
             case SHULKER, PORTER -> BULLET;
             case PATROL, SIEGE_BEAST, SKELETON, SPIDER_JOCKEY -> ARROW;
             default -> SNOWBALL;
         };
+        if (shot == ARROW) {
+            pose.mulPose(Axis.ZP.rotation(course - ARROW_ANGLE)); // las demas cosas no tienen punta
+        }
         pose.scale(8, 8, 8);
         Minecraft mc = Minecraft.getInstance();
         mc.getItemRenderer().renderStatic(shot, ItemDisplayContext.GROUND, LIGHT, OverlayTexture.NO_OVERLAY, pose,
@@ -725,6 +777,34 @@ public final class UnitModels {
     private static void layer(PoseStack pose, MultiBufferSource buffers, ModelPart model, String texture, int tint) {
         ResourceLocation location = ResourceLocation.withDefaultNamespace("textures/entity/" + texture + ".png");
         model.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(location)), LIGHT, overlay, tint);
+        if (plate != null && model.hasChild("body")) {
+            breastplate(pose, buffers, model, model.getChild("body"));
+        }
+    }
+
+    /** Una coraza alrededor de la mitad de delante de un cuerpo, sea de quien sea y este de pie o a cuatro patas. */
+    private static void breastplate(PoseStack pose, MultiBufferSource buffers, ModelPart model, ModelPart body) {
+        pose.pushPose();
+        model.translateAndRotate(pose);
+        body.visit(pose, (at, path, index, cube) -> {
+            if (!path.isEmpty() || index > 0) {
+                return;
+            }
+            float height = cube.maxY - cube.minY;
+            float[] size = {cube.maxX - cube.minX + 1.4F, height * 0.42F, cube.maxZ - cube.minZ + 1.4F};
+            float[] center = {(cube.minX + cube.maxX) / 2, cube.minY + height * 0.3F, (cube.minZ + cube.maxZ) / 2};
+            PoseStack own = new PoseStack();
+            own.last().pose().set(at.pose());
+            own.last().normal().set(at.normal());
+            box(own, buffers, plate, center[0] / 16, center[1] / 16, center[2] / 16, size[0] / 16, size[1] / 16, size[2] / 16);
+            if (cube.maxX - cube.minX <= 8 && cube.maxZ - cube.minZ <= 6 && height >= 12) {
+                // A quien va de pie, desde arriba solo se le ven los hombros.
+                for (int side = -1; side <= 1; side += 2) {
+                    box(own, buffers, plate, (center[0] + side * (size[0] / 2 + 1.6F)) / 16, (cube.minY + 0.6F) / 16, center[2] / 16, 5.4F / 16, 3.4F / 16, 6.4F / 16);
+                }
+            }
+        });
+        pose.popPose();
     }
 
     /** Una capa gris tenida del color de un jugador. */

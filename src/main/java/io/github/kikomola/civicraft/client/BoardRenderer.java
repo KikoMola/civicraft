@@ -115,6 +115,9 @@ final class BoardRenderer {
 
     // --- Unidades ---
 
+    /** Flechas que dispara a la vez una ciudad. */
+    private static final int VOLLEY = 5;
+
     static void units(ClientGame game, Vec3 eye) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         PoseStack pose = new PoseStack();
@@ -151,7 +154,7 @@ final class BoardRenderer {
                     float size = Math.min(1, 2 - actor.fall() * 2);
                     pose.scale(size, size, size);
                 }
-                UnitModels.troop(pose, buffers, unit.type(), unit.herd(), game.faction(unit.owner()), stance);
+                UnitModels.troop(pose, buffers, unit, game.faction(unit.owner()), stance);
                 pose.popPose();
             });
         }
@@ -159,19 +162,57 @@ final class BoardRenderer {
         if (battle != null && battle.beam() >= 0) {
             beam(game, battle, buffers, pose, eye, reach, now);
         }
-        if (battle != null && battle.projectile() >= 0) {
-            double t = battle.projectile();
-            Vec3 at = position(game, new Battle.Actor(battle.attacker, battle.strike.from(), battle.strike.target(), t,
-                    false, 0, false, 0)).add(0, Mth.lerp(t, battle.attacker.type() == UnitType.GHAST ? 9 : 5, 4) + 6 * t * (1 - t), 0);
+        if (battle != null) {
+            // De una muralla sale una andanada; lo demas va de uno en uno.
+            for (int i = 0; i < (battle.attacker == null ? VOLLEY : 1); i++) {
+                projectile(game, battle, i, buffers, pose, eye, reach);
+            }
+            fangs(game, battle, buffers, pose, eye, reach);
+        }
+        buffers.endBatch();
+    }
+
+    /** @param index cual es de los que salen seguidos */
+    private static void projectile(ClientGame game, Battle battle, int index, MultiBufferSource buffers, PoseStack pose, Vec3 eye, double reach) {
+        double t = battle.projectile(index * 70L);
+        if (t < 0) {
+            return;
+        }
+        UnitType type = battle.attacker == null ? null : battle.attacker.type();
+        double spread = type == null ? 1.6 * ((index * 2) % VOLLEY - VOLLEY / 2) : 0;
+        double height = type == null ? 12 : type == UnitType.GHAST ? 9 : 5;
+        Vec3 at = position(game, battle.along(t)).add(spread, Mth.lerp(t, height, 4) + 6 * t * (1 - t), 0);
+        // Hacia donde vuela visto en pantalla: a una flecha se le nota.
+        Vec3 path = position(game, battle.along(1)).subtract(position(game, battle.along(0))).add(0, 4 - height + 6 * (1 - 2 * t), 0);
+        double pitch = Math.toRadians(game.camera().pitch());
+        float course = (float) Math.atan2(path.y * Math.cos(pitch) - path.z * Math.sin(pitch), path.x);
+        forEachCopy(game.board(), at.x, eye.x, reach, x -> {
+            pose.pushPose();
+            pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
+            pose.mulPose(game.camera().rotation());
+            UnitModels.projectile(pose, buffers, type, course);
+            pose.popPose();
+        });
+    }
+
+    /** Los colmillos de un invocador, que van saliendo del suelo en linea hasta el objetivo y quien haya detras. */
+    private static void fangs(ClientGame game, Battle battle, MultiBufferSource buffers, PoseStack pose, Vec3 eye, double reach) {
+        double tiles = game.board().grid().distance(battle.strike.from(), battle.strike.target());
+        double last = battle.second == null ? 1 : 1 + 1 / tiles;
+        for (double share = 0.35 / tiles; share <= last + 0.01; share += 0.3 / tiles) {
+            float progress = battle.fangs(share);
+            if (progress < 0) {
+                continue;
+            }
+            Vec3 at = position(game, battle.along(share));
             forEachCopy(game.board(), at.x, eye.x, reach, x -> {
                 pose.pushPose();
                 pose.translate(x - eye.x, at.y - eye.y, at.z - eye.z);
-                pose.mulPose(game.camera().rotation());
-                UnitModels.projectile(pose, buffers, battle.attacker.type());
+                pose.scale(UNIT_SCALE, UNIT_SCALE, UNIT_SCALE);
+                IllagerModels.fangs(pose, buffers, heading(game, battle.along(0)), progress);
                 pose.popPose();
             });
         }
-        buffers.endBatch();
     }
 
     /** El rayo de un guardian, desde su ojo hasta el objetivo. */

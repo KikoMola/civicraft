@@ -60,6 +60,11 @@ public enum UnitType {
     GHAST(4, 25, 2, 3, 0.8, Medium.AIR, Trait.NONE),
     /** Vuela junto a las tropas y las cura. No lucha. */
     ALLAY(3, 0, 0, 2, 0, Medium.AIR, Trait.NONE),
+    /** Tira pociones: la primera tropa a distancia que tienen todos. */
+    WITCH(2, 18, 2, 2, Trait.VENOM),
+    BREEZE(3, 28, 2, 2, Trait.RAM),
+    /** Ve mas alla de su objetivo: ahi es donde siguen los colmillos. */
+    EVOKER(2, 32, 2, 3, Trait.FANGS),
 
     // Monturas, una por faccion. No las forma ninguna ciudad: salen de juntar a dos unidades.
     DUNE_LANCER(4, 26, 1, 2),
@@ -144,6 +149,8 @@ public enum UnitType {
         LEVITATION,
         /** Va de un salto a cualquier casilla de tierra a su alcance, haya lo que haya en medio. */
         TELEPORT,
+        /** Sus colmillos salen en linea y alcanzan tambien a quien este detras. */
+        FANGS,
         /** Cruza montanas. */
         CLIMBER,
         /** Muere al atacar. */

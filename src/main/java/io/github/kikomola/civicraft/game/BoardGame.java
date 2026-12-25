@@ -248,6 +248,17 @@ public final class BoardGame extends SavedData {
         return true;
     }
 
+    /** Dispara una ciudad o su cuartel. */
+    public boolean fire(int player, int city, int target) {
+        begin();
+        Strike strike = player == Table.OBSERVER ? null : match.volley(city, target, player);
+        if (strike == null || !replace(new Deed(match, match.fire(city, target, player), strike, List.of(), player))) {
+            return false;
+        }
+        settle(); // puede haber eliminado al unico que faltaba por terminar
+        return true;
+    }
+
     public boolean order(int player, int unitId, Order order) {
         begin();
         return order == Order.EXPLORE ? replace(new Deed(match, match.explore(unitId, player), Table.OBSERVER)) : replace(state().order(unitId, order, player));

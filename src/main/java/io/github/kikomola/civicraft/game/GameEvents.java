@@ -126,6 +126,10 @@ public final class GameEvents {
         act(context, (game, player) -> game.attack(player, message.unit(), message.target()));
     }
 
+    public static void handleFire(Payloads.Fire message, IPayloadContext context) {
+        act(context, (game, player) -> game.fire(player, message.city(), message.target()));
+    }
+
     public static void handleOrder(Payloads.OrderUnit message, IPayloadContext context) {
         act(context, (game, player) -> game.order(player, message.unit(), message.order()));
     }

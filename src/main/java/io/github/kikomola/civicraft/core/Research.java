@@ -217,6 +217,10 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
     }
 
     /** La armadura que saben hacer sus herreros, de 0 a {@link Unit#BEST_ARMOR}. */
+    int armorStrength() {
+        return Unit.ARMOR_STRENGTH[armor()];
+    }
+
     int armor() {
         return has(Technology.NETHERITE) ? 3 : has(Technology.DIAMOND) ? 2 : has(Technology.ARMOR) ? 1 : 0;
     }

@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -103,8 +104,12 @@ public final class ClientGame {
     public record DamageMark(int tile, int amount, float t) {
     }
 
-    /** Algo que espera una decision: una unidad sin ordenes, una ciudad sin trabajo o, si faltan ambas, que investigar. */
-    public record Pending(@Nullable Unit unit, @Nullable City city) {
+    /**
+     * Algo que espera una decision: una unidad sin ordenes, una ciudad sin trabajo o, si faltan ambas, que investigar.
+     *
+     * @param armed si lo que tiene la ciudad es alguien a tiro
+     */
+    public record Pending(@Nullable Unit unit, @Nullable City city, boolean armed) {
         public boolean isResearch() {
             return unit == null && city == null;
         }
@@ -128,6 +133,7 @@ public final class ClientGame {
     @Nullable
     private GameState strikesState;
     private int strikesUnit = -1;
+    private int strikesCity = -1;
     private GameState state;
     private int viewer;
     private Race race;
@@ -463,6 +469,12 @@ public final class ClientGame {
                             projectName(project, faction(viewer))));
                 }
             }
+            // Si ya ha disparado a todos y no le falta trabajo, no hay por que seguir en ella.
+            if (city.tile() == selectedCity && city.fired().size() > before.fired().size() && !city.industry().queue().isEmpty()
+                    && next.volleys(city, board.setup(), board.map()).isEmpty()) {
+                select(null);
+                advance = true;
+            }
             if (closeWhenBusy && city.tile() == selectedCity && !city.industry().queue().isEmpty()) {
                 closeWhenBusy = false;
                 select(null);
@@ -658,12 +670,16 @@ public final class ClientGame {
         if (city == null && defender == null) {
             return;
         }
-        boolean suffered = attacker.owner() != viewer && (city != null ? city.owner() : defender.owner()) == viewer;
-        boolean own = suffered || attacker.owner() == viewer;
-        walks.remove(attacker.id());
+        City battery = attacker == null ? state.territoryOf(strike.from()) : null;
+        int owner = attacker != null ? attacker.owner() : battery != null ? battery.owner() : -1;
+        boolean suffered = owner != viewer && (city != null ? city.owner() : defender.owner()) == viewer;
+        boolean own = suffered || owner == viewer;
+        if (attacker != null) {
+            walks.remove(attacker.id());
+        }
         // Lo que hagan otros entre si solo se representa si se esta mirando.
         if (!skipping && (own || camera.shows(strike.target()))) {
-            battle = new Battle(strike, attacker, defender, city, assault.approach());
+            battle = new Battle(strike, attacker, owner, defender, strike.behind() < 0 ? null : state.unitAt(strike.behind()), city, assault.approach());
             if (suffered && isReady() && !camera.shows(strike.target())) {
                 camera.lookAt(strike.target());
             }
@@ -675,18 +691,19 @@ public final class ClientGame {
             if (!strike.captured()) {
                 notify(Component.translatable(city != null ? "civicraft.notice.attacked" : strike.targetFalls() ? "civicraft.notice.slain"
                                 : defender.type() == UnitType.CLERIC ? "civicraft.notice.shooed" : "civicraft.notice.attacked",
-                        unitName(attacker), city != null ? cityName(city) : unitName(defender)), when);
+                        attacker != null ? unitName(attacker) : battery != null ? cityName(battery) : Component.translatable("civicraft.notice.unseen_city"),
+                        city != null ? cityName(city) : unitName(defender)), when);
             }
         }
         if (strike.captured()) {
             Component prize = city != null ? cityName(city) : unitName(defender);
-            boolean gain = attacker.owner() == viewer;
+            boolean gain = owner == viewer;
             if (gain || (city != null ? city.owner() : defender.owner()) == viewer) {
                 notify(Component.translatable(gain ? "civicraft.notice.captured" : "civicraft.notice.lost", prize), when);
             }
         }
         if (city != null && city.walls() > 0 && strike.dealt() >= city.walls()
-                && (attacker.owner() == viewer || city.owner() == viewer)) {
+                && (owner == viewer || city.owner() == viewer)) {
             notify(Component.translatable("civicraft.notice.breached", cityName(city)), when);
         }
         if (city != null && attacker.type() == UnitType.ELDER_GUARDIAN) {
@@ -729,7 +746,7 @@ public final class ClientGame {
 
     /** Si se esta viendo atacar a otro. */
     public boolean isRaided() {
-        return isWatchingRivals() || battle != null && battle.attacker.owner() != viewer;
+        return isWatchingRivals() || battle != null && battle.owner != viewer;
     }
 
     public boolean isFighting() {
@@ -745,7 +762,7 @@ public final class ClientGame {
     List<Battle.Actor> actors() {
         List<Battle.Actor> actors = new ArrayList<>();
         for (Unit unit : state.units()) {
-            if (battle == null || unit.id() != battle.attacker.id() && (battle.defender == null || unit.id() != battle.defender.id())) {
+            if (battle == null || !battle.involves(unit)) {
                 Battle.Actor passenger = unit.cargo() == null ? null : walking(unit.cargo());
                 if (passenger != null && passenger.walking()) {
                     actors.add(passenger); // aun no ha llegado a la barca
@@ -756,7 +773,12 @@ public final class ClientGame {
             }
         }
         if (battle != null) {
-            actors.add(battle.attackerNow());
+            if (battle.attacker != null) {
+                actors.add(battle.attackerNow());
+            }
+            if (battle.second != null) {
+                actors.add(battle.secondNow());
+            }
             if (battle.defender != null) {
                 Unit after = state.unit(battle.defender.id());
                 if (!battle.hasLanded() || !battle.strike.captured() || battle.city != null) {
@@ -786,11 +808,10 @@ public final class ClientGame {
     /** La unidad como hay que mostrarla: hasta que llega el golpe, la de antes. */
     public Unit shown(Unit unit) {
         if (battle != null && !battle.hasLanded()) {
-            if (unit.id() == battle.attacker.id()) {
-                return battle.attacker;
-            }
-            if (battle.defender != null && unit.id() == battle.defender.id()) {
-                return battle.defender;
+            for (Unit before : new Unit[] {battle.attacker, battle.defender, battle.second}) {
+                if (before != null && unit.id() == before.id()) {
+                    return before;
+                }
             }
         }
         return unit;
@@ -806,7 +827,7 @@ public final class ClientGame {
 
     /** Si la unidad esta en pleno combate y por tanto puede no estar aun en su casilla. */
     public boolean isFighting(Unit unit) {
-        return battle != null && battle.attacker.id() == unit.id();
+        return battle != null && battle.attacker != null && battle.attacker.id() == unit.id();
     }
 
     public List<DamageMark> damageMarks() {
@@ -818,18 +839,26 @@ public final class ClientGame {
         if (battle.strike.dealt() > 0) {
             marks.add(new DamageMark(battle.strike.target(), battle.strike.dealt(), t));
         }
+        if (battle.strike.splash() > 0) {
+            marks.add(new DamageMark(battle.strike.behind(), battle.strike.splash(), t));
+        }
         if (battle.strike.taken() > 0 && battle.attacker.type() != UnitType.CREEPER) {
             marks.add(new DamageMark(battle.strike.from(), battle.strike.taken(), t));
         }
         return marks;
     }
 
-    /** Casillas que puede atacar la unidad seleccionada, con lo que pasaria. */
+    /** Casillas que puede atacar la unidad seleccionada o a las que puede disparar la ciudad, con lo que pasaria. */
     public Map<Integer, Strike> strikes() {
-        if (strikesState != state || strikesUnit != selected) {
+        if (strikesState != state || strikesUnit != selected || strikesCity != selectedCity) {
             strikesState = state;
             strikesUnit = selected;
+            strikesCity = selectedCity;
             strikes = new HashMap<>();
+            City city = selectedCity();
+            if (city != null && city.owner() == viewer) {
+                strikes = state.volleys(city, board.setup(), board.map());
+            }
             Unit unit = selected();
             if (unit != null && unit.owner() == viewer) {
                 List<Integer> targets = new ArrayList<>();
@@ -863,13 +892,20 @@ public final class ClientGame {
     public List<Pending> pending() {
         List<Pending> pending = new ArrayList<>();
         if (viewer >= 0) {
-            state.idleUnits(viewer).forEach(unit -> pending.add(new Pending(unit, null)));
-            state.idleCities(viewer).forEach(city -> pending.add(new Pending(null, city)));
+            // Lo primero, lo que urge.
+            state.cities().stream().filter(city -> city.owner() == viewer && isUnderThreat(city)).forEach(city -> pending.add(new Pending(null, city, true)));
+            state.idleUnits(viewer).forEach(unit -> pending.add(new Pending(unit, null, false)));
+            state.idleCities(viewer).forEach(city -> pending.add(new Pending(null, city, false)));
             if (state.needsResearch(viewer)) {
-                pending.add(new Pending(null, null));
+                pending.add(new Pending(null, null, false));
             }
         }
         return pending;
+    }
+
+    /** Si tiene a tiro a alguien que no solo este mirando. */
+    private boolean isUnderThreat(City city) {
+        return state.volleys(city, board.setup(), board.map()).keySet().stream().anyMatch(tile -> !state.unitAt(tile).type().isScout());
     }
 
     public boolean isSelected(Pending pending) {
@@ -886,6 +922,11 @@ public final class ClientGame {
         } else {
             selectCity(pending.city());
             camera.lookAt(pending.city().tile());
+            if (pending.armed()) {
+                // A medio camino de aquel a quien mas dano hace: los demas quedan cerca.
+                strikes().values().stream().max(Comparator.comparingInt(Strike::dealt)).ifPresent(strike -> camera.lookBetween(pending.city().tile(), strike.target()));
+                camera.standBack();
+            }
         }
     }
 
@@ -1086,6 +1127,9 @@ public final class ClientGame {
                 .orElseGet(() -> Guise.text("civicraft.unit." + unit.type().id() + ".desc")));
         if (unit.herd()) {
             text.append("\n").append(Component.translatable("civicraft.unit.herd.desc", Strike.HERD).withStyle(ChatFormatting.GOLD));
+        }
+        if (unit.armor() > 0) {
+            text.append("\n").append(Component.translatable("civicraft.unit.armor." + unit.armor(), unit.protection()).withStyle(ChatFormatting.GOLD));
         }
         if (unit.trained()) {
             text.append("\n").append(Component.translatable("civicraft.unit.trained", Unit.TRAINING).withStyle(ChatFormatting.GOLD));
@@ -1523,9 +1567,11 @@ public final class ClientGame {
         camera.lookAt(next.tile());
     }
 
-    /** Mueve la unidad seleccionada a una casilla, desembarca en ella a su pasajero o ataca lo que haya. */
+    /** Mueve la unidad seleccionada a una casilla, desembarca en ella a su pasajero o ataca lo que haya. Si es una ciudad, le dispara. */
     public void orderTo(int tile) {
-        if (strikes().containsKey(tile)) {
+        if (selectedCity() != null && strikes().containsKey(tile)) {
+            PacketDistributor.sendToServer(new Payloads.Fire(selectedCity, tile));
+        } else if (strikes().containsKey(tile)) {
             PacketDistributor.sendToServer(new Payloads.Attack(selected, tile));
         } else if (reachable().containsKey(tile) || landings().contains(tile) || !propose(tile) && journeyTo(tile) != null) {
             PacketDistributor.sendToServer(new Payloads.MoveUnit(selected, tile));

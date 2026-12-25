@@ -270,6 +270,19 @@ final class General {
                 && unit.tile() != city.tile() && map.grid().distance(unit.tile(), city.tile()) <= guarded).count();
         left.subList(0, (int) Math.min(left.size(), escort)).clear();
         for (int turn = 0; turn < PATIENCE && !left.isEmpty(); turn++) {
+            // La ciudad y su cuartel tambien disparan: se supone que a la mas malherida.
+            for (int battery : walls > 0 ? city.batteries() : city.batteries().stream().filter(tile -> tile != city.tile()).toList()) {
+                Unit prey = left.stream().min(Comparator.comparingInt(Unit::health)).orElse(null);
+                if (prey != null) {
+                    left.remove(prey);
+                    Unit hurt = prey.hurt(Strike.damage(city.volley(battery), Strike.strength(prey)));
+                    if (hurt.health() > 0) {
+                        left.add(hurt);
+                    } else {
+                        losses++;
+                    }
+                }
+            }
             int defense = city.strength(garrison, factions.get(city.owner())) - (walls == 0 && city.walls() > 0 ? City.WALL_STRENGTH : 0);
             int room = HexGrid.DIRECTIONS;
             // Las que caben alrededor se ayudan unas a otras.

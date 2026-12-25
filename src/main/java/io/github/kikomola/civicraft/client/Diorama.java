@@ -90,7 +90,7 @@ public final class Diorama {
     /** Lo mismo con una unidad del tablero, que puede ser una manada. @param size cuantas veces mas grande es el recuadro */
     public static void portrait(GuiGraphics g, Unit unit, Faction faction, float x, float y, float size, float time) {
         PoseStack pose = begin(g, x + 15 * size, y + ground(unit.type()) * size, UnitModels.portrait(unit.type()) * size * (unit.herd() ? 0.62F : 1), 15, 0);
-        UnitModels.troop(pose, g.bufferSource(), unit.type(), unit.herd(), faction,
+        UnitModels.troop(pose, g.bufferSource(), unit, faction,
                 UnitModels.Stance.idle(35, time, unit.owner(), unit.cargo() == null ? null : unit.cargo().type()));
         end(g);
     }

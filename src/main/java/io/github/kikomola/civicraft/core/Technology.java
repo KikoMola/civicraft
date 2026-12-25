@@ -32,6 +32,8 @@ public enum Technology {
     WRITING(2, 3, List.of(Project.LIBRARY), List.of(), POTTERY),
     TRADE(2, 4, List.of(Project.MARKET), List.of(), POTTERY, TRAILS),
     MASONRY(2, 5, List.of(Project.WALLS), List.of(), MINING),
+    /** Las ciudades amuralladas y los cuarteles disparan a quien se acerque. */
+    ARCHERY(2, 6, List.of(), List.of(), DRILL),
     RITES(2, 7, List.of(Project.TEMPLE, Project.CLERIC), List.of(), CAMPFIRES),
 
     // Cobre.
@@ -40,19 +42,20 @@ public enum Technology {
     MILLING(3, 2, List.of(Project.MILL), List.of(), IRRIGATION),
     TEACHING(3, 3, List.of(Project.CAMPUS), List.of(), WRITING),
     COINAGE(3, 4, List.of(Project.COMMERCIAL_QUARTER), List.of(), TRADE),
-    SMELTING(3, 5, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MASONRY, DRILL),
+    SMELTING(3, 5, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MASONRY, ARCHERY),
     /** La primera de las tres que visten a las tropas. */
-    ARMOR(3, 6, List.of(), List.of(), DRILL),
+    ARMOR(3, 6, List.of(), List.of(), ARCHERY),
+    HERBALISM(3, 7, List.of(Project.WITCH), List.of(), RITES, DRILL),
 
     // Hierro.
     LIGHTHOUSES(4, 1, List.of(Project.LIGHTHOUSE), List.of(), CARTOGRAPHY),
     FORESTRY(4, 2, List.of(), List.of(Improvement.Kind.SAWMILL), MILLING),
-    ENCHANTING(4, 3, List.of(Project.ENCHANTING_HALL), List.of(), TEACHING, RITES),
+    ENCHANTING(4, 3, List.of(Project.ENCHANTING_HALL), List.of(), TEACHING, HERBALISM),
     BANKING(4, 4, List.of(Project.BANK), List.of(), COINAGE, TEACHING),
     FORGING(4, 5, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), SMELTING),
     FORTIFICATION(4, 6, List.of(Project.REINFORCED_WALLS, Project.ARMORY), List.of(), ARMOR, SMELTING),
     /** Ademas, las unidades se curan aun antes. */
-    BREWING(4, 7, List.of(Project.ALLAY), List.of(), RITES),
+    BREWING(4, 7, List.of(Project.ALLAY), List.of(), HERBALISM),
 
     // Redstone.
     MONUMENTS(5, 1, List.of(Project.ELDER_GUARDIAN), List.of(), LIGHTHOUSES),
@@ -74,6 +77,7 @@ public enum Technology {
     BAZAARS(6, 4, List.of(Project.GRAND_BAZAAR), List.of(), RAILWAYS),
     BLAST_FURNACES(6, 5, List.of(Project.BLAST_FURNACE), List.of(), REDSTONE),
     DIAMOND(6, 6, List.of(Project.ACADEMY), List.of(), REDSTONE, RESONANCE),
+    TRIAL_CHAMBERS(6, 7, List.of(Project.BREEZE), List.of(), TAMING),
 
     // Netherita.
     /** Los barcos andan mas y ven mas lejos. */
@@ -86,6 +90,7 @@ public enum Technology {
     ENDER_CHESTS(7, 4, List.of(), List.of(), BAZAARS),
     AUTOMATION(7, 5, List.of(Project.FACTORY), List.of(), BLAST_FURNACES),
     NETHERITE(7, 6, List.of(Project.OBSIDIAN_WALLS), List.of(), DIAMOND, BLAST_FURNACES),
+    INVOCATION(7, 7, List.of(Project.EVOKER), List.of(), TRIAL_CHAMBERS, ASTRONOMY),
 
     // El End: un paso de la victoria cientifica cada una, y cada una al final de una rama distinta.
     STRONGHOLDS(8, 3, List.of(Project.END_PORTAL), List.of(), STAR_CHARTS),

@@ -123,7 +123,8 @@ public final class GameCodecs {
             IMPROVEMENT.listOf().optionalFieldOf("improvements", List.of()).forGetter(City::improvements),
             Codec.INT.optionalFieldOf("fatigue", 0).forGetter(City::fatigue),
             Codec.INT.listOf().xmap(Faith::new, Faith::followers).optionalFieldOf("faith", Faith.NONE).forGetter(City::faith),
-            Codec.INT.optionalFieldOf("expansion", 0).forGetter(City::expansion)
+            Codec.INT.optionalFieldOf("expansion", 0).forGetter(City::expansion),
+            Codec.INT.listOf().optionalFieldOf("fired", List.of()).forGetter(City::fired)
     ).apply(i, City::new));
 
     private static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
@@ -136,14 +137,16 @@ public final class GameCodecs {
             Codec.BOOL.fieldOf("attacker_falls").forGetter(Strike::attackerFalls),
             Codec.BOOL.fieldOf("captured").forGetter(Strike::captured),
             Codec.BOOL.fieldOf("advances").forGetter(Strike::advances),
-            Codec.INT.fieldOf("pushed_to").forGetter(Strike::pushedTo)
+            Codec.INT.fieldOf("pushed_to").forGetter(Strike::pushedTo),
+            Codec.INT.fieldOf("behind").forGetter(Strike::behind),
+            Codec.INT.fieldOf("splash").forGetter(Strike::splash)
     ).apply(i, Strike::new));
 
     public static final Codec<Assault> ASSAULT = RecordCodecBuilder.create(i -> i.group(
             STRIKE.fieldOf("strike").forGetter(Assault::strike),
-            UNIT.fieldOf("attacker").forGetter(Assault::attacker),
+            UNIT.optionalFieldOf("attacker").forGetter(assault -> Optional.ofNullable(assault.attacker())),
             Codec.INT.listOf().fieldOf("approach").forGetter(Assault::approach)
-    ).apply(i, Assault::new));
+    ).apply(i, (strike, attacker, approach) -> new Assault(strike, attacker.orElse(null), approach)));
 
     public static final Codec<Trail> TRAIL = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("unit").forGetter(Trail::unit),
