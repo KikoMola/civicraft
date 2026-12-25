@@ -327,6 +327,7 @@ public class ResearchScreen extends Screen {
             case CARTOGRAPHY -> Items.SPYGLASS;
             case CARPENTRY -> Items.IRON_AXE;
             case WRITING -> Items.WRITABLE_BOOK;
+            case TRADE -> Items.EMERALD;
             case IRRIGATION -> Items.WATER_BUCKET;
             case MASONRY -> Items.STONECUTTER;
             case SMELTING -> Items.BLAST_FURNACE;

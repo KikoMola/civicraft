@@ -12,18 +12,19 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * Estado de la partida en un instante. Inmutable: cada accion devuelve un estado nuevo.
  *
  * @param research lo que sabe cada jugador. A quien no aparezca se le supone sin tecnologias
- * @param gold oro que ha reunido cada jugador. A quien no aparezca se le supone sin nada
+ * @param emeralds las que ha reunido cada jugador. A quien no aparezca se le supone sin nada
  * @param camps campamentos de los barbaros
  * @param fog lo que alcanza a ver quien mira este estado. El estado real no tiene niebla; las reglas solo se
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
 public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
-        List<Integer> gold, List<Camp> camps, Fog fog) {
+        List<Integer> emeralds, List<Camp> camps, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -56,12 +57,19 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int NURSING = 10;
     /** Comida que desentierra una unidad cada turno. */
     private static final int FORAGED = 3;
+    /** Esmeraldas que cuesta cada punto de produccion que falte. */
+    private static final int JOB_PRICE = 3;
+    /** Lo que cuesta una casilla de la segunda corona, que en la tercera es el doble, y lo que sube por cada una de mas que haya. */
+    private static final int LAND_PRICE = 15;
+    private static final int SPRAWL_PRICE = 3;
+    /** Tropas que mantiene cada ciudad sin que cobren. */
+    public static final int FREE_TROOPS = 2;
 
     public GameState {
         units = List.copyOf(units);
         cities = List.copyOf(cities);
         research = List.copyOf(research);
-        gold = List.copyOf(gold);
+        emeralds = List.copyOf(emeralds);
         camps = List.copyOf(camps);
         // Los identificadores no se reutilizan: asi nadie confunde una unidad nueva con una desaparecida.
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
@@ -77,21 +85,21 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, research, gold, camps, fog);
+        return new GameState(turn, units, cities, nextUnit, research, emeralds, camps, fog);
     }
 
     GameState with(List<Camp> newCamps, List<Unit> newUnits, int newNextUnit) {
-        return new GameState(turn, newUnits, cities, newNextUnit, research, gold, newCamps, fog);
+        return new GameState(turn, newUnits, cities, newNextUnit, research, emeralds, newCamps, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit, research, gold, camps, fog);
+        return new GameState(turn, newUnits, cities, nextUnit, research, emeralds, camps, fog);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
-                research, gold, camps, fog);
+                research, emeralds, camps, fog);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -440,7 +448,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, gold, camps, fog);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, emeralds, camps, fog);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -448,10 +456,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map))).toList(), cities, nextUnit, research, gold, camps, fog);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map))).toList(), cities, nextUnit, research, emeralds, camps, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
-            next = next.withCity(next.fed(city, setup, map).repaired(setup.faction(city.owner())));
+            next = next.withCity(next.expanded(next.fed(city, setup, map), setup, map).repaired(setup.faction(city.owner())));
             next = next.produce(next.cityAt(city.tile()), setup.faction(city.owner()), map);
             next = next.withCity(next.cityAt(city.tile()).recovering());
         }
@@ -463,7 +471,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         for (int player = 0; player < setup.players().size(); player++) {
             learned.add(research(player).advanced(science(player)));
         }
-        return Barbarians.muster(next.withResearch(learned).mined(setup), setup, map);
+        return Barbarians.muster(next.withResearch(learned).collected(setup, map), setup, map);
     }
 
     /**
@@ -501,7 +509,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withResearch(List<Research> newResearch) {
-        return new GameState(turn, units, cities, nextUnit, newResearch, gold, camps, fog);
+        return new GameState(turn, units, cities, nextUnit, newResearch, emeralds, camps, fog);
     }
 
     /** Ciencia que reune un jugador por turno. */
@@ -836,7 +844,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int strongest = Faith.strongestAround(city, cities, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
-        return new GameState(turn, units, after, nextUnit, research, gold, camps, fog);
+        return new GameState(turn, units, after, nextUnit, research, emeralds, camps, fog);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -1012,54 +1020,95 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withCity(city.with(city.industry().promote(index)));
     }
 
-    // --- Oro ---
+    // --- Esmeraldas ---
 
-    /** Oro que ha reunido un jugador. */
-    public int goldOf(int player) {
-        return player >= 0 && player < gold.size() ? gold.get(player) : 0;
-    }
-
-    /** Oro que reune un jugador cada turno: el que le dan sus ciudades y sus minas, si su faccion sabe para que sirve. */
-    public int income(int player, Faction faction) {
-        return cities.stream().filter(city -> city.owner() == player).mapToInt(city -> faction.gold((int) city.improvements().stream()
-                .filter(improvement -> improvement.kind() == Improvement.Kind.MINE && !improvement.pillaged()).count())).sum();
-    }
-
-    private GameState withGold(List<Integer> newGold) {
-        return new GameState(turn, units, cities, nextUnit, research, newGold, camps, fog);
-    }
-
-    /** Este estado con lo que cada jugador ha sacado de sus minas este turno. */
-    private GameState mined(GameSetup setup) {
-        List<Integer> hoards = new ArrayList<>();
-        for (int player = 0; player < setup.players().size(); player++) {
-            hoards.add(goldOf(player) + income(player, setup.faction(player)));
+    /**
+     * Las cuentas de un jugador cada turno.
+     *
+     * @param cities lo que dan sus ciudades
+     * @param troops tropas que mantiene
+     * @param free   las que no cobran
+     * @param wages  lo que se llevan las demas: 1 cada una, y nunca mas de la mitad de lo que entra
+     */
+    public record Budget(int cities, int troops, int free, int wages) {
+        public int income() {
+            return cities - wages;
         }
-        return hoards.stream().allMatch(hoard -> hoard == 0) ? this : withGold(hoards);
     }
 
-    /** Lo que cuesta en oro terminar ya la tropa que esta formando una ciudad, o -1 si no hay nada que se pueda comprar. */
+    /** Esmeraldas que ha reunido un jugador. */
+    public int emeraldsOf(int player) {
+        return player >= 0 && player < emeralds.size() ? emeralds.get(player) : 0;
+    }
+
+    public Budget budget(int player, Faction faction, BoardMap map) {
+        List<City> own = cities.stream().filter(city -> city.owner() == player).toList();
+        int income = own.stream().mapToInt(city -> city.emeralds(map, faction)).sum();
+        int troops = (int) units.stream().filter(unit -> unit.owner() == player && unit.type().isTroop()).count();
+        int free = FREE_TROOPS * own.size();
+        return new Budget(income, troops, free, Math.clamp(troops - free, 0, income / 2));
+    }
+
+    private GameState withEmeralds(int player, int amount) {
+        List<Integer> hoards = new ArrayList<>(emeralds);
+        while (hoards.size() <= player) {
+            hoards.add(0);
+        }
+        hoards.set(player, amount);
+        return new GameState(turn, units, cities, nextUnit, research, hoards, camps, fog);
+    }
+
+    /** Este estado con lo que cada jugador ha ganado este turno. */
+    private GameState collected(GameSetup setup, BoardMap map) {
+        GameState next = this;
+        for (int player = 0; player < setup.players().size(); player++) {
+            next = next.withEmeralds(player, emeraldsOf(player) + budget(player, setup.faction(player), map).income());
+        }
+        return next;
+    }
+
+    /** Lo que cuesta terminar ya lo que esta haciendo una ciudad, o -1 si no hay nada que se pueda comprar. */
     public int price(City city, Faction faction) {
-        if (!faction.barters() || city.industry().queue().isEmpty()) {
+        if (city.industry().queue().isEmpty()) {
             return -1;
         }
         Industry.Job job = city.industry().queue().getFirst();
-        UnitType type = job.project().unit(faction);
-        return type == null || type.isCivilian() || job.remaining() == 0 ? -1 : job.remaining();
+        return !job.project().isForSale() || job.remaining() == 0 ? -1 : faction.haggle(JOB_PRICE * job.remaining());
     }
 
-    /** Paga la tropa que esta formando una ciudad, que saldra al pasar turno, o devuelve este mismo estado si no es legal. */
+    /** Paga lo que esta haciendo una ciudad, que estara al pasar turno, o devuelve este mismo estado si no es legal. */
     public GameState buy(int cityTile, int player, GameSetup setup) {
         City city = cityAt(cityTile);
         int price = city == null || city.owner() != player ? -1 : price(city, setup.faction(player));
-        if (price < 0 || price > goldOf(player)) {
+        if (price < 0 || price > emeraldsOf(player)) {
             return this;
         }
         List<Industry.Job> queue = new ArrayList<>(city.industry().queue());
-        queue.set(0, queue.getFirst().advanced(price));
-        List<Integer> left = new ArrayList<>(gold);
-        left.set(player, goldOf(player) - price);
-        return withCity(city.with(city.industry().with(queue))).withGold(left);
+        queue.set(0, queue.getFirst().advanced(queue.getFirst().remaining()));
+        return withCity(city.with(city.industry().with(queue))).withEmeralds(player, emeraldsOf(player) - price);
+    }
+
+    /** Casillas sin dueno pegadas a una ciudad, a las que puede llegar. */
+    public List<Integer> frontier(City city, BoardMap map) {
+        return city.territory().stream().flatMap(owned -> IntStream.range(0, HexGrid.DIRECTIONS).mapToObj(d -> map.grid().neighbor(owned, d)))
+                .filter(tile -> canClaim(tile, map) && map.grid().distance(city.tile(), tile) <= CITY_REACH).distinct().sorted().toList();
+    }
+
+    /** Lo que cuesta una casilla: mas cuanto mas lejos y cuantas mas tenga ya la ciudad. */
+    public int landPrice(City city, int tile, Faction faction, BoardMap map) {
+        return faction.haggle(LAND_PRICE * Math.max(1, map.grid().distance(city.tile(), tile) - 1)
+                + SPRAWL_PRICE * Math.max(0, city.territory().size() - 1 - HexGrid.DIRECTIONS));
+    }
+
+    /** Compra una casilla para una ciudad, o devuelve este mismo estado si no es legal. */
+    public GameState buyLand(int cityTile, int tile, int player, GameSetup setup, BoardMap map) {
+        City city = cityAt(cityTile);
+        if (city == null || city.owner() != player || !frontier(city, map).contains(tile)) {
+            return this;
+        }
+        int price = landPrice(city, tile, setup.faction(player), map);
+        return price > emeraldsOf(player) ? this
+                : withCity(city.with(tile, city.expansion())).withEmeralds(player, emeraldsOf(player) - price);
     }
 
     /** Un turno de trabajo en el primer puesto de la cola. Lo que se queda sin su recurso se aparta, con lo avanzado. */
@@ -1100,7 +1149,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (settler && !faction.isNomadic()) {
             // Con menos bocas hace falta menos comida para crecer: que no se recupere en el acto.
             int left = city.population() - 1;
-            after = after.grown(left, Math.min(city.food(), faction.foodToGrow(City.foodToGrow(left)) - 1), city.territory());
+            after = after.grown(left, Math.min(city.food(), faction.foodToGrow(City.foodToGrow(left)) - 1));
         }
         List<Unit> more = new ArrayList<>(units);
         more.add(recruit.movedTo(exit, type.movement));
@@ -1131,19 +1180,21 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return free ? center : -1;
     }
 
-    /** La ciudad tras comer un turno. Al crecer suma un habitante y una casilla. */
+    /** La ciudad tras comer un turno. */
     private City fed(City city, GameSetup setup, BoardMap map) {
         Faction faction = setup.faction(city.owner());
         int food = city.food() + surplus(city, map, faction);
         if (food < city.foodToGrow(faction)) {
-            return city.grown(city.population(), food, city.territory());
+            return city.grown(city.population(), food);
         }
-        List<Integer> territory = new ArrayList<>(city.territory());
-        int claim = nextClaim(city, faction, map);
-        if (claim >= 0) {
-            territory.add(claim);
-        }
-        return city.grown(city.population() + 1, food - city.foodToGrow(faction), territory);
+        return city.grown(city.population() + 1, food - city.foodToGrow(faction));
+    }
+
+    /** La ciudad tras un turno de espera, con una casilla mas si ya le toca. */
+    private City expanded(City city, GameSetup setup, BoardMap map) {
+        City waiting = city.expanding();
+        int claim = waiting.expansion() < City.EXPANSION_TURNS ? -1 : nextClaim(city, setup.faction(city.owner()), map);
+        return claim < 0 ? waiting : city.with(claim, 0);
     }
 
     /** Comida que le sobra a una ciudad cada turno, con la que desentierre una unidad en su territorio. Dos no encuentran mas que una. */
@@ -1153,24 +1204,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return city.surplus(map, faction, research(city.owner()), foraged ? FORAGED : 0);
     }
 
-    /** Mejor casilla libre pegada al territorio: antes las cercanas y, entre ellas, las que tienen recursos o mas comida. */
-    private int nextClaim(City city, Faction faction, BoardMap map) {
-        int best = -1;
-        int bestScore = Integer.MIN_VALUE;
-        for (int owned : city.territory()) {
-            for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
-                int nb = map.grid().neighbor(owned, d);
-                if (!canClaim(nb, map)) {
-                    continue;
-                }
-                int distance = map.grid().distance(city.tile(), nb);
-                int score = faction.food(map.tile(nb)) + (map.tile(nb).resource() == Resource.NONE ? 0 : 3) - 100 * distance;
-                if (distance <= CITY_REACH && (score > bestScore || score == bestScore && nb < best)) {
-                    best = nb;
-                    bestScore = score;
-                }
-            }
-        }
-        return best;
+    /** Mejor casilla libre pegada al territorio, o -1: antes las cercanas y, entre ellas, las que tienen recursos o mas comida. */
+    public int nextClaim(City city, Faction faction, BoardMap map) {
+        return frontier(city, map).stream().max(Comparator.<Integer>comparingInt(tile -> faction.food(map.tile(tile))
+                + (map.tile(tile).resource() == Resource.NONE ? 0 : 3) - 100 * map.grid().distance(city.tile(), tile))
+                .thenComparingInt(tile -> -tile)).orElse(-1);
     }
 }

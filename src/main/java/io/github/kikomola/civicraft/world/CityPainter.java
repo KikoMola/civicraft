@@ -232,7 +232,11 @@ final class CityPainter {
         BlockState fence = style.fence().defaultBlockState();
         int aside = site.city.industry().has(Project.TEMPLE) ? 3 : 0; // el templo es mas ancho que las casas
         flag(canvas, site.centerX + 4 + aside, site.centerZ - 5, fence, BoardWorld.wool(site.city.owner()).defaultBlockState());
-        lamp(canvas, site.centerX - 5, site.centerZ + 4, fence);
+        if (site.city.industry().has(Project.MARKET)) {
+            stall(canvas, site.centerX - 7, site.centerZ + 4, fence, BoardWorld.wool(site.city.owner()));
+        } else {
+            lamp(canvas, site.centerX - 5, site.centerZ + 4, fence);
+        }
         if (site.city.industry().has(Project.LIBRARY)) {
             // Junto a la bandera: es el rincon que menos tapan las casas.
             stack(canvas, site.centerX + 5 + aside, site.centerZ - 6, Blocks.BOOKSHELF, Blocks.BOOKSHELF, Blocks.LANTERN);
@@ -251,6 +255,23 @@ final class CityPainter {
             stack(canvas, site.centerX - 6 - aside, site.centerZ - 5, Blocks.HAY_BLOCK);
             stack(canvas, site.centerX - 5 - aside, site.centerZ - 6, Blocks.HAY_BLOCK, Blocks.HAY_BLOCK);
         }
+    }
+
+    /** Puesto de mercado: un toldo de rayas sobre cuatro postes, con el genero delante. */
+    private void stall(Canvas canvas, int x, int z, BlockState post, Block cloth) {
+        int y = board.shape().column(x + 1, z + 1).topY() + 1;
+        for (int dx = 0; dx < 4; dx++) {
+            for (int dz = 0; dz < 3; dz++) {
+                boolean corner = (dx == 0 || dx == 3) && dz != 1;
+                for (int i = 0; i < 2; i++) {
+                    canvas.set(x + dx, y + i, z + dz, corner ? post : Blocks.AIR.defaultBlockState());
+                }
+                canvas.set(x + dx, y + 2, z + dz, (dx % 2 == 0 ? cloth : Blocks.WHITE_WOOL).defaultBlockState());
+            }
+        }
+        canvas.set(x + 1, y, z + 2, Blocks.BARREL.defaultBlockState());
+        canvas.set(x + 2, y, z + 2, Blocks.EMERALD_BLOCK.defaultBlockState());
+        canvas.set(x + 1, y, z, Blocks.CHEST.defaultBlockState());
     }
 
     /** Calles: toda la casilla de la ciudad, un reborde alrededor de las casas de los barrios y todo lo amurallado. */

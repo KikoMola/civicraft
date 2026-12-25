@@ -352,8 +352,9 @@ record Page(Enum<?> subject) {
             case TURNS -> new Enum<?>[] {Topic.CONTROLS, Topic.RIVALS};
             case EXPLORING -> new Enum<?>[] {Topic.WORLD, Technology.CARTOGRAPHY};
             case CITIES -> new Enum<?>[] {UnitType.SETTLER, Project.GRANARY, Improvement.Kind.FARM, Technology.FISHING, Technology.IRRIGATION};
-            case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Improvement.Kind.MINE, Faction.PIGLINS};
+            case PRODUCTION -> new Enum<?>[] {Project.WORKSHOP, Project.CAMP, Project.BARRACKS, Improvement.Kind.MINE, Topic.ECONOMY};
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
+            case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
             case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.THE_END};
             case COMBAT -> new Enum<?>[] {Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, Technology.BREWING};
             case SIEGE -> new Enum<?>[] {Project.WALLS, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN};
@@ -411,6 +412,7 @@ record Page(Enum<?> subject) {
                 case CITIES -> Items.BELL;
                 case PRODUCTION -> Items.CRAFTING_TABLE;
                 case LAND -> Items.IRON_SHOVEL;
+                case ECONOMY -> Items.EMERALD;
                 case SCIENCE -> Items.BOOK;
                 case COMBAT -> Items.IRON_SWORD;
                 case SIEGE -> Items.STONE_BRICK_WALL;

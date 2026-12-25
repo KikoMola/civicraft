@@ -48,6 +48,7 @@ public class CiviCraft {
         registrar.playToServer(Payloads.OrderUnit.TYPE, Payloads.OrderUnit.CODEC, GameEvents::handleOrder);
         registrar.playToServer(Payloads.Enqueue.TYPE, Payloads.Enqueue.CODEC, GameEvents::handleEnqueue);
         registrar.playToServer(Payloads.Buy.TYPE, Payloads.Buy.CODEC, GameEvents::handleBuy);
+        registrar.playToServer(Payloads.BuyLand.TYPE, Payloads.BuyLand.CODEC, GameEvents::handleBuyLand);
         registrar.playToServer(Payloads.EditQueue.TYPE, Payloads.EditQueue.CODEC, GameEvents::handleEditQueue);
         registrar.playToServer(Payloads.Study.TYPE, Payloads.Study.CODEC, GameEvents::handleStudy);
         registrar.playToServer(Payloads.EndTurn.TYPE, Payloads.EndTurn.CODEC, GameEvents::handleEndTurn);

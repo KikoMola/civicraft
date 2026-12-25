@@ -23,6 +23,7 @@ public enum Technology {
     /** Ademas, los bosques dan mas produccion. */
     CARPENTRY(2, 30, List.of(Project.SHIPYARD, Project.GUARDIAN), List.of(), FISHING),
     WRITING(2, 24, List.of(Project.LIBRARY, Project.TEMPLE, Project.CLERIC), List.of(), POTTERY),
+    TRADE(2, 30, List.of(Project.MARKET), List.of(), POTTERY),
     /** Las granjas dan mas comida. */
     IRRIGATION(2, 30, List.of(), List.of(), POTTERY, HUSBANDRY),
     MASONRY(2, 30, List.of(Project.WALLS), List.of(), MINING),
@@ -30,7 +31,7 @@ public enum Technology {
 
     MONUMENTS(3, 200, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY, CARPENTRY),
     /** Las unidades se curan antes. */
-    BREWING(3, 160, List.of(Project.ALLAY), List.of(), WRITING),
+    BREWING(3, 160, List.of(Project.ALLAY), List.of(), WRITING, TRADE),
     TAMING(3, 180, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),
     /** Ademas, las minas dan mas produccion. */
     REDSTONE(3, 160, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), MASONRY, SMELTING),

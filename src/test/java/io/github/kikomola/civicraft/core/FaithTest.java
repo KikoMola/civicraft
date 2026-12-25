@@ -64,9 +64,9 @@ class FaithTest {
     @Test
     void believersNeverOutnumberInhabitants() {
         assertEquals(faith(0, 3), city(0, HOME, 3, faith(1, 4)).faith(), "se van antes los de la fe con menos seguidores");
-        assertEquals(faith(4), city(0, HOME, 3, faith(3)).grown(4, 0, List.of(HOME)).faith(), "quien nace sigue la de su ciudad");
-        assertEquals(faith(1), city(0, HOME, 3, faith(1)).grown(4, 0, List.of(HOME)).faith());
-        assertEquals(faith(2), city(0, HOME, 3, faith(3)).grown(2, 0, List.of(HOME)).faith());
+        assertEquals(faith(4), city(0, HOME, 3, faith(3)).grown(4, 0).faith(), "quien nace sigue la de su ciudad");
+        assertEquals(faith(1), city(0, HOME, 3, faith(1)).grown(4, 0).faith());
+        assertEquals(faith(2), city(0, HOME, 3, faith(3)).grown(2, 0).faith());
     }
 
     @Test

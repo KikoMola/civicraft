@@ -351,6 +351,7 @@ final class BoardRenderer {
         List<Integer> worked = inspected == null ? List.of()
                 : inspected.worked(game.board().map(), game.faction(inspected.owner()), game.state().research(inspected.owner()));
         List<Integer> sites = game.placementSites();
+        Map<Integer, Integer> plots = game.plots();
         List<Integer> worksites = game.worksites();
         var reachable = game.reachable();
         List<Integer> landings = game.landings();
@@ -381,6 +382,9 @@ final class BoardRenderer {
                 }
                 if (sites.contains(tile)) {
                     ribbon.hexagon(col, row, 0.70, 0.92, 6, tile == game.hovered() ? 0xF0F2CF7A : 0x90F2CF7A);
+                } else if (plots.containsKey(tile)) {
+                    int color = game.affords(plots.get(tile)) ? 0x41E07A : 0x8A93A5;
+                    ribbon.hexagon(col, row, 0.70, 0.92, 6, (tile == game.hovered() ? 0xF0000000 : 0x90000000) | color);
                 } else if (worked.contains(tile)) {
                     ribbon.hexagon(col, row, 0.10, 0.22, 6, 0xE09BD05A);
                 }

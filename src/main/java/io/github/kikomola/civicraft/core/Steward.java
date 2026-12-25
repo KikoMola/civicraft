@@ -87,6 +87,7 @@ final class Steward {
             case CARTOGRAPHY -> fleet > 0 ? 20 : 9;
             case CARPENTRY -> (fleet > 0 ? 20 : 3) + landscape(t -> t.feature() == Feature.FOREST && t.isPassable());
             case WRITING -> ambition == Ambition.FAITH ? 24 : 14;
+            case TRADE -> 14;
             case IRRIGATION -> 4 + 2 * view.cities().stream().filter(city -> city.owner() == player).flatMap(c -> c.improvements().stream())
                     .filter(improvement -> improvement.kind() == Improvement.Kind.FARM).count();
             case MASONRY -> cities.stream().anyMatch(this::isBorder) ? 16 : 7;
@@ -172,7 +173,7 @@ final class Steward {
         if (troops() < cities.size() + 1) {
             addTroops(wishes);
         }
-        wishes.addAll(List.of(Project.WORKSHOP, Project.BARRACKS, Project.HARBOR, Project.TEMPLE));
+        wishes.addAll(List.of(Project.MARKET, Project.WORKSHOP, Project.BARRACKS, Project.HARBOR, Project.TEMPLE));
         if (count(UnitType.CLERIC) < clericsWanted()) {
             wishes.add(Project.CLERIC);
         }

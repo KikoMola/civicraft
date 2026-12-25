@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.function.IntToLongFunction;
 
 import javax.annotation.Nullable;
@@ -144,6 +145,8 @@ public final class ClientGame {
     /** Zona cuya casilla esta eligiendo el jugador. */
     @Nullable
     private Project placing;
+    /** Si se estan ensenando las casillas que puede comprar la ciudad elegida. */
+    private boolean browsingLand;
     /** Cerrar la ciudad en cuanto el servidor confirme que ya tiene trabajo. */
     private boolean closeWhenBusy;
     /** Casilla bajo el raton, o -1. */
@@ -1105,6 +1108,7 @@ public final class ClientGame {
         }
         // Quien abre una ciudad con trabajo es porque quiere mirarla: esa no se cierra sola.
         closeWhenBusy = !keepOpen && city.industry().queue().isEmpty();
+        browsingLand = false;
         if (project.kind == Project.Kind.ZONE) {
             placing = placing == project ? null : project;
         } else {
@@ -1134,6 +1138,36 @@ public final class ClientGame {
 
     public void cancelPlacing() {
         placing = null;
+        browsingLand = false;
+    }
+
+    /** Si se esta eligiendo una casilla que comprar. */
+    public boolean isBrowsingLand() {
+        return browsingLand && selectedCity() != null;
+    }
+
+    public void toggleLand() {
+        browsingLand = !browsingLand;
+        placing = null;
+    }
+
+    /** Lo que cuesta cada casilla que puede comprar la ciudad elegida, si se estan ensenando. */
+    public Map<Integer, Integer> plots() {
+        City city = selectedCity();
+        if (!isBrowsingLand()) {
+            return Map.of();
+        }
+        return state.frontier(city, board.map()).stream().filter(this::isUncovered)
+                .collect(Collectors.toMap(tile -> tile, tile -> state.landPrice(city, tile, faction(city.owner()), board.map())));
+    }
+
+    /** Si al jugador le llega para pagar algo. */
+    public boolean affords(int price) {
+        return price <= state.emeraldsOf(viewer);
+    }
+
+    public void buyLand(int tile) {
+        PacketDistributor.sendToServer(new Payloads.BuyLand(selectedCity, tile));
     }
 
     /** Casillas donde se puede colocar la zona elegida. */
@@ -1149,12 +1183,12 @@ public final class ClientGame {
         }
     }
 
-    /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
-    /** Paga con oro la tropa que esta formando la ciudad elegida. */
+    /** Paga con esmeraldas lo que esta haciendo la ciudad elegida. */
     public void buy() {
         PacketDistributor.sendToServer(new Payloads.Buy(selectedCity));
     }
 
+    /** @param promote adelantar el trabajo un puesto; si no, retirarlo */
     public void editQueue(int index, boolean promote) {
         PacketDistributor.sendToServer(new Payloads.EditQueue(selectedCity, index, promote));
     }
@@ -1303,7 +1337,7 @@ public final class ClientGame {
     public void select(@Nullable Unit unit) {
         selected = unit == null ? -1 : unit.id();
         selectedCity = -1;
-        placing = null;
+        cancelPlacing();
     }
 
     @Nullable
@@ -1314,7 +1348,7 @@ public final class ClientGame {
     public void selectCity(City city) {
         selected = -1;
         selectedCity = city.tile();
-        placing = null;
+        cancelPlacing();
         closeWhenBusy = false;
     }
 

@@ -119,7 +119,8 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("walls", 0).forGetter(City::walls),
             IMPROVEMENT.listOf().optionalFieldOf("improvements", List.of()).forGetter(City::improvements),
             Codec.INT.optionalFieldOf("fatigue", 0).forGetter(City::fatigue),
-            Codec.INT.listOf().xmap(Faith::new, Faith::followers).optionalFieldOf("faith", Faith.NONE).forGetter(City::faith)
+            Codec.INT.listOf().xmap(Faith::new, Faith::followers).optionalFieldOf("faith", Faith.NONE).forGetter(City::faith),
+            Codec.INT.optionalFieldOf("expansion", 0).forGetter(City::expansion)
     ).apply(i, City::new));
 
     private static final Codec<Strike> STRIKE = RecordCodecBuilder.create(i -> i.group(
@@ -192,10 +193,11 @@ public final class GameCodecs {
             CITY.listOf().optionalFieldOf("cities", List.of()).forGetter(GameState::cities),
             Codec.INT.optionalFieldOf("next_unit", 0).forGetter(GameState::nextUnit),
             RESEARCH.listOf().optionalFieldOf("research", List.of()).forGetter(GameState::research),
-            Codec.INT.listOf().optionalFieldOf("gold", List.of()).forGetter(GameState::gold),
+            // Se llama asi desde que solo las tenian los piglins, y eran de oro.
+            Codec.INT.listOf().optionalFieldOf("gold", List.of()).forGetter(GameState::emeralds),
             CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps)
-    ).apply(i, (turn, units, cities, next, research, gold, camps) ->
-            new GameState(turn, units, cities, next, research, gold, camps, Fog.CLEAR)));
+    ).apply(i, (turn, units, cities, next, research, emeralds, camps) ->
+            new GameState(turn, units, cities, next, research, emeralds, camps, Fog.CLEAR)));
 
     public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),
