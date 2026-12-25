@@ -38,6 +38,7 @@ import io.github.kikomola.civicraft.core.Technology;
 import io.github.kikomola.civicraft.core.TerrainShape;
 import io.github.kikomola.civicraft.core.Tile;
 import io.github.kikomola.civicraft.core.Tip;
+import io.github.kikomola.civicraft.core.Topic;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
 import net.minecraft.Util;
@@ -100,6 +101,8 @@ public class BoardScreen extends Screen {
     private final TipPanel tips = new TipPanel(this::openGuide);
     /** Carteles de ciudad dibujados en este fotograma, para saber en cual se hace clic. */
     private final List<Plate> plates = new ArrayList<>();
+    /** Lo que ocupa el contador de esmeraldas, si se ha dibujado. */
+    private int emeraldsWidth;
 
     private record Plate(City city, int x, int y, int w) {
         boolean contains(double mouseX, double mouseY) {
@@ -457,8 +460,18 @@ public class BoardScreen extends Screen {
                 && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
     }
 
+    private static int emeraldsX(ClientGame game) {
+        return CityPanel.own(game) != null ? MARGIN + CityPanel.WIDTH + 6 : playersX(game) + playersWidth(game) + 4;
+    }
+
+    private boolean overEmeralds(@Nullable ClientGame game, double mouseX, double mouseY) {
+        return game != null && mouseX >= emeraldsX(game) && mouseX < emeraldsX(game) + emeraldsWidth
+                && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT;
+    }
+
     /** Las esmeraldas reunidas y las que entran cada turno. Con una ciudad abierta, al lado de su lista. */
     private void renderEmeralds(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
+        emeraldsWidth = 0;
         if (game.viewer() < 0) {
             return;
         }
@@ -468,13 +481,14 @@ public class BoardScreen extends Screen {
             return;
         }
         Component text = Component.translatable("civicraft.board.emeralds", hoard, budget.income());
-        int x = CityPanel.own(game) != null ? MARGIN + CityPanel.WIDTH + 6 : playersX(game) + playersWidth(game) + 4;
+        int x = emeraldsX(game);
         int w = font.width(text) + 26;
+        emeraldsWidth = w;
         g.fill(x, RESEARCH_Y, x + w, RESEARCH_Y + RESEARCH_HEIGHT, Ui.INK);
         Ui.frame(g, x, RESEARCH_Y, w, RESEARCH_HEIGHT, Ui.BRONZE);
         g.renderItem(new ItemStack(Items.EMERALD), x + 2, RESEARCH_Y + 1);
         g.drawString(font, text, x + 21, RESEARCH_Y + 5, Ui.EMERALD, true);
-        if (mouseX >= x && mouseX < x + w && mouseY >= RESEARCH_Y && mouseY < RESEARCH_Y + RESEARCH_HEIGHT) {
+        if (overEmeralds(game, mouseX, mouseY)) {
             List<FormattedCharSequence> lines = new ArrayList<>();
             lines.add(Component.translatable("civicraft.board.emeralds.cities", budget.cities()).getVisualOrderText());
             lines.add(Component.translatable("civicraft.board.emeralds.troops", budget.wages(), budget.troops(), budget.free()).getVisualOrderText());
@@ -680,7 +694,10 @@ public class BoardScreen extends Screen {
             if (rich) {
                 Ui.frame(g, x, y, w, 13, tile == game.hovered() ? 0xFFFFFFFF : Ui.EMERALD);
             }
+            g.pose().pushPose();
+            g.pose().translate(0, 0, -125); // los objetos se pintan por delante: que no atraviesen los paneles
             CityPanel.small(g, new ItemStack(Items.EMERALD), x + 2, y + 1);
+            g.pose().popPose();
             g.drawString(font, text, x + 13, y + 3, rich ? Ui.EMERALD : Ui.MUTED, true);
         });
     }
@@ -839,7 +856,7 @@ public class BoardScreen extends Screen {
     }
 
     private void renderNotices(GuiGraphics g, ClientGame game) {
-        int y = 46;
+        int y = 50;
         if (game.placing() != null) {
             y = banner(g, Component.translatable("civicraft.city.place"), y, Ui.TEAL);
         }
@@ -958,7 +975,7 @@ public class BoardScreen extends Screen {
                 || mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= height - MARGIN - 22
                 || plateAt(mouseX, mouseY) != null
                 || overResearch(game, mouseX, mouseY) || overVictory(game, mouseX, mouseY)
-                || overPlayers(game, mouseX, mouseY) || tips.contains(mouseX, mouseY)
+                || overPlayers(game, mouseX, mouseY) || overEmeralds(game, mouseX, mouseY) || tips.contains(mouseX, mouseY)
                 || game != null && cityPanel.contains(game, mouseX, mouseY)
                 || game != null && pendingAt(game, mouseX, mouseY) != null
                 || game != null && mouseX >= width - MARGIN - PANEL_WIDTH && mouseY >= panelTop(game);
@@ -1026,6 +1043,8 @@ public class BoardScreen extends Screen {
             game.openVictory();
         } else if (button == 0 && overPlayers(game, mouseX, mouseY)) {
             game.openPlayers();
+        } else if (button == 0 && overEmeralds(game, mouseX, mouseY)) {
+            minecraft.setScreen(new GuideScreen(null, new Page(Topic.ECONOMY)));
         } else if (button == 0 && tips.click(game, mouseX, mouseY)) {
             panned = true;
         } else if (button == 0 && cityPanel.click(game, mouseX, mouseY)) {

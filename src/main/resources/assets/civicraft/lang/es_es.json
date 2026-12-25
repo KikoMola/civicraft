@@ -582,7 +582,7 @@
   "civicraft.city.land.choose": "Elige una casilla que comprar (Esc termina)",
   "civicraft.board.emeralds": "%s  +%s",
   "civicraft.board.emeralds.cities": "Ciudades: +%s",
-  "civicraft.board.emeralds.troops": "Sueldos: −%s (%s tropas, %s sin cobrar)",
+  "civicraft.board.emeralds.troops": "Sueldos: −%s (%s tropas, %s gratis)",
   "civicraft.board.emeralds.hint": "Con esmeraldas se compran casillas y se termina al momento lo que hace una ciudad. Las tropas nunca cobran más de la mitad de lo que entra.",
   "civicraft.terrain.ocean.nether": "Mar de lava",
   "civicraft.terrain.coast.nether": "Orilla de lava",

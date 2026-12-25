@@ -582,7 +582,7 @@
   "civicraft.city.land.choose": "Choose a tile to buy (Esc to finish)",
   "civicraft.board.emeralds": "%s  +%s",
   "civicraft.board.emeralds.cities": "Cities: +%s",
-  "civicraft.board.emeralds.troops": "Wages: −%s (%s troops, %s unpaid)",
+  "civicraft.board.emeralds.troops": "Wages: −%s (%s troops, %s for free)",
   "civicraft.board.emeralds.hint": "Emeralds buy tiles and finish what a city is making on the spot. Troops are never paid more than half of what comes in.",
   "civicraft.terrain.ocean.nether": "Lava sea",
   "civicraft.terrain.coast.nether": "Lava shallows",

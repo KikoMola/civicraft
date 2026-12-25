@@ -41,14 +41,14 @@ import net.minecraft.world.item.Items;
 /** Ciudad abierta: a la izquierda lo que puede producir y a la derecha como va y su cola. */
 final class CityPanel {
     static final int WIDTH = 150;
-    private static final int HEIGHT = 178;
+    private static final int HEIGHT = 194;
     private static final int RIVAL_HEIGHT = 55;
     private static final int LIST_Y = 30;
     private static final int LIST_HEADER = 20;
     private static final int LIST_ROW = 20;
     private static final int THEME_ROW = 15;
-    private static final int LAND_Y = 18;
-    private static final int QUEUE_Y = 102;
+    private static final int LAND_Y = 87;
+    private static final int QUEUE_Y = 118;
     private static final int QUEUE_ROW = 14;
     private static final int GREEN = 0xFF9BD05A;
     private static final int COPPER = 0xFFE39A5B;
@@ -134,7 +134,7 @@ final class CityPanel {
         Component land = Component.translatable("civicraft.city.territory", city.territory().size());
         g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
                 : game.playerName(city.owner()), right + 8, y + 21, Ui.PARCHMENT, true);
-        g.drawString(font, land, right + WIDTH - (own ? 23 : 8) - font.width(land), y + 21, Ui.PARCHMENT, true);
+        g.drawString(font, land, right + WIDTH - (own ? 23 : 8) - font.width(land), own ? y + 90 : y + 21, Ui.PARCHMENT, true);
         renderFaith(g, font, city, own ? y + 74 : y + 35, own, mouseX, mouseY);
         if (own) {
             renderStats(g, font, game, city, y, mouseX, mouseY);
@@ -202,16 +202,14 @@ final class CityPanel {
         g.drawString(font, city.fatigue() == 0 ? Component.translatable("civicraft.city.production", production)
                 : Component.translatable("civicraft.city.fatigued", production, city.fatigue()),
                 right + 25, y + 58, city.fatigue() == 0 ? COPPER : RED, true);
-        String emeralds = "+" + city.emeralds(map, faction);
-        int end = right + WIDTH - 8;
-        g.drawString(font, emeralds, end - font.width(emeralds), y + 58, Ui.EMERALD, true);
-        small(g, EMERALD, end - font.width(emeralds) - 13, y + 57);
-        if (mouseX >= end - 36 && mouseX < end + 4 && mouseY >= y + 55 && mouseY < y + 69) {
-            g.renderTooltip(font, font.split(Component.translatable("civicraft.city.emeralds"), 190), mouseX, mouseY);
-        }
         g.renderItem(BOOK, right + 6, y + 70);
         g.drawString(font, Component.translatable("civicraft.city.science", city.science()), right + 25, y + 74, Ui.TEAL, true);
-        Ui.heading(g, Component.translatable("civicraft.city.queue"), right + 8, y + 90, inner);
+        g.renderItem(EMERALD, right + 6, y + 86);
+        g.drawString(font, "+" + city.emeralds(map, faction), right + 25, y + 90, Ui.EMERALD, true);
+        if (mouseX >= right + 5 && mouseX < right + 50 && mouseY >= y + 86 && mouseY < y + 102) {
+            g.renderTooltip(font, font.split(Component.translatable("civicraft.city.emeralds"), 190), mouseX, mouseY);
+        }
+        Ui.heading(g, Component.translatable("civicraft.city.queue"), right + 8, y + 106, inner);
     }
 
     /** El boton de comprar casillas, junto a las que tiene. */
