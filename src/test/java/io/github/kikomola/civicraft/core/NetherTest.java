@@ -117,10 +117,10 @@ class NetherTest {
         Improvement ruin = new Improvement(INLAND + 1, Improvement.Kind.MINE, true);
         City home = city(0, INLAND, List.of(INLAND, SHORE, INLAND + 1), Industry.EMPTY, mine, ruin);
         GameState state = new GameState(1, List.of(), List.of(home));
-        assertEquals(2, state.income(0, Faction.PIGLINS));
+        assertEquals(4, state.income(0, Faction.PIGLINS));
         assertEquals(0, state.income(0, Faction.SIROCCO));
         GameState later = state.endTurn(SETUP, map(World.NETHER)).endTurn(SETUP, map(World.NETHER));
-        assertEquals(4, later.goldOf(0));
+        assertEquals(8, later.goldOf(0));
         assertEquals(0, later.goldOf(1));
     }
 

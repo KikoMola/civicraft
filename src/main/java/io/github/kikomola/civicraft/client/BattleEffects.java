@@ -129,6 +129,10 @@ final class BattleEffects {
             play(SoundEvents.ZOMBIE_INFECT, 1);
             return;
         }
+        if (battle.isShooing()) {
+            play(SoundEvents.VILLAGER_NO, 1);
+            return;
+        }
         if (battle.isPeaceful()) {
             burst(game, battle.strike.target(), ParticleTypes.HAPPY_VILLAGER, 20, 3);
             play(SoundEvents.VILLAGER_YES, 1);

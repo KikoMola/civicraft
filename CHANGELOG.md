@@ -24,6 +24,11 @@
 - **Cerco**: cada tropa propia pegada al objetivo da 3 de fuerza a quien ataca, hasta 6.
 - **Allays** que curan a las tropas de al lado y **delfines** para explorar el mar.
 - **Vacas, ovejas y gallinas**, además de cerdos, en los pastos.
+- **Equilibrio**, medido con cientos de partidas entre rivales. Las tres victorias están igual de cerca: la carrera al End
+  cuesta más, los sermones convencen a más gente y, desde 4 jugadores, se perdona a uno al reunir capitales o pueblos.
+- **A los clérigos ya no se les captura**: se les aparta. Solo caen si no tienen adónde ir, o a manos de los monstruos.
+- **Rivales más decididos**: insisten en los asedios si son muchos más, relevan a las guardias que tapan el paso, forman
+  ejércitos más grandes y zarpan aunque no llenen la flota.
 - El **gólem de hierro** es ahora la tropa más fuerte, común a todas las facciones, y llega con la redstone.
 
 ## 0.1.0

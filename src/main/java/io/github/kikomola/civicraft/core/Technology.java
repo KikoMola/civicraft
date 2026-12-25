@@ -26,16 +26,16 @@ public enum Technology {
     MASONRY(2, 30, List.of(Project.WALLS), List.of(), MINING),
     SMELTING(2, 36, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MINING, DRILL),
 
-    MONUMENTS(3, 100, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
+    MONUMENTS(3, 200, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
     /** Las unidades se curan antes. */
-    BREWING(3, 80, List.of(Project.ALLAY), List.of(), WRITING),
-    TAMING(3, 90, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),
+    BREWING(3, 160, List.of(Project.ALLAY), List.of(), WRITING),
+    TAMING(3, 180, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),
     /** Ademas, las minas dan mas produccion. */
-    REDSTONE(3, 80, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), MASONRY, SMELTING),
-    RESONANCE(3, 90, List.of(Project.WARDEN), List.of(), MASONRY, SMELTING),
+    REDSTONE(3, 160, List.of(Project.WORKSHOP, Project.IRON_GOLEM), List.of(), MASONRY, SMELTING),
+    RESONANCE(3, 180, List.of(Project.WARDEN), List.of(), MASONRY, SMELTING),
 
     /** El final del arbol: abre el camino a la victoria cientifica. */
-    THE_END(4, 1500, List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION), List.of(),
+    THE_END(4, 2400, List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION), List.of(),
             MONUMENTS, BREWING, TAMING, REDSTONE, RESONANCE);
 
     public static final int ERAS = 4;

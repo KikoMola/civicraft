@@ -572,12 +572,12 @@ public class BoardScreen extends Screen {
                 ? city != null ? "civicraft.strike.takes_city"
                 : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : "civicraft.strike.captures"
                 : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
-                : strike.pushedTo() >= 0 ? "civicraft.strike.pushes"
+                : strike.pushedTo() >= 0 ? victim.type() == UnitType.CLERIC ? "civicraft.strike.shoos" : "civicraft.strike.pushes"
                 : "civicraft.strike.deals", strike.dealt(), health);
         Component cost = Component.translatable(strike.attackerFalls() ? "civicraft.strike.dies"
                 : strike.taken() == 0 ? "civicraft.strike.unharmed" : "civicraft.strike.takes",
                 strike.taken(), game.selected().health());
-        int siege = strike.captured() && city == null ? 0 : game.state().siege(game.selected(), strike.target(), game.board().map());
+        int siege = city == null && (strike.captured() || victim.type() == UnitType.CLERIC) ? 0 : game.state().siege(game.selected(), strike.target(), game.board().map());
         Component ring = Component.translatable("civicraft.strike.siege", siege);
         int w = Math.max(Math.max(font.width(title), siege > 0 ? font.width(ring) : 0), Math.max(font.width(outcome), font.width(cost))) + 16;
         int x = width - MARGIN - w;

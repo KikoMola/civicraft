@@ -36,10 +36,10 @@ public enum Project {
     CLERIC(Kind.UNIT, 16, TEMPLE),
     ALLAY(Kind.UNIT, 18, null),
     /** El camino a la victoria cientifica. Es una zona a la vista de todos, y quien tome la ciudad se la queda. */
-    END_PORTAL(Kind.ZONE, 225, null),
-    ENDER_EYES(Kind.BUILDING, 375, END_PORTAL),
+    END_PORTAL(Kind.ZONE, 300, null),
+    ENDER_EYES(Kind.BUILDING, 500, END_PORTAL),
     /** Terminarla gana la partida. */
-    EXPEDITION(Kind.BUILDING, 600, ENDER_EYES);
+    EXPEDITION(Kind.BUILDING, 800, ENDER_EYES);
 
     public enum Kind {
         /** Se puede repetir. */

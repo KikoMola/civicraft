@@ -3,9 +3,11 @@ package io.github.kikomola.civicraft.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -81,13 +83,34 @@ class FaithTest {
     }
 
     @Test
-    void capturedClericsPreachNoMore() {
+    void nobodyKillsAClericButTheyCanBeShooedAway() {
         Unit guard = new Unit(1, UnitType.MILITIA, 1, at(8), UnitType.MILITIA.movement);
         GameState state = state(1, List.of(cleric(0, 0, at(9)), guard, new Unit(2, UnitType.BUILDER, 0, at(7), 2)), city(0, HOME, 3, Faith.NONE));
-        GameState taken = state.apply(state.strike(guard, at(9), SETUP, MAP));
-        assertNull(taken.unit(0));
+        Strike shoo = state.strike(guard, at(9), SETUP, MAP);
+        assertEquals(at(10), shoo.pushedTo());
+        assertEquals(0, shoo.dealt());
+        GameState shooed = state.apply(shoo);
+        assertEquals(at(10), shooed.unit(0).tile());
+        assertEquals(Unit.MAX_HEALTH, shooed.unit(0).health());
+        assertEquals(0, shooed.unit(1).movesLeft());
         GameState other = state.apply(state.strike(guard, at(7), SETUP, MAP));
         assertEquals(1, other.unit(2).owner(), "a los demas se los queda");
+    }
+
+    @Test
+    void corneredClericsPreachNoMore() {
+        Unit guard = new Unit(1, UnitType.MILITIA, 1, at(8), UnitType.MILITIA.movement);
+        List<Unit> crowd = new ArrayList<>(List.of(cleric(0, 0, at(9)), guard));
+        for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+            int beside = MAP.grid().neighbor(at(9), d);
+            if (beside != at(8)) {
+                crowd.add(new Unit(2 + d, UnitType.MILITIA, 1, beside, 2));
+            }
+        }
+        GameState state = state(1, crowd, city(0, HOME, 3, Faith.NONE));
+        Strike caught = state.strike(guard, at(9), SETUP, MAP);
+        assertTrue(caught.captured());
+        assertNull(state.apply(caught).unit(0));
     }
 
     @Test

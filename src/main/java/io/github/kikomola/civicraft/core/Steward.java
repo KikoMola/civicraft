@@ -23,7 +23,7 @@ final class Steward {
     /** Guardianes que acompanan a una flota. */
     private static final int ESCORTS = 3;
     /** Por muchas ciudades que tenga, mas tropas solo se estorban. */
-    private static final int MOST_TROOPS = 50;
+    private static final int MOST_TROOPS = 90;
     /** Turno a partir del cual quien no ha ganado a su manera prueba con la ciencia, para que la partida no se eternice. */
     private static final int LAST_RESORT = 160;
     private static final List<Project> RACE = List.of(Project.END_PORTAL, Project.ENDER_EYES, Project.EXPEDITION);
@@ -205,7 +205,7 @@ final class Steward {
 
     private long clericsWanted() {
         long lost = cities.stream().filter(this::isLost).count();
-        return ambition == Ambition.FAITH ? 3 + 2 * cities.size() : Math.min(2, lost);
+        return ambition == Ambition.FAITH ? Math.min(12, 3 + 2 * cities.size()) : Math.min(2, lost);
     }
 
     /** Las que rompen murallas, si las sabe formar y no tiene ya de sobra; si no, las de siempre. */

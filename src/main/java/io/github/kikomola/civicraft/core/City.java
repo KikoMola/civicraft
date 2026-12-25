@@ -83,7 +83,12 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Tras oir a un clerigo. Un templo de otra fe la hace mas dificil de convencer. */
     City preached(int player) {
-        return with(faith.converting(player, isWaryOf(player) ? Faith.WARY_SERMON : Faith.SERMON, population));
+        return with(faith.converting(player, sermon(player), population));
+    }
+
+    /** Habitantes a los que convence un sermon: nunca mas de un tercio, y uno menos si hay un templo de otra fe. */
+    int sermon(int player) {
+        return Math.max(1, Math.min(Faith.SERMON, Math.ceilDiv(population, 3)) - (isWaryOf(player) ? 1 : 0));
     }
 
     /** Si tiene un templo de otra fe, y cuesta mas convencerla. */
@@ -209,7 +214,7 @@ public record City(int owner, int name, int tile, int population, int food, List
      * @param extra comida que llega sin salir de sus casillas
      */
     int surplus(BoardMap map, Faction faction, Research research, int extra) {
-        int income = extra + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
+        int income = extra + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
         for (int t : worked(map, faction, research)) {
             income += food(t, map, faction, research);
         }

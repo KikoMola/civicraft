@@ -465,7 +465,7 @@ public final class ClientGame {
         long peoples = next.standings().stream().filter(Race.Standing::alive).count();
         for (int player = 0; player < next.standings().size(); player++) {
             // Con dos pueblos no avisa: a cada uno le falta siempre solo el otro.
-            if (player != viewer && peoples > 2 && next.peoplesOf(player) == peoples - 1 && race.peoplesOf(player) < next.peoplesOf(player)) {
+            if (player != viewer && peoples > 2 && next.peoplesOf(player) == Victory.flocks((int) peoples) - 1 && race.peoplesOf(player) < next.peoplesOf(player)) {
                 notify(Component.translatable("civicraft.notice.faith", religionName(player), playerName(player)), when);
                 BattleEffects.play(SoundEvents.BELL_RESONATE, 1);
             }
@@ -598,7 +598,8 @@ public final class ClientGame {
             alarmTile = strike.target();
             alarmTime = Util.getMillis();
             if (!strike.captured()) {
-                notify(Component.translatable(city == null && strike.targetFalls() ? "civicraft.notice.slain" : "civicraft.notice.attacked",
+                notify(Component.translatable(city != null ? "civicraft.notice.attacked" : strike.targetFalls() ? "civicraft.notice.slain"
+                                : defender.type() == UnitType.CLERIC ? "civicraft.notice.shooed" : "civicraft.notice.attacked",
                         unitName(attacker), city != null ? cityName(city) : unitName(defender)), when);
             }
         }

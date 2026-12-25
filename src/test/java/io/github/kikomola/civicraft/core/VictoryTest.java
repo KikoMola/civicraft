@@ -78,6 +78,18 @@ class VictoryTest {
     }
 
     @Test
+    void bigGamesSpareOneRival() {
+        assertEquals(List.of(2, 3, 3, 4, 6), List.of(2, 3, 4, 5, 8).stream().map(Victory::capitals).toList());
+        assertEquals(List.of(1, 2, 3, 3, 6), List.of(1, 2, 3, 4, 8).stream().map(Victory::flocks).toList());
+        List<City> three = List.of(city(0, 0, HOME), city(0, 1, RIVAL), city(0, 2, COLONY), city(3, 3, COLONY + 4));
+        assertEquals(new Victory.Outcome(0, Victory.MILITARY, 1), Victory.reached(new GameState(1, List.of(), three), 4));
+        List<City> two = List.of(city(0, 0, HOME), city(0, 1, RIVAL), city(2, 2, COLONY), city(3, 3, COLONY + 4));
+        assertNull(Victory.reached(new GameState(1, List.of(), two), 4));
+        List<City> homeless = List.of(city(3, 0, HOME), city(0, 1, RIVAL), city(0, 2, COLONY), city(0, 3, COLONY + 4));
+        assertNull(Victory.reached(new GameState(1, List.of(), homeless), 4), "la propia no se perdona");
+    }
+
+    @Test
     void aRivalWithoutCapitalHasToBeWipedOut() {
         List<City> cities = List.of(city(0, 0, HOME));
         List<Unit> units = List.of(unit(0, UnitType.IRON_GOLEM, 0, RIVAL), unit(1, UnitType.SETTLER, 1, RIVAL + 1));
