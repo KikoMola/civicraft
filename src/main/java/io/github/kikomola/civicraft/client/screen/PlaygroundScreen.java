@@ -263,8 +263,13 @@ public class PlaygroundScreen extends Screen {
             toggleLoop();
             return true;
         }
-        // La que va detras del 0 vale para el que hace once.
-        int number = key == GLFW.GLFW_KEY_0 ? 9 : key == GLFW.GLFW_KEY_MINUS ? 10 : key - GLFW.GLFW_KEY_1;
+        // Las dos que van detras del 0 valen para los que hacen once y doce.
+        int number = switch (key) {
+            case GLFW.GLFW_KEY_0 -> 9;
+            case GLFW.GLFW_KEY_MINUS -> 10;
+            case GLFW.GLFW_KEY_EQUAL -> 11;
+            default -> key - GLFW.GLFW_KEY_1;
+        };
         if (number >= 0 && number < Act.values().length) {
             perform(Act.values()[number]);
             return true;

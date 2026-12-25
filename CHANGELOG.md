@@ -1,6 +1,9 @@
 # Registro de cambios
 
-## Sin publicar
+## 1.2.0
+
+Un árbol de ocho edades, cultura, gobiernos, maravillas, dragones y una carrera al End por hitos. Las partidas de antes
+siguen valiendo.
 
 - **Árbol de tecnologías nuevo**: ocho edades, de la madera a El End, con siete ramas. La pantalla se mueve de lado y
   tiene un buscador. Son 54 tecnologías en vez de 18.
@@ -53,7 +56,8 @@
   primero.
 - **Equilibrio**: los piglins sacan 2 esmeraldas más de cada ciudad y su hoglin pasa a 20 de fuerza; los saqueadores
   necesitan un 15 % más de comida para crecer, y no un 25 %. A los endermen, una casilla difícil les cuesta 1 menos que
-  a los demás, y no siempre 1, y sus endermites bajan a 15 de fuerza. La victoria científica cuesta un poco más.
+  a los demás, y no siempre 1, y sus endermites bajan a 15 de fuerza. En la carrera al End, el
+  portal cuesta 350 y los ojos 550, 50 más cada uno, y la expedición, 500 en vez de 800.
 - **Máquinas en islas pequeñas**: las que se quedan con una sola ciudad aprenden antes a pescar y salen al mar.
 - **Las máquinas llevan el portal del End a una ciudad con sitio** cuando la que más produce no tiene dónde ponerlo.
 - Las partidas de antes siguen valiendo: lo que ya se sabía se conserva. La cultura empieza de cero.

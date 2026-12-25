@@ -842,11 +842,11 @@ mundo, y abajo están las escenas:
 
 - **Atacar** y **Defender**. Con **Mortal**, a quien recibe el golpe le queda un punto de vida, así que se ve cómo cae.
 - **Andar**, **Unirse**, **Emerger**, **Veneno**, **Levitar**, **Arrasar** un campamento, **Predicar**, **Partir** por
-  el portal y **Levantar** lo que la ciudad tiene al lado. Las que no se pueden con ese reparto salen apagadas y dicen
-  qué falta.
+  el portal, **Llegar** de vuelta y **Levantar** lo que la ciudad tiene al lado. Las que no se pueden con ese reparto
+  salen apagadas y dicen qué falta.
 
 Se puede pausar, repetir y ver a ¼, a ½ o al doble de velocidad. Con las teclas: espacio para la pausa, R para repetir y
-del 1 al 0 las escenas, con la tecla siguiente para la última. La rueda acerca y arrastrar mueve la vista.
+del 1 al 0 las escenas, con las dos teclas siguientes para las últimas. La rueda acerca y arrastrar mueve la vista.
 
 Las escenas pasan por las mismas reglas y el mismo dibujo que una partida (`core/Rehearsal` y `client/Playground`), así
 que también sirve para depurar.
