@@ -66,14 +66,16 @@ temprana y una pesada. Cada tropa tiene como mucho una rareza.
 - **Teletransporte** (enderman): salta por encima de mares, montañas y tropas. Cuesta 1 por casilla de distancia y tiene
   que caer en tierra libre.
 - **Parásitos** (endermites): al atacar a una unidad recuperan la mitad del daño que le hacen.
-- **Levitación** (shulker y porteador): dispara a 2 casillas, y su víctima empieza el turno siguiente con 1 solo de movimiento.
+- **Levitación** (shulker y porteador): dispara a 2 casillas, y su víctima empieza el turno siguiente con 1 solo de
+  movimiento.
 
 El **oro** de los piglins: cada ciudad da 3 por turno, y cada mina sin saquear, 1. En el panel de la ciudad, el lingote
 junto a la tropa que se esté formando la paga por 1 de oro cada punto de producción que falte, y sale al pasar turno. No
 paga civiles, zonas ni edificios, y los rivales no ven cuánto hay.
 
-Las **perlas de ender** de los endermen: un civil o un explorador que esté en una de sus ciudades puede pasar a cualquier
-otra de las suyas como si estuviera al lado. Las tropas van andando. Su bombardero no es un ghast, sino una cría de dragón, que hace lo mismo.
+Las **perlas de ender** de los endermen: un civil o un explorador que esté en una de sus ciudades puede pasar a
+cualquier otra de las suyas como si estuviera al lado. Las tropas van andando. Su bombardero no es un ghast, sino una
+cría de dragón, que hace lo mismo.
 
 Al pasar el ratón por la ficha de una unidad se lee lo que hace.
 
@@ -122,8 +124,8 @@ camino a un sitio lejano. Con una ciudad abierta, el paso automático se detiene
 Con una unidad seleccionada, pasar el ratón por una casilla dibuja el **camino** hasta ella: lo que cuesta cada paso, un
 anillo donde acaba cada turno y, en un panel, lo que gasta o en cuántos turnos llega. Lo que se anda este turno sale en
 claro y el resto en dorado; si se va a atacar, el último tramo es rojo. El clic derecho en una casilla a varios turnos
-**manda la unidad hasta allí**: sigue sola cada turno, por donde sea más corto según lo que su jugador conoce. Se para al
-llegar, al recibir un golpe, si no puede seguir o si aparece una tropa ajena a 2 casillas o en mitad del camino.
+**manda la unidad hasta allí**: sigue sola cada turno, por donde sea más corto según lo que su jugador conoce. Se para
+al llegar, al recibir un golpe, si no puede seguir o si aparece una tropa ajena a 2 casillas o en mitad del camino.
 
 Con más gente, los turnos son simultáneos: todos juegan a la vez y el turno pasa cuando han terminado todos los que
 están conectados y siguen en la partida. El botón dice cuántos han acabado y, al pasar el ratón, a quién se espera.
@@ -239,17 +241,18 @@ Cada ciudad da por turno 2 de ciencia, más 1 por habitante y 3 con biblioteca. 
 
 | Tecnología | Coste | Antes | Efecto |
 | --- | --- | --- | --- |
-| Pesca | 10 | | Barcas con cofre, delfines, plataformas y +1 de comida en costa y lagos |
+| Pesca | 10 | | Barcas con cofre, delfines, puertos, plataformas y +1 de comida en costa y lagos |
 | Alfarería | 10 | | Granero |
 | Ganadería | 10 | | Pastos y [monturas](#uniones) |
 | Minería | 10 | | Minas |
 | Adiestramiento | 12 | | Campamento, milicianos y la tropa temprana de la facción |
-| Cartografía | 36 | Pesca | Guardianes, cruzar el océano y ver una casilla más lejos |
+| Cartografía | 36 | Pesca | Cruzar el océano y ver una casilla más lejos |
+| Carpintería | 30 | Pesca | Astillero, guardianes, y los bosques dan +1 de producción |
 | Escritura | 24 | Alfarería | Biblioteca, templo y clérigos |
 | Regadío | 30 | Alfarería y ganadería | Las granjas dan +1 de comida |
 | Cantería | 30 | Minería | Murallas |
 | Fundición | 36 | Minería y adiestramiento | Cuartel y la tropa pesada de la facción |
-| Monumentos | 200 | Cartografía | Guardianes ancianos |
+| Monumentos | 200 | Cartografía y carpintería | Guardianes ancianos |
 | Alquimia | 160 | Escritura | Allays, y las unidades que descansan recuperan 10 de vida más |
 | Doma de ghasts | 180 | Regadío y fundición | Ghasts y [manadas](#uniones) |
 | Redstone | 160 | Cantería y fundición | Taller, gólems de hierro, y las minas dan +1 de producción |
@@ -328,10 +331,12 @@ dice cuántas cosas de dentro se pueden encargar ya, y lo que falta por investig
 | Warden | 36 | 12 | Cuartel y sculk | Rompemurallas |
 | Ghast domado | 40 | 14 | Cuartel y lágrimas de ghast | Bombardero volador |
 | Allay | 18 | 6 | | Cura 10 de vida por turno a las tropas propias de al lado |
-| Barca con cofre | 14 | 5 | Agua navegable al lado | Lleva a una unidad de tierra |
-| Delfín | 9 | 3 | Agua navegable al lado | Explorador del mar |
-| Guardián | 28 | 10 | Mar al lado | Barco ligero |
-| Guardián anciano | 60 | 20 | Mar al lado y prismarina | Barco pesado |
+| Puerto | 26 | 9 | Una casilla propia de costa | Salida al mar para una ciudad de interior y +2 de comida |
+| Astillero | 34 | 12 | Una casilla propia de costa | Permite los guardianes, también es salida al mar y da +2 de producción |
+| Barca con cofre | 14 | 5 | Agua navegable al lado, puerto o astillero | Lleva a una unidad de tierra |
+| Delfín | 9 | 3 | Mar al lado, puerto o astillero | Explorador del mar |
+| Guardián | 28 | 10 | Astillero | Barco ligero |
+| Guardián anciano | 60 | 20 | Astillero y prismarina | Barco pesado |
 | Murallas | 30 | 10 | | Protegen la ciudad hasta que caen |
 | Granero | 18 | 6 | | +2 de comida |
 | Biblioteca | 20 | 7 | | +3 de ciencia |
@@ -441,11 +446,13 @@ jugador y alguien de su pueblo encima.
 | --- | --- | --- |
 | Barca con cofre | 4 | Pesca |
 | Delfín | 6 | Pesca |
-| Guardián | 5 | Cartografía |
+| Guardián | 5 | Carpintería |
 | Guardián anciano | 3 | Monumentos |
 
 - Navegar cuesta 1 por casilla. Sin cartografía no se sale de la costa y los lagos, y el hielo marino no se cruza nunca.
 - Salen al agua junto a la ciudad que los hace. Pueden entrar en las ciudades propias. En un lago solo se hacen barcas.
+- Una ciudad de interior saca barcos si tiene un **puerto** o un **astillero**. Los dos ocupan una casilla de costa de
+  su territorio pegada a tierra, sin recurso ni obra, y dejan de trabajarla. Los de guerra piden astillero.
 - **Embarcar**: se mueve una unidad de tierra a una barca vacía que tenga al alcance. Gasta su movimiento.
 - **Desembarcar**: desde el turno siguiente, con la barca seleccionada, clic derecho en una casilla verde de la orilla.
 - Con un constructor a bordo, B levanta una plataforma sobre el pescado o la prismarina que haya debajo.

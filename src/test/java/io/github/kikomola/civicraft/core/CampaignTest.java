@@ -175,7 +175,7 @@ class CampaignTest {
                 match.state().cities(), 1000, List.of(Research.knowing(List.of(Technology.FISHING)))));
         Match ready = known.with(new GameState(1, match.state().units(), match.state().cities(), 1000,
                 List.of(Research.knowing(List.of(Technology.FISHING)))));
-        Match after = play(ready, 40);
+        Match after = play(ready, 50);
         assertNotNull(after.outcome(), "ha desembarcado y tomado la ciudad");
         assertEquals(Victory.MILITARY, after.outcome().victory());
     }

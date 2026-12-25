@@ -12,21 +12,23 @@ import java.util.Map;
  */
 public enum Technology {
     /** Ademas, costas y lagos dan mas comida. */
-    FISHING(1, 10, List.of(Project.BOAT, Project.DOLPHIN), List.of(Improvement.Kind.PLATFORM)),
+    FISHING(1, 10, List.of(Project.BOAT, Project.DOLPHIN, Project.HARBOR), List.of(Improvement.Kind.PLATFORM)),
     POTTERY(1, 10, List.of(Project.GRANARY), List.of()),
     HUSBANDRY(1, 10, List.of(), List.of(Improvement.Kind.PASTURE)),
     MINING(1, 10, List.of(), List.of(Improvement.Kind.MINE)),
     DRILL(1, 12, List.of(Project.CAMP, Project.MILITIA, Project.VANGUARD), List.of()),
 
     /** Ademas, las unidades ven mas lejos y las barcas se atreven con el oceano. */
-    CARTOGRAPHY(2, 36, List.of(Project.GUARDIAN), List.of(), FISHING),
+    CARTOGRAPHY(2, 36, List.of(), List.of(), FISHING),
+    /** Ademas, los bosques dan mas produccion. */
+    CARPENTRY(2, 30, List.of(Project.SHIPYARD, Project.GUARDIAN), List.of(), FISHING),
     WRITING(2, 24, List.of(Project.LIBRARY, Project.TEMPLE, Project.CLERIC), List.of(), POTTERY),
     /** Las granjas dan mas comida. */
     IRRIGATION(2, 30, List.of(), List.of(), POTTERY, HUSBANDRY),
     MASONRY(2, 30, List.of(Project.WALLS), List.of(), MINING),
     SMELTING(2, 36, List.of(Project.BARRACKS, Project.HEAVY), List.of(), MINING, DRILL),
 
-    MONUMENTS(3, 200, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY),
+    MONUMENTS(3, 200, List.of(Project.ELDER_GUARDIAN), List.of(), CARTOGRAPHY, CARPENTRY),
     /** Las unidades se curan antes. */
     BREWING(3, 160, List.of(Project.ALLAY), List.of(), WRITING),
     TAMING(3, 180, List.of(Project.GHAST), List.of(), IRRIGATION, SMELTING),

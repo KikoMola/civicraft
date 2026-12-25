@@ -4,12 +4,16 @@
 
 - **Línea de movimiento**: al pasar el ratón por una casilla se dibuja el camino de la unidad, con lo que cuesta cada
   paso, dónde acaba cada turno y cuánto gasta o en cuántos turnos llega.
-- **Marcha de varios turnos**: un clic derecho en una casilla lejana manda la unidad hasta allí, y cada turno sigue sola.
-  Se para si la golpean, si no puede seguir o si aparece una tropa ajena cerca.
-- **Lista de producción por apartados**: unidades, edificios, zonas y gestas, cada uno plegable. Lo que falta por investigar
-  se resume en una línea que se puede abrir.
+- **Marcha de varios turnos**: un clic derecho en una casilla lejana manda la unidad hasta allí, y cada turno sigue
+  sola. Se para si la golpean, si no puede seguir o si aparece una tropa ajena cerca.
+- **Lista de producción por apartados**: unidades, edificios, zonas y gestas, cada uno plegable. Lo que falta por
+  investigar se resume en una línea que se puede abrir.
 - **Endermen**: ya solo se teletransporta su explorador. El porteador anda, y a cambio hace levitar como el shulker. Las
   perlas entre ciudades propias son para civiles y exploradores; las tropas van andando.
+- **Puerto**: una zona nueva que va en la costa del territorio. Con él, una ciudad de interior también saca barcos, y da
+  +2 de comida.
+- **Astillero**: otra zona de costa, que hace falta para los guardianes y los guardianes ancianos. Da +2 de producción.
+- **Carpintería**: una tecnología nueva, que trae el astillero y los guardianes y da +1 de producción en los bosques.
 - **Inglés** repasado de arriba abajo, con los mismos nombres que la
   [wiki en inglés](https://civicraft-wiki.vercel.app/en/).
 - **Español** también para quien tiene Minecraft en el de Argentina, Chile, Ecuador, México, Uruguay o Venezuela. Antes

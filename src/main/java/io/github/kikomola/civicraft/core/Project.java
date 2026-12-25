@@ -20,11 +20,15 @@ public enum Project {
     IRON_GOLEM(Kind.UNIT, 36, BARRACKS, Resource.IRON),
     WARDEN(Kind.UNIT, 36, BARRACKS, Resource.SCULK),
     GHAST(Kind.UNIT, 40, BARRACKS, Resource.GHAST_TEARS),
-    /** Los barcos no piden edificios, pero solo salen de ciudades con agua al lado. */
+    /** Zona de mar: saca barcos de una ciudad de interior y le trae comida. */
+    HARBOR(Kind.ZONE, 26, null),
+    /** Zona de mar en la que se arman los barcos de guerra. Tambien sirve de salida. */
+    SHIPYARD(Kind.ZONE, 34, null),
+    /** Los barcos solo salen de ciudades con agua al lado, o con puerto o astillero. */
     BOAT(Kind.UNIT, 14, null),
     DOLPHIN(Kind.UNIT, 9, null),
-    GUARDIAN(Kind.UNIT, 28, null),
-    ELDER_GUARDIAN(Kind.UNIT, 60, null, Resource.PRISMARINE),
+    GUARDIAN(Kind.UNIT, 28, SHIPYARD),
+    ELDER_GUARDIAN(Kind.UNIT, 60, SHIPYARD, Resource.PRISMARINE),
     /** Rodean la casilla de la ciudad. Si caen, hay que levantarlas de nuevo. */
     WALLS(Kind.BUILDING, 30, null),
     GRANARY(Kind.BUILDING, 18, null),
@@ -112,9 +116,14 @@ public enum Project {
         };
     }
 
-    /** Si va por el agua. */
+    /** Si es cosa del mar: un barco o donde se hacen. */
     public boolean isNaval() {
-        return this == BOAT || isSeagoing();
+        return this == BOAT || isSeagoing() || isMarine();
+    }
+
+    /** Si es una zona que va en el agua. */
+    public boolean isMarine() {
+        return this == HARBOR || this == SHIPYARD;
     }
 
     /** Si necesita el mar: a esos no les vale un lago. */

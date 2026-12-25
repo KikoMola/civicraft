@@ -170,12 +170,12 @@ class NavalTest {
         City port = city(0, at(4), 1, Map.of());
         GameState state = state(NAVIGATOR, List.of(port));
         assertNull(state.problem(port, Project.BOAT, MAP));
-        assertNull(state.problem(port, Project.GUARDIAN, MAP));
+        assertEquals(ProjectProblem.MISSING_TECHNOLOGY, state.problem(port, Project.GUARDIAN, MAP));
         City inland = city(0, at(2), 1, Map.of());
         assertEquals(ProjectProblem.NO_WATER, state.problem(inland, Project.BOAT, MAP));
         BoardMap lake = map(Map.of(at(1), new Tile(Terrain.LAKE, Relief.FLAT, Feature.NONE)));
         assertNull(state.problem(inland, Project.BOAT, lake));
-        assertEquals(ProjectProblem.NO_WATER, state.problem(inland, Project.GUARDIAN, lake), "un lago no es el mar");
+        assertEquals(ProjectProblem.NO_WATER, state.problem(inland, Project.DOLPHIN, lake), "un lago no es el mar");
 
         GameState next = state.enqueue(at(4), Project.BOAT, -1, 0, MAP);
         while (next.units().isEmpty()) {
@@ -185,13 +185,61 @@ class NavalTest {
         assertEquals(1, GRID.distance(at(4), next.units().getFirst().tile()));
     }
 
+    /** Una ciudad de interior a la que el territorio le llega hasta la costa. */
+    private static City upland(Map<Project, Integer> built) {
+        City city = city(0, at(2), 3, built);
+        List<Integer> land = new ArrayList<>(city.territory());
+        land.addAll(List.of(at(4), at(5), at(6), at(7)));
+        return city.grown(3, 0, land);
+    }
+
+    @Test
+    void harborsOpenTheSeaToInlandCities() {
+        City city = upland(Map.of());
+        GameState state = state(SAILOR, List.of(city));
+        assertEquals(ProjectProblem.NO_WATER, state.problem(city, Project.BOAT, MAP));
+        assertEquals(List.of(at(5)), city.zoneSites(Project.HARBOR, MAP), "en la costa, pegado a tierra");
+        assertTrue(city.zoneSites(Project.CAMP, MAP).contains(at(4)));
+        assertFalse(city.zoneSites(Project.CAMP, MAP).contains(at(5)));
+        assertSame(state, state.enqueue(at(2), Project.HARBOR, at(4), 0, MAP));
+
+        City port = upland(Map.of(Project.HARBOR, at(5)));
+        assertEquals(city.surplus(MAP, Faction.SIROCCO, SAILOR, 0) + 2, port.surplus(MAP, Faction.SIROCCO, SAILOR, 0));
+        GameState open = state(SAILOR, List.of(port));
+        assertNull(open.problem(port, Project.BOAT, MAP));
+        assertNull(open.problem(port, Project.DOLPHIN, MAP));
+        GameState next = open.enqueue(at(2), Project.BOAT, -1, 0, MAP);
+        for (int i = 0; i < 30 && next.units().isEmpty(); i++) {
+            next = turn(next);
+        }
+        assertEquals(at(5), next.units().getFirst().tile(), "sale por el muelle");
+    }
+
+    @Test
+    void inlandCitiesWithoutCoastCannotHaveAHarbor() {
+        City city = city(0, at(2), 1, Map.of());
+        assertEquals(ProjectProblem.NO_COAST, state(SAILOR, List.of(city)).problem(city, Project.HARBOR, MAP));
+    }
+
+    @Test
+    void warshipsNeedAShipyard() {
+        Research carpenter = Research.knowing(List.of(Technology.FISHING, Technology.CARPENTRY));
+        City bare = city(0, at(4), 1, Map.of());
+        assertEquals(ProjectProblem.MISSING_REQUIREMENT, state(carpenter, List.of(bare)).problem(bare, Project.GUARDIAN, MAP));
+        assertNull(state(carpenter, List.of(bare)).problem(bare, Project.SHIPYARD, MAP));
+        City yard = upland(Map.of(Project.SHIPYARD, at(5)));
+        assertNull(state(carpenter, List.of(yard)).problem(yard, Project.GUARDIAN, MAP));
+        City harbor = upland(Map.of(Project.HARBOR, at(5)));
+        assertEquals(ProjectProblem.MISSING_REQUIREMENT, state(carpenter, List.of(harbor)).problem(harbor, Project.GUARDIAN, MAP));
+    }
+
     @Test
     void heavyShipsNeedPrismarine() {
         BoardMap map = map(Map.of(at(5), SHALLOWS.with(Resource.PRISMARINE)));
         Research master = Research.knowing(List.of(Technology.values()));
-        City bare = city(0, at(4), 1, Map.of());
+        City bare = city(0, at(4), 1, Map.of(Project.SHIPYARD, GRID.neighbor(at(4), 1)));
         assertEquals(ProjectProblem.MISSING_RESOURCE, state(master, List.of(bare)).problem(bare, Project.ELDER_GUARDIAN, map));
-        City rich = city(0, at(4), 1, Map.of(), new Improvement(at(5), Improvement.Kind.PLATFORM, false));
+        City rich = city(0, at(4), 1, Map.of(Project.SHIPYARD, GRID.neighbor(at(4), 1)), new Improvement(at(5), Improvement.Kind.PLATFORM, false));
         assertNull(state(master, List.of(rich)).problem(rich, Project.ELDER_GUARDIAN, map));
         assertEquals(1, state(master, List.of(rich)).production(at(5), map));
     }

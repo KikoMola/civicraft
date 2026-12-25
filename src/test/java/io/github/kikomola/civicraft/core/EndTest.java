@@ -89,7 +89,7 @@ class EndTest {
         assertEquals(FoundingProblem.GATEWAY, state.foundingProblem(state.unit(0), MAP));
         assertNull(state.foundingProblem(state.unit(1), MAP));
         City home = new City(0, 0, WEST + 1, 1, 0, List.of(WEST + 1, WEST), Industry.EMPTY, 0, City.MAX_HEALTH, 0, List.of(), 0, Faith.NONE);
-        assertFalse(home.zoneSites(MAP).contains(WEST));
+        assertFalse(home.zoneSites(Project.CAMP, MAP).contains(WEST));
     }
 
     @Test

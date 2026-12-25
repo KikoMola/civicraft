@@ -22,6 +22,7 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
     private static final int FISHING_FOOD = 1;
     private static final int IRRIGATION_FOOD = 1;
     private static final int REDSTONE_PRODUCTION = 1;
+    private static final int CARPENTRY_PRODUCTION = 1;
     private static final int CARTOGRAPHY_SIGHT = 1;
     private static final int BREWING_HEALING = 10;
 
@@ -131,8 +132,10 @@ public record Research(Set<Technology> known, List<Technology> plan, Map<Technol
                 + (has(Technology.IRRIGATION) && works(improvement, Improvement.Kind.FARM) ? IRRIGATION_FOOD : 0);
     }
 
-    int production(Improvement improvement) {
-        return has(Technology.REDSTONE) && works(improvement, Improvement.Kind.MINE) ? REDSTONE_PRODUCTION : 0;
+    /** Produccion de mas que da una casilla. */
+    int production(Tile tile, Improvement improvement) {
+        return (has(Technology.REDSTONE) && works(improvement, Improvement.Kind.MINE) ? REDSTONE_PRODUCTION : 0)
+                + (has(Technology.CARPENTRY) && tile.feature() == Feature.FOREST && tile.isPassable() ? CARPENTRY_PRODUCTION : 0);
     }
 
     private static boolean works(Improvement improvement, Improvement.Kind kind) {

@@ -1,9 +1,11 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Ciudad. Se identifica por su casilla.
@@ -36,6 +38,8 @@ public record City(int owner, int name, int tile, int population, int food, List
     private static final int CENTER_PRODUCTION = 3;
     private static final int GRANARY_FOOD = 2;
     private static final int WORKSHOP_PRODUCTION = 2;
+    private static final int HARBOR_FOOD = 2;
+    private static final int SHIPYARD_PRODUCTION = 2;
     /** Ciencia que da cualquier ciudad por turno, a la que cada habitante suma 1. */
     private static final int BASE_SCIENCE = 2;
     private static final int LIBRARY_SCIENCE = 3;
@@ -185,7 +189,7 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     int production(int index, BoardMap map, Research research) {
         Improvement improvement = improvementAt(index);
-        return map.tile(index).production() + (improvement == null ? 0 : improvement.production()) + research.production(improvement);
+        return map.tile(index).production() + (improvement == null ? 0 : improvement.production()) + research.production(map.tile(index), improvement);
     }
 
     /** Si explota el recurso de una de sus casillas: con su mejora o por tener la ciudad encima. */
@@ -218,7 +222,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         for (int t : worked(map, faction, research)) {
             income += food(t, map, faction, research);
         }
-        income += industry.has(Project.GRANARY) ? GRANARY_FOOD : 0;
+        income += (industry.has(Project.GRANARY) ? GRANARY_FOOD : 0) + (industry.has(Project.HARBOR) ? HARBOR_FOOD : 0);
         return Math.max(0, income - UPKEEP * population);
     }
 
@@ -233,7 +237,7 @@ public record City(int owner, int name, int tile, int population, int food, List
         for (int t : worked(map, faction, research)) {
             points += production(t, map, research);
         }
-        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0) + faction.trade(goods(map));
+        return points + (industry.has(Project.WORKSHOP) ? WORKSHOP_PRODUCTION : 0) + (industry.has(Project.SHIPYARD) ? SHIPYARD_PRODUCTION : 0) + faction.trade(goods(map));
     }
 
     /** Cuantos recursos distintos explota. */
@@ -268,19 +272,24 @@ public record City(int owner, int name, int tile, int population, int food, List
         return industry.queue().size() >= Industry.QUEUE_LIMIT ? ProjectProblem.QUEUE_FULL : null;
     }
 
-    /** Casillas del territorio en las que cabe una zona: las que no tienen ni recursos ni obras. */
-    public List<Integer> zoneSites(BoardMap map) {
+    /** Casillas del territorio en las que cabe una zona: las que no tienen ni recursos ni obras. Las de mar, pegadas a tierra. */
+    public List<Integer> zoneSites(Project zone, BoardMap map) {
         return territory.stream()
-                .filter(t -> t != tile && map.tile(t).isPassable() && !map.isGateway(t) && !industry.isZone(t)
+                .filter(t -> t != tile && (zone.isMarine() ? isShore(t, map) : map.tile(t).isPassable()) && !map.isGateway(t) && !industry.isZone(t)
                         && map.tile(t).resource() == Resource.NONE && improvementAt(t) == null)
                 .toList();
+    }
+
+    private static boolean isShore(int index, BoardMap map) {
+        return map.tile(index).terrain() == Terrain.COAST && map.tile(index).isNavigable() && IntStream.range(0, HexGrid.DIRECTIONS)
+                .map(d -> map.grid().neighbor(index, d)).anyMatch(nb -> nb >= 0 && map.tile(nb).isPassable());
     }
 
     /** Si se ve igual que otra: misma bandera, muralla, casas, zonas, edificios y mejoras. */
     public boolean looksLike(City other) {
         return owner == other.owner && wallStage() == other.wallStage() && population == other.population && territory.equals(other.territory)
-                && industry.built().equals(other.industry.built()) && industry.siteOf(Project.CAMP) == other.industry.siteOf(Project.CAMP)
-                && industry.siteOf(Project.END_PORTAL) == other.industry.siteOf(Project.END_PORTAL)
+                && industry.built().equals(other.industry.built()) && Arrays.stream(Project.values())
+                .allMatch(project -> project.kind != Project.Kind.ZONE || industry.siteOf(project) == other.industry.siteOf(project))
                 && improvements.equals(other.improvements);
     }
 

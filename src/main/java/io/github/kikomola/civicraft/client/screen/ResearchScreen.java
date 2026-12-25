@@ -325,6 +325,7 @@ public class ResearchScreen extends Screen {
             case MINING -> Items.STONE_PICKAXE;
             case DRILL -> Items.SHIELD;
             case CARTOGRAPHY -> Items.SPYGLASS;
+            case CARPENTRY -> Items.IRON_AXE;
             case WRITING -> Items.WRITABLE_BOOK;
             case IRRIGATION -> Items.WATER_BUCKET;
             case MASONRY -> Items.STONECUTTER;

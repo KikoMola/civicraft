@@ -8,6 +8,8 @@ public enum ProjectProblem {
     MISSING_TECHNOLOGY,
     /** Un barco no tiene por donde salir de la ciudad. */
     NO_WATER,
+    /** No tiene en su territorio una casilla de costa en la que quepa. */
+    NO_COAST,
     /** Falta el proyecto del que depende. */
     MISSING_REQUIREMENT,
     /** El jugador no explota el recurso que pide. */
