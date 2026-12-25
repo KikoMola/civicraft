@@ -14,6 +14,8 @@ public enum Parley {
     REFUSE_DEAL,
     /** Ante todos. Sin haberlo hecho antes, una guerra es por sorpresa. */
     DENOUNCE,
+    /** Dejar de ser amigos o aliados antes de tiempo. */
+    PART,
     OPEN_BORDERS,
     CLOSE_BORDERS;
 

@@ -12,6 +12,10 @@ En preparación.
   denuncia 5 turnos antes la guerra cuesta menos, y con causa justa, nada.
 - **Líderes con carácter**: cada uno dice qué piensa de ti y por qué, y tiene algo que le gusta y algo que le molesta,
   siempre a la vista.
+- **Amistades y alianzas**: dos pueblos que se llevan bien pueden prometer no atacarse y, después, aliarse. Hay alianzas de
+  saber, de comercio, de armas y de fe, y todas comparten la vista, abren las fronteras y obligan a defenderse.
+- **Coaliciones**: contra quien tiene una expedición de camino al End se lucha con más fuerza, y sus aliados lo pueden
+  dejar sin que nadie se lo eche en cara.
 - **Tratos**: una mesa de negociar en la que se ofrecen y se piden esmeraldas, recursos, mapas, paso por la frontera,
   ciudades y ayuda en una guerra. La máquina dice si acepta y cuánto le falta, y también propone los suyos.
 - **Guerra total**: una opción al crear la partida para jugar como hasta ahora, todos contra todos. Las partidas de

@@ -572,6 +572,12 @@ public class BoardScreen extends Screen {
             List<FormattedCharSequence> lines = new ArrayList<>();
             lines.add(Component.translatable("civicraft.board.emeralds.cities", budget.cities()).getVisualOrderText());
             lines.add(Component.translatable("civicraft.board.emeralds.troops", budget.wages(), budget.troops(), budget.free()).getVisualOrderText());
+            if (budget.bonds() != 0) {
+                lines.add(Component.translatable("civicraft.board.emeralds.bonds", budget.bonds()).getVisualOrderText());
+            }
+            if (budget.pacts() != 0) {
+                lines.add(Component.translatable("civicraft.board.emeralds.pacts", (budget.pacts() > 0 ? "+" : "") + budget.pacts()).getVisualOrderText());
+            }
             lines.addAll(font.split(Component.translatable("civicraft.board.emeralds.hint").withStyle(ChatFormatting.GRAY), 200));
             g.renderTooltip(font, lines, mouseX, mouseY);
         }

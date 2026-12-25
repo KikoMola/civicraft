@@ -229,6 +229,26 @@ Los rivales también proponen: compran lo que les falta, venden lo que les sobra
 buscan quien les ayude en una guerra. Está en `core/Deal.java`, `core/Haggler.java` (cuánto vale cada cosa para cada
 uno) y `core/Broker.java` (qué se les ocurre).
 
+### Amistades y alianzas
+
+En la misma mesa de negociar, en la franja **Entre los dos**:
+
+- **Amistad** (con la idea Primeros gobiernos, 15 turnos): no se pueden atacar ni denunciar. Una máquina la firma con una
+  opinión de +25 o más.
+- **Alianza** (con Nobleza, 20 turnos, solo entre amigos): ven lo mismo, se dejan pasar y, si atacan a uno, el otro entra
+  en la guerra. Una máquina la firma con +45. Al acabar siguen siendo amigos, y en los 5 últimos turnos se puede renovar.
+
+| Alianza | Lo que da a los dos |
+| --- | --- |
+| De saber | Un 10 % más de ciencia |
+| De comercio | 4 esmeraldas por turno |
+| De armas | 3 de fuerza contra los enemigos comunes |
+| De fe | Sus clérigos no se quitan ciudades, y a los de los demás les cuesta más |
+
+Cada pueblo puede tener una de cada clase. No cabe con denuncias ni con 20 agravios o más entre los dos. Romperla antes
+de tiempo son **40 agravios** y 5 turnos de tregua, salvo que el otro tenga una expedición de camino al End: entonces nadie
+lo tiene en cuenta, y quien esté en guerra con él lucha con 3 más de fuerza. La victoria no se comparte.
+
 ### Carácter
 
 Cada líder dice qué piensa de ti, de hostil a amistoso, y por qué. Suman o restan los agravios que te guarda, las

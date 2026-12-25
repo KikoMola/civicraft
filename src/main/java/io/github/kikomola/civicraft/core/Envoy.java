@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /** Decide con quien estar en guerra y con quien en paz, con lo que sabe un jugador que lleva la maquina. */
 final class Envoy {
@@ -18,6 +19,8 @@ final class Envoy {
     private static final double GRUDGE = 60;
     /** Lo que pide por ir a la guerra contra alguien de su talla. */
     private static final double FEE = 120;
+    /** Las ganas de paz que da que otro este a punto de ganar. */
+    private static final double COMMON_CAUSE = 2;
 
     private final GameState view;
     private final Race race;
@@ -54,6 +57,22 @@ final class Envoy {
                 || capitals >= Math.max(2, Victory.capitals(race.standings().size()) - 1);
     }
 
+    /** Si se haria amigo de alguien, o aliado: con quien le cae bien y no esta a punto de ganarle. */
+    boolean trusts(int rival, Bond.Kind kind) {
+        return !isWinning(rival) && opinion(rival).total() >= kind.trust;
+    }
+
+    /** Si hay que dejar tirado a un amigo porque va a ganar. */
+    boolean betrays(int friend) {
+        return isWinning(friend);
+    }
+
+    /** Lo fuerte que es frente a otro y a los que saldrian en su defensa, que tardarian en llegar. */
+    private double odds(int prey) {
+        double help = view.diplomacy().defenders(prey, player).stream().filter(race::isAlive).mapToInt(ally -> Math.max(0, race.standings().get(ally).might().army())).sum();
+        return (race.standings().get(player).might().army() + 20.0) / (race.standings().get(prey).might().army() + help / 2 + 20.0);
+    }
+
     /** @param pleading si es uno mismo quien da el paso */
     boolean wantsPeace(int rival, boolean pleading) {
         return weariness(rival) >= (pleading ? PLEA : RELIEF);
@@ -72,6 +91,9 @@ final class Envoy {
         reasons -= view.cities().stream().filter(city -> city.owner() == rival && isBesieged(city)).count() * 2;
         reasons -= ambition == Ambition.CONQUEST ? 1 : 0;
         reasons -= relation.stand(player).grudge() / GRUDGE;
+        // Mejor juntarse contra quien va a ganar.
+        reasons += IntStream.range(0, race.standings().size()).anyMatch(other -> other != player && race.isAlive(other) && race.standings().get(other).journey() > 0)
+                ? COMMON_CAUSE : 0;
         return reasons;
     }
 
@@ -131,7 +153,7 @@ final class Envoy {
         if (busy || view.turn() <= skill.truce || Math.floorMod(view.turn() + player, COUNCIL) != 0) {
             return List.of();
         }
-        return open.stream().filter(rival -> edge(rival) >= nerve() * patience(rival)).map(rival -> new Plan(rival, campaign(rival, army)))
+        return open.stream().filter(rival -> odds(rival) >= nerve() * patience(rival)).map(rival -> new Plan(rival, campaign(rival, army)))
                 .filter(plan -> plan.campaign != null && plan.campaign.stage() != General.Stage.MUSTER)
                 .min(Comparator.<Plan>comparingInt(plan -> plan.campaign.isOverseas() ? 1 : 0).thenComparingInt(plan -> plan.campaign.isOverseas() ? 0
                         : plan.campaign.steps()[plan.campaign.base().tile()]).thenComparingInt(plan -> plan.rival))

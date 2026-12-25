@@ -16,6 +16,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import io.github.kikomola.civicraft.core.Article;
 import io.github.kikomola.civicraft.core.Assault;
+import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Culture;
@@ -276,6 +277,10 @@ public final class GameCodecs {
             PACT.listOf().optionalFieldOf("pacts", List.of()).forGetter(Relation.Trade::pacts),
             Codec.INT.optionalFieldOf("signed", 0).forGetter(Relation.Trade::signed)
     ).apply(i, (offer, pacts, signed) -> new Relation.Trade(offer.orElse(null), pacts, signed)));
+    private static final Codec<Bond> BOND = RecordCodecBuilder.create(i -> i.group(
+            enumCodec(Bond.Kind.class).fieldOf("kind").forGetter(Bond::kind),
+            Codec.INT.fieldOf("until").forGetter(Bond::until)
+    ).apply(i, Bond::new));
     private static final Codec<Relation> RELATION = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("low").forGetter(Relation::low),
             Codec.INT.fieldOf("high").forGetter(Relation::high),
@@ -285,8 +290,10 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("truce", 0).forGetter(Relation::truce),
             STAND.fieldOf("first").forGetter(Relation::first),
             STAND.fieldOf("second").forGetter(Relation::second),
-            TRADE.optionalFieldOf("trade", Relation.Trade.NONE).forGetter(Relation::trade)
-    ).apply(i, Relation::new));
+            TRADE.optionalFieldOf("trade", Relation.Trade.NONE).forGetter(Relation::trade),
+            BOND.optionalFieldOf("bond").forGetter(relation -> Optional.ofNullable(relation.bond()))
+    ).apply(i, (low, high, war, aggressor, since, truce, first, second, trade, bond) ->
+            new Relation(low, high, war, aggressor, since, truce, first, second, trade, bond.orElse(null))));
 
     private static final Codec<Diplomacy> DIPLOMACY = RecordCodecBuilder.create(i -> i.group(
             enumCodec(Diplomacy.Footing.class).fieldOf("footing").forGetter(Diplomacy::footing),

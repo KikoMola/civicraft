@@ -507,6 +507,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             case ACCEPT_DEAL -> accepted(player, rival, map);
             case REFUSE_DEAL -> with(diplomacy.declining(player, rival, turn));
             case DENOUNCE -> with(diplomacy.denouncing(player, rival, turn));
+            case PART -> parted(player, rival, map);
             case OPEN_BORDERS, CLOSE_BORDERS -> openBorders(player, rival, word == Parley.OPEN_BORDERS, map);
         };
     }
@@ -514,8 +515,35 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Un pueblo le declara la guerra a otro. Las tropas de cada uno que estuvieran de paso por la tierra del otro salen antes de empezar. */
     GameState declareWar(int player, int rival, BoardMap map) {
         Diplomacy next = diplomacy.declaring(player, rival, turn);
-        return next == diplomacy ? this : with(diplomacy.opening(player, rival, false).opening(rival, player, false)).evicted(map)
-                .with(next.wronging(player, rival, cause(player, rival).grievances + (diplomacy.between(player, rival).trade().pacts().isEmpty() ? 0 : DEAL_BROKEN)));
+        if (next == diplomacy) {
+            return this;
+        }
+        next = next.wronging(player, rival, cause(player, rival).grievances + (diplomacy.between(player, rival).trade().pacts().isEmpty() ? 0 : DEAL_BROKEN));
+        Diplomacy closed = diplomacy.barring(player, rival);
+        for (int ally : diplomacy.defenders(rival, player)) {
+            if (isAlive(ally)) {
+                next = next.defending(ally, player, turn);
+                closed = closed.barring(ally, player);
+            }
+        }
+        return with(closed).evicted(map).with(next);
+    }
+
+    // --- Amistades y alianzas ---
+
+    /** Un pueblo deja de ser amigo o aliado de otro. Si el otro esta a punto de ganar, nadie se lo tiene en cuenta. */
+    private GameState parted(int player, int rival, BoardMap map) {
+        Diplomacy next = diplomacy.parting(player, rival, turn, launchpad(rival) != null);
+        return next == diplomacy ? this : with(next).evicted(map);
+    }
+
+    /** Fuerza que gana quien lucha contra un enemigo comun: con una alianza de armas o, si va camino de El End, con todos los que lo persiguen. */
+    int comradeship(int player, int foe) {
+        if (foe == Barbarians.OWNER || player == Barbarians.OWNER || !diplomacy.hasTalks() || !atWar(player, foe)) {
+            return 0;
+        }
+        int ally = diplomacy.ally(player, Bond.Kind.WAR);
+        return ally >= 0 && atWar(ally, foe) || launchpad(foe) != null ? Bond.WAR_BONUS : 0;
     }
 
     // --- Tratos ---
@@ -540,6 +568,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             }
             case WAR -> value != giver && value != taker && isAlive(value) && diplomacy.hasTalks() && diplomacy.atWar(taker, value) && !diplomacy.atWar(giver, value)
                     && diplomacy.warProblem(giver, value, turn) == null;
+            case BOND -> article.bond() != null && diplomacy.canBond(giver, taker, article.bond(), turn);
         };
     }
 
@@ -553,7 +582,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             List<Article> given = deal.givenBy(giver);
             // De esmeraldas, de mapas y de fronteras solo cabe una linea; de lo demas, las que hagan falta mientras no se repitan.
             long lines = given.stream().map(article -> switch (article.kind()) {
-                case EMERALDS, TRIBUTE, MAPS, BORDERS -> new Article(article.kind(), 0);
+                case EMERALDS, TRIBUTE, MAPS, BORDERS, BOND -> new Article(article.kind(), 0);
                 case RESOURCE, CITY, WAR -> article;
             }).distinct().count();
             if (lines != given.size() || !given.stream().allMatch(article -> canGive(giver, giver == deal.from() ? deal.to() : deal.from(), article, map))) {
@@ -569,7 +598,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private boolean knowsHow(Deal deal) {
-        return Stream.concat(deal.gives().stream(), deal.asks().stream()).allMatch(article -> culture(deal.from()).has(article.kind().idea));
+        return Stream.concat(deal.gives().stream(), deal.asks().stream()).allMatch(article -> culture(deal.from()).has(article.idea()));
     }
 
     private GameState accepted(int player, int rival, BoardMap map) {
@@ -588,7 +617,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                     case EMERALDS -> next.withEmeralds(giver, next.emeraldsOf(giver) - article.value()).withEmeralds(taker, next.emeraldsOf(taker) + article.value());
                     case CITY -> next.withCity(next.cityAt(article.value()).ceded(taker));
                     case WAR -> next.declareWar(giver, article.value(), map);
-                    case TRIBUTE, RESOURCE, MAPS, BORDERS -> next;
+                    case TRIBUTE, RESOURCE, MAPS, BORDERS, BOND -> next;
                 };
             }
         }
@@ -829,7 +858,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public int science(int player, Faction faction, BoardMap map) {
         Nation nation = nation(player, faction);
         int total = cities.stream().filter(c -> c.owner() == player).mapToInt(city -> city.science(map, nation)).sum();
-        return total + (holds(player, Project.ENDER_EYES) ? total * EYES_SCIENCE / 100 : 0);
+        int extra = (holds(player, Project.ENDER_EYES) ? EYES_SCIENCE : 0) + (diplomacy.ally(player, Bond.Kind.SCIENCE) >= 0 ? Bond.SCIENCE_BONUS : 0);
+        return total + total * extra / 100;
     }
 
     /** Si alguna ciudad de un jugador tiene algo construido. */
@@ -1061,7 +1091,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             return new Strike(unit.id(), from, target, 0, 0, false, false, true, false, -1);
         }
         Culture culture = culture(unit.owner());
-        int attack = strength(unit, from, setup, map) + siege(unit, target, map) + momentum(unit, from, city == null ? victim : null, map) + culture.zeal(rival);
+        int attack = strength(unit, from, setup, map) + siege(unit, target, map) + momentum(unit, from, city == null ? victim : null, map) + culture.zeal(rival) + comradeship(unit.owner(), rival);
         int defense = city != null ? city.strength(victim, nation(rival, setup.faction(rival))) : defense(victim, unit.owner(), setup, map);
         int health = walled ? city.walls() : city != null ? city.health() : victim.health();
         double weight = walled ? unit.type().siege * culture.wallDamage() : city == null && victim.type().trait == UnitType.Trait.ARMOR ? ARMOR : 1;
@@ -1155,7 +1185,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Fuerza con la que se defiende una unidad en campo abierto. */
     private int defense(Unit unit, int attacker, GameSetup setup, BoardMap map) {
         Culture culture = culture(unit.owner());
-        return strength(unit, unit.tile(), setup, map) + Strike.cover(tile(unit.tile(), map)) + culture.discipline() + culture.zeal(attacker)
+        return strength(unit, unit.tile(), setup, map) + Strike.cover(tile(unit.tile(), map)) + culture.discipline() + culture.zeal(attacker) + comradeship(unit.owner(), attacker)
                 - (unit.type().isAircraft() ? GROUNDED : 0);
     }
 
@@ -1355,14 +1385,15 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** La ciudad en la que predicaria un clerigo: de la suya y las que tiene pegadas, la que mas le queda por convertir. */
     public City audience(Unit cleric, BoardMap map) {
-        return cities.stream().filter(city -> map.grid().distance(city.tile(), cleric.tile()) <= Faith.EARSHOT)
+        int brethren = diplomacy.ally(cleric.owner(), Bond.Kind.FAITH);
+        return cities.stream().filter(city -> city.owner() != brethren || brethren < 0).filter(city -> map.grid().distance(city.tile(), cleric.tile()) <= Faith.EARSHOT)
                 .max(Comparator.comparingInt(city -> city.population() - city.faith().of(cleric.owner()))).orElse(null);
     }
 
-    /** Si a una ciudad le cuesta mas escuchar los sermones de un jugador porque los suyos no le han abierto las fronteras. */
+    /** Si a una ciudad le cuesta mas escuchar los sermones de un jugador: los suyos no le han abierto las fronteras, o tienen una alianza de fe. */
     boolean isGuarded(City city, int player) {
         Relation relation = diplomacy.between(city.owner(), player);
-        return diplomacy.hasTalks() && city.owner() != player && (relation == null || !relation.isOpen(city.owner()));
+        return diplomacy.hasTalks() && city.owner() != player && (relation == null || !relation.isOpen(city.owner()) || diplomacy.ally(city.owner(), Bond.Kind.FAITH) >= 0);
     }
 
     /** El turno de un clerigo que predica. Con el ultimo sermon se retira. */
@@ -1631,11 +1662,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
      * @param troops tropas que mantiene
      * @param free   las que no cobran
      * @param wages  lo que se llevan las demas: 1 cada una, y nunca mas de la mitad de lo que entra
+     * @param bonds  lo que le da una alianza de comercio
      * @param pacts  lo que recibe de otros pueblos por lo pactado, menos lo que les da
      */
-    public record Budget(int cities, int troops, int free, int wages, int pacts) {
+    public record Budget(int cities, int troops, int free, int wages, int bonds, int pacts) {
         public int income() {
-            return cities - wages + pacts;
+            return cities - wages + bonds + pacts;
         }
     }
 
@@ -1650,7 +1682,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         int income = own.stream().mapToInt(city -> city.emeralds(map, nation)).sum();
         int troops = (int) units.stream().filter(unit -> unit.owner() == player && unit.type().isTroop()).count();
         int free = FREE_TROOPS * own.size() + culture(player).freeTroops(own.size());
-        return new Budget(income, troops, free, Math.clamp(troops - free, 0, income / 2), tributes(player, true) - tributes(player, false));
+        return new Budget(income, troops, free, Math.clamp(troops - free, 0, income / 2),
+                own.isEmpty() || diplomacy.ally(player, Bond.Kind.TRADE) < 0 ? 0 : Bond.TRADE_BONUS, tributes(player, true) - tributes(player, false));
     }
 
     private int tributes(int player, boolean incoming) {

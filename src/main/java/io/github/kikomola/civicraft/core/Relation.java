@@ -13,8 +13,9 @@ import java.util.List;
  * @param truce     hasta que turno se han comprometido a no declararse la guerra, sin contarlo, o 0
  * @param first     lo que hace {@code low} con el otro, y {@code second}, al reves
  * @param trade     lo que tienen a medias
+ * @param bond      si son amigos o aliados, o {@code null}
  */
-public record Relation(int low, int high, boolean war, int aggressor, int since, int truce, Stand first, Stand second, Trade trade) {
+public record Relation(int low, int high, boolean war, int aggressor, int since, int truce, Stand first, Stand second, Trade trade, Bond bond) {
     /** Turnos de guerra antes de los que nadie quiere oir hablar de paz. */
     public static final int FIRST_TALKS = 5;
     /** Turnos que dura la tregua que sigue a una guerra. */
@@ -136,12 +137,14 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
         TOO_SOON,
         /** Ya hay una oferta en pie, o acaban de rechazarla. */
         WAITING,
+        /** Son amigos, o aliados. */
+        FRIENDS,
         /** En esta partida no hay paz que valga. */
         TOTAL_WAR
     }
 
     static Relation of(int one, int other, boolean war, int turn) {
-        return new Relation(Math.min(one, other), Math.max(one, other), war, -1, turn, 0, Stand.NEUTRAL, Stand.NEUTRAL, Trade.NONE);
+        return new Relation(Math.min(one, other), Math.max(one, other), war, -1, turn, 0, Stand.NEUTRAL, Stand.NEUTRAL, Trade.NONE, null);
     }
 
     public boolean involves(int player) {
@@ -158,11 +161,34 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
     }
 
     Relation with(int player, Stand stand) {
-        return new Relation(low, high, war, aggressor, since, truce, player == low ? stand : first, player == low ? second : stand, trade);
+        return new Relation(low, high, war, aggressor, since, truce, player == low ? stand : first, player == low ? second : stand, trade, bond);
     }
 
     Relation with(Trade next) {
-        return new Relation(low, high, war, aggressor, since, truce, first, second, next);
+        return new Relation(low, high, war, aggressor, since, truce, first, second, next, bond);
+    }
+
+    Relation with(Bond next) {
+        return new Relation(low, high, war, aggressor, since, truce, first, second, trade, next);
+    }
+
+    /** Sin nada que los una, y con unos turnos para que quien se queda solo se prepare. */
+    Relation parted(int newTruce) {
+        return new Relation(low, high, war, aggressor, since, Math.max(truce, newTruce), first, second, trade, null);
+    }
+
+    public boolean isAllied() {
+        return bond != null && bond.isAlliance();
+    }
+
+    public boolean isAllied(Bond.Kind kind) {
+        return bond != null && bond.kind() == kind;
+    }
+
+    /** Con las dos fronteras cerradas, aunque se hubieran comprometido a lo contrario. */
+    Relation barred() {
+        return new Relation(low, high, war, aggressor, since, truce, first.opening(false), second.opening(false),
+                new Trade(trade.offer, trade.pacts.stream().filter(pact -> pact.article().kind() != Article.Kind.BORDERS).toList(), trade.signed), null);
     }
 
     /** Si uno de los dos deja pasar al otro por su tierra, porque quiere o porque se ha comprometido. */
@@ -170,18 +196,18 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
         return stand(owner).opens || isBound(owner);
     }
 
-    /** Si uno de los dos se ha comprometido a tener abierta la frontera. */
+    /** Si uno de los dos se ha comprometido a tener abierta la frontera. Entre aliados, los dos. */
     public boolean isBound(int owner) {
-        return trade.pacts.stream().anyMatch(pact -> pact.giver() == owner && pact.article().kind() == Article.Kind.BORDERS);
+        return isAllied() || trade.pacts.stream().anyMatch(pact -> pact.giver() == owner && pact.article().kind() == Article.Kind.BORDERS);
     }
 
     /** Los mismos dos pueblos, desde ahora en guerra: las fronteras y las ofertas ya no cuentan. */
     Relation atWar(int culprit, int turn) {
-        return new Relation(low, high, true, culprit, turn, 0, first.settled(), second.settled(), new Trade(null, List.of(), trade.signed));
+        return new Relation(low, high, true, culprit, turn, 0, first.settled(), second.settled(), new Trade(null, List.of(), trade.signed), null);
     }
 
     Relation atPeace(int turn) {
-        return new Relation(low, high, false, aggressor, turn, turn + TRUCE, first.settled(), second.settled(), new Trade(null, List.of(), trade.signed));
+        return new Relation(low, high, false, aggressor, turn, turn + TRUCE, first.settled(), second.settled(), new Trade(null, List.of(), trade.signed), null);
     }
 
     /** Turnos de tregua que quedan. */
@@ -196,12 +222,12 @@ public record Relation(int low, int high, boolean war, int aggressor, int since,
 
     /** Lo que saben de ellos los demas. */
     Relation inPublic() {
-        return new Relation(low, high, war, aggressor, since, truce, first.opening(isOpen(low)).inPublic(), second.opening(isOpen(high)).inPublic(), new Trade(null, List.of(), trade.signed));
+        return new Relation(low, high, war, aggressor, since, truce, first.opening(isOpen(low)).inPublic(), second.opening(isOpen(high)).inPublic(), new Trade(null, List.of(), trade.signed), bond);
     }
 
     /** Un turno despues: caducan las ofertas y las denuncias, y los agravios se van olvidando. */
     Relation refreshed(int turn) {
-        Relation next = with(trade.refreshed(turn));
+        Relation next = with(trade.refreshed(turn)).with(bond == null ? null : bond.refreshed(turn));
         for (int player : new int[]{low, high}) {
             Stand stand = stand(player).resenting(stand(player).grudge - 1).thanking(-turn % 2);
             stand = stand.asked > 0 && turn - stand.asked >= OFFER ? stand.asking(0) : stand;

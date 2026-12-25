@@ -8,6 +8,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.core.Article;
+import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Government;
 import io.github.kikomola.civicraft.core.Idea;
@@ -72,6 +73,9 @@ public class IdeaScreen extends TreeScreen<Idea> {
         idea.governments().forEach(government -> icons.add(GovernmentScreen.icon(government)));
         idea.policies().forEach(policy -> icons.add(GovernmentScreen.icon(policy)));
         articles(idea).forEach(kind -> icons.add(DealScreen.icon(new Article(kind, 0))));
+        if (idea == Bond.Kind.WAR.idea) {
+            icons.add(DealScreen.icon(Bond.Kind.WAR));
+        }
         return icons;
     }
 
@@ -94,6 +98,9 @@ public class IdeaScreen extends TreeScreen<Idea> {
     }
 
     static List<Component> deals(Idea idea) {
+        if (idea == Bond.Kind.WAR.idea) {
+            return List.of(Component.translatable("civicraft.culture.deal", Component.translatable("civicraft.bond.alliances")));
+        }
         return articles(idea).<Component>map(kind -> Component.translatable("civicraft.culture.deal", Component.translatable("civicraft.deal." + kind.id() + ".any"))).toList();
     }
 

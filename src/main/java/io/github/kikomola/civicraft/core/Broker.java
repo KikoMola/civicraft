@@ -22,8 +22,10 @@ final class Broker {
     private final Envoy envoy;
     private final int player;
     private final BoardMap map;
+    private final Ambition ambition;
 
-    Broker(Match match, Envoy envoy, int player) {
+    Broker(Match match, Envoy envoy, int player, Ambition ambition) {
+        this.ambition = ambition;
         this.match = match;
         this.view = match.view(player);
         this.envoy = envoy;
@@ -63,6 +65,12 @@ final class Broker {
             }
             return ideas;
         }
+        List<Bond.Kind> bonds = relation.bond() == null ? List.of(Bond.Kind.FRIENDSHIP) : courtship();
+        Deal union = bonds.stream().filter(kind -> view.culture(player).has(kind.idea) && view.diplomacy().canBond(player, rival, kind, view.turn())).findFirst()
+                .map(kind -> deal(rival, List.of(Article.bond(kind)), List.of())).orElse(null);
+        if (union != null && match.appraise(union) >= 0) {
+            ideas.add(union);
+        }
         // Que se una a una guerra que ya tiene.
         if (view.culture(player).has(Article.Kind.WAR.idea)) {
             view.diplomacy().enemies(player).stream().filter(foe -> match.state().isAlive(foe) && envoy.edge(foe) < 1.5)
@@ -80,7 +88,22 @@ final class Broker {
                 ideas.add(deal(rival, List.of(Article.resource(resource)), List.of(new Article(Article.Kind.EMERALDS, price))));
             }
         }
+        if (union != null) {
+            ideas.add(union); // aunque parezca que va a decir que no, por preguntar
+        }
         return ideas;
+    }
+
+    /** Las alianzas que prefiere, por orden. */
+    private List<Bond.Kind> courtship() {
+        Bond.Kind first = switch (ambition) {
+            case CONQUEST -> Bond.Kind.WAR;
+            case FAITH -> Bond.Kind.FAITH;
+            case SCIENCE -> Bond.Kind.SCIENCE;
+        };
+        List<Bond.Kind> all = new ArrayList<>(List.of(first));
+        Bond.Kind.alliances().stream().filter(kind -> kind != first).forEach(all::add);
+        return all;
     }
 
     /** Anade la compra de algo, si hay un precio que le valga al otro y no pasa de lo que se quiere pagar. */
