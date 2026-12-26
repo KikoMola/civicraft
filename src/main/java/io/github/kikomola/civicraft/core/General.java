@@ -20,7 +20,9 @@ final class General {
     /** Hasta donde se extiende la reunion en torno a la ciudad de la que se sale. */
     static final int MUSTER = 3;
     /** Tropas que se cuenta con poder llevar en barca a la vez. */
-    static final int LANDING_FORCE = 8;
+    static final int LANDING_FORCE = 12;
+    /** Barcas con las que hacerlo, en mas de un viaje si hace falta. */
+    static final int FLEET = 8;
     /** Tropas a bordo con las que sale la flota. */
     private static final int WAVE = 5;
     /** Tropas a bordo con las que sale de todas formas de vez en cuando, y cada cuantos turnos. */
@@ -166,10 +168,13 @@ final class General {
             List<Unit> landed = within(army, target, steps, CAMP_FAR);
             double score = prize(target) - 2.0 * voyage - 5.0 * losses + MOMENTUM * Math.min(HOST, landed.size())
                     + (City.MAX_HEALTH - target.health()) / 10.0;
-            if (losses >= 0 && score > bestScore) {
+            // Como por tierra: a falta de otra cosa, a base de insistir.
+            boolean stubborn = losses < 0 && force.size() >= HORDE + 2 * defenders(target);
+            score -= stubborn ? RELUCTANCE : 0;
+            if ((losses >= 0 || stubborn) && score > bestScore) {
                 bestScore = score;
                 boolean full = aboard.size() >= Math.min(WAVE, aboard.size() + recruits.size()) || aboard.size() >= SQUAD && view.turn() % TIDE == 0;
-                best = new Campaign(target, null, steps, losses(target, landed) >= 0 ? Stage.STORM : full || underWay ? Stage.MARCH : Stage.MUSTER);
+                best = new Campaign(target, null, steps, losses(target, landed) >= 0 || stubborn && landed.size() >= HORDE ? Stage.STORM : full || underWay ? Stage.MARCH : Stage.MUSTER);
             }
         }
         return best;

@@ -744,7 +744,8 @@ public final class ClientGame {
     /** Prepara la representacion de un ataque. {@link #state} es todavia el anterior. */
     private void stage(Assault assault) {
         Strike strike = assault.strike();
-        Unit attacker = assault.attacker();
+        Unit mover = assault.attacker();
+        Unit attacker = mover != null && mover.type().isTransport() ? mover.cargo() : mover; // el asalto es cosa del pasajero
         Unit defender = state.unitAt(strike.target());
         City city = state.cityAt(strike.target());
         if (city == null && defender == null) {
@@ -755,13 +756,13 @@ public final class ClientGame {
         boolean suffered = owner != viewer && (city != null ? city.owner() : defender.owner()) == viewer;
         boolean own = suffered || owner == viewer;
         if (attacker != null) {
-            walks.remove(attacker.id());
+            walks.remove(mover.id());
         }
         // Si no se ve al wither que le ha salido al paso, al menos se ve lo que le ha hecho.
         Unit guard = attacker == null || strike.taken() == 0 ? null : state.interceptor(attacker, strike.target(), board.map());
         // Lo que hagan otros entre si solo se representa si se esta mirando.
         if (!skipping && (own || camera.shows(strike.target()))) {
-            battle = new Battle(strike, attacker, owner, defender, strike.behind() < 0 ? null : state.unitAt(strike.behind()), city,
+            battle = new Battle(strike, mover, owner, defender, strike.behind() < 0 ? null : state.unitAt(strike.behind()), city,
                     guard == defender ? null : guard, board.grid().distance(strike.from(), strike.target()), assault.approach());
             if (suffered && isReady() && !camera.shows(strike.target())) {
                 camera.lookAt(strike.target());
@@ -863,6 +864,9 @@ public final class ClientGame {
         if (battle != null) {
             if (battle.attacker != null) {
                 actors.add(battle.attackerNow());
+                if (battle.boatNow() != null) {
+                    actors.add(battle.boatNow());
+                }
             }
             if (battle.second != null) {
                 actors.add(battle.secondNow());

@@ -241,7 +241,7 @@ class WondersTest {
         City crowded = city(0, HOME, built(Project.WORKSHOP, HOME), works.toArray(Improvement[]::new));
         City roomy = city(0, AWAY, Industry.EMPTY);
         assertTrue(crowded.zoneSites(Project.END_PORTAL, MAP).isEmpty());
-        Steward steward = new Steward(state(List.of(), crowded, roomy), 0, Faction.SIROCCO, MAP, Ambition.SCIENCE, Skill.RUTHLESS, 0, false);
+        Steward steward = new Steward(state(List.of(), crowded, roomy), 0, Faction.SIROCCO, MAP, Ambition.SCIENCE, Skill.RUTHLESS, 0, 0, 0);
         assertEquals(AWAY, steward.spaceport().tile());
     }
 }

@@ -43,17 +43,21 @@ final class Steward {
     /** Barcas que hacen falta para la guerra. */
     private final int fleet;
     private final int boats;
+    /** Tropas que hacen falta cuanto antes, ademas de las que guardan las ciudades, para cruzar el mar. */
+    private final int recruits;
     private final List<City> cities;
 
     /**
      * @param view     el estado tal y como lo conoce el jugador
      * @param fleet    barcas que hacen falta para la guerra
-     * @param stranded si hay civiles que solo pueden seguir por mar
+     * @param stranded cuantos civiles hay que solo pueden seguir por mar
+     * @param recruits tropas que faltan para cruzar el mar
      */
-    Steward(GameState view, int player, Faction faction, BoardMap map, Ambition ambition, Skill skill, int fleet, boolean stranded) {
+    Steward(GameState view, int player, Faction faction, BoardMap map, Ambition ambition, Skill skill, int fleet, int stranded, int recruits) {
+        this.recruits = recruits;
         this.skill = skill;
         this.fleet = fleet;
-        boats = Math.max(fleet, stranded ? 2 * BOATS : BOATS);
+        boats = Math.max(fleet, stranded > 0 ? Math.clamp(stranded, 2 * BOATS, 3 * BOATS) : BOATS);
         this.ambition = ambition;
         this.view = view;
         this.player = player;
@@ -302,8 +306,11 @@ final class Steward {
             wishes.add(Project.TEMPLE);
         }
         wishes.add(Project.LIBRARY);
+        if (ambition == Ambition.FAITH && count(UnitType.CLERIC) < cities.size()) {
+            wishes.add(Project.CLERIC);
+        }
         wishes.add(Project.JUKEBOX);
-        if (troops() < cities.size() + 1) {
+        if (troops() < cities.size() + (ambition == Ambition.CONQUEST ? Math.max(1, recruits) : 1)) {
             addTroops(wishes);
         }
         if (city.industry().has(Project.MARKET) && view.ventures(-1, city, map).stream().anyMatch(venture -> view.isQuiet(venture, map))) {

@@ -22,6 +22,9 @@ final class Envoy {
     /** Las ganas de paz que da que otro este a punto de ganar. */
     private static final double COMMON_CAUSE = 2;
 
+    /** Pasos hacia la victoria cientifica con los que un rival da miedo: la tecnologia, el portal y los ojos. */
+    private static final int ALARM = 3;
+
     private final GameState view;
     private final Race race;
     private final GameSetup setup;
@@ -49,11 +52,16 @@ final class Envoy {
         return Opinion.of(view, race, setup, map, player, rival);
     }
 
+    /** Si alguien ya solo tiene que preparar su expedicion al End, o la tiene de camino. Con un mar por medio, despues seria tarde. */
+    private boolean isLeaving(int rival) {
+        return race.standings().get(rival).steps() >= ALARM;
+    }
+
     /** Si hay que pararle los pies a alguien antes de que gane, o si ya se ha quedado con la fe de los propios. */
     private boolean isWinning(int rival) {
         int alive = (int) race.standings().stream().filter(Race.Standing::alive).count();
         long capitals = view.cities().stream().filter(city -> race.isCapital(city.tile()) && city.owner() == rival).count();
-        return race.standings().get(rival).journey() > 0 || race.standings().get(player).religion() == rival || race.peoplesOf(rival) >= Math.max(2, Victory.flocks(alive) - 1)
+        return isLeaving(rival) || race.standings().get(player).religion() == rival || race.peoplesOf(rival) >= Math.max(2, Victory.flocks(alive) - 1)
                 || capitals >= Math.max(2, Victory.capitals(race.standings().size()) - 1);
     }
 
@@ -92,7 +100,7 @@ final class Envoy {
         reasons -= ambition == Ambition.CONQUEST ? 1 : 0;
         reasons -= relation.stand(player).grudge() / GRUDGE;
         // Mejor juntarse contra quien va a ganar.
-        reasons += IntStream.range(0, race.standings().size()).anyMatch(other -> other != player && race.isAlive(other) && race.standings().get(other).journey() > 0)
+        reasons += IntStream.range(0, race.standings().size()).anyMatch(other -> other != player && race.isAlive(other) && isLeaving(other))
                 ? COMMON_CAUSE : 0;
         return reasons;
     }
@@ -154,7 +162,8 @@ final class Envoy {
             return List.of();
         }
         return open.stream().filter(rival -> odds(rival) >= nerve() * patience(rival)).map(rival -> new Plan(rival, campaign(rival, army)))
-                .filter(plan -> plan.campaign != null && plan.campaign.stage() != General.Stage.MUSTER)
+                // La flota se arma con la guerra ya en marcha: basta con que haya a donde ir y con quien.
+                .filter(plan -> plan.campaign != null && (plan.campaign.isOverseas() || plan.campaign.stage() != General.Stage.MUSTER))
                 .min(Comparator.<Plan>comparingInt(plan -> plan.campaign.isOverseas() ? 1 : 0).thenComparingInt(plan -> plan.campaign.isOverseas() ? 0
                         : plan.campaign.steps()[plan.campaign.base().tile()]).thenComparingInt(plan -> plan.rival))
                 .map(plan -> List.of(plan.rival)).orElse(List.of());
