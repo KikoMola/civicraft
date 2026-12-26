@@ -123,6 +123,7 @@ public record Style(List<String> town, List<String> suburbs, String temple, Stri
             case TAIGA -> TAIGA;
             case PIGLINS -> PIGLINS;
             case ENDERMEN -> ENDERMEN;
+            case NEUTRAL -> MEADOW; // cada una es del estilo de su tierra: ver CityState.kin
             case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }

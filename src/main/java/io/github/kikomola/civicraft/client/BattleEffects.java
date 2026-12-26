@@ -277,7 +277,7 @@ final class BattleEffects {
         }
         if (battle.city != null && battle.city.walls() > 0) {
             boolean falls = battle.strike.dealt() >= battle.city.walls();
-            BlockState stone = Style.of(game.faction(battle.city.founder())).wall().defaultBlockState();
+            BlockState stone = Style.of(game.look(battle.city.founder())).wall().defaultBlockState();
             // Cascotes a lo largo de toda la muralla y no solo en la plaza.
             burst(game, target, new BlockParticleOption(ParticleTypes.BLOCK, stone), falls ? 500 : 60 + 3 * battle.strike.dealt(), 7);
             play(falls ? SoundEvents.GENERIC_EXPLODE.value() : SoundEvents.STONE_BREAK, 0.7F);

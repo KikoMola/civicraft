@@ -40,6 +40,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Los agravios que guarda un pueblo por lo que le hacen. */
     public static final int CAPITAL_TAKEN = 50;
     public static final int CITY_TAKEN = 25;
+    public static final int CITY_STATE_TAKEN = 40;
     public static final int CITY_CONVERTED = 10;
     public static final int PILLAGED = 3;
     public static final int DEAL_BROKEN = 30;
@@ -141,7 +142,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
-    private GameState withCity(City city) {
+    GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
                 research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
@@ -161,7 +162,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 }
             }
         }
-        return new GameState(1, units, List.of()).with(setup.totalWar() ? Diplomacy.TOTAL_WAR : Diplomacy.PEACE);
+        return CityStates.settle(new GameState(1, units, List.of()).with(setup.totalWar() ? Diplomacy.TOTAL_WAR : Diplomacy.PEACE), starts, setup, map);
     }
 
     public Unit unit(int id) {
@@ -206,9 +207,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return cities.stream().filter(city -> city.founder() == player).findFirst().orElse(null);
     }
 
-    /** Las capitales de todos los que han fundado alguna ciudad. */
+    /** Las capitales de todos los jugadores que han fundado alguna ciudad. */
     List<City> capitals() {
-        return cities.stream().filter(city -> capital(city.founder()) == city).toList();
+        return cities.stream().filter(city -> !CityState.is(city.founder()) && capital(city.founder()) == city).toList();
     }
 
     /** Un pueblo tal y como es ahora. Si ha perdido la ciudad que fundo primero, su capital es la mas antigua que le quede. */
@@ -575,7 +576,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 City city = cityAt(value);
                 yield city != null && city.owner() == giver && !city.equals(capital(giver)) && cities.stream().filter(other -> other.owner() == giver).count() > 1;
             }
-            case WAR -> value != giver && value != taker && isAlive(value) && diplomacy.hasTalks() && diplomacy.atWar(taker, value) && !diplomacy.atWar(giver, value)
+            case WAR -> value != giver && value != taker && !CityState.is(value) && isAlive(value) && diplomacy.hasTalks() && diplomacy.atWar(taker, value) && !diplomacy.atWar(giver, value)
                     && diplomacy.warProblem(giver, value, turn) == null;
             case BOND -> article.bond() != null && diplomacy.canBond(giver, taker, article.bond(), turn);
         };
@@ -657,7 +658,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Este estado con los agravios de haberle quitado una ciudad a otro. Recuperar una propia no es ninguno. */
     GameState resented(int player, City taken) {
         return taken.founder() == player ? this
-                : with(diplomacy.wronging(player, taken.owner(), taken.tile() == capital(taken.founder()).tile() ? CAPITAL_TAKEN : CITY_TAKEN));
+                : with(diplomacy.wronging(player, taken.owner(), CityState.is(taken.owner()) ? CITY_STATE_TAKEN
+                        : taken.tile() == capital(taken.founder()).tile() ? CAPITAL_TAKEN : CITY_TAKEN));
     }
 
     /** Un pueblo le ofrece la paz a otro o, si ya se la habian ofrecido, la firma y cada uno vuelve a su tierra. */
@@ -806,7 +808,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             learned.add(next.research(player).advanced(science(player, setup.faction(player), map)));
             matured.add(culture(player).advanced(culture(player, setup.faction(player), map)));
         }
-        return Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(learned).withCultures(matured).collected(setup, map).settled(map).armored().refreshed().evicted(map), setup, map);
+        return CityStates.muster(Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(CityStates.schooled(learned, next)).withCultures(matured).collected(setup, map).settled(map).armored().refreshed().evicted(map), setup, map), map);
     }
 
     private GameState refreshed() {
@@ -815,7 +817,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado con cada tropa vestida como sabe su pueblo. Los monstruos se arman cuando ya lo han hecho todos los demas. */
     private GameState armored() {
-        int common = IntStream.range(0, research.size()).filter(this::isAlive).map(player -> research(player).armor()).min().orElse(0);
+        int common = IntStream.range(0, Math.min(research.size(), Barbarians.OWNER)).filter(this::isAlive).map(player -> research(player).armor()).min().orElse(0);
         return withUnits(units.stream().map(unit -> unit.wearing(unit.owner() == Barbarians.OWNER ? common : research(unit.owner()).armor())).toList());
     }
 
@@ -912,7 +914,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado con una chispa mas para un jugador, o el mismo si no le sirve de nada. */
     GameState sparked(Technology technology, int player) {
-        if (player == Barbarians.OWNER) {
+        if (player >= Barbarians.OWNER) {
             return this;
         }
         Research after = research(player).sparked(technology);
@@ -1984,6 +1986,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** La ciudad tras un turno de espera, con una casilla mas si ya le toca. */
     private City expanded(City city, GameSetup setup, BoardMap map) {
         City waiting = city.expanding();
+        if (CityState.is(city.owner()) && city.territory().size() >= CityStates.LAND) {
+            return waiting;
+        }
         int claim = waiting.expansion() < City.EXPANSION_TURNS ? -1 : nextClaim(city, setup.faction(city.owner()), map);
         return claim < 0 ? waiting : city.with(claim, 0);
     }

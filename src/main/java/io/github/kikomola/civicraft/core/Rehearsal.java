@@ -410,7 +410,7 @@ public record Rehearsal(Cast cast, Board board) {
             case BLIZZARD -> Terrain.SNOW;
             case SAVANNA, ENDERMEN -> Terrain.PLAINS;
             case TAIGA -> Terrain.TUNDRA;
-            case MEADOW, RAIDERS, PIGLINS, BARBARIANS -> Terrain.GRASSLAND;
+            case MEADOW, RAIDERS, PIGLINS, BARBARIANS, NEUTRAL -> Terrain.GRASSLAND;
         };
     }
 

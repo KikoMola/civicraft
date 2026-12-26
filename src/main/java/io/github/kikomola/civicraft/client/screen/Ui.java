@@ -10,6 +10,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
 
 /** Paleta y piezas de dibujo comunes a todas las pantallas. */
 final class Ui {
@@ -104,6 +105,15 @@ final class Ui {
         }
         g.disableScissor();
         g.setColor(1, 1, 1, 1);
+    }
+
+    /** Un objeto a otro tamano. */
+    static void item(GuiGraphics g, ItemStack stack, float x, float y, float size) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(size / 16, size / 16, 1);
+        g.renderItem(stack, 0, 0);
+        g.pose().popPose();
     }
 
     /** Escala de texto un paso menor que la de la interfaz, para que siga cayendo en pixeles enteros. */

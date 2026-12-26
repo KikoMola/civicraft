@@ -40,7 +40,7 @@ public record Eureka(int have, int need) {
             case CARPENTRY -> sum.land(2, tile -> tile.feature() == Feature.FOREST);
             case IRRIGATION -> sum.improvements(2, Improvement.Kind.FARM);
             case WRITING -> new Eureka((int) Stream.concat(view.cities().stream().map(City::owner), view.units().stream().map(Unit::owner))
-                    .filter(owner -> owner != player && owner != Barbarians.OWNER).distinct().count(), 1);
+                    .filter(owner -> owner != player && owner < Barbarians.OWNER).distinct().count(), 1);
             case TRADE -> new Eureka((int) sum.own().flatMap(city -> city.territory().stream().filter(city::exploits))
                     .map(tile -> map.tile(tile).resource()).filter(resource -> resource != Resource.NONE).distinct().count(), 2);
             case MASONRY -> sum.improvements(1, Improvement.Kind.MINE);

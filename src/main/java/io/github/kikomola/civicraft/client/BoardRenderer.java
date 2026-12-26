@@ -162,9 +162,9 @@ final class BoardRenderer {
                     pose.scale(size, size, size);
                 }
                 if (unit.type() == UnitType.MERCHANT && game.board().shape().column((int) Math.floor(at.x), (int) Math.floor(at.z)).tile().isNavigable()) {
-                    UnitModels.unit(pose, buffers, UnitType.BOAT, game.faction(unit.owner()), stance.aboard(UnitType.MERCHANT)); // cruza en barca
+                    UnitModels.unit(pose, buffers, UnitType.BOAT, game.look(unit.owner()), stance.aboard(UnitType.MERCHANT)); // cruza en barca
                 } else {
-                    UnitModels.troop(pose, buffers, unit, game.faction(unit.owner()), stance);
+                    UnitModels.troop(pose, buffers, unit, game.look(unit.owner()), stance);
                 }
                 pose.popPose();
             });

@@ -9,6 +9,7 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Unit;
 import io.github.kikomola.civicraft.core.UnitType;
@@ -53,12 +54,29 @@ public final class Diorama {
             case TAIGA -> TAIGA;
             case PIGLINS -> PIGLINS;
             case ENDERMEN -> ENDERMEN;
+            case NEUTRAL -> MEADOW;
             case RAIDERS, BARBARIANS -> RAIDERS; // los barbaros no tienen ni lideres ni ciudades
         };
     }
 
     /** El lider de una faccion en su tierra. {@code (x, y)} es el punto de la pantalla bajo sus pies. */
     public static void leader(GuiGraphics g, Faction faction, float x, float y, float scale, float time) {
+        leader(g, faction, Look.of(faction).leader(), x, y, scale, time);
+    }
+
+    /** Quien gobierna una ciudad-estado, en la tierra en la que esta. */
+    public static void mayor(GuiGraphics g, CityState city, Faction kin, float x, float y, float scale, float time) {
+        leader(g, kin, switch (city.trade) {
+            case SMITHS -> "toolsmith";
+            case SCHOLARS -> "librarian";
+            case PRIESTS -> "cleric";
+            case FARMERS -> "farmer";
+            case MAPMAKERS -> "cartographer";
+            case MASONS -> "mason";
+        }, x, y, scale, time);
+    }
+
+    private static void leader(GuiGraphics g, Faction faction, String profession, float x, float y, float scale, float time) {
         PoseStack pose = begin(g, x, y, scale, 22, -28);
         for (Placed placed : scene(faction)) {
             pose.pushPose();
@@ -69,7 +87,7 @@ public final class Diorama {
         }
         pose.pushPose();
         pose.scale(1.6F, 1.6F, 1.6F);
-        UnitModels.leader(pose, g.bufferSource(), faction, 22, time);
+        UnitModels.leader(pose, g.bufferSource(), faction, profession, 22, time);
         pose.popPose();
         end(g);
     }

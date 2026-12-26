@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapShape;
@@ -42,6 +43,10 @@ public final class ServerSettings {
     private static final ModConfigSpec.BooleanValue TOTAL_WAR = BUILDER
             .comment("Todos contra todos hasta el final, sin diplomacia", "Everyone against everyone to the end, with no diplomacy")
             .define("totalWar", false);
+    private static final ModConfigSpec.EnumValue<CityState.Share> CITY_STATES = BUILDER
+            .comment("Ciudades-estado neutrales: ninguna, una por jugador o dos por jugador si caben. Con totalWar no hay",
+                    "Neutral city-states: none, one per player, or two per player if they fit. None with totalWar")
+            .defineEnum("cityStates", CityState.Share.ONE);
     private static final ModConfigSpec.LongValue SEED = BUILDER
             .comment("0: al azar / random")
             .defineInRange("seed", 0L, Long.MIN_VALUE, Long.MAX_VALUE);
@@ -63,7 +68,7 @@ public final class ServerSettings {
             factions.add(faction(i < names.size() ? names.get(i) : RANDOM, random));
         }
         return new GameSetup(loaded ? WORLD.get() : World.OVERWORLD, size, loaded ? SHAPE.get() : MapShape.CONTINENTS, seed != 0 ? seed : random.nextInt(100_000_000), factions,
-                loaded ? RIVALS.get() : Skill.NORMAL, loaded && BARBARIANS.get(), loaded && TOTAL_WAR.get());
+                loaded ? RIVALS.get() : Skill.NORMAL, loaded && BARBARIANS.get(), loaded && TOTAL_WAR.get(), loaded ? CITY_STATES.get() : CityState.Share.NONE);
     }
 
     private static Faction faction(String name, Random random) {

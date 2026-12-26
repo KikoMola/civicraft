@@ -62,7 +62,7 @@ final class Agenda {
                 int refused = relation.stand(other).refused();
                 yield refused > 0 && turn - refused < Relation.RECENT ? -1 : relation.stand(leader).favor() > 0 ? 1 : 0;
             }
-            case BARBARIANS -> 0;
+            case BARBARIANS, NEUTRAL -> 0;
         };
     }
 

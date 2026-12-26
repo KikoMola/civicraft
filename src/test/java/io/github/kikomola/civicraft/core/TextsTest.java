@@ -112,6 +112,12 @@ class TextsTest {
             }
             keys.addAll(List.of("agenda." + faction.id() + ".likes", "agenda." + faction.id() + ".dislikes"));
         }
+        for (CityState city : CityState.values()) {
+            keys.addAll(List.of("city_state." + city.id(), "trade." + city.trade.id(), "trade." + city.trade.id() + ".desc"));
+        }
+        for (CityState.Share share : CityState.Share.values()) {
+            keys.add("city_states." + share.id());
+        }
         for (Opinion.Motive motive : Opinion.Motive.values()) {
             keys.add("opinion." + motive.id());
         }

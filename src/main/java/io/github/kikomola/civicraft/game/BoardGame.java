@@ -10,6 +10,8 @@ import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Bot;
+import io.github.kikomola.civicraft.core.CityState;
+import io.github.kikomola.civicraft.core.CityStates;
 import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Deed;
 import io.github.kikomola.civicraft.core.GameState;
@@ -210,6 +212,11 @@ public final class BoardGame extends SavedData {
             }
         }
         try {
+            CityStates.play(match).forEach(this::replace);
+        } catch (RuntimeException e) {
+            CiviCraft.LOGGER.error("Las ciudades-estado no han podido jugar el turno {}", state().turn(), e);
+        }
+        try {
             Barbarians.play(match).forEach(this::replace);
         } catch (RuntimeException e) {
             CiviCraft.LOGGER.error("Los barbaros no han podido jugar el turno {}", state().turn(), e);
@@ -337,10 +344,12 @@ public final class BoardGame extends SavedData {
     /** Un jugador le dice algo a otro. Si a ese no lo lleva nadie, contesta en el momento. */
     public boolean talk(int player, int rival, Parley word) {
         begin();
-        if (player == Table.OBSERVER || !state().isAlive(player) || !state().isAlive(rival) || !replace(match.parley(word, player, rival))) {
+        if (player == Table.OBSERVER || !state().isAlive(player) || !state().isAlive(rival) || CityState.is(rival) && !word.suitsCityStates() || !replace(match.parley(word, player, rival))) {
             return false;
         }
-        if (table.seats().get(rival).isFree()) {
+        if (CityState.is(rival)) {
+            CityStates.answer(match, rival).forEach(this::replace);
+        } else if (table.seats().get(rival).isFree()) {
             Bot.answer(match, rival).forEach(this::replace);
         }
         return true;

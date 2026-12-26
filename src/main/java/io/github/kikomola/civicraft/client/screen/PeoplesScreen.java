@@ -10,6 +10,8 @@ import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.Bond;
+import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
@@ -41,8 +43,14 @@ public class PeoplesScreen extends Screen {
     private static final int GREEN = 0xFF9BD05A;
     private static final int RED = 0xFFE08A7A;
 
+    /** Lo que ocupan arriba las dos pestanas, si hay ciudades-estado, y lo menos que puede medir una fila si no caben. */
+    private static final int HEADS = 19;
+    private static final int TIGHT_ROW = 14;
+
     /** El pueblo elegido, o -1 para el primero. */
     private int chosen;
+    /** Si se miran las ciudades-estado y no los pueblos. */
+    private boolean cities;
     /** Si ya se ha pulsado una vez declarar la guerra, y falta confirmarlo. */
     private boolean armed;
     /** Lo mismo, con dejar de ser amigos. */
@@ -52,12 +60,15 @@ public class PeoplesScreen extends Screen {
     private UiButton denounce;
     private UiButton other;
     private UiButton haggle;
+    private UiButton peoplesHead;
+    private UiButton citiesHead;
 
     /** @param chosen de quien se quiere hablar, o -1 @param armed si es para declararle la guerra */
     public PeoplesScreen(int chosen, boolean armed) {
         super(Component.translatable("civicraft.peoples.title"));
         this.chosen = chosen;
         this.armed = armed;
+        this.cities = CityState.is(chosen);
     }
 
     @Override
@@ -73,8 +84,40 @@ public class PeoplesScreen extends Screen {
                 UiButton.Style.NORMAL, () -> speakOut(game)));
         other = addRenderableWidget(new UiButton(panelX() + 13 + third * 2, y, third, BUTTON, Component.empty(), UiButton.Style.NORMAL, () -> press(game, false)));
         haggle = addRenderableWidget(new UiButton(panelX() + 5, y - BUTTON - 5, (int) (panelWidth() * 0.32), BUTTON, Component.empty(), UiButton.Style.NORMAL,
-                () -> minecraft.setScreen(new DealScreen(game.viewer(), chosen))));
+                () -> haggle(game)));
+        int half = (LIST - 3) / 2;
+        peoplesHead = addRenderableWidget(new UiButton(MARGIN, TOP, half, HEADS - 4, Component.translatable("civicraft.peoples.tab.peoples"), UiButton.Style.NORMAL, () -> turnTo(false)));
+        citiesHead = addRenderableWidget(new UiButton(MARGIN + LIST - half, TOP, half, HEADS - 4, Component.translatable("civicraft.peoples.tab.city_states"), UiButton.Style.NORMAL, () -> turnTo(true)));
         refresh(game);
+    }
+
+    /** Pasa de los pueblos a las ciudades-estado, o al reves. */
+    private void turnTo(boolean newCities) {
+        if (cities != newCities) {
+            cities = newCities;
+            chosen = -1;
+        }
+    }
+
+    /** El boton de debajo del retrato: tratar con un pueblo, o ir a ver una ciudad. */
+    private void haggle(ClientGame game) {
+        if (!cities) {
+            minecraft.setScreen(new DealScreen(game.viewer(), chosen));
+        } else if (city(game) != null) {
+            onClose();
+            game.visit(city(game));
+        }
+    }
+
+    /** Los que salen en la lista. */
+    private List<Integer> known(ClientGame game) {
+        return cities ? game.neighbours() : game.acquaintances();
+    }
+
+    /** La ciudad-estado elegida, como se la recuerda. */
+    @Nullable
+    private City city(ClientGame game) {
+        return game.state().cities().stream().filter(city -> city.owner() == chosen).findFirst().orElse(null);
     }
 
     private static int panelX() {
@@ -87,22 +130,36 @@ public class PeoplesScreen extends Screen {
 
     /** Pone al dia la lista y lo que se puede hacer: mientras se mira pueden cambiar las dos cosas. */
     private void refresh(ClientGame game) {
-        List<Integer> known = game.acquaintances();
+        boolean both = !game.neighbours().isEmpty();
+        cities &= both;
+        cities |= both && game.acquaintances().isEmpty();
+        peoplesHead.visible = citiesHead.visible = both;
+        peoplesHead.active = !game.acquaintances().isEmpty();
+        peoplesHead.setSelected(!cities);
+        citiesHead.setSelected(cities);
+        List<Integer> known = known(game);
         if (!known.contains(chosen)) {
             chosen = known.isEmpty() ? -1 : known.getFirst();
             armed = false;
+            parting = false;
         }
-        if (tabs.size() != known.size()) {
+        int top = both ? TOP + HEADS : TOP;
+        if (tabs.size() != known.size() || !tabs.isEmpty() && tabs.getFirst().getY() != top) {
             tabs.forEach(this::removeWidget);
             tabs.clear();
+            int row = known.isEmpty() ? ROW : Math.clamp((height - BOTTOM - top) / known.size(), TIGHT_ROW, ROW);
             for (int i = 0; i < known.size(); i++) {
-                tabs.add(addRenderableWidget(new Tab(game, MARGIN, TOP + i * ROW, i)));
+                tabs.add(addRenderableWidget(new Tab(game, MARGIN, top + i * row, row, i)));
             }
         }
         Relation relation = relation(game);
         main.visible = other.visible = relation != null && game.state().diplomacy().hasTalks() && game.state().isAlive(game.viewer());
-        denounce.visible = main.visible && !relation.war();
-        haggle.visible = main.visible;
+        denounce.visible = main.visible && !relation.war() && !cities;
+        haggle.visible = main.visible || cities && chosen >= 0;
+        if (cities) {
+            refreshCity(game, relation);
+            return;
+        }
         if (!main.visible) {
             return;
         }
@@ -136,6 +193,20 @@ public class PeoplesScreen extends Screen {
         }
         other.active = true;
         other.setSelected(false);
+    }
+
+    /** A una ciudad-estado solo se le declara la guerra o se le ofrece la paz. */
+    private void refreshCity(ClientGame game, @Nullable Relation relation) {
+        haggle.setMessage(Component.translatable("civicraft.peoples.visit"));
+        haggle.setSelected(false);
+        haggle.active = true;
+        main.visible &= relation != null && relation.war();
+        other.visible &= relation != null && !relation.war();
+        main.setMessage(Component.translatable("civicraft.peoples.offer"));
+        main.setSelected(false);
+        other.setMessage(Component.translatable(armed ? "civicraft.peoples.war.sure" : "civicraft.peoples.war"));
+        other.setSelected(armed);
+        main.active = other.active = relation != null && problem(game) == null;
     }
 
     /** Lo que se sabe de la relacion con el elegido, o {@code null} si quien mira no juega. */
@@ -198,6 +269,8 @@ public class PeoplesScreen extends Screen {
         Ui.panel(g, panelX(), TOP, panelWidth(), h);
         if (chosen < 0) {
             Ui.paragraph(g, Component.translatable("civicraft.peoples.nobody"), panelX() + 9, TOP + 9, panelWidth() - 18, Ui.MUTED);
+        } else if (CityState.is(chosen)) {
+            renderCity(g, game, h);
         } else {
             renderPeople(g, game, h);
         }
@@ -294,6 +367,62 @@ public class PeoplesScreen extends Screen {
         }
     }
 
+    private void renderCity(GuiGraphics g, ClientGame game, int h) {
+        City city = city(game);
+        if (city == null) {
+            return; // acaba de caer: al refrescar se elige otra
+        }
+        CityState name = CityState.of(chosen);
+        Faction kin = game.look(chosen);
+        int sx = panelX() + 5;
+        int sy = TOP + 5;
+        int sw = (int) (panelWidth() * 0.32);
+        int sh = h - 19 - BUTTON * 2;
+        Look.of(kin).sky(g, sx, sy, sw, sh);
+        g.enableScissor(sx, sy, sx + sw, sy + sh);
+        Diorama.mayor(g, name, kin, sx + sw * 0.52F, sy + sh * 0.76F, Math.min(sw / 4.6F, sh / 5.6F), Util.getMillis() % 3_600_000L / 1000F);
+        g.disableScissor();
+        Ui.frame(g, sx, sy, sw, sh, 0xFF000000 | GameSetup.playerColor(chosen));
+        int tx = sx + sw + 9;
+        int tw = panelX() + panelWidth() - 9 - tx;
+        g.renderItem(CityPanel.emblem(name.trade), tx, TOP + 6);
+        Ui.heading(g, game.playerName(chosen), tx + 20, TOP + 9, tw - 20);
+        int y = Ui.paragraph(g, ClientGame.trade(name), tx, TOP + 25, tw, Ui.MUTED) + 4;
+        Relation relation = relation(game);
+        if (relation != null) {
+            y = Ui.paragraph(g, standing(game, relation), tx, y, tw, relation.war() ? RED : GREEN) + 4;
+        }
+        g.fill(tx, y, tx + tw, y + 1, Ui.BRONZE_DARK);
+        y = Ui.paragraph(g, Component.translatable("civicraft.trade." + name.trade.id() + ".desc"), tx, y + 5, tw, Ui.PARCHMENT) + 5;
+        boolean seen = game.isUncovered(city.tile()); // si no, solo se conoce su frontera
+        if (seen) {
+            y = figure(g, "population", String.valueOf(city.population()), tx, y, tw);
+            y = figure(g, "defense", String.valueOf(city.strength(game.state().unitAt(city.tile()), game.nation(city))), tx, y, tw);
+            y = figure(g, "walls", city.walls() + " / " + city.maxWalls(), tx, y, tw);
+            y = figure(g, "guards", String.valueOf(game.state().units().stream().filter(unit -> unit.owner() == chosen).count()), tx, y, tw) + 4;
+        }
+        Component advice = relation == null ? null : cityAdvice(game, relation);
+        Ui.paragraph(g, advice == null ? Component.translatable(seen ? "civicraft.peoples.neutral" : "civicraft.peoples.unseen") : advice, tx, y, tw, advice == null ? Ui.MUTED : Ui.GOLD);
+    }
+
+    private int figure(GuiGraphics g, String key, String value, int x, int y, int w) {
+        g.drawString(font, Component.translatable("civicraft.peoples." + key), x, y, Ui.PARCHMENT, true);
+        g.drawString(font, value, x + w - font.width(value), y, Ui.GOLD, true);
+        return y + 11;
+    }
+
+    /** Lo que va a costar atacarla, o cuando se podra hacer las paces. */
+    @Nullable
+    private Component cityAdvice(ClientGame game, Relation relation) {
+        if (relation.war()) {
+            return problem(game) == Relation.Problem.TOO_SOON ? Component.translatable("civicraft.peoples.problem.too_soon", relation.since() + Relation.FIRST_TALKS)
+                    : Component.translatable("civicraft.peoples.city_state.peace");
+        }
+        Relation.Cause cause = game.state().diplomacy().cause(game.viewer(), chosen, game.state().turn(), false);
+        return !armed ? null : Component.translatable("civicraft.peoples.city_state.war", cause.grievances / 2, GameState.CITY_STATE_TAKEN / 2)
+                .append(" ").append(Component.translatable("civicraft.peoples.war.warning"));
+    }
+
     /** Lo que piensa el lider de quien mira, y lo que le gusta y le molesta de cualquiera. */
     private void renderThoughts(GuiGraphics g, ClientGame game, Faction faction, int x, int y, int w) {
         Opinion opinion = game.race().opinionOf(chosen);
@@ -314,7 +443,7 @@ public class PeoplesScreen extends Screen {
     /** Los motivos de lo que piensa el lider, con el raton encima. */
     private void renderReasons(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
         int bottom = height - BOTTOM - 14 - BUTTON * 2;
-        if (chosen < 0 || mouseX < panelX() + 5 || mouseX >= panelX() + 5 + (int) (panelWidth() * 0.32) || mouseY < bottom - THOUGHTS || mouseY >= bottom
+        if (chosen < 0 || cities || mouseX < panelX() + 5 || mouseX >= panelX() + 5 + (int) (panelWidth() * 0.32) || mouseY < bottom - THOUGHTS || mouseY >= bottom
                 || !game.table().seats().get(chosen).isFree() || game.race().opinions().isEmpty()) {
             return;
         }
@@ -446,9 +575,9 @@ public class PeoplesScreen extends Screen {
         private final ClientGame game;
         private final int index;
 
-        Tab(ClientGame game, int x, int y, int index) {
-            super(x, y, LIST, ROW - 2, Component.empty(), Style.NORMAL, () -> {
-                chosen = game.acquaintances().get(index);
+        Tab(ClientGame game, int x, int y, int row, int index) {
+            super(x, y, LIST, row - 2, Component.empty(), Style.NORMAL, () -> {
+                chosen = known(game).get(index);
                 armed = false;
                 parting = false;
             });
@@ -458,7 +587,7 @@ public class PeoplesScreen extends Screen {
 
         @Override
         protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-            List<Integer> known = game.acquaintances();
+            List<Integer> known = known(game);
             if (index >= known.size()) {
                 return;
             }

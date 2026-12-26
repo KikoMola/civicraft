@@ -30,7 +30,7 @@ class RehearsalTest {
     @Test
     void everyTroopCanBeSeenFighting() {
         for (World world : World.values()) {
-            for (Faction faction : Faction.values()) {
+            for (Faction faction : Faction.ARMED) {
                 for (UnitType type : Rehearsal.roster(faction, world)) {
                     Rehearsal rehearsal = Rehearsal.of(new Cast(world, role(faction, type), MILITIA, false));
                     String who = world + " " + faction + " " + type;

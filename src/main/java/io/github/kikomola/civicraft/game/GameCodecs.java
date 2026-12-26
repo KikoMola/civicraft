@@ -20,6 +20,7 @@ import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.Caravan;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Culture;
 import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Diplomacy;
@@ -84,7 +85,8 @@ public final class GameCodecs {
             // Las partidas de antes de poder elegirlo eran asi.
             enumCodec(Skill.class).optionalFieldOf("rivals", Skill.RUTHLESS).forGetter(GameSetup::rivals),
             Codec.BOOL.optionalFieldOf("barbarians", false).forGetter(GameSetup::barbarians),
-            Codec.BOOL.optionalFieldOf("total_war", false).forGetter(GameSetup::totalWar)
+            Codec.BOOL.optionalFieldOf("total_war", false).forGetter(GameSetup::totalWar),
+            enumCodec(CityState.Share.class).optionalFieldOf("city_states", CityState.Share.NONE).forGetter(GameSetup::cityStates)
     ).apply(i, GameSetup::new));
 
     public static final Codec<Unit> UNIT = Codec.recursive("Unit", self -> RecordCodecBuilder.create(i -> i.group(

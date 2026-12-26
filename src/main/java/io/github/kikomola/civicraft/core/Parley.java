@@ -19,6 +19,11 @@ public enum Parley {
     OPEN_BORDERS,
     CLOSE_BORDERS;
 
+    /** Si tiene sentido decirselo a una ciudad-estado: con ellas no hay tratos ni denuncias. */
+    public boolean suitsCityStates() {
+        return this == DECLARE_WAR || this == OFFER_PEACE;
+    }
+
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
