@@ -17,11 +17,13 @@ public enum Parley {
     /** Dejar de ser amigos o aliados antes de tiempo. */
     PART,
     OPEN_BORDERS,
-    CLOSE_BORDERS;
+    CLOSE_BORDERS,
+    /** Hacerle un regalo a una ciudad-estado. */
+    GIFT;
 
     /** Si tiene sentido decirselo a una ciudad-estado: con ellas no hay tratos ni denuncias. */
     public boolean suitsCityStates() {
-        return this == DECLARE_WAR || this == OFFER_PEACE;
+        return this == DECLARE_WAR || this == OFFER_PEACE || this == GIFT;
     }
 
     public String id() {

@@ -21,9 +21,11 @@ import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.Caravan;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.CityState;
+import io.github.kikomola.civicraft.core.Court;
 import io.github.kikomola.civicraft.core.Culture;
 import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Diplomacy;
+import io.github.kikomola.civicraft.core.Errand;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Faith;
 import io.github.kikomola.civicraft.core.Fog;
@@ -40,6 +42,7 @@ import io.github.kikomola.civicraft.core.MapSize;
 import io.github.kikomola.civicraft.core.World;
 import io.github.kikomola.civicraft.core.Opinion;
 import io.github.kikomola.civicraft.core.Order;
+import io.github.kikomola.civicraft.core.Patronage;
 import io.github.kikomola.civicraft.core.Policy;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Race;
@@ -243,13 +246,19 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("tree", 1).forGetter(research -> TREE)
     ).apply(i, (study, tree) -> Research.resumed(study, tree < TREE)));
 
+    private static final Codec<Patronage> PATRONAGE = RecordCodecBuilder.create(i -> i.group(
+            enumCodec(CityState.Trade.class).listOf().fieldOf("friends").forGetter(Patronage::friends),
+            enumCodec(CityState.Trade.class).listOf().fieldOf("wards").forGetter(Patronage::wards)
+    ).apply(i, Patronage::new));
+
     private static final Codec<Culture> CULTURE = RecordCodecBuilder.create(i -> i.group(
             study(enumCodec(Idea.class)).forGetter(Culture::study),
             enumCodec(Government.class).fieldOf("government").forGetter(Culture::government),
             enumCodec(Policy.class).listOf().fieldOf("policies").forGetter(Culture::policies),
             Codec.INT.optionalFieldOf("unrest", 0).forGetter(Culture::unrest),
             Codec.BOOL.optionalFieldOf("open", false).forGetter(Culture::open),
-            Codec.unboundedMap(PROJECT, Codec.INT).optionalFieldOf("wonders", Map.of()).forGetter(Culture::wonders)
+            Codec.unboundedMap(PROJECT, Codec.INT).optionalFieldOf("wonders", Map.of()).forGetter(Culture::wonders),
+            PATRONAGE.optionalFieldOf("patronage", Patronage.NONE).forGetter(Culture::patronage)
     ).apply(i, Culture::new));
 
     private static final Codec<Relation.Stand> STAND = RecordCodecBuilder.create(i -> i.group(
@@ -305,9 +314,30 @@ public final class GameCodecs {
     ).apply(i, (low, high, war, aggressor, since, truce, first, second, trade, bond) ->
             new Relation(low, high, war, aggressor, since, truce, first, second, trade, bond.orElse(null))));
 
+    private static final Codec<Errand> ERRAND = RecordCodecBuilder.create(i -> i.group(
+            enumCodec(Errand.Kind.class).fieldOf("kind").forGetter(Errand::kind),
+            Codec.INT.optionalFieldOf("value", -1).forGetter(Errand::value),
+            Codec.INT.fieldOf("turn").forGetter(Errand::turn)
+    ).apply(i, Errand::new));
+
+    private static final Codec<Court.Suit> SUIT = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.optionalFieldOf("favor", 0).forGetter(Court.Suit::favor),
+            Codec.INT.optionalFieldOf("lavish", 0).forGetter(Court.Suit::lavish),
+            Codec.INT.optionalFieldOf("gifted", 0).forGetter(Court.Suit::gifted)
+    ).apply(i, Court.Suit::new));
+
+    private static final Codec<Court> COURT = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("owner").forGetter(Court::owner),
+            SUIT.listOf().optionalFieldOf("suits", List.of()).forGetter(Court::suits),
+            Codec.INT.optionalFieldOf("patron", -1).forGetter(Court::patron),
+            Codec.INT.optionalFieldOf("since", 0).forGetter(Court::since),
+            ERRAND.optionalFieldOf("errand").forGetter(court -> Optional.ofNullable(court.errand()))
+    ).apply(i, (owner, suits, patron, since, errand) -> new Court(owner, suits, patron, since, errand.orElse(null))));
+
     private static final Codec<Diplomacy> DIPLOMACY = RecordCodecBuilder.create(i -> i.group(
             enumCodec(Diplomacy.Footing.class).fieldOf("footing").forGetter(Diplomacy::footing),
-            RELATION.listOf().fieldOf("relations").forGetter(Diplomacy::relations)
+            RELATION.listOf().fieldOf("relations").forGetter(Diplomacy::relations),
+            COURT.listOf().optionalFieldOf("courts", List.of()).forGetter(Diplomacy::courts)
     ).apply(i, Diplomacy::new));
 
     public static final Codec<GameState> STATE = RecordCodecBuilder.create(i -> i.group(

@@ -1,7 +1,9 @@
 package io.github.kikomola.civicraft.core;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 /**
  * En que creen los habitantes de una ciudad. Cada jugador tiene su fe, que se identifica por el. Inmutable.
@@ -91,12 +93,14 @@ public record Faith(List<Integer> followers) {
         return next;
     }
 
-    /** La fe que mas influye en una ciudad, contando la suya, o -1 si no hay o hay empate. */
-    static int strongestAround(City city, List<City> cities, HexGrid grid) {
-        int[] influence = new int[1 + cities.stream().mapToInt(City::religion).max().orElse(-1)];
-        for (City other : cities) {
-            if (other.religion() >= 0 && grid.distance(city.tile(), other.tile()) <= (other.industry().has(Project.CATHEDRAL) ? CATHEDRAL_REACH : REACH)) {
-                influence[other.religion()] += other.industry().has(Project.TEMPLE) ? TEMPLE_INFLUENCE : 1;
+    /** La fe que mas influye en una ciudad, contando la suya, o -1 si no hay o hay empate. @param creed la que se predica desde cada una */
+    static int strongestAround(City city, List<City> cities, ToIntFunction<City> creed, HexGrid grid) {
+        int[] creeds = cities.stream().mapToInt(creed).toArray();
+        int[] influence = new int[1 + Arrays.stream(creeds).max().orElse(-1)];
+        for (int i = 0; i < creeds.length; i++) {
+            City other = cities.get(i);
+            if (creeds[i] >= 0 && grid.distance(city.tile(), other.tile()) <= (other.industry().has(Project.CATHEDRAL) ? CATHEDRAL_REACH : REACH)) {
+                influence[creeds[i]] += other.industry().has(Project.TEMPLE) ? TEMPLE_INFLUENCE : 1;
             }
         }
         int best = -1;

@@ -284,9 +284,9 @@ class CultureTest {
         City pagan = new City(1, 0, grid.index(17, 5), 2, 0, List.of(grid.index(17, 5)));
         City holy = new City(0, 0, grid.index(5, 5), 2, 0, List.of(grid.index(5, 5)), new Industry(List.of(), Map.of(Project.TEMPLE, 0), Map.of()), 0, City.MAX_HEALTH, 0)
                 .with(Faith.united(0, 2));
-        assertEquals(-1, Faith.strongestAround(pagan, List.of(pagan, holy), grid));
+        assertEquals(-1, Faith.strongestAround(pagan, List.of(pagan, holy), City::religion, grid));
         City blessed = holy.with(holy.industry().build(Project.CATHEDRAL, 0));
-        assertEquals(0, Faith.strongestAround(pagan, List.of(pagan, blessed), grid));
+        assertEquals(0, Faith.strongestAround(pagan, List.of(pagan, blessed), City::religion, grid));
     }
 
     // --- Las maquinas ---

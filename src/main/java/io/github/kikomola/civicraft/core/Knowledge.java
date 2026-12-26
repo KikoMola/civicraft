@@ -47,6 +47,16 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
         return new Knowledge(all, seen, known, dens, ways);
     }
 
+    /** Lo que sabe tras mirar un mapa de unas casillas. */
+    Knowledge charting(List<Integer> tiles) {
+        if (tiles.stream().allMatch(explored::get)) {
+            return this;
+        }
+        BitSet all = (BitSet) explored.clone();
+        tiles.forEach(all::set);
+        return new Knowledge(all, visible, cities, camps, roads);
+    }
+
     /** Lo que sabe tras enterarse de que existe una ciudad que no veia. */
     Knowledge learning(City city) {
         List<City> known = new ArrayList<>(cities);

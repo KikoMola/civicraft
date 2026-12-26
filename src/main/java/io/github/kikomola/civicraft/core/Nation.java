@@ -19,6 +19,16 @@ public record Nation(Faction faction, Research research, Culture culture, int ca
         return city.tile() == capital ? culture.capitalYield() : 0;
     }
 
+    /** Comida que le mandan las ciudades-estado. */
+    int larder(City city) {
+        return culture.larder(city.tile() == capital);
+    }
+
+    /** Ciencia que le mandan. */
+    int lore(City city) {
+        return city.tile() == capital ? culture.lore() : 0;
+    }
+
     /** Comida y produccion que le llegan de otra ciudad propia. */
     int goods(City city) {
         return supplied.contains(city.tile()) ? Caravan.GOODS : 0;

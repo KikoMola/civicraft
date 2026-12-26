@@ -30,6 +30,10 @@ public final class CityStates {
     /** Empiezan con un guardia y tienen uno mas cada tantos turnos, hasta un tope. */
     private static final int GUARD_TURNS = 25;
     private static final int MOST_GUARDS = 3;
+    /** Hasta donde llegan los mapas que ensenan los cartografos. */
+    public static final int CHARTED = 8;
+    /** Cada cuantos turnos mandan algo a quien las protege. */
+    public static final int TOKEN = 15;
     /** Cada cuantos turnos mejoran una casilla. */
     private static final int WORKS = 10;
     /** Lo que se alejan sus tropas de la ciudad, y a que distancia se quedan si no pasa nada. */
@@ -141,8 +145,8 @@ public final class CityStates {
     }
 
     /** Un turno mas: reclutan, se arman mejor y trabajan su tierra. Las tropas de la que ha caido se dispersan. */
-    static GameState muster(GameState state, BoardMap map) {
-        GameState next = state;
+    static GameState muster(GameState state, GameSetup setup, BoardMap map) {
+        GameState next = patronized(state, setup, map);
         if (state.units().stream().anyMatch(unit -> CityState.is(unit.owner()) && home(state, unit.owner()) == null)) {
             next = next.with(next.camps(), next.units().stream().filter(unit -> !CityState.is(unit.owner()) || home(state, unit.owner()) != null).toList(), next.nextUnit());
         }
@@ -167,8 +171,7 @@ public final class CityStates {
         UnitType type = best(shooter ? SHOOTERS : GUARDS, state.research(owner));
         type = type == null ? best(GUARDS, state.research(owner)) : type;
         if (guards.size() < Math.min(MOST_GUARDS, 1 + state.turn() / GUARD_TURNS)) {
-            int exit = Stream.concat(Stream.of(city.tile()), IntStream.range(0, HexGrid.DIRECTIONS).mapToObj(d -> map.grid().neighbor(city.tile(), d)))
-                    .filter(tile -> tile >= 0 && map.tile(tile).isPassable() && state.unitAt(tile) == null).findFirst().orElse(-1);
+            int exit = exit(state, city, map);
             return exit < 0 ? state : with(state, state.units(), recruit(state, type, owner, exit));
         }
         for (Unit unit : guards) {
@@ -178,6 +181,12 @@ public final class CityStates {
             }
         }
         return state;
+    }
+
+    /** Sitio para alguien nuevo: la ciudad o una casilla de al lado, o -1. */
+    private static int exit(GameState state, City city, BoardMap map) {
+        return Stream.concat(Stream.of(city.tile()), IntStream.range(0, HexGrid.DIRECTIONS).mapToObj(d -> map.grid().neighbor(city.tile(), d)))
+                .filter(tile -> tile >= 0 && map.tile(tile).isPassable() && state.unitAt(tile) == null && (tile == city.tile() || state.cityAt(tile) == null)).findFirst().orElse(-1);
     }
 
     private static GameState with(GameState state, List<Unit> units, Unit recruit) {
@@ -199,6 +208,63 @@ public final class CityStates {
                 : (map.tile(tile).resource() == Resource.NONE ? 0 : 10) + map.tile(tile).food() + map.tile(tile).production()).thenComparingInt(tile -> -tile)).orElse(-1);
         return site < 0 ? state : state.withCity(city.with(new Improvement(site, city.improvementAt(site) != null ? city.improvementAt(site).kind()
                 : Improvement.fitting(map.tile(site), Faction.NEUTRAL), false)));
+    }
+
+    // --- El favor ---
+
+    /** Como quedan todos con ellas al pasar turno: se les olvida lo antiguo, agradecen las rutas y lo que han pedido, y piden otra cosa. */
+    static Diplomacy courted(GameState state, GameSetup setup, BoardMap map) {
+        int turn = state.turn();
+        int players = setup.players().size();
+        Diplomacy next = state.diplomacy().keeping(court -> home(state, court.owner()) != null);
+        for (CityState name : next.hasTalks() ? alive(state) : List.<CityState>of()) {
+            City home = home(state, name.owner());
+            Court court = next.court(home.owner());
+            for (int i = 0; i < players; i++) {
+                int player = (i + turn) % players; // si dos cumplen a la vez, no siempre el mismo
+                if (!state.isAlive(player) || !next.isWelcome(player, home.owner())) {
+                    court = court.forsaking(player, turn);
+                    continue;
+                }
+                boolean route = state.caravans().stream().anyMatch(caravan -> caravan.owner() == player && caravan.to() == home.tile());
+                court = court.fading(player, route ? Court.ROUTE : 0, turn);
+                if (court.errand() != null && court.errand().isDone(state, player, home, map)) {
+                    court = court.earning(player, Court.REWARD, turn).with((Errand) null);
+                }
+            }
+            if (turn >= Errand.FIRST && isTime(name, turn, Errand.TERM)) {
+                court = court.with(Errand.ask(state, home, players, map));
+            }
+            next = next.with(court);
+        }
+        return next;
+    }
+
+    /** Si a una le toca hacer algo que hace cada tantos turnos. No todas a la vez. */
+    private static boolean isTime(CityState name, int turn, int every) {
+        return Math.floorMod(turn + name.ordinal() * 7, every) == 0;
+    }
+
+    /** Lo que mandan de vez en cuando a quien las protege: los herreros, una tropa, y los bibliotecarios, una chispa. */
+    private static GameState patronized(GameState state, GameSetup setup, BoardMap map) {
+        GameState next = state;
+        for (CityState name : alive(state)) {
+            int patron = state.diplomacy().court(name.owner()).patron();
+            City seat = patron < 0 ? null : state.cityAt(state.nation(patron, setup.faction(patron)).capital());
+            if (seat == null || !isTime(name, state.turn(), TOKEN)) {
+                continue;
+            }
+            if (name.trade == CityState.Trade.SMITHS) {
+                int exit = exit(next, seat, map);
+                next = exit < 0 ? next : with(next, next.units(), recruit(next, best(GUARDS, next.research(patron)), patron, exit));
+            } else if (name.trade == CityState.Trade.SCHOLARS) {
+                Research research = next.research(patron);
+                List<Technology> open = Technology.of(map.world()).stream().filter(technology -> !research.has(technology) && !research.isSparked(technology)
+                        && technology.requires().stream().allMatch(research::has)).toList();
+                next = open.isEmpty() ? next : next.sparked(open.get((int) Math.floorMod(Noise.hash(map.seed(), name.ordinal(), state.turn(), 77), (long) open.size())), patron);
+            }
+        }
+        return next;
     }
 
     // --- Quien queda ---
