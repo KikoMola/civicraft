@@ -534,6 +534,116 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return !canGift(player, owner) ? this : with(diplomacy.with(diplomacy.court(owner).thanking(player, turn))).withEmeralds(player, emeraldsOf(player) - Court.price(turn));
     }
 
+    // --- Acuerdos con las ciudades-estado ---
+
+    /** Lo que le costaria a un jugador que se le uniese una ciudad-estado mas. */
+    public int annexPrice(int player) {
+        return Court.annexPrice((int) cities.stream().filter(city -> city.owner() == player && CityState.is(city.founder())).count(), turn);
+    }
+
+    /**
+     * Por que un pueblo no puede acordar algo con una ciudad-estado, o {@code null} si puede.
+     *
+     * @param target la ciudad enemiga a la que se la quiere mandar, si es para eso
+     */
+    public Affair.Problem problem(Affair affair, int player, int owner, int target, BoardMap map) {
+        if (!CityState.is(owner) || !diplomacy.hasTalks()) {
+            return Affair.Problem.ESTRANGED;
+        }
+        Court court = diplomacy.court(owner);
+        City home = CityStates.home(this, owner);
+        if (affair == Affair.FREE) {
+            City lost = home != null ? null : lost(owner);
+            return lost == null || lost.owner() != player || court.taker() == player || cities.stream().filter(city -> city.owner() == player).count() < 2 ? Affair.Problem.FREE : null;
+        }
+        if (home == null || !diplomacy.isWelcome(player, owner)) {
+            return Affair.Problem.ESTRANGED;
+        }
+        if (affair == Affair.ANNEX) {
+            return court.patron() != player ? Affair.Problem.UNPROTECTED : turn - court.since() < Court.TRUST ? Affair.Problem.TOO_SOON
+                    : emeraldsOf(player) < annexPrice(player) ? Affair.Problem.POOR : null;
+        }
+        if (!court.isFriend(player)) {
+            return Affair.Problem.COLD;
+        }
+        City goal = cityAt(target);
+        int foe = goal == null ? -1 : goal.owner();
+        if (foe < 0 || foe == player || foe >= Barbarians.OWNER || !diplomacy.haveMet(player, foe) || !atWar(player, foe)) {
+            return Affair.Problem.PEACE;
+        }
+        boolean hired = court.hire() != null && court.hire().by() == player && court.hire().foe() == foe;
+        return !hired && (court.hire() != null || !diplomacy.enemies(owner).isEmpty()) ? Affair.Problem.BUSY
+                : court.patron() == foe || court.favor(foe) > court.favor(player) ? Affair.Problem.LOYAL
+                : !isMarch(home.tile(), target, map) ? Affair.Problem.FAR
+                : !hired && emeraldsOf(player) < court.hirePrice(player, turn) ? Affair.Problem.POOR : null;
+    }
+
+    /** La ciudad que fue de una ciudad-estado, la gobierne quien la gobierne, o {@code null} si no queda nada de ella. */
+    public City lost(int owner) {
+        return cities.stream().filter(city -> city.founder() == owner).findFirst().orElse(null);
+    }
+
+    /** Si unas tropas podrian ir a pie de una casilla a otra sin alejarse demasiado. */
+    static boolean isMarch(int from, int to, BoardMap map) {
+        BitSet seen = new BitSet();
+        List<Integer> edge = List.of(from);
+        seen.set(from);
+        for (int step = 0; step < Court.REACH && !edge.isEmpty(); step++) {
+            List<Integer> next = new ArrayList<>();
+            for (int tile : edge) {
+                for (int d = 0; d < HexGrid.DIRECTIONS; d++) {
+                    int nb = map.grid().neighbor(tile, d);
+                    if (nb == to) {
+                        return true;
+                    }
+                    if (nb >= 0 && !seen.get(nb) && map.tile(nb).isPassable()) {
+                        seen.set(nb);
+                        next.add(nb);
+                    }
+                }
+            }
+            edge = next;
+        }
+        return false;
+    }
+
+    /** Un pueblo acuerda algo con una ciudad-estado, o nada si no puede. */
+    public GameState agreed(Affair affair, int player, int owner, int target, BoardMap map) {
+        if (problem(affair, player, owner, target, map) != null) {
+            return this;
+        }
+        Court court = diplomacy.court(owner);
+        return switch (affair) {
+            case HIRE -> {
+                Court.Hire hire = court.hire();
+                if (hire != null) {
+                    yield with(diplomacy.with(court.with(new Court.Hire(player, hire.foe(), target, hire.until()))));
+                }
+                int foe = cityAt(target).owner();
+                GameState next = withEmeralds(player, emeraldsOf(player) - court.hirePrice(player, turn)).with(diplomacy.barring(owner, foe)).evicted(map);
+                yield CityStates.raising(next.with(next.diplomacy.enlisting(owner, new Court.Hire(player, foe, target, turn + Court.CAMPAIGN), turn)), owner,
+                        Court.BAND + (court.patron() == player ? Court.GUARD_BAND : 0), map);
+            }
+            case ANNEX -> withEmeralds(player, emeraldsOf(player) - annexPrice(player)).withCity(CityStates.home(this, owner).ceded(player))
+                    .withUnits(units.stream().map(unit -> unit.owner() == owner ? unit.capturedBy(player) : unit).toList())
+                    .with(diplomacy.taking(player, owner, turn, true)).evicted(map);
+            case FREE -> freed(player, owner, map);
+        };
+    }
+
+    private GameState freed(int player, int owner, BoardMap map) {
+        City city = lost(owner);
+        GameState next = withCity(city.ceded(owner)).with(diplomacy.freeing(player, owner, turn)).evicted(map);
+        Unit inside = next.unitAt(city.tile());
+        if (inside != null) {
+            BitSet gates = new BitSet();
+            gates.set(city.tile());
+            int exit = next.exit(inside, gates, map);
+            next = exit < 0 ? next : next.placing(inside.id(), exit, inside.movesLeft());
+        }
+        return CityStates.raising(next, owner, 1, map);
+    }
+
     /** Un pueblo le declara la guerra a otro. Las tropas de cada uno que estuvieran de paso por la tierra del otro salen antes de empezar. */
     GameState declareWar(int player, int rival, BoardMap map) {
         Diplomacy next = diplomacy.declaring(player, rival, turn);
@@ -670,9 +780,12 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado con los agravios de haberle quitado una ciudad a otro. Recuperar una propia no es ninguno. */
     GameState resented(int player, City taken) {
+        if (CityState.is(taken.owner()) && player < Barbarians.OWNER) {
+            Diplomacy next = diplomacy.wronging(player, taken.owner(), CITY_STATE_TAKEN);
+            return with(next.taking(player, taken.owner(), turn, false));
+        }
         return taken.founder() == player ? this
-                : with(diplomacy.wronging(player, taken.owner(), CityState.is(taken.owner()) ? CITY_STATE_TAKEN
-                        : taken.tile() == capital(taken.founder()).tile() ? CAPITAL_TAKEN : CITY_TAKEN));
+                : with(diplomacy.wronging(player, taken.owner(), !CityState.is(taken.founder()) && taken.tile() == capital(taken.founder()).tile() ? CAPITAL_TAKEN : CITY_TAKEN));
     }
 
     /** Un pueblo le ofrece la paz a otro o, si ya se la habian ofrecido, la firma y cada uno vuelve a su tierra. */

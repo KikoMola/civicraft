@@ -59,6 +59,7 @@ public class CiviCraft {
         registrar.playToServer(Payloads.Decree.TYPE, Payloads.Decree.CODEC, GameEvents::handleDecree);
         registrar.playToClient(Payloads.Answer.TYPE, Payloads.Answer.CODEC, (message, context) -> AnswerReceiver.current.accept(message.verdict()));
         registrar.playToServer(Payloads.Bargain.TYPE, Payloads.Bargain.CODEC, GameEvents::handleBargain);
+        registrar.playToServer(Payloads.Agree.TYPE, Payloads.Agree.CODEC, GameEvents::handleAgree);
         registrar.playToServer(Payloads.Talk.TYPE, Payloads.Talk.CODEC, GameEvents::handleTalk);
         registrar.playToServer(Payloads.EndTurn.TYPE, Payloads.EndTurn.CODEC, GameEvents::handleEndTurn);
         registrar.playToServer(Payloads.TakeSeat.TYPE, Payloads.TakeSeat.CODEC, GameEvents::handleTakeSeat);

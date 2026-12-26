@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import io.github.kikomola.civicraft.CiviCraft;
+import io.github.kikomola.civicraft.core.Affair;
 import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Fog;
@@ -322,6 +323,21 @@ public final class Payloads {
 
         @Override
         public Type<Talk> type() {
+            return TYPE;
+        }
+    }
+
+    /** Cliente a servidor: acordar algo con una ciudad-estado. @param target la ciudad a la que se la manda, o -1 */
+    public record Agree(Affair affair, int city, int target) implements CustomPacketPayload {
+        public static final Type<Agree> TYPE = new Type<>(CiviCraft.id("agree"));
+        public static final StreamCodec<ByteBuf, Agree> CODEC = StreamCodec.composite(
+                ByteBufCodecs.fromCodec(GameCodecs.enumCodec(Affair.class)), Agree::affair,
+                ByteBufCodecs.VAR_INT, Agree::city,
+                ByteBufCodecs.VAR_INT, Agree::target,
+                Agree::new);
+
+        @Override
+        public Type<Agree> type() {
             return TYPE;
         }
     }

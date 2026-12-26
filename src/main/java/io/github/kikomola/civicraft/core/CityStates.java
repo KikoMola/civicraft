@@ -30,6 +30,10 @@ public final class CityStates {
     /** Empiezan con un guardia y tienen uno mas cada tantos turnos, hasta un tope. */
     private static final int GUARD_TURNS = 25;
     private static final int MOST_GUARDS = 3;
+    /** Lo que se alejan de su ciudad cuando les pagan por ello, los puntos de movimiento que buscan camino y lo cerca que acampan de la que atacan. */
+    private static final int FAR = Integer.MAX_VALUE;
+    private static final int MARCH = 80;
+    private static final int SIEGE = 3;
     /** Hasta donde llegan los mapas que ensenan los cartografos. */
     public static final int CHARTED = 8;
     /** Cada cuantos turnos mandan algo a quien las protege. */
@@ -146,7 +150,7 @@ public final class CityStates {
 
     /** Un turno mas: reclutan, se arman mejor y trabajan su tierra. Las tropas de la que ha caido se dispersan. */
     static GameState muster(GameState state, GameSetup setup, BoardMap map) {
-        GameState next = patronized(state, setup, map);
+        GameState next = patronized(demobbed(state, map), setup, map);
         if (state.units().stream().anyMatch(unit -> CityState.is(unit.owner()) && home(state, unit.owner()) == null)) {
             next = next.with(next.camps(), next.units().stream().filter(unit -> !CityState.is(unit.owner()) || home(state, unit.owner()) != null).toList(), next.nextUnit());
         }
@@ -163,6 +167,40 @@ public final class CityStates {
         return next;
     }
 
+    /** Mas tropas para una de ellas, las que quepan junto a la ciudad. */
+    static GameState raising(GameState state, int owner, int troops, BoardMap map) {
+        GameState next = state;
+        for (int i = 0; i < troops; i++) {
+            UnitType shooter = best(SHOOTERS, state.research(owner));
+            int exit = exit(next, home(next, owner), map);
+            next = exit < 0 ? next : with(next, next.units(), recruit(next, i % 2 == 1 && shooter != null ? shooter : best(GUARDS, next.research(owner)), owner, exit));
+        }
+        return next;
+    }
+
+    /** Licencia a quienes ya han terminado la guerra por la que les pagaban, o han perdido el motivo. Se quedan los que hagan falta para vigilar. */
+    private static GameState demobbed(GameState state, BoardMap map) {
+        GameState next = state;
+        for (Court court : state.diplomacy().courts()) {
+            Court.Hire hire = court.hire();
+            City home = home(state, court.owner());
+            if (hire == null || home == null || state.turn() < hire.until() && state.isAlive(hire.foe()) && state.isAlive(hire.by()) && state.atWar(hire.by(), hire.foe()) && !state.atWar(hire.by(), court.owner())
+                    && state.atWar(court.owner(), hire.foe())) {
+                continue;
+            }
+            List<Unit> spare = state.units().stream().filter(unit -> unit.owner() == court.owner())
+                    .sorted(Comparator.comparingInt((Unit unit) -> map.grid().distance(unit.tile(), home.tile())).thenComparingInt(Unit::id)).skip(garrison(state.turn())).toList();
+            next = next.with(next.diplomacy().dismissing(court.owner(), state.turn()));
+            next = next.with(next.camps(), next.units().stream().filter(unit -> !spare.contains(unit)).toList(), next.nextUnit()).evicted(map);
+        }
+        return next;
+    }
+
+    /** Cuantas tropas tiene cada una en un turno, si no la han contratado. */
+    private static int garrison(int turn) {
+        return Math.min(MOST_GUARDS, 1 + turn / GUARD_TURNS);
+    }
+
     /** Alguien mas para la guarnicion o, si esta completa, alguien mejor en lugar del peor. */
     private static GameState drafting(GameState state, City city, BoardMap map) {
         int owner = city.owner();
@@ -170,7 +208,7 @@ public final class CityStates {
         boolean shooter = guards.stream().filter(unit -> unit.type().isRanged()).count() * 2 < guards.size();
         UnitType type = best(shooter ? SHOOTERS : GUARDS, state.research(owner));
         type = type == null ? best(GUARDS, state.research(owner)) : type;
-        if (guards.size() < Math.min(MOST_GUARDS, 1 + state.turn() / GUARD_TURNS)) {
+        if (guards.size() < garrison(state.turn())) {
             int exit = exit(state, city, map);
             return exit < 0 ? state : with(state, state.units(), recruit(state, type, owner, exit));
         }
@@ -216,7 +254,7 @@ public final class CityStates {
     static Diplomacy courted(GameState state, GameSetup setup, BoardMap map) {
         int turn = state.turn();
         int players = setup.players().size();
-        Diplomacy next = state.diplomacy().keeping(court -> home(state, court.owner()) != null);
+        Diplomacy next = state.diplomacy().keeping(court -> state.lost(court.owner()) != null);
         for (CityState name : next.hasTalks() ? alive(state) : List.<CityState>of()) {
             City home = home(state, name.owner());
             Court court = next.court(home.owner());
@@ -297,7 +335,8 @@ public final class CityStates {
 
     private void act(int owner) {
         reply(owner);
-        if (match.state().units().stream().noneMatch(unit -> match.state().atWar(owner, unit.owner()))) {
+        Court.Hire hire = match.state().diplomacy().court(owner).hire();
+        if (hire == null && match.state().units().stream().noneMatch(unit -> match.state().atWar(owner, unit.owner()))) {
             return;
         }
         City home = home(match.state(), owner);
@@ -306,17 +345,54 @@ public final class CityStates {
                 .sorted(Comparator.comparingInt((Unit unit) -> unit.type().isRanged() ? 0 : 1).thenComparingInt(Unit::id)).map(Unit::id).toList();
         for (int guard : guards) {
             Unit unit = match.state().unit(guard);
-            if (unit != null && !pounce(unit, home.tile())) {
+            if (unit != null && hire != null && unit.tile() != home.tile() && match.state().unitAt(home.tile()) != null) {
+                campaign(unit, hire, home.tile());
+            } else if (unit != null && !pounce(unit, home.tile(), LEASH)) {
                 keepWatch(unit, home.tile());
             }
         }
     }
 
-    /** No le guarda rencor a nadie: si le piden la paz, la firma. */
+    /** Va a por la ciudad que le han senalado y ataca lo que encuentre. No la toma: eso es cosa de quien paga. */
+    private void campaign(Unit unit, Court.Hire hire, int home) {
+        if (pounce(unit, home, FAR)) {
+            return;
+        }
+        GameState state = match.state();
+        City target = state.cityAt(hire.target()) != null && state.cityAt(hire.target()).owner() == hire.foe() ? state.cityAt(hire.target())
+                : state.cities().stream().filter(city -> city.owner() == hire.foe() && GameState.isMarch(home, city.tile(), map))
+                        .min(Comparator.<City>comparingInt(city -> grid.distance(city.tile(), home)).thenComparingInt(City::tile)).orElse(null);
+        if (target == null) {
+            keepWatch(unit, home);
+            return;
+        }
+        Routes routes = Routes.of(state, unit, map, Faction.NEUTRAL, MARCH);
+        int goal = grid.within(target.tile(), SIEGE).stream().filter(tile -> routes.reaches(tile) && (state.unitAt(tile) == null || tile == unit.tile()) && state.cityAt(tile) == null)
+                .min(Comparator.<Integer>comparingInt(tile -> Math.abs(grid.distance(tile, target.tile()) - unit.type().range)).thenComparingInt(routes::cost).thenComparingInt(tile -> tile)).orElse(-1);
+        if (goal < 0) {
+            return;
+        }
+        List<Integer> path = routes.to(goal);
+        var reachable = state.reachable(unit, map, Faction.NEUTRAL);
+        for (int i = path.size() - 1; i > 0; i--) {
+            if (reachable.containsKey(path.get(i)) && state.unitAt(path.get(i)) == null) {
+                record(new Deed(match, match.march(unit.id(), path.get(i), unit.owner()), Table.OBSERVER));
+                break;
+            }
+        }
+        Unit now = match.state().unit(unit.id());
+        if (now != null) {
+            pounce(now, home, FAR);
+        }
+    }
+
+    /** No le guarda rencor a nadie: si le piden la paz, la firma. Mientras le paguen por la guerra, no. */
     private void reply(int owner) {
         for (Relation relation : match.state().diplomacy().relations()) {
             if (relation.involves(owner) && relation.war() && relation.isAsking(relation.other(owner))) {
-                record(new Deed(match, match.parley(Parley.OFFER_PEACE, owner, relation.other(owner))));
+                Court.Hire hire = match.state().diplomacy().court(owner).hire();
+                boolean paid = hire != null && hire.foe() == relation.other(owner);
+                record(new Deed(match, match.parley(paid ? Parley.REFUSE_PEACE : Parley.OFFER_PEACE, owner, relation.other(owner))));
             }
         }
     }
@@ -329,8 +405,8 @@ public final class CityStates {
         } while (best != null && record(new Deed(match, match.fire(home, best.target(), owner), best, List.of(), Table.OBSERVER)));
     }
 
-    /** Da el mejor golpe que tenga a mano sin alejarse de su ciudad. Quien monta guardia dentro no sale de ella. */
-    private boolean pounce(Unit unit, int home) {
+    /** Da el mejor golpe que tenga a mano sin alejarse de su ciudad. Quien monta guardia dentro no sale de ella. @param leash cuanto se puede alejar */
+    private boolean pounce(Unit unit, int home, int leash) {
         int owner = unit.owner();
         int reach = unit.type().movement + unit.type().range;
         Strike best = null;
@@ -341,10 +417,18 @@ public final class CityStates {
             }
             Strike strike = match.strike(unit.id(), foe.tile(), owner);
             int stand = strike == null ? -1 : strike.advances() ? strike.target() : strike.from();
-            if (stand < 0 || strike.attackerFalls() || grid.distance(stand, home) > (unit.tile() == home ? 0 : LEASH)) {
+            if (stand < 0 || strike.attackerFalls() || grid.distance(stand, home) > (unit.tile() == home ? 0 : leash)) {
                 continue;
             }
             double worth = (strike.targetFalls() ? 60 : 0) + RESOLVE * strike.dealt() - strike.taken();
+            if (worth > most) {
+                best = strike;
+                most = worth;
+            }
+        }
+        for (City city : leash < FAR ? List.<City>of() : match.state().cities()) {
+            Strike strike = !match.state().atWar(owner, city.owner()) || grid.distance(city.tile(), unit.tile()) > reach ? null : match.strike(unit.id(), city.tile(), owner);
+            double worth = strike == null || strike.captured() || strike.attackerFalls() ? 0 : RESOLVE * strike.dealt() - strike.taken();
             if (worth > most) {
                 best = strike;
                 most = worth;

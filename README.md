@@ -346,6 +346,20 @@ Declararle la guerra a una lo deja en 0 con ella y quita 30 con todas las demás
 | Cartógrafos | Te enseña el mapa a 8 casillas a la redonda | Tus barcos mueven 1 más y se curan 20 por turno en su costa |
 | Canteros | Tus murallas cuestan un 15 % menos | Zonas y maravillas, un 10 % menos |
 
+### Llevarlas a la guerra, unirlas y liberarlas
+
+- **Tu guerra**: si es amiga tuya y estás en guerra con alguien, puedes pagarle por entrar. Cuesta 3 regalos, o la mitad
+  si la proteges, y dura 15 turnos. Eliges a por qué ciudad va, a 20 pasos por tierra como mucho, y puedes cambiar de
+  objetivo gratis. Forma 2 tropas más, 3 si la proteges, y las mueve ella. Ataca, pero no toma ciudades.
+- Se niega si tu enemigo la protege o le tiene más ley que a ti, y si ya está en otra guerra. Si tú firmas la paz, ella
+  también.
+- **Unirla a ti**: tras 15 turnos protegiéndola, por 8 regalos pasa a ser tuya para siempre, con sus tropas. Cada una
+  que ya tengas sube el precio un 50 %, y sus otros amigos te guardan 10 agravios.
+- **Liberarla**: si le quitas a otro pueblo una ciudad que fue ciudad-estado, con ella seleccionada puedes devolverle la
+  libertad. Vuelve a ser neutral, en paz con todos y con 75 de favor hacia ti.
+- Si alguien ataca a tu protegida, tienes causa justa contra él. Y quien toma una se gana 40 agravios de cada uno de sus
+  amigos.
+
 ## Bárbaros
 
 Vienen apagados: se encienden al elegir facción, con **Bárbaros**, o con `barbarians` en el

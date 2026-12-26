@@ -12,8 +12,10 @@ import java.util.List;
  * @param patron quien la protege, o -1
  * @param since  desde que turno
  * @param errand lo que pide ahora, o {@code null}
+ * @param hire   la guerra a la que la han llevado, o {@code null}
+ * @param taker  quien se quedo con ella, o -1 si es libre
  */
-public record Court(int owner, List<Suit> suits, int patron, int since, Errand errand) {
+public record Court(int owner, List<Suit> suits, int patron, int since, Errand errand, Hire hire, int taker) {
     public static final int FRIEND = 30;
     public static final int PATRON = 60;
     public static final int MOST = 100;
@@ -29,6 +31,22 @@ public record Court(int owner, List<Suit> suits, int patron, int since, Errand e
     public static final int SLIGHT = 30;
     /** Cada cuantos turnos se olvida un punto. */
     public static final int FADING = 2;
+    /** Lo que cuesta llevarla a una guerra, en regalos; a quien la protege, la mitad. Y cuantos turnos dura. */
+    static final int HIRE_PRICE = 3;
+    public static final int CAMPAIGN = 15;
+    /** Hasta donde llegan sus tropas. */
+    public static final int REACH = 20;
+    /** Tropas que forma para la guerra, y las que forma de mas para quien la protege. */
+    static final int BAND = 2;
+    static final int GUARD_BAND = 1;
+    /** Turnos que hay que protegerla para que quiera unirse, lo que cuesta, en regalos, y lo que sube por cada una que ya se tenga, en tanto por ciento. */
+    public static final int TRUST = 15;
+    static final int ANNEX_PRICE = 8;
+    public static final int ANNEX_MORE = 50;
+    /** Agravios que guardan sus otros amigos a quien se queda con ella. */
+    public static final int JEALOUSY = 10;
+    /** Favor de quien le devuelve la libertad. */
+    public static final int GRATITUDE = 75;
     /** Favor que da cada turno una ruta comercial. */
     public static final int ROUTE = 1;
 
@@ -50,12 +68,23 @@ public record Court(int owner, List<Suit> suits, int patron, int since, Errand e
         }
     }
 
+    /**
+     * Una guerra a sueldo.
+     *
+     * @param by     quien la paga
+     * @param foe    contra quien
+     * @param target la ciudad a por la que va
+     * @param until  turno en el que se acaba
+     */
+    public record Hire(int by, int foe, int target, int until) {
+    }
+
     public Court {
         suits = List.copyOf(suits);
     }
 
     static Court of(int owner) {
-        return new Court(owner, List.of(), -1, 0, null);
+        return new Court(owner, List.of(), -1, 0, null, null, -1);
     }
 
     public Suit suit(int player) {
@@ -75,6 +104,16 @@ public record Court(int owner, List<Suit> suits, int patron, int since, Errand e
         return Math.max(CHEAPEST_GIFT, turn);
     }
 
+    /** Lo que le cuesta a un jugador llevarla a una guerra. */
+    public int hirePrice(int player, int turn) {
+        return Math.ceilDiv(HIRE_PRICE * price(turn), player == patron ? 2 : 1);
+    }
+
+    /** Lo que cuesta que se una a un pueblo que ya tiene otras. */
+    static int annexPrice(int owned, int turn) {
+        return ANNEX_PRICE * price(turn) * (100 + ANNEX_MORE * owned) / 100;
+    }
+
     /** Favor que daria ahora un regalo de un jugador. */
     public int thanks(int player) {
         return Math.min(MOST - favor(player), Math.max(LEAST_GIFT, GIFT >> suit(player).lavish()));
@@ -90,7 +129,16 @@ public record Court(int owner, List<Suit> suits, int patron, int since, Errand e
     }
 
     Court with(Errand next) {
-        return new Court(owner, suits, patron, since, next);
+        return new Court(owner, suits, patron, since, next, hire, taker);
+    }
+
+    Court with(Hire next) {
+        return new Court(owner, suits, patron, since, errand, next, taker);
+    }
+
+    /** La que ha pasado a manos de un pueblo: ya no le tiene ley a nadie. */
+    Court fallen(int player, int turn) {
+        return new Court(owner, List.of(), -1, turn, null, null, player);
     }
 
     /** Pasa un turno para un jugador. @param more lo que se gana por lo que tiene con ella */
@@ -119,6 +167,6 @@ public record Court(int owner, List<Suit> suits, int patron, int since, Errand e
                 best = other;
             }
         }
-        return new Court(owner, all, best, best == patron ? since : turn, errand);
+        return new Court(owner, all, best, best == patron ? since : turn, errand, hire, taker);
     }
 }

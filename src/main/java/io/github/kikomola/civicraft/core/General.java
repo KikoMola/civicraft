@@ -103,7 +103,7 @@ final class General {
         Campaign best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (City target : army.isEmpty() ? List.<City>of() : view.cities()) {
-            if (!view.atWar(player, target.owner()) || except.contains(target.tile())) {
+            if (CityState.is(target.owner()) || !view.atWar(player, target.owner()) || except.contains(target.tile())) { // tomar una ciudad-estado sale mas caro de lo que vale
                 continue;
             }
             int[] steps = approaches(target);
@@ -149,7 +149,7 @@ final class General {
         Campaign best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (City target : recruits.isEmpty() && aboard.isEmpty() || homes.isEmpty() ? List.<City>of() : view.cities()) {
-            if (!view.atWar(player, target.owner()) || except.contains(target.tile())) {
+            if (CityState.is(target.owner()) || !view.atWar(player, target.owner()) || except.contains(target.tile())) { // tomar una ciudad-estado sale mas caro de lo que vale
                 continue;
             }
             int[] steps = approaches(target);

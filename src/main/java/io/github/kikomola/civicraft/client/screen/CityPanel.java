@@ -15,9 +15,11 @@ import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.ClientSettings;
 import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Look;
+import io.github.kikomola.civicraft.core.Affair;
 import io.github.kikomola.civicraft.core.BoardMap;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.CityState;
+import io.github.kikomola.civicraft.core.Court;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.Industry;
@@ -92,6 +94,10 @@ final class CityPanel {
         }
     }
 
+    /** Ancho del boton que devuelve la libertad a una ciudad-estado, y la ciudad en la que falta confirmarlo. */
+    private static final int FREEING = 54;
+    private int freeing = -1;
+
     CityPanel(int margin, int screenWidth, int screenHeight) {
         this.margin = margin;
         this.right = screenWidth - margin - WIDTH;
@@ -118,6 +124,31 @@ final class CityPanel {
 
     private int top(ClientGame game) {
         return bottom - (own(game) == null ? RIVAL_HEIGHT : HEIGHT);
+    }
+
+    /** Si la ciudad abierta fue una ciudad-estado y se le puede devolver la libertad. */
+    private static boolean canFree(ClientGame game) {
+        City city = own(game);
+        return city != null && CityState.is(city.founder()) && game.state().problem(Affair.FREE, game.viewer(), city.founder(), -1, game.board().map()) == null;
+    }
+
+    private boolean isOnFreeing(ClientGame game, double x, double y) {
+        int top = top(game) + 18;
+        return x >= right + WIDTH - 8 - FREEING && x < right + WIDTH - 8 && y >= top && y < top + 13;
+    }
+
+    private void renderFreeing(GuiGraphics g, Font font, ClientGame game, City city, int mouseX, int mouseY) {
+        int x = right + WIDTH - 8 - FREEING;
+        int y = top(game) + 18;
+        boolean lit = isOnFreeing(game, mouseX, mouseY);
+        boolean sure = freeing == city.tile();
+        g.fill(x, y, x + FREEING, y + 13, lit ? 0xFF33466A : Ui.INK_LIGHT);
+        Ui.frame(g, x, y, FREEING, 13, lit || sure ? Ui.GOLD : Ui.BRONZE);
+        Component text = Component.translatable(sure ? "civicraft.free.sure" : "civicraft.free.button");
+        g.drawString(font, text, x + (FREEING - font.width(text)) / 2, y + 3, sure ? Ui.GOLD : Ui.PARCHMENT, true);
+        if (lit) {
+            g.renderTooltip(font, font.split(Component.translatable("civicraft.free.desc", game.playerName(city.founder()), Court.GRATITUDE), 190), mouseX, mouseY);
+        }
     }
 
     boolean contains(ClientGame game, double x, double y) {
@@ -157,6 +188,10 @@ final class CityPanel {
             renderLand(g, font, game, city, y + LAND_Y, mouseX, mouseY);
             renderQueue(g, font, game, city, y + QUEUE_Y, mouseX, mouseY);
             renderProjects(g, font, game, city, mouseX, mouseY);
+        }
+        freeing = freeing == city.tile() ? freeing : -1;
+        if (canFree(game)) {
+            renderFreeing(g, font, game, city, mouseX, mouseY);
         }
     }
 
@@ -674,6 +709,16 @@ final class CityPanel {
         }
         City city = own(game);
         if (city == null) {
+            return true;
+        }
+        if (canFree(game) && isOnFreeing(game, x, y)) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+            if (freeing == city.tile()) {
+                game.agree(Affair.FREE, city.founder(), -1);
+                freeing = -1;
+            } else {
+                freeing = city.tile();
+            }
             return true;
         }
         Row clicked = rowAt(game, city, x, y);

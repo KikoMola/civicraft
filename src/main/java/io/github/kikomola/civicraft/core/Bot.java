@@ -216,6 +216,7 @@ public final class Bot {
 
     /** Gasta las esmeraldas: primero en tierra para los habitantes que no la tengan y despues en lo que se este haciendo. */
     private void shop() {
+        agree();
         if (woo()) {
             return; // se ahorra para el regalo
         }
@@ -232,6 +233,23 @@ public final class Bot {
         for (City city : cities()) {
             act(match.state().buy(city.tile(), player, match.board().setup()));
         }
+    }
+
+    /** Lleva a su guerra a las ciudades-estado amigas y se queda con las que protege, si puede pagarlo. */
+    private void agree() {
+        for (City city : suitable()) {
+            if (view.problem(Affair.ANNEX, player, city.owner(), -1, map) == null) {
+                act(view(Affair.ANNEX, city, -1));
+            } else if (view.diplomacy().isFriend(player, city.owner()) && isAtWar() && view.diplomacy().court(city.owner()).hire() == null) {
+                view.cities().stream().filter(goal -> view.problem(Affair.HIRE, player, city.owner(), goal.tile(), map) == null)
+                        .min(Comparator.<City>comparingInt(goal -> grid.distance(goal.tile(), city.tile())).thenComparingInt(City::tile))
+                        .ifPresent(goal -> act(view(Affair.HIRE, city, goal.tile())));
+            }
+        }
+    }
+
+    private GameState view(Affair affair, City city, int target) {
+        return match.state().agreed(affair, player, city.owner(), target, map);
     }
 
     /** Le hace un regalo a una ciudad-estado que merezca la pena. @return si le falta poco para poder y prefiere esperar */
@@ -1154,7 +1172,7 @@ public final class Bot {
     /** Si ya va a por ciudades ajenas: esta en guerra con alguien y le ha llegado la hora, o han empezado los demas. */
     private boolean isAtWar() {
         Diplomacy diplomacy = view.diplomacy();
-        if (diplomacy.hasTalks() && diplomacy.enemies(player).stream().noneMatch(match.state()::isAlive)) {
+        if (diplomacy.hasTalks() && diplomacy.enemies(player).stream().noneMatch(foe -> !CityState.is(foe) && match.state().isAlive(foe))) {
             return false;
         }
         return diplomacy.footing() == Diplomacy.Footing.PEACE || view.turn() > skill.truce || view.cities().stream().anyMatch(city -> city.owner() == player ? city.health() < City.MAX_HEALTH
