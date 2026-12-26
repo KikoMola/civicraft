@@ -370,7 +370,7 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 
 ### Rutas comerciales
 
-Una ciudad con mercado puede formar **comerciantes**: un aldeano con dos llamas cargadas. Cada mercado da para uno.
+Una ciudad con mercado puede formar **comerciantes**: un aldeano con una llama cargada. Cada mercado da para uno.
 Desde una ciudad propia, o a su lado, se elige a qué ciudad va: propia o ajena, de las que conoces y a 15 casillas de
 camino como mucho. A partir de ahí va y viene él solo, prefiere los caminos y deja uno por donde pasa.
 

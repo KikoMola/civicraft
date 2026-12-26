@@ -18,7 +18,7 @@ En preparación.
   dejar sin que nadie se lo eche en cara.
 - **Tratos**: una mesa de negociar en la que se ofrecen y se piden esmeraldas, recursos, mapas, paso por la frontera,
   ciudades y ayuda en una guerra. La máquina dice si acepta y cuánto le falta, y también propone los suyos.
-- **Rutas comerciales**: una ciudad con mercado forma comerciantes, que van y vienen solos con sus llamas. Con otro
+- **Rutas comerciales**: una ciudad con mercado forma comerciantes, que van y vienen solos con su llama. Con otro
   pueblo dan esmeraldas a los dos y mejoran lo que piensa de ti; entre dos ciudades tuyas, comida y producción para la
   de destino. En guerra se pueden asaltar.
 - **Guerra total**: una opción al crear la partida para jugar como hasta ahora, todos contra todos. Las partidas de
