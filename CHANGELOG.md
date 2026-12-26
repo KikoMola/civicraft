@@ -2,7 +2,8 @@
 
 ## 1.4.0
 
-En preparación.
+Ciudades-estado: conocerlas, ganárselas, llevarlas a la guerra y unirlas. Y más guerra por mar. Las partidas de antes
+siguen valiendo, sin ciudades-estado.
 
 - **Ciudades-estado**: ciudades neutrales repartidas por el mapa, con su muralla, su guarnición y un oficio de seis.
   Comercian con todos, se defienden solas y se pueden tomar, aunque los demás te lo guardarán. Hay una por jugador; al
@@ -19,6 +20,7 @@ En preparación.
   están llenas, y el predicador empieza por las ciudades que menos le van a costar.
 - **Carrera al End**: los rivales se alarman cuando alguien pone los ojos al portal, sin esperar a que salga la
   expedición. Si hay un mar por medio, después ya no llegaban.
+- La **barca con cofre** mueve 6 casillas en vez de 4: cruzar a otra isla lleva menos turnos.
 - **Ayuda**: página de las ciudades-estado en la enciclopedia, un consejo al conocer la primera, y las doce en el campo
   de pruebas.
 - Al cerrar una pantalla con un clic, ese clic ya no selecciona además lo que hubiera debajo en el tablero.

@@ -74,7 +74,7 @@ class NavalTest {
         assertTrue(coastal.keySet().stream().allMatch(tile -> MAP.tile(tile).terrain() == Terrain.COAST));
         var open = state(NAVIGATOR, boat).reachable(boat, MAP, Faction.SIROCCO);
         assertTrue(open.containsKey(at(9)));
-        assertEquals(0, open.get(at(9)).movesLeft(), "navegar cuesta 1 por casilla");
+        assertEquals(UnitType.BOAT.movement - 4, open.get(at(9)).movesLeft(), "navegar cuesta 1 por casilla");
         assertFalse(open.containsKey(at(4)), "en tierra no entra");
     }
 

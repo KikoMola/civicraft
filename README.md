@@ -942,7 +942,7 @@ levanta en una casilla propia. Se posan en ella, en las seis de alrededor o en e
 
 | Barco | Movimiento | Tecnología |
 | --- | --- | --- |
-| Barca con cofre | 4 | Pesca |
+| Barca con cofre | 6 | Pesca |
 | Delfín | 6 | Pesca |
 | Guardián | 5 | Carpintería |
 | Guardián anciano | 3 | Monumentos |
