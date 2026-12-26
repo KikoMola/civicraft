@@ -19,6 +19,8 @@ En preparación.
   están llenas, y el predicador empieza por las ciudades que menos le van a costar.
 - **Carrera al End**: los rivales se alarman cuando alguien pone los ojos al portal, sin esperar a que salga la
   expedición. Si hay un mar por medio, después ya no llegaban.
+- **Ayuda**: página de las ciudades-estado en la enciclopedia, un consejo al conocer la primera, y las doce en el campo
+  de pruebas.
 - Al cerrar una pantalla con un clic, ese clic ya no selecciona además lo que hubiera debajo en el tablero.
 
 ## 1.3.0
