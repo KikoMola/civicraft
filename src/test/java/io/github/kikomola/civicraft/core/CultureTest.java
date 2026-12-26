@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -60,7 +61,7 @@ class CultureTest {
     }
 
     private static Nation nation(Culture culture) {
-        return new Nation(Faction.SIROCCO, WISE, culture, HOME);
+        return new Nation(Faction.SIROCCO, WISE, culture, HOME, Set.of());
     }
 
     // --- El arbol ---

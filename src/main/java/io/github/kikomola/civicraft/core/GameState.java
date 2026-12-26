@@ -25,11 +25,12 @@ import java.util.stream.Stream;
  * @param emeralds las que ha reunido cada jugador. A quien no aparezca se le supone sin nada
  * @param camps campamentos de los barbaros
  * @param roads los caminos abiertos, de quien sean
+ * @param caravans las rutas comerciales abiertas, de quien sean
  * @param fog lo que alcanza a ver quien mira este estado. El estado real no tiene niebla; las reglas solo se
  *            aplican sobre el, y los que la tienen sirven para saber que se le permite ordenar a un jugador
  */
 public record GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
-        List<Culture> cultures, List<Integer> emeralds, List<Camp> camps, List<Road> roads, Diplomacy diplomacy, Fog fog) {
+        List<Culture> cultures, List<Integer> emeralds, List<Camp> camps, List<Road> roads, List<Caravan> caravans, Diplomacy diplomacy, Fog fog) {
     /** Distancia minima entre dos ciudades. */
     public static final int CITY_SPACING = 4;
     /** Lo mas lejos de su centro que puede llegar el territorio de una ciudad. */
@@ -75,6 +76,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Lo que cuesta una casilla de la segunda corona, que en la tercera es el doble, y lo que sube por cada una de mas que haya. */
     private static final int LAND_PRICE = 15;
     private static final int SPRAWL_PRICE = 3;
+    /** A que distancia de una ruta es de temer un enemigo. */
+    private static final int AMBUSH = 3;
     /** Tropas que mantiene cada ciudad sin que cobren. */
     public static final int FREE_TROOPS = 2;
     /** De cada cuanta produccion se recupera una esmeralda cuando otro termina antes una maravilla. */
@@ -92,6 +95,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         emeralds = List.copyOf(emeralds);
         camps = List.copyOf(camps);
         roads = List.copyOf(roads);
+        caravans = List.copyOf(caravans);
         // Los identificadores no se reutilizan: asi nadie confunde una unidad nueva con una desaparecida.
         nextUnit = Math.max(nextUnit, 1 + units.stream().mapToInt(Unit::id).max().orElse(-1));
     }
@@ -99,7 +103,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Un estado en el que nadie se habla. */
     public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research,
             List<Culture> cultures, List<Integer> emeralds, List<Camp> camps, List<Road> roads, Fog fog) {
-        this(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, Diplomacy.TOTAL_WAR, fog);
+        this(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, List.of(), Diplomacy.TOTAL_WAR, fog);
     }
 
     public GameState(int turn, List<Unit> units, List<City> cities, int nextUnit, List<Research> research) {
@@ -112,30 +116,34 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Este estado visto a traves de una niebla. */
     public GameState under(Fog fog) {
-        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
 
     GameState with(List<Camp> newCamps, List<Unit> newUnits, int newNextUnit) {
-        return new GameState(turn, newUnits, cities, newNextUnit, research, cultures, emeralds, newCamps, roads, diplomacy, fog);
+        return new GameState(turn, newUnits, cities, newNextUnit, research, cultures, emeralds, newCamps, roads, caravans, diplomacy, fog);
     }
 
     public GameState with(Diplomacy newDiplomacy) {
         return newDiplomacy == diplomacy ? this
-                : new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, newDiplomacy, fog);
+                : new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, roads, caravans, newDiplomacy, fog);
     }
 
     private GameState withUnits(List<Unit> newUnits) {
-        return new GameState(turn, newUnits, cities, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
+        return new GameState(turn, newUnits, cities, nextUnit, research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
 
     private GameState withRoads(List<Road> newRoads) {
-        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, newRoads, diplomacy, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, emeralds, camps, newRoads, caravans, diplomacy, fog);
+    }
+
+    private GameState with(List<Caravan> newCaravans, List<Unit> newUnits) {
+        return new GameState(turn, newUnits, cities, nextUnit, research, cultures, emeralds, camps, roads, newCaravans, diplomacy, fog);
     }
 
     /** Este estado con una ciudad cambiada por su nueva version. */
     private GameState withCity(City city) {
         return new GameState(turn, units, cities.stream().map(c -> c.tile() == city.tile() ? city : c).toList(), nextUnit,
-                research, cultures, emeralds, camps, roads, diplomacy, fog);
+                research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
 
     public static GameState start(GameSetup setup, BoardMap map) {
@@ -207,7 +215,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public Nation nation(int player, Faction faction) {
         City seat = cities.stream().filter(city -> city.owner() == player)
                 .min(Comparator.comparing(city -> city.founder() != player)).orElse(null);
-        return new Nation(faction, research(player), culture(player), seat == null ? -1 : seat.tile());
+        return new Nation(faction, research(player), culture(player), seat == null ? -1 : seat.tile(),
+                caravans.stream().filter(caravan -> caravan.owner() == player && ownerOf(caravan.to()) == player).map(Caravan::to).collect(Collectors.toSet()));
     }
 
     /** Casilla tal y como esta ahora: donde hay una ciudad o una zona ya no queda vegetacion. */
@@ -432,9 +441,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     // --- Fronteras ---
 
-    /** Si una unidad pasa aunque la frontera este cerrada: los exploradores, los clerigos y las barcas que los llevan. */
+    /** Si una unidad pasa aunque la frontera este cerrada: los exploradores, los clerigos, los comerciantes y las barcas que los llevan. */
     private static boolean isEnvoy(Unit unit) {
-        return unit.type().isScout() || unit.type() == UnitType.CLERIC || unit.cargo() != null && isEnvoy(unit.cargo());
+        return unit.type().isScout() || unit.type() == UnitType.CLERIC || unit.type() == UnitType.MERCHANT || unit.cargo() != null && isEnvoy(unit.cargo());
     }
 
     /** Las casillas en las que no puede entrar una unidad porque su dueno no la deja pasar. */
@@ -713,7 +722,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Da una orden a la unidad, o devuelve este mismo estado si es ajena. */
     public GameState order(int unitId, Order order, int player) {
         Unit unit = unit(unitId);
-        if (unit == null || unit.owner() != player || unit.order() == order) {
+        if (unit == null || unit.owner() != player || unit.order() == order || order == Order.TRADE) {
             return this;
         }
         return withUnits(units.stream().map(u -> u.id() == unitId ? u.with(order) : u).toList());
@@ -766,7 +775,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         // CITY_REACH es menor que CITY_SPACING, asi que la casilla nunca es ya de otra ciudad propia.
         List<City> grown = new ArrayList<>(cities);
         grown.add(new City(player, name, settler.tile(), 1, 0, territory));
-        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
+        return new GameState(turn, units.stream().filter(u -> u.id() != unitId).toList(), grown, nextUnit, research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
 
     private boolean canClaim(int tile, BoardMap map) {
@@ -774,7 +783,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     public GameState endTurn(GameSetup setup, BoardMap map) {
-        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
+        GameState next = new GameState(turn + 1, units.stream().map(u -> u.refreshed(healing(u, map), movement(u))).toList(), cities, nextUnit, research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
         for (City city : cities) {
             // De una en una: dos ciudades no pueden ocupar la misma casilla en el mismo turno.
             City now = next.cityAt(city.tile()); // puede que le hayan quitado una maravilla de las manos
@@ -851,7 +860,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withResearch(List<Research> newResearch) {
-        return new GameState(turn, units, cities, nextUnit, newResearch, cultures, emeralds, camps, roads, diplomacy, fog);
+        return new GameState(turn, units, cities, nextUnit, newResearch, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
 
     /** Ciencia que reune un jugador por turno. */
@@ -990,7 +999,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     }
 
     private GameState withCultures(List<Culture> newCultures) {
-        return new GameState(turn, units, cities, nextUnit, research, newCultures, emeralds, camps, roads, diplomacy, fog);
+        return new GameState(turn, units, cities, nextUnit, research, newCultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
 
     // --- Maravillas ---
@@ -1040,6 +1049,110 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             next = next.sparked(technology, player);
         }
         return next;
+    }
+
+    // --- Rutas comerciales ---
+
+    /** Quien gobierna la ciudad de una casilla, o {@link Barbarians#OWNER} si no hay ninguna. */
+    private int ownerOf(int tile) {
+        City city = cityAt(tile);
+        return city == null ? Barbarians.OWNER : city.owner();
+    }
+
+    /** La ruta que recorre una unidad, o {@code null}. */
+    public Caravan caravan(int unitId) {
+        return caravans.stream().filter(caravan -> caravan.merchant() == unitId).findFirst().orElse(null);
+    }
+
+    /** Si hay alguna ruta entre dos pueblos, la abriera quien la abriera. */
+    boolean trades(int one, int other) {
+        return caravans.stream().anyMatch(caravan -> caravan.owner() == one && ownerOf(caravan.to()) == other || caravan.owner() == other && ownerOf(caravan.to()) == one);
+    }
+
+    /** La ciudad propia desde la que podria salir un comerciante: en la que este o la que tenga al lado. {@code null} si no hay ninguna. */
+    public City depot(Unit merchant, BoardMap map) {
+        return merchant.type() != UnitType.MERCHANT ? null : cities.stream().filter(city -> city.owner() == merchant.owner() && map.grid().distance(city.tile(), merchant.tile()) <= 1)
+                .findFirst().orElse(null);
+    }
+
+    /** Las rutas que puede abrir un comerciante, las mas cortas primero: con quien no este en guerra y sin repetir ciudad. */
+    public List<Caravan> ventures(Unit merchant, BoardMap map) {
+        City depot = depot(merchant, map);
+        return depot == null || merchant.order() == Order.TRADE ? List.of() : ventures(merchant.id(), depot, map);
+    }
+
+    List<Caravan> ventures(int merchant, City depot, BoardMap map) {
+        return cities.stream().filter(city -> city != depot && (city.owner() == depot.owner() || !atWar(city.owner(), depot.owner()))
+                        && caravans.stream().noneMatch(caravan -> caravan.owner() == depot.owner() && caravan.to() == city.tile()))
+                .map(city -> Caravan.way(this, depot, city, map)).filter(way -> !way.isEmpty())
+                .map(way -> new Caravan(merchant, depot.owner(), way, false))
+                .sorted(Comparator.comparingInt(Caravan::length).thenComparingInt(Caravan::to)).toList();
+    }
+
+    /** Si por una ruta no se ve a nadie que pueda asaltarla: ni tropas ni campamentos cerca, ni tierras de un enemigo por medio. */
+    boolean isQuiet(Caravan venture, BoardMap map) {
+        int player = venture.owner();
+        List<Integer> dangers = Stream.concat(camps.stream().map(Camp::tile),
+                units.stream().filter(unit -> unit.type().isTroop() && unit.owner() != player && atWar(unit.owner(), player)).map(Unit::tile)).toList();
+        return venture.path().stream().noneMatch(tile -> {
+            City land = territoryOf(tile);
+            return land != null && land.owner() != player && atWar(land.owner(), player)
+                    || dangers.stream().anyMatch(danger -> map.grid().distance(danger, tile) <= AMBUSH);
+        });
+    }
+
+    /** Pone en marcha a un comerciante por una ruta. */
+    GameState trading(Caravan caravan) {
+        List<Caravan> all = new ArrayList<>(caravans);
+        all.add(caravan);
+        return with(all, units.stream().map(unit -> unit.id() == caravan.merchant() ? unit.trading() : unit).toList());
+    }
+
+    /** Un comerciante tras andar por su ruta. Por donde pasa queda abierto el camino. */
+    GameState trudged(Caravan caravan, List<Integer> walk, BoardMap map) {
+        List<Road> opened = new ArrayList<>(roads);
+        walk.stream().distinct().filter(tile -> map.tile(tile).isPassable() && roadAt(tile) == null && cityAt(tile) == null)
+                .forEach(tile -> opened.add(new Road(tile, caravan.owner(), false)));
+        GameState next = opened.size() == roads.size() ? this : withRoads(opened.stream().sorted(Comparator.comparingInt(Road::tile)).toList());
+        return next.with(caravans.stream().map(other -> other == caravan ? caravan.walked(walk) : other).toList(),
+                units.stream().map(unit -> unit.id() == caravan.merchant() ? unit.movedTo(walk.getLast(), 0).trading() : unit).toList());
+    }
+
+    /** Si una ruta sigue en pie: con su comerciante en ella, sus dos ciudades y sin guerra entre ellas. */
+    private boolean isOpen(Caravan caravan) {
+        Unit merchant = unit(caravan.merchant());
+        int host = ownerOf(caravan.to());
+        return merchant != null && merchant.owner() == caravan.owner() && merchant.order() == Order.TRADE && ownerOf(caravan.from()) == caravan.owner()
+                && host != Barbarians.OWNER && (host == caravan.owner() || !atWar(host, caravan.owner()));
+    }
+
+    /** Este estado sin las rutas que se hayan cortado. Sus comerciantes, si siguen vivos, vuelven a casa; si no les queda, se pierden. */
+    GameState bereft(BoardMap map) {
+        List<Caravan> open = caravans.stream().filter(this::isOpen).toList();
+        if (open.size() == caravans.size()) {
+            return this;
+        }
+        GameState next = with(open, units);
+        for (Caravan cut : caravans) {
+            Unit merchant = open.contains(cut) ? null : unit(cut.merchant());
+            if (merchant != null && merchant.owner() == cut.owner()) {
+                next = next.homebound(merchant, cut, map);
+            }
+        }
+        return next;
+    }
+
+    private GameState homebound(Unit merchant, Caravan cut, BoardMap map) {
+        GameState away = withUnits(units.stream().filter(unit -> unit != merchant).toList());
+        int home = cities.stream().filter(city -> city.owner() == merchant.owner())
+                .sorted(Comparator.comparingInt((City city) -> map.grid().distance(city.tile(), cut.from())).thenComparingInt(City::tile))
+                .mapToInt(city -> away.exitFor(merchant.movedTo(city.tile(), 0), city, map)).filter(tile -> tile >= 0).findFirst().orElse(-1);
+        return home < 0 ? away : placing(merchant.id(), home, 0);
+    }
+
+    /** Este estado con lo que se lleva quien ha asaltado a un comerciante. */
+    GameState robbed(int player) {
+        return withEmeralds(player, emeraldsOf(player) + Caravan.LOOT);
     }
 
     // --- Combate ---
@@ -1287,8 +1400,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 if (!strike.captured()) {
                     after.add(unit); // la guarnicion resiste mientras resista la ciudad
                 }
-            } else if (strike.captured() && (unit.type() == UnitType.CLERIC || attacker.owner() == Barbarians.OWNER)) {
-                // Los clerigos no predican la fe de quien los captura: se acaban ahi. Y los monstruos no hacen prisioneros.
+            } else if (strike.captured() && (unit.type() == UnitType.CLERIC || unit.type() == UnitType.MERCHANT || attacker.owner() == Barbarians.OWNER)) {
+                // Los clerigos no predican la fe de quien los captura: se acaban ahi. A los comerciantes se les roba. Y los monstruos no hacen prisioneros.
                 if (attacker.owner() == Barbarians.OWNER && !unit.type().isTransport()) {
                     after.add(new Unit(unit.id(), UnitType.ZOMBIE, attacker.owner(), unit.tile(), 0));
                 }
@@ -1428,7 +1541,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             int strongest = Faith.strongestAround(city, cities, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
-        return new GameState(turn, units, after, nextUnit, research, cultures, emeralds, camps, roads, diplomacy, fog);
+        return new GameState(turn, units, after, nextUnit, research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
     }
 
     private static boolean isImprovable(int tile, City land, BoardMap map, Faction faction) {
@@ -1590,6 +1703,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
 
     /** Si un jugador ya tiene, entre las hechas y las encargadas, todas las unidades que puede de un tipo limitado. */
     private boolean isEnough(Project project, int player) {
+        if (project == Project.MERCHANT) {
+            return merchants(player) >= markets(player);
+        }
         UnitType type = project.isPeculiar() ? null : project.unit(null);
         if (type == null || type.limit() == Integer.MAX_VALUE) {
             return false;
@@ -1598,6 +1714,17 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         long ordered = cities.stream().filter(city -> city.owner() == player).flatMap(city -> city.industry().queue().stream())
                 .filter(job -> job.project() == project).count();
         return made + ordered >= type.limit();
+    }
+
+    /** Comerciantes que tiene un jugador, con los que haya encargado. */
+    public int merchants(int player) {
+        return (int) (units.stream().filter(unit -> unit.owner() == player && (unit.type() == UnitType.MERCHANT || unit.cargo() != null && unit.cargo().type() == UnitType.MERCHANT)).count()
+                + cities.stream().filter(city -> city.owner() == player).flatMap(city -> city.industry().queue().stream()).filter(job -> job.project() == Project.MERCHANT).count());
+    }
+
+    /** Ciudades con mercado que tiene un jugador. Cada una le permite un comerciante. */
+    public int markets(int player) {
+        return (int) cities.stream().filter(city -> city.owner() == player && city.industry().has(Project.MARKET)).count();
     }
 
     /** Si una ciudad tiene agua navegable al lado, o un puerto o un astillero en su costa. @param salt que no sea un lago */
@@ -1665,9 +1792,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
      * @param bonds  lo que le da una alianza de comercio
      * @param pacts  lo que recibe de otros pueblos por lo pactado, menos lo que les da
      */
-    public record Budget(int cities, int troops, int free, int wages, int bonds, int pacts) {
+    public record Budget(int cities, int troops, int free, int wages, int bonds, int pacts, int trade) {
         public int income() {
-            return cities - wages + bonds + pacts;
+            return cities - wages + bonds + pacts + trade;
         }
     }
 
@@ -1683,7 +1810,13 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         int troops = (int) units.stream().filter(unit -> unit.owner() == player && unit.type().isTroop()).count();
         int free = FREE_TROOPS * own.size() + culture(player).freeTroops(own.size());
         return new Budget(income, troops, free, Math.clamp(troops - free, 0, income / 2),
-                own.isEmpty() || diplomacy.ally(player, Bond.Kind.TRADE) < 0 ? 0 : Bond.TRADE_BONUS, tributes(player, true) - tributes(player, false));
+                own.isEmpty() || diplomacy.ally(player, Bond.Kind.TRADE) < 0 ? 0 : Bond.TRADE_BONUS, tributes(player, true) - tributes(player, false), trade(player));
+    }
+
+    /** Esmeraldas que le dejan cada turno las rutas que tiene con otros pueblos, las abriera quien las abriera. */
+    private int trade(int player) {
+        return caravans.stream().filter(caravan -> ownerOf(caravan.to()) != caravan.owner())
+                .mapToInt(caravan -> caravan.owner() == player ? Caravan.PROFIT : ownerOf(caravan.to()) == player ? Caravan.TOLL : 0).sum();
     }
 
     private int tributes(int player, boolean incoming) {
@@ -1696,7 +1829,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             hoards.add(0);
         }
         hoards.set(player, amount);
-        return new GameState(turn, units, cities, nextUnit, research, cultures, hoards, camps, roads, diplomacy, fog);
+        return new GameState(turn, units, cities, nextUnit, research, cultures, hoards, camps, roads, caravans, diplomacy, fog);
     }
 
     /** Este estado con lo que cada jugador ha ganado este turno. */

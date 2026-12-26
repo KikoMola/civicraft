@@ -182,9 +182,9 @@ decir.
 - **En paz** no se ataca a nadie: ni unidades, ni ciudades, ni mejoras. La excepción son los clérigos ajenos, a los que
   una tropa puede apartar si están en la tierra de su pueblo.
 - **Fronteras**: empiezan cerradas, y cada pueblo se las abre o se las cierra a cada uno de los demás cuando quiere. Si
-  están cerradas no entran tropas, civiles ni barcos; solo los exploradores y los clérigos. Al cerrarlas, quien
-  estuviera dentro sale por el sitio más cercano, igual que si la ciudad crece y le pilla dentro. Los clérigos de un
-  pueblo que tiene la frontera cerrada convencen a uno menos en cada sermón.
+  están cerradas no entran tropas, civiles ni barcos; solo los exploradores, los clérigos y los comerciantes. Al
+  cerrarlas, quien estuviera dentro sale por el sitio más cercano, igual que si la ciudad crece y le pilla dentro. Los
+  clérigos de un pueblo que tiene la frontera cerrada convencen a uno menos en cada sermón.
 - **Guerra**: se declara y empieza en el momento, después de que cada uno saque sus tropas de la tierra del otro.
 - **Paz**: se puede ofrecer desde el quinto turno de guerra. La oferta dura 3 turnos; si la rechazan, hay que esperar
   otros 3 para repetirla. Al firmarla cada uno vuelve a su tierra y hay **10 turnos de tregua**, en los que nadie puede
@@ -233,10 +233,11 @@ uno) y `core/Broker.java` (qué se les ocurre).
 
 En la misma mesa de negociar, en la franja **Entre los dos**:
 
-- **Amistad** (con la idea Primeros gobiernos, 15 turnos): no se pueden atacar ni denunciar. Una máquina la firma con una
-  opinión de +25 o más.
-- **Alianza** (con Nobleza, 20 turnos, solo entre amigos): ven lo mismo, se dejan pasar y, si atacan a uno, el otro entra
-  en la guerra. Una máquina la firma con +45. Al acabar siguen siendo amigos, y en los 5 últimos turnos se puede renovar.
+- **Amistad** (con la idea Primeros gobiernos, 15 turnos): no se pueden atacar ni denunciar. Una máquina la firma con
+  una opinión de +25 o más.
+- **Alianza** (con Nobleza, 20 turnos, solo entre amigos): ven lo mismo, se dejan pasar y, si atacan a uno, el otro
+  entra en la guerra. Una máquina la firma con +45. Al acabar siguen siendo amigos, y en los 5 últimos turnos se puede
+  renovar.
 
 | Alianza | Lo que da a los dos |
 | --- | --- |
@@ -246,14 +247,14 @@ En la misma mesa de negociar, en la franja **Entre los dos**:
 | De fe | Sus clérigos no se quitan ciudades, y a los de los demás les cuesta más |
 
 Cada pueblo puede tener una de cada clase. No cabe con denuncias ni con 20 agravios o más entre los dos. Romperla antes
-de tiempo son **40 agravios** y 5 turnos de tregua, salvo que el otro tenga una expedición de camino al End: entonces nadie
-lo tiene en cuenta, y quien esté en guerra con él lucha con 3 más de fuerza. La victoria no se comparte.
+de tiempo son **40 agravios** y 5 turnos de tregua, salvo que el otro tenga una expedición de camino al End: entonces
+nadie lo tiene en cuenta, y quien esté en guerra con él lucha con 3 más de fuerza. La victoria no se comparte.
 
 ### Carácter
 
 Cada líder dice qué piensa de ti, de hostil a amistoso, y por qué. Suman o restan los agravios que te guarda, las
-guerras, las denuncias, las fronteras abiertas, el tiempo en paz, los enemigos comunes y la fe. Y además tiene algo que
-le gusta y algo que le molesta, siempre lo mismo y a la vista de todos:
+guerras, las denuncias, las fronteras abiertas, el tiempo en paz, las rutas comerciales, los enemigos comunes y la fe. Y
+además tiene algo que le gusta y algo que le molesta, siempre lo mismo y a la vista de todos:
 
 | Líder | Le gusta quien | Le molesta quien |
 | --- | --- | --- |
@@ -354,6 +355,7 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
 | Puerto | 1, y 3 con faro |
 | Mercado | 3; con banco, 6, y con gran bazar, 10 |
 | Barrio comercial | 1, y 1 más por cada zona de la ciudad que toque |
+| Cada [ruta comercial](#rutas-comerciales) con otro pueblo | 3 para quien la abre y 1 para quien la recibe |
 
 - **Terminar algo ya:** cuesta 3 por cada punto de producción que le falte, 2 con cofres de ender. En el panel de la
   ciudad, la esmeralda junto a la cola paga la unidad o el edificio en marcha, que sale al pasar turno. No se venden las
@@ -365,6 +367,26 @@ La moneda es la **esmeralda**. Arriba se ve cuántas hay y cuántas entran por t
   cobran. Un ejército enorme nunca se lleva más de la mitad de lo que entra, ni toca lo ahorrado, y nadie se marcha ni
   lucha peor.
 - Los piglins lo pagan todo a mitad de precio y sacan 2 más por turno de cada ciudad y 1 de cada mina sin saquear.
+
+### Rutas comerciales
+
+Una ciudad con mercado puede formar **comerciantes**: un aldeano con una llama cargada. Cada mercado da para uno.
+Desde una ciudad propia, o a su lado, se elige a qué ciudad va: propia o ajena, de las que conoces y a 15 casillas de
+camino como mucho. A partir de ahí va y viene él solo, prefiere los caminos y deja uno por donde pasa.
+
+| Hacia | Lo que da cada turno |
+| --- | --- |
+| Una ciudad de otro pueblo | 3 esmeraldas para ti y 1 para él, que además te mira con mejores ojos (+5) |
+| Otra ciudad tuya | +2 de comida y +2 de producción en la ciudad de destino |
+
+- Solo cabe una ruta tuya por ciudad de destino, y las fronteras cerradas no le importan.
+- Cruza el agua en barca si las dos ciudades tienen salida al mar.
+- Una guerra entre los dos pueblos corta la ruta, igual que si alguna de las ciudades cambia de manos. El comerciante
+  vuelve entonces a casa.
+- **Asaltos:** quien esté en guerra contigo puede atacarlo por el camino. Se lleva 40 esmeraldas y te quedas sin
+  comerciante. Los bárbaros también lo atacan.
+
+Los rivales comercian igual, y solo abren rutas en las que no vean peligro. Está en `core/Caravan.java`.
 
 ## Tecnologías
 
@@ -390,7 +412,7 @@ Van por edades, y todas las de una edad cuestan lo mismo:
 | Piedra | Carpintería | Pesca | Astillero, guardianes, y los bosques dan +1 de producción | Ten 2 bosques dentro de tus fronteras |
 | Piedra | Regadío | Ganadería y alfarería | Las granjas dan +1 de comida | Construye 2 granjas |
 | Piedra | Escritura | Alfarería | Biblioteca | Conoce a otro pueblo |
-| Piedra | Comercio | Alfarería y senderos | Mercado | Explota 2 recursos distintos |
+| Piedra | Comercio | Alfarería y senderos | Mercado y comerciantes | Explota 2 recursos distintos |
 | Piedra | Cantería | Minería | Murallas y pirámide del desierto | Construye una mina |
 | Piedra | Tiro con arco | Adiestramiento | Las ciudades amuralladas y los cuarteles [disparan](#disparos) | Vence a una tropa |
 | Piedra | Ritos | Hogueras | Templo, clérigos y templo de la selva | Descubre una montaña |
@@ -548,6 +570,7 @@ cruzan tierras ajenas, mares ni montañas. Si harían falta más de 12 tramos nu
 - Con los **raíles**, los tramos nuevos llevan vías y los viejos se van cambiando, uno por ciudad y turno. Entre dos
   ciudades propias unidas por ellas, una unidad de tierra viaja por 1 de movimiento, por lejos que estén. No se
   pasa si hay alguna unidad ajena a la vista sobre la vía.
+- Los [comerciantes](#rutas-comerciales) también los abren a su paso, y estos sí cruzan tierras ajenas.
 - Los propios se conocen siempre; de los ajenos se recuerda lo que se vio.
 
 ## Recursos y mejoras
@@ -639,6 +662,7 @@ ya construido queda arriba, en una fila de iconos.
 | Gramola | 20 | 7 | | +2 de cultura |
 | Templo | 22 | 8 | | Convierte la ciudad a tu [fe](#religión) y la defiende de otras |
 | Clérigo | 16 | 6 | Templo | Predica en cualquier ciudad |
+| Comerciante | 20 | 7 | Mercado | Abre una [ruta comercial](#rutas-comerciales) |
 | Portal del End | 350 | 117 | Una casilla propia | Primer paso de la [victoria científica](#victoria): enseña las capitales de todos |
 | Ojos de ender | 550 | 184 | Portal del End | Abren el portal: +10 % de ciencia, y todos ven dónde está |
 | Expedición al End | 500 | 167 | Ojos de ender | Gana la partida al llegar, 10 turnos después |

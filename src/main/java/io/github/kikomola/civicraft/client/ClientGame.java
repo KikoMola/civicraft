@@ -23,6 +23,7 @@ import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Camp;
+import io.github.kikomola.civicraft.core.Caravan;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Diplomacy;
@@ -191,6 +192,11 @@ public final class ClientGame {
     @Nullable
     private Route route;
     @Nullable
+    private GameState venturesState;
+    private int venturesUnit = -1;
+    private List<Caravan> ventures = List.of();
+    /** El comerciante al que se acaba de decir que lo deje: de ese no hace falta avisar. */
+    private int dismissed = -1;
     private GameState routeState;
     private int routeUnit = -1;
     private int routeTile = -1;
@@ -415,6 +421,7 @@ public final class ClientGame {
         reportRace(nextRace, next, battle != null ? battle.impact() : now);
         reportFaith(next, newViewer);
         reportDiplomacy(next.diplomacy());
+        reportCaravans(next);
         race = nextRace;
         GameState previous = state;
         Unit active = selected();
@@ -756,10 +763,11 @@ public final class ClientGame {
             }
         }
         long when = battle != null ? battle.impact() : Clock.now();
+        boolean robbery = city == null && defender.type() == UnitType.MERCHANT && (strike.captured() || strike.targetFalls()) && !strike.isVolley();
         if (suffered) {
             alarmTile = strike.target();
             alarmTime = Clock.now();
-            if (!strike.captured()) {
+            if (!strike.captured() && !robbery) {
                 notify(Component.translatable(city != null ? "civicraft.notice.attacked" : strike.targetFalls() ? "civicraft.notice.slain"
                                 : defender.type() == UnitType.CLERIC ? "civicraft.notice.shooed" : "civicraft.notice.attacked",
                         attacker != null ? unitName(attacker) : battery != null ? cityName(battery) : Component.translatable("civicraft.notice.unseen_city"),
@@ -769,11 +777,12 @@ public final class ClientGame {
         if (own && guard != null) {
             notify(Component.translatable(strike.attackerFalls() ? "civicraft.notice.downed" : "civicraft.notice.intercepted", unitName(guard), unitName(attacker)), when);
         }
-        if (strike.captured()) {
+        if (strike.captured() || robbery) {
             Component prize = city != null ? cityName(city) : unitName(defender);
             boolean gain = owner == viewer;
             if (gain || (city != null ? city.owner() : defender.owner()) == viewer) {
-                notify(Component.translatable(gain ? "civicraft.notice.captured" : "civicraft.notice.lost", prize), when);
+                notify(robbery ? Component.translatable(gain ? "civicraft.notice.robbed" : "civicraft.notice.robbed.own", prize, Caravan.LOOT)
+                        : Component.translatable(gain ? "civicraft.notice.captured" : "civicraft.notice.lost", prize), when);
             }
         }
         if (city != null && city.walls() > 0 && strike.dealt() >= city.walls()
@@ -1168,6 +1177,64 @@ public final class ClientGame {
             tip = null;
             tipPause = Clock.now() + TIP_PAUSE_MILLIS;
         }
+    }
+
+    // --- Rutas comerciales ---
+
+    /** El comerciante propio seleccionado, o {@code null}. */
+    @Nullable
+    public Unit merchant() {
+        Unit unit = selected();
+        return unit != null && unit.owner() == viewer && unit.type() == UnitType.MERCHANT ? unit : null;
+    }
+
+    /** Las rutas que puede abrir el comerciante seleccionado. Buscarlas no es gratis: solo se hace cuando cambia algo. */
+    public List<Caravan> ventures() {
+        if (venturesState != state || venturesUnit != selected) {
+            Unit merchant = merchant();
+            venturesState = state;
+            venturesUnit = selected;
+            ventures = merchant == null ? List.of() : state.ventures(merchant, board.map());
+        }
+        return ventures;
+    }
+
+    /** Las casillas de la ruta que recorre el comerciante seleccionado, o ninguna. */
+    List<Integer> caravanPath() {
+        Unit unit = selected();
+        Caravan caravan = unit == null ? null : state.caravan(unit.id());
+        return caravan == null || caravan.owner() != viewer ? List.of() : caravan.path();
+    }
+
+    public void trade(Unit merchant, Caravan venture) {
+        PacketDistributor.sendToServer(new Payloads.Trade(merchant.id(), venture.to()));
+    }
+
+    /** Cuenta las rutas propias, o que llegan a ciudades propias, que se abren o se cortan. */
+    private void reportCaravans(GameState next) {
+        for (Caravan cut : state.caravans()) {
+            City to = state.cityAt(cut.to());
+            if (cut.owner() == viewer && next.caravan(cut.merchant()) == null && to != null && dismissed != cut.merchant()) {
+                notify(Component.translatable("civicraft.notice.caravan.cut", cityName(to)));
+            }
+        }
+        for (Caravan opened : next.caravans()) {
+            City from = next.cityAt(opened.from());
+            City to = next.cityAt(opened.to());
+            if (state.caravan(opened.merchant()) == null && to != null && opened.owner() != viewer && to.owner() == viewer) {
+                notify(Component.translatable("civicraft.notice.caravan.arrives", playerName(opened.owner()), cityName(to)));
+            } else if (state.caravan(opened.merchant()) == null && from != null && to != null && opened.owner() == viewer) {
+                notify(Component.translatable("civicraft.notice.caravan.opened", cityName(from), cityName(to)));
+                BattleEffects.play(SoundEvents.LLAMA_AMBIENT, 1);
+            }
+        }
+        dismissed = -1;
+    }
+
+    /** El comerciante seleccionado deja su ruta. */
+    public void dismiss() {
+        dismissed = selected;
+        order(Order.NONE);
     }
 
     public void order(Order order) {
@@ -1681,7 +1748,7 @@ public final class ClientGame {
     @Nullable
     private Journey journeyTo(int tile) {
         Unit unit = selected();
-        return tile < 0 || unit == null || unit.owner() != viewer ? null : Journey.of(state, unit, tile, board.map(), faction(viewer));
+        return tile < 0 || unit == null || unit.owner() != viewer || unit.order() == Order.TRADE ? null : Journey.of(state, unit, tile, board.map(), faction(viewer));
     }
 
     /**

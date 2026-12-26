@@ -161,7 +161,11 @@ final class BoardRenderer {
                     float size = Math.min(1, 2 - actor.fall() * 2);
                     pose.scale(size, size, size);
                 }
-                UnitModels.troop(pose, buffers, unit, game.faction(unit.owner()), stance);
+                if (unit.type() == UnitType.MERCHANT && game.board().shape().column((int) Math.floor(at.x), (int) Math.floor(at.z)).tile().isNavigable()) {
+                    UnitModels.unit(pose, buffers, UnitType.BOAT, game.faction(unit.owner()), stance.aboard(UnitType.MERCHANT)); // cruza en barca
+                } else {
+                    UnitModels.troop(pose, buffers, unit, game.faction(unit.owner()), stance);
+                }
                 pose.popPose();
             });
         }
@@ -486,6 +490,10 @@ final class BoardRenderer {
         if (route != null) {
             forEachCopy(game.board(), tileCenter(game.board(), route.unit().tile()).x, eye.x, reach, x -> route(ribbon, game, route, x));
         }
+        List<Integer> road = game.caravanPath();
+        if (!road.isEmpty()) {
+            forEachCopy(game.board(), tileCenter(game.board(), road.getFirst()).x, eye.x, reach, x -> caravan(ribbon, game, road, x));
+        }
         for (Battle.Actor actor : game.actors()) {
             Unit unit = actor.unit();
             Vec3 at = position(game, actor);
@@ -529,6 +537,20 @@ final class BoardRenderer {
         if (route.target() >= 0) {
             Vec3 to = tileCenter(game.board(), route.target());
             ribbon.line(x, z, grid.nearestCopyX(to.x, x), to.z, route.legs().isEmpty() ? 0.42 : 0.29, 0.42, 0xF0FF5040);
+        }
+    }
+
+    /** La ruta comercial del comerciante seleccionado, de ciudad a ciudad. @param x donde esta la copia de la primera */
+    private static void caravan(Ribbon ribbon, ClientGame game, List<Integer> road, double x) {
+        double z = tileCenter(game.board(), road.getFirst()).z;
+        for (int tile : road.subList(1, road.size())) {
+            Vec3 to = tileCenter(game.board(), tile);
+            double nx = game.board().grid().nearestCopyX(to.x, x);
+            ribbon.line(x, z, nx, to.z, 0.12, 0.12, 0xD05FE08A);
+            ribbon.hexagon(nx, to.z, 0, 0.12, 6, 0xD05FE08A);
+            ribbon.hexagon(nx, to.z, 0.12, 0.15, 6, 0xC0000000 | LINE_SHADE);
+            x = nx;
+            z = to.z;
         }
     }
 

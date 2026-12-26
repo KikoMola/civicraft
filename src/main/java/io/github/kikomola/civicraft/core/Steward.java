@@ -306,6 +306,9 @@ final class Steward {
         if (troops() < cities.size() + 1) {
             addTroops(wishes);
         }
+        if (city.industry().has(Project.MARKET) && view.ventures(-1, city, map).stream().anyMatch(venture -> view.isQuiet(venture, map))) {
+            wishes.add(Project.MERCHANT);
+        }
         wishes.addAll(List.of(Project.MARKET, Project.WORKSHOP, Project.BARRACKS, Project.HARBOR, Project.TEMPLE));
         // El portal, en la ciudad que antes lo termine; las demas, a protegerla.
         boolean chosen = city == spaceport();

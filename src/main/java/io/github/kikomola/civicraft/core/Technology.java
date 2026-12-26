@@ -29,7 +29,7 @@ public enum Technology implements Lore<Technology> {
     /** Las granjas dan mas comida. */
     IRRIGATION(2, 2, List.of(), List.of(), HUSBANDRY, POTTERY),
     WRITING(2, 3, List.of(Project.LIBRARY), List.of(), POTTERY),
-    TRADE(2, 4, List.of(Project.MARKET), List.of(), POTTERY, TRAILS),
+    TRADE(2, 4, List.of(Project.MARKET, Project.MERCHANT), List.of(), POTTERY, TRAILS),
     MASONRY(2, 5, List.of(Project.WALLS, Project.DESERT_PYRAMID), List.of(), MINING),
     /** Las ciudades amuralladas y los cuarteles disparan a quien se acerque. */
     ARCHERY(2, 6, List.of(), List.of(), DRILL),

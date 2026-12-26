@@ -11,5 +11,7 @@ public enum Order {
     /** Explora sola cada turno hasta que no le quede nada que descubrir. */
     EXPLORE,
     /** Va cada turno hacia una casilla hasta llegar. */
-    TRAVEL
+    TRAVEL,
+    /** Va y viene por una ruta comercial hasta que se corte. */
+    TRADE
 }

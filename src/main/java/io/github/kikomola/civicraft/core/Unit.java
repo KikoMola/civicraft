@@ -57,9 +57,14 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
         return new Unit(id, type, owner, tile, movesLeft, Order.TRAVEL, health, charges, cargo, poison, herd, struck, adrift, destination, armor, trained);
     }
 
-    /** Recibe un golpe. Si dormia, exploraba o iba de camino, lo deja. */
+    /** Va y viene por su cuenta, sin movimientos que gastar en otra cosa. */
+    Unit trading() {
+        return new Unit(id, type, owner, tile, 0, Order.TRADE, health, charges, cargo, poison, herd, struck, adrift, goal, armor, trained);
+    }
+
+    /** Recibe un golpe. Si dormia, exploraba o iba de camino, lo deja; un comerciante sigue con su ruta. */
     Unit hurt(int damage) {
-        return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health - damage, charges, cargo, poison, herd, struck, adrift, goal, armor, trained);
+        return new Unit(id, type, owner, tile, movesLeft, order == Order.TRADE ? order : Order.NONE, health - damage, charges, cargo, poison, herd, struck, adrift, goal, armor, trained);
     }
 
     /** Se queda con parte de la vida de otra. */
@@ -131,7 +136,7 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
      * @param movement los puntos que tiene un turno entero
      */
     Unit refreshed(int healing, int movement) {
-        return new Unit(id, type, owner, tile, adrift ? 1 : movement, order == Order.SKIP ? Order.NONE : order,
+        return new Unit(id, type, owner, tile, order == Order.TRADE ? 0 : adrift ? 1 : movement, order == Order.SKIP ? Order.NONE : order,
                 poison > 0 ? Math.max(1, health - POISON_DAMAGE) : Math.min(MAX_HEALTH, health + healing), charges,
                 cargo == null ? null : cargo.refreshed(0, cargo.type.movement), Math.max(0, poison - 1), herd, false, false, goal, armor, trained);
     }

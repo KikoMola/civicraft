@@ -81,6 +81,8 @@ public enum Project {
     CATHEDRAL(Kind.BUILDING, 140, MONASTERY),
     /** Convierte habitantes de cualquier ciudad y se gasta al hacerlo. */
     CLERIC(Kind.UNIT, 16, TEMPLE),
+    /** Abre una ruta comercial. Cada mercado permite uno. */
+    MERCHANT(Kind.UNIT, 20, MARKET),
     ALLAY(Kind.UNIT, 18, null),
     // Las maravillas: solo hay una de cada en toda la partida, y cada una va en su clase de casilla.
     /** Sus constructores hacen una obra mas. */
@@ -161,6 +163,7 @@ public enum Project {
             case SETTLER -> UnitType.SETTLER;
             case BUILDER -> UnitType.BUILDER;
             case CLERIC -> UnitType.CLERIC;
+            case MERCHANT -> UnitType.MERCHANT;
             case SCOUT -> faction.scout;
             case VANGUARD -> faction.vanguard;
             case HEAVY -> faction.heavy;

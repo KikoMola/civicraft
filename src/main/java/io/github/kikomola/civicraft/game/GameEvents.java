@@ -135,6 +135,10 @@ public final class GameEvents {
         act(context, (game, player) -> game.order(player, message.unit(), message.order()));
     }
 
+    public static void handleTrade(Payloads.Trade message, IPayloadContext context) {
+        act(context, (game, player) -> game.trade(player, message.unit(), message.city()));
+    }
+
     public static void handleFoundCity(Payloads.FoundCity message, IPayloadContext context) {
         act(context, (game, player) -> game.foundCity(player, message.unit()));
     }

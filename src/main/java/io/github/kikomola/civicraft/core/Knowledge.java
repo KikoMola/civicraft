@@ -111,6 +111,15 @@ public record Knowledge(BitSet explored, BitSet visible, List<City> cities, List
         }
         return new GameState(state.turn(), state.units().stream().filter(u -> visible.get(u.tile()) && !isHidden(u, player, state, grid))
                 .map(u -> u.owner() != player && u.order() == Order.TRAVEL ? u.with(Order.NONE) : u).toList(), // adonde van es cosa suya
-                cities, state.nextUnit(), own, cultures, emeralds, camps, roads, state.diplomacy().seenBy(player), new Fog(explored, visible, wonders));
+                cities, state.nextUnit(), own, cultures, emeralds, camps, roads, caravans(player, state), state.diplomacy().seenBy(player), new Fog(explored, visible, wonders));
+    }
+
+    /** Las rutas que conoce un jugador: las suyas, las que llegan a sus ciudades y las de los comerciantes que tenga a la vista. */
+    private List<Caravan> caravans(int player, GameState state) {
+        return state.caravans().stream().filter(caravan -> {
+            City to = state.cityAt(caravan.to());
+            Unit merchant = state.unit(caravan.merchant());
+            return caravan.owner() == player || to != null && to.owner() == player || merchant != null && visible.get(merchant.tile());
+        }).toList();
     }
 }

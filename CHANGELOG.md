@@ -6,18 +6,21 @@ En preparación.
 
 - **Diplomacia**: los pueblos ya no están siempre en guerra. Se encuentran en paz, y con N se les declara la guerra, se
   les ofrece la paz o se les abre la frontera. Tras una guerra hay 10 turnos de tregua.
-- **Fronteras**: mientras estén cerradas, en la tierra de otro solo entran exploradores y clérigos. Cada pueblo decide a
-  quién se las abre y cuándo, también en paz.
-- **Agravios**: atacar por sorpresa, tomar ciudades, convertirlas o saquear se te guarda, y los demás se enteran. Con una
-  denuncia 5 turnos antes la guerra cuesta menos, y con causa justa, nada.
+- **Fronteras**: mientras estén cerradas, en la tierra de otro solo entran exploradores, clérigos y comerciantes. Cada
+  pueblo decide a quién se las abre y cuándo, también en paz.
+- **Agravios**: atacar por sorpresa, tomar ciudades, convertirlas o saquear se te guarda, y los demás se enteran. Con
+  una denuncia 5 turnos antes la guerra cuesta menos, y con causa justa, nada.
 - **Líderes con carácter**: cada uno dice qué piensa de ti y por qué, y tiene algo que le gusta y algo que le molesta,
   siempre a la vista.
-- **Amistades y alianzas**: dos pueblos que se llevan bien pueden prometer no atacarse y, después, aliarse. Hay alianzas de
-  saber, de comercio, de armas y de fe, y todas comparten la vista, abren las fronteras y obligan a defenderse.
+- **Amistades y alianzas**: dos pueblos que se llevan bien pueden prometer no atacarse y, después, aliarse. Hay alianzas
+  de saber, de comercio, de armas y de fe, y todas comparten la vista, abren las fronteras y obligan a defenderse.
 - **Coaliciones**: contra quien tiene una expedición de camino al End se lucha con más fuerza, y sus aliados lo pueden
   dejar sin que nadie se lo eche en cara.
 - **Tratos**: una mesa de negociar en la que se ofrecen y se piden esmeraldas, recursos, mapas, paso por la frontera,
   ciudades y ayuda en una guerra. La máquina dice si acepta y cuánto le falta, y también propone los suyos.
+- **Rutas comerciales**: una ciudad con mercado forma comerciantes, que van y vienen solos con su llama. Con otro
+  pueblo dan esmeraldas a los dos y mejoran lo que piensa de ti; entre dos ciudades tuyas, comida y producción para la
+  de destino. En guerra se pueden asaltar.
 - **Guerra total**: una opción al crear la partida para jugar como hasta ahora, todos contra todos. Las partidas de
   antes siguen en guerra, pero ya se puede firmar la paz.
 - **Rivales** que eligen sus guerras: atacan a quien ven débil o a punto de ganar, y piden la paz cuando les va mal.

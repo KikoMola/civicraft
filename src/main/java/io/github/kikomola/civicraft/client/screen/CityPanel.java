@@ -579,6 +579,7 @@ final class CityPanel {
             case CATHEDRAL -> Items.BELL;
             case TEMPLE -> Items.CANDLE;
             case CLERIC -> Items.ENCHANTED_BOOK;
+            case MERCHANT -> Items.LEAD;
             case DESERT_PYRAMID -> Items.CHISELED_SANDSTONE;
             case JUNGLE_TEMPLE -> Items.MOSSY_COBBLESTONE;
             case OCEAN_MONUMENT -> Items.SEA_LANTERN;

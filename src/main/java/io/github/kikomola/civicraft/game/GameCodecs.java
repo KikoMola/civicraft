@@ -18,6 +18,7 @@ import io.github.kikomola.civicraft.core.Article;
 import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Camp;
+import io.github.kikomola.civicraft.core.Caravan;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Culture;
 import io.github.kikomola.civicraft.core.Deal;
@@ -186,6 +187,13 @@ public final class GameCodecs {
             Codec.BOOL.fieldOf("rails").forGetter(Road::rails)
     ).apply(i, Road::new));
 
+    private static final Codec<Caravan> CARAVAN = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("merchant").forGetter(Caravan::merchant),
+            Codec.INT.fieldOf("owner").forGetter(Caravan::owner),
+            Codec.INT.listOf().fieldOf("path").forGetter(Caravan::path),
+            Codec.BOOL.fieldOf("returning").forGetter(Caravan::returning)
+    ).apply(i, Caravan::new));
+
     /** Lo que se ve en cada momento no se guarda: sale del estado. */
     public static final Codec<Knowledge> KNOWLEDGE = RecordCodecBuilder.create(i -> i.group(
             TILES.fieldOf("explored").forGetter(Knowledge::explored),
@@ -311,10 +319,11 @@ public final class GameCodecs {
             Codec.INT.listOf().optionalFieldOf("gold", List.of()).forGetter(GameState::emeralds),
             CAMP.listOf().optionalFieldOf("camps", List.of()).forGetter(GameState::camps),
             ROAD.listOf().optionalFieldOf("roads", List.of()).forGetter(GameState::roads),
+            CARAVAN.listOf().optionalFieldOf("caravans", List.of()).forGetter(GameState::caravans),
             // Hasta la 1.2 no se hablaba nadie: esas partidas siguen en guerra, pero ya pueden firmar la paz.
             DIPLOMACY.optionalFieldOf("diplomacy", Diplomacy.WAR).forGetter(GameState::diplomacy)
-    ).apply(i, (turn, units, cities, next, research, cultures, emeralds, camps, roads, diplomacy) ->
-            new GameState(turn, units, cities, next, research, cultures, emeralds, camps, roads, diplomacy, Fog.CLEAR)));
+    ).apply(i, (turn, units, cities, next, research, cultures, emeralds, camps, roads, caravans, diplomacy) ->
+            new GameState(turn, units, cities, next, research, cultures, emeralds, camps, roads, caravans, diplomacy, Fog.CLEAR)));
 
     public static final Codec<Victory.Outcome> OUTCOME = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("winner").forGetter(Victory.Outcome::winner),

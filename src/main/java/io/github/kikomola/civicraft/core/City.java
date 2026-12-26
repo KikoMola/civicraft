@@ -331,7 +331,7 @@ public record City(int owner, int name, int tile, int population, int food, List
      */
     int surplus(BoardMap map, Nation nation, int extra) {
         Faction faction = nation.faction();
-        int income = extra + nation.bonus(this) + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
+        int income = extra + nation.bonus(this) + nation.goods(this) + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
         for (int t : worked(map, nation)) {
             income += food(t, map, nation);
         }
@@ -346,7 +346,7 @@ public record City(int owner, int name, int tile, int population, int food, List
     }
 
     private int fullProduction(BoardMap map, Nation nation) {
-        int points = nation.bonus(this) + CENTER_PRODUCTION + map.tile(tile).cleared().production();
+        int points = nation.bonus(this) + nation.goods(this) + CENTER_PRODUCTION + map.tile(tile).cleared().production();
         for (int t : worked(map, nation)) {
             points += production(t, map, nation.research());
         }
