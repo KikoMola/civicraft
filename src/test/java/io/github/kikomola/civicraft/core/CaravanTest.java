@@ -203,6 +203,30 @@ class CaravanTest {
     }
 
     @Test
+    void aWoundedMerchantGoesOn() {
+        BoardMap strait = map(IntStream.rangeClosed(11, 19).toArray());
+        Match match = match(strait, met().declaring(2, 0, 15), merchant(HOME), troop(1, 2, GRID.index(14, 4))).trade(0, ABROAD, 0).endTurn().match();
+        Match shot = match.attack(1, match.state().unit(0).tile(), 2);
+        assertTrue(shot.state().unit(0).health() < Unit.MAX_HEALTH, "de barca a barca se lucha");
+        assertEquals(1, shot.state().caravans().size());
+        assertEquals(match.state().emeraldsOf(2), shot.state().emeraldsOf(2), "aun no se han llevado nada");
+        assertNotEquals(match.state().unit(0).tile(), shot.endTurn().match().state().unit(0).tile());
+    }
+
+    @Test
+    void monstersRobItToo() {
+        Match match = match(MAP, met(), merchant(HOME), new Unit(1, UnitType.ZOMBIE, Barbarians.OWNER, GRID.index(13, 4), 2)).trade(0, ABROAD, 0).endTurn().match();
+        Unit prey = match.state().unit(0);
+        if (prey != null) {
+            Unit zombie = match.state().unit(1);
+            match = match.attack(zombie.id(), prey.tile(), Barbarians.OWNER);
+        }
+        Unit left = match.state().unit(0);
+        assertTrue(left == null || left.type() == UnitType.ZOMBIE);
+        assertEquals(0, match.state().caravans().size());
+    }
+
+    @Test
     void closedBordersDoNotStopIt() {
         Match match = match(MAP, met(), merchant(HOME)).trade(0, ABROAD, 0);
         assertTrue(match.state().diplomacy().closes(1, 0));

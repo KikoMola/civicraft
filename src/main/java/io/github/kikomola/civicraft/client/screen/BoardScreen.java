@@ -708,17 +708,19 @@ public class BoardScreen extends Screen {
         Unit victim = game.state().unitAt(strike.target());
         boolean walled = city != null && city.walls() > 0;
         int health = walled ? city.walls() : city != null ? city.health() : victim.health();
+        boolean robbery = city == null && victim.type() == UnitType.MERCHANT && (strike.captured() || strike.targetFalls()) && !strike.isVolley();
         List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable(strike.isVolley() ? "civicraft.strike.shoot" : "civicraft.strike.title",
                 city != null ? game.cityName(city) : ClientGame.unitName(victim)).withColor(Ui.GOLD));
         lines.add(Component.translatable(walled
                 ? strike.dealt() >= health ? "civicraft.strike.breaches" : "civicraft.strike.batters"
+                : robbery ? "civicraft.strike.robs"
                 : strike.captured()
                 ? city != null ? "civicraft.strike.takes_city"
-                : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : victim.type() == UnitType.MERCHANT ? "civicraft.strike.robs" : "civicraft.strike.captures"
+                : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : "civicraft.strike.captures"
                 : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
                 : strike.pushedTo() >= 0 ? victim.type() == UnitType.CLERIC ? "civicraft.strike.shoos" : "civicraft.strike.pushes"
-                : "civicraft.strike.deals", city == null && strike.captured() ? Caravan.LOOT : strike.dealt(), health).withColor(GREEN));
+                : "civicraft.strike.deals", robbery ? Caravan.LOOT : strike.dealt(), health).withColor(GREEN));
         if (strike.splash() > 0) {
             lines.add(Component.translatable("civicraft.strike.splash", ClientGame.unitName(game.state().unitAt(strike.behind())), strike.splash()).withColor(GREEN));
         }

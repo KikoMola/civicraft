@@ -763,10 +763,11 @@ public final class ClientGame {
             }
         }
         long when = battle != null ? battle.impact() : Clock.now();
+        boolean robbery = city == null && defender.type() == UnitType.MERCHANT && (strike.captured() || strike.targetFalls()) && !strike.isVolley();
         if (suffered) {
             alarmTile = strike.target();
             alarmTime = Clock.now();
-            if (!strike.captured()) {
+            if (!strike.captured() && !robbery) {
                 notify(Component.translatable(city != null ? "civicraft.notice.attacked" : strike.targetFalls() ? "civicraft.notice.slain"
                                 : defender.type() == UnitType.CLERIC ? "civicraft.notice.shooed" : "civicraft.notice.attacked",
                         attacker != null ? unitName(attacker) : battery != null ? cityName(battery) : Component.translatable("civicraft.notice.unseen_city"),
@@ -776,11 +777,10 @@ public final class ClientGame {
         if (own && guard != null) {
             notify(Component.translatable(strike.attackerFalls() ? "civicraft.notice.downed" : "civicraft.notice.intercepted", unitName(guard), unitName(attacker)), when);
         }
-        if (strike.captured()) {
+        if (strike.captured() || robbery) {
             Component prize = city != null ? cityName(city) : unitName(defender);
             boolean gain = owner == viewer;
             if (gain || (city != null ? city.owner() : defender.owner()) == viewer) {
-                boolean robbery = city == null && defender.type() == UnitType.MERCHANT;
                 notify(robbery ? Component.translatable(gain ? "civicraft.notice.robbed" : "civicraft.notice.robbed.own", prize, Caravan.LOOT)
                         : Component.translatable(gain ? "civicraft.notice.captured" : "civicraft.notice.lost", prize), when);
             }

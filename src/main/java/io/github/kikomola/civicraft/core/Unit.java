@@ -62,9 +62,9 @@ public record Unit(int id, UnitType type, int owner, int tile, int movesLeft, Or
         return new Unit(id, type, owner, tile, 0, Order.TRADE, health, charges, cargo, poison, herd, struck, adrift, goal, armor, trained);
     }
 
-    /** Recibe un golpe. Si dormia, exploraba o iba de camino, lo deja. */
+    /** Recibe un golpe. Si dormia, exploraba o iba de camino, lo deja; un comerciante sigue con su ruta. */
     Unit hurt(int damage) {
-        return new Unit(id, type, owner, tile, movesLeft, Order.NONE, health - damage, charges, cargo, poison, herd, struck, adrift, goal, armor, trained);
+        return new Unit(id, type, owner, tile, movesLeft, order == Order.TRADE ? order : Order.NONE, health - damage, charges, cargo, poison, herd, struck, adrift, goal, armor, trained);
     }
 
     /** Se queda con parte de la vida de otra. */
