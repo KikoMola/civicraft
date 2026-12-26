@@ -10,8 +10,9 @@ import java.util.stream.Stream;
  *
  * @param footing   como estan dos pueblos mientras no digan otra cosa
  * @param relations las de cada pareja, una vez que se han encontrado
+ * @param courts    a quien le tiene ley cada ciudad-estado. La que no aparezca no se la tiene a nadie
  */
-public record Diplomacy(Footing footing, List<Relation> relations) {
+public record Diplomacy(Footing footing, List<Relation> relations, List<Court> courts) {
     public enum Footing {
         /** Los que se encuentran estan en paz. */
         PEACE,
@@ -27,6 +28,11 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
 
     public Diplomacy {
         relations = List.copyOf(relations);
+        courts = List.copyOf(courts);
+    }
+
+    Diplomacy(Footing footing, List<Relation> relations) {
+        this(footing, relations, List.of());
     }
 
     /** Si en esta partida se puede hablar con los demas. */
@@ -68,7 +74,7 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
             return false;
         }
         Relation relation = between(owner, visitor);
-        return relation == null || !relation.isOpen(owner);
+        return relation == null || !relation.isOpen(owner) && !isFriend(visitor, owner);
     }
 
     private static boolean isWild(int one, int other) {
@@ -121,7 +127,7 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
         all.removeIf(relation -> relation.low() == next.low() && relation.high() == next.high());
         all.add(next);
         all.sort((a, b) -> a.low() != b.low() ? a.low() - b.low() : a.high() - b.high()); // que el orden no dependa de quien hable antes
-        return new Diplomacy(footing, all);
+        return new Diplomacy(footing, all, courts);
     }
 
     /** Dos pueblos se encuentran. */
@@ -215,6 +221,64 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
                 .filter(pact -> pact.giver() == player != incoming).map(Deal.Pact::article);
     }
 
+    // --- Ciudades-estado ---
+
+    /** A quien le tiene ley una ciudad-estado. */
+    public Court court(int owner) {
+        return courts.stream().filter(court -> court.owner() == owner).findFirst().orElseGet(() -> Court.of(owner));
+    }
+
+    /** Si una ciudad-estado es amiga de un pueblo. */
+    public boolean isFriend(int player, int owner) {
+        return CityState.is(owner) && court(owner).isFriend(player);
+    }
+
+    /** Las ciudades-estado que protege un pueblo. */
+    public List<Integer> wards(int player) {
+        return courts.stream().filter(court -> court.patron() == player).map(Court::owner).toList();
+    }
+
+    Diplomacy with(Court next) {
+        if (next.equals(court(next.owner()))) {
+            return this;
+        }
+        List<Court> all = new ArrayList<>(courts);
+        all.removeIf(court -> court.owner() == next.owner());
+        all.add(next);
+        all.sort((a, b) -> a.owner() - b.owner());
+        return new Diplomacy(footing, relations, all);
+    }
+
+    /** Sin las ciudades-estado que ya no lo son. */
+    Diplomacy keeping(Predicate<Court> alive) {
+        return courts.stream().allMatch(alive) ? this : new Diplomacy(footing, relations, courts.stream().filter(alive).toList());
+    }
+
+    /** Un pueblo ataca a una ciudad-estado, que ya no quiere saber nada de el. A las demas que lo conozcan tampoco les hace gracia. */
+    Diplomacy slighting(int player, int victim, int turn) {
+        Diplomacy next = with(court(victim).forsaking(player, turn));
+        for (Court court : courts) {
+            next = court.owner() == victim ? next : next.with(court.earning(player, -Math.min(Court.SLIGHT, court.favor(player)), turn));
+        }
+        return next;
+    }
+
+    /** Un pueblo arrasa un campamento, y se lo agradecen las ciudades-estado que lo hubieran pedido. */
+    Diplomacy clearing(int player, int turn) {
+        Diplomacy next = this;
+        for (Court court : courts) {
+            if (court.errand() != null && court.errand().kind() == Errand.Kind.CAMP && isWelcome(player, court.owner())) {
+                next = next.with(court.earning(player, Court.REWARD, turn).with((Errand) null));
+            }
+        }
+        return next;
+    }
+
+    /** Si un pueblo se puede ganar el favor de una ciudad-estado: la conoce y no estan en guerra. */
+    public boolean isWelcome(int player, int owner) {
+        return hasTalks() && CityState.is(owner) && haveMet(player, owner) && !atWar(player, owner);
+    }
+
     // --- Amistades y alianzas ---
 
     /** Los pueblos aliados de uno. */
@@ -304,13 +368,14 @@ public record Diplomacy(Footing footing, List<Relation> relations) {
     /** Empieza un turno. */
     Diplomacy refreshed(int turn) {
         List<Relation> next = relations.stream().map(relation -> relation.refreshed(turn)).toList();
-        return next.equals(relations) ? this : new Diplomacy(footing, next);
+        return next.equals(relations) ? this : new Diplomacy(footing, next, courts);
     }
 
     /** Lo que sabe un jugador: lo suyo, y en que estan entre si los pueblos que conoce. */
     Diplomacy seenBy(int player) {
         return new Diplomacy(footing, relations.stream().filter(relation -> relation.involves(player)
                         || haveMet(player, relation.low()) && haveMet(player, relation.high()))
-                .map(relation -> relation.involves(player) ? relation : relation.inPublic()).toList());
+                .map(relation -> relation.involves(player) ? relation : relation.inPublic()).toList(),
+                courts.stream().filter(court -> haveMet(player, court.owner())).toList());
     }
 }

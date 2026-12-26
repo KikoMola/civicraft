@@ -15,8 +15,9 @@ import java.util.Map;
  * @param unrest     turnos que faltan para que el gobierno y las cartas surtan efecto. Cambiar cuesta uno
  * @param open       si este turno puede quitar cartas sin que le cueste nada: porque acaba de descubrir algo o porque ya esta cambiando
  * @param wonders    las maravillas que hay en sus ciudades, las levantara quien las levantara, con la casilla de cada una
+ * @param patronage  las ciudades-estado que lo ayudan
  */
-public record Culture(Study<Idea> study, Government government, List<Policy> policies, int unrest, boolean open, Map<Project, Integer> wonders) {
+public record Culture(Study<Idea> study, Government government, List<Policy> policies, int unrest, boolean open, Map<Project, Integer> wonders, Patronage patronage) {
     public static final Culture NONE = knowing(List.of());
     /** Turnos sin gobierno al cambiarlo, o al quitar cartas cuando no toca. */
     static final int UNREST = 1;
@@ -49,6 +50,15 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     private static final int MONUMENT_MOVEMENT = 1;
     private static final int CHAMBER_STRENGTH = 2;
     private static final int BEACON_STRENGTH = 4;
+    // Lo que dan las ciudades-estado amigas y, con las protegidas, ademas lo segundo.
+    public static final int SMITHS_SAVINGS = 10;
+    public static final int WALLS_SAVINGS = 15;
+    public static final int MASONS_SAVINGS = 10;
+    public static final int SCHOLARS_GIFT = 2;
+    public static final int FARMERS_FOOD = 2;
+    static final int FRIENDLY_SERMONS = 1;
+    static final int PILOTS_MOVEMENT = 1;
+    private static final int MOST_SAVINGS = 75;
     /** Hasta donde alcanza el faro, en casillas. */
     static final int BEACON_RANGE = 6;
 
@@ -58,7 +68,7 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     }
 
     Culture(Study<Idea> study, Government government, List<Policy> policies, int unrest, boolean open) {
-        this(study, government, policies, unrest, open, Map.of());
+        this(study, government, policies, unrest, open, Map.of(), Patronage.NONE);
     }
 
     /** Quien conoce estas ideas y sigue siendo una tribu. */
@@ -93,13 +103,13 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     }
 
     private Culture with(Study<Idea> newStudy) {
-        return newStudy == study ? this : new Culture(newStudy, government, policies, unrest, open, wonders);
+        return newStudy == study ? this : new Culture(newStudy, government, policies, unrest, open, wonders, patronage);
     }
 
     /** Tras un turno. Al descubrir algo se pueden cambiar las cartas. */
     Culture advanced(int points) {
         Study<Idea> next = study.advanced(points);
-        return new Culture(next, government, policies, Math.max(0, unrest - 1), next.known().size() > study.known().size(), wonders);
+        return new Culture(next, government, policies, Math.max(0, unrest - 1), next.known().size() > study.known().size(), wonders, patronage);
     }
 
     // --- Gobierno ---
@@ -142,13 +152,13 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     /** Pone una carta en un hueco vacio, que siempre se puede, o devuelve esta misma cultura si no es legal. */
     Culture enacting(Policy policy) {
         return !allows(policy) || policies.contains(policy) || !hasRoomFor(policy) ? this
-                : new Culture(study, government, plus(policy), unrest, open, wonders);
+                : new Culture(study, government, plus(policy), unrest, open, wonders, patronage);
     }
 
     /** Quita una carta. Si no acaba de descubrir nada, cuesta lo mismo que cambiar de gobierno. */
     Culture repealing(Policy policy) {
         return !policies.contains(policy) ? this
-                : new Culture(study, government, policies.stream().filter(card -> card != policy).toList(), open ? unrest : UNREST, true, wonders);
+                : new Culture(study, government, policies.stream().filter(card -> card != policy).toList(), open ? unrest : UNREST, true, wonders, patronage);
     }
 
     /** Cambia de gobierno. Se quedan las cartas que quepan. */
@@ -156,7 +166,7 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
         if (next == government || !allows(next)) {
             return this;
         }
-        return new Culture(study, next, List.of(), UNREST, true, wonders).enacting(policies);
+        return new Culture(study, next, List.of(), UNREST, true, wonders, patronage).enacting(policies);
     }
 
     /** Pone las cartas que quepan. */
@@ -170,7 +180,11 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
 
     /** Con las maravillas que hay ahora en sus ciudades. Si con la que pierde se va un hueco, se cae la carta que ya no quepa. */
     Culture holding(Map<Project, Integer> holdings) {
-        return holdings.equals(wonders) ? this : new Culture(study, government, List.of(), unrest, open, holdings).enacting(policies);
+        return holdings.equals(wonders) ? this : new Culture(study, government, List.of(), unrest, open, holdings, patronage).enacting(policies);
+    }
+
+    Culture helped(Patronage newPatronage) {
+        return newPatronage.equals(patronage) ? this : new Culture(study, government, policies, unrest, open, wonders, newPatronage);
     }
 
     /** Si el gobierno y las cartas surten efecto. */
@@ -203,9 +217,10 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
         return wonders.containsKey(wonder);
     }
 
-    /** Obras de mas que hacen sus constructores. */
+    /** Obras de mas que hacen sus constructores, y sermones sus clerigos. */
     int works(UnitType type) {
-        return type == UnitType.BUILDER && holds(Project.DESERT_PYRAMID) ? PYRAMID_WORKS : 0;
+        return type == UnitType.BUILDER && holds(Project.DESERT_PYRAMID) ? PYRAMID_WORKS
+                : type == UnitType.CLERIC ? patronage.friends(CityState.Trade.PRIESTS) * FRIENDLY_SERMONS : 0;
     }
 
     /** Comida de mas que da una casilla de sus ciudades. */
@@ -215,7 +230,7 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
 
     /** Movimiento de mas de sus unidades. */
     int movement(UnitType type) {
-        return type.sails && holds(Project.OCEAN_MONUMENT) ? MONUMENT_MOVEMENT : 0;
+        return !type.sails ? 0 : (holds(Project.OCEAN_MONUMENT) ? MONUMENT_MOVEMENT : 0) + patronage.wards(CityState.Trade.MAPMAKERS) * PILOTS_MOVEMENT;
     }
 
     /** Si forma a la mitad de coste. */
@@ -237,6 +252,17 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
 
     /** Lo que se ahorra en un proyecto, en tanto por ciento. */
     int savings(Project project) {
+        return Math.min(MOST_SAVINGS, policySavings(project) + friendlySavings(project));
+    }
+
+    /** Lo que ahorran los herreros en las tropas y los canteros en las murallas, las zonas y las maravillas. */
+    private int friendlySavings(Project project) {
+        return project.isTroop() ? patronage.friends(CityState.Trade.SMITHS) * SMITHS_SAVINGS
+                : project == Project.WALLS || project == Project.REINFORCED_WALLS || project.requires == Project.REINFORCED_WALLS ? patronage.friends(CityState.Trade.MASONS) * WALLS_SAVINGS
+                : project.kind == Project.Kind.ZONE ? patronage.wards(CityState.Trade.MASONS) * MASONS_SAVINGS : 0;
+    }
+
+    private int policySavings(Project project) {
         return switch (project) {
             case BUILDER -> with(Policy.PUBLIC_WORKS, PUBLIC_WORKS_SAVINGS);
             case SETTLER -> with(Policy.HOMESTEADS, HOMESTEADS_SAVINGS);
@@ -257,6 +283,16 @@ public record Culture(Study<Idea> study, Government government, List<Policy> pol
     /** Lo que da de mas de cada cosa la capital. */
     int capitalYield() {
         return with(Government.AUTOCRACY, AUTOCRACY_YIELD);
+    }
+
+    /** Comida que mandan a una ciudad los granjeros amigos: a la capital y, si son protegidos, a todas. */
+    int larder(boolean capital) {
+        return FARMERS_FOOD * ((capital ? patronage.friends(CityState.Trade.FARMERS) : 0) + patronage.wards(CityState.Trade.FARMERS));
+    }
+
+    /** Ciencia que llega a la capital de los bibliotecarios amigos. */
+    int lore() {
+        return SCHOLARS_GIFT * patronage.friends(CityState.Trade.SCHOLARS);
     }
 
     /** Esmeraldas de mas de una ciudad. @param taxes las que ya da por sus habitantes, y {@code goods}, por sus recursos */

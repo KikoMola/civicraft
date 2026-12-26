@@ -83,6 +83,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     public static final int FREE_TROOPS = 2;
     /** De cada cuanta produccion se recupera una esmeralda cuando otro termina antes una maravilla. */
     public static final int SALVAGE = 2;
+    /** Vida que recupera por turno un barco en la costa de unos cartografos protegidos. */
+    private static final int PILOTS_HEALING = 20;
     /** Chispas que da la gran biblioteca. */
     private static final int LIBRARY_SPARKS = 2;
     /** Ciencia que gana quien ha abierto el portal, en porcentaje de la de todas sus ciudades. */
@@ -518,8 +520,18 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             case REFUSE_DEAL -> with(diplomacy.declining(player, rival, turn));
             case DENOUNCE -> with(diplomacy.denouncing(player, rival, turn));
             case PART -> parted(player, rival, map);
+            case GIFT -> given(player, rival);
             case OPEN_BORDERS, CLOSE_BORDERS -> openBorders(player, rival, word == Parley.OPEN_BORDERS, map);
         };
+    }
+
+    /** Si un pueblo le puede hacer ahora un regalo a una ciudad-estado. */
+    public boolean canGift(int player, int owner) {
+        return diplomacy.isWelcome(player, owner) && diplomacy.court(owner).favor(player) < Court.MOST && emeraldsOf(player) >= Court.price(turn);
+    }
+
+    private GameState given(int player, int owner) {
+        return !canGift(player, owner) ? this : with(diplomacy.with(diplomacy.court(owner).thanking(player, turn))).withEmeralds(player, emeraldsOf(player) - Court.price(turn));
     }
 
     /** Un pueblo le declara la guerra a otro. Las tropas de cada uno que estuvieran de paso por la tierra del otro salen antes de empezar. */
@@ -536,6 +548,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 closed = closed.barring(ally, player);
             }
         }
+        next = CityState.is(rival) ? next.slighting(player, rival, turn) : next;
         return with(closed).evicted(map).with(next);
     }
 
@@ -808,7 +821,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             learned.add(next.research(player).advanced(science(player, setup.faction(player), map)));
             matured.add(culture(player).advanced(culture(player, setup.faction(player), map)));
         }
-        return CityStates.muster(Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(CityStates.schooled(learned, next)).withCultures(matured).collected(setup, map).settled(map).armored().refreshed().evicted(map), setup, map), map);
+        return CityStates.muster(Barbarians.muster(next.withRoads(Road.extended(next, setup, map)).withResearch(CityStates.schooled(learned, next)).withCultures(matured).collected(setup, map).settled(map).courted(setup, map).armored().refreshed().evicted(map), setup, map), setup, map);
     }
 
     private GameState refreshed() {
@@ -840,9 +853,18 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         if (unit.movesLeft() < movement(unit)) {
             return nursing;
         }
+        if (unit.type().sails && culture(unit.owner()).patronage().wards(CityState.Trade.MAPMAKERS) > 0 && isMoored(unit, map)) {
+            return nursing + PILOTS_HEALING;
+        }
         City land = territoryOf(unit.tile());
         boolean home = land != null && land.owner() == unit.owner();
         return nursing + (!home ? 10 : land.tile() == unit.tile() ? 20 : 15) + research(unit.owner()).healing();
+    }
+
+    /** Si un barco esta en la costa de unos cartografos protegidos. */
+    private boolean isMoored(Unit boat, BoardMap map) {
+        return cities.stream().anyMatch(city -> CityState.is(city.owner()) && CityState.of(city.owner()).trade == CityState.Trade.MAPMAKERS
+                && diplomacy.court(city.owner()).patron() == boat.owner() && map.grid().distance(city.tile(), boat.tile()) <= CITY_REACH);
     }
 
     /**
@@ -1011,7 +1033,26 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return fog.wonders().getOrDefault(wonder, cities.stream().filter(city -> city.industry().has(wonder)).mapToInt(City::owner).findFirst().orElse(-1));
     }
 
-    /** Este estado con las maravillas a nombre de quien gobierna ahora sus ciudades. */
+    private GameState courted(GameSetup setup, BoardMap map) {
+        return with(CityStates.courted(this, setup, map));
+    }
+
+    /** Las ciudades-estado que ayudan a un jugador. */
+    private Patronage patronage(int player) {
+        List<CityState.Trade> friends = new ArrayList<>();
+        List<CityState.Trade> wards = new ArrayList<>();
+        for (Court court : diplomacy.courts()) {
+            if (court.isFriend(player)) {
+                friends.add(CityState.of(court.owner()).trade);
+            }
+            if (court.patron() == player) {
+                wards.add(CityState.of(court.owner()).trade);
+            }
+        }
+        return new Patronage(friends, wards);
+    }
+
+    /** Este estado con las maravillas a nombre de quien gobierna ahora sus ciudades, y cada pueblo con las ciudades-estado que lo ayudan. */
     GameState curated() {
         Map<Integer, Map<Project, Integer>> holdings = new HashMap<>();
         for (City city : cities) {
@@ -1022,8 +1063,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             });
         }
         GameState next = this;
-        for (int player = 0; player < Math.max(cultures.size(), 1 + holdings.keySet().stream().mapToInt(Integer::intValue).max().orElse(-1)); player++) {
-            next = next.withCulture(player, culture(player).holding(holdings.getOrDefault(player, Map.of())));
+        for (int player = 0; player < Math.max(Math.max(cultures.size(), diplomacy.courts().stream().mapToInt(court -> court.suits().size()).max().orElse(0)), 1 + holdings.keySet().stream().mapToInt(Integer::intValue).max().orElse(-1)); player++) {
+            next = next.withCulture(player, culture(player).holding(holdings.getOrDefault(player, Map.of())).helped(patronage(player)));
         }
         return next;
     }
@@ -1508,7 +1549,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Si a una ciudad le cuesta mas escuchar los sermones de un jugador: los suyos no le han abierto las fronteras, o tienen una alianza de fe. */
     boolean isGuarded(City city, int player) {
         Relation relation = diplomacy.between(city.owner(), player);
-        return diplomacy.hasTalks() && city.owner() != player && (relation == null || !relation.isOpen(city.owner()) || diplomacy.ally(city.owner(), Bond.Kind.FAITH) >= 0);
+        return diplomacy.hasTalks() && city.owner() != player && !diplomacy.isFriend(player, city.owner()) && (relation == null || !relation.isOpen(city.owner()) || diplomacy.ally(city.owner(), Bond.Kind.FAITH) >= 0);
     }
 
     /** El turno de un clerigo que predica. Con el ultimo sermon se retira. */
@@ -1536,11 +1577,18 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return -1;
     }
 
+    /** La fe que se predica desde una ciudad: la que sigue o, en la de unos clerigos protegidos, la de quien los protege. */
+    private int creed(City city) {
+        CityState free = CityState.of(city.owner());
+        int patron = free == null || free.trade != CityState.Trade.PRIESTS ? -1 : diplomacy.court(city.owner()).patron();
+        return patron >= 0 && religionOf(patron) == patron ? patron : city.religion();
+    }
+
     /** Un habitante de cada ciudad se pasa a la fe que mas influye en ella. */
     private GameState spreadingFaith(BoardMap map) {
         List<City> after = new ArrayList<>();
         for (City city : cities) {
-            int strongest = Faith.strongestAround(city, cities, map.grid());
+            int strongest = Faith.strongestAround(city, cities, this::creed, map.grid());
             after.add(strongest < 0 ? city : city.with(city.faith().converting(strongest, 1, city.population())));
         }
         return new GameState(turn, units, after, nextUnit, research, cultures, emeralds, camps, roads, caravans, diplomacy, fog);
@@ -1612,7 +1660,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
             Unit unit = unitAt(camp.tile());
             if (unit != null && unit.owner() != Barbarians.OWNER && !unit.type().isCivilian() && !unit.type().flies) {
                 next = next.with(next.camps.stream().filter(other -> other != camp).toList(), units, nextUnit)
-                        .enriched(unit.owner(), camp.tile(), Barbarians.BOUNTY, map);
+                        .enriched(unit.owner(), camp.tile(), Barbarians.BOUNTY, map).with(next.diplomacy.clearing(unit.owner(), turn));
             }
         }
         return next;
@@ -1638,10 +1686,10 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         return withCity(nearest.with(nearest.industry().with(queue)));
     }
 
-    /** Con cuantos yacimientos de un recurso cuenta un jugador: los que explota y los que le ceden, sin los que cede el. */
+    /** Con cuantos yacimientos de un recurso cuenta un jugador: los que explota, los de las ciudades-estado que protege y los que le ceden, sin los que cede el. */
     public int sources(int player, Resource resource, BoardMap map) {
         Article article = Article.resource(resource);
-        return Math.max(0, mines(player, resource, map) + (int) diplomacy.pacts(player, true).filter(article::equals).count()
+        return Math.max(0, mines(player, resource, map) + (resource.strategic ? diplomacy.wards(player).stream().mapToInt(ward -> mines(ward, resource, map)).sum() : 0) + (int) diplomacy.pacts(player, true).filter(article::equals).count()
                 - (int) diplomacy.pacts(player, false).filter(article::equals).count());
     }
 
@@ -1818,14 +1866,14 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     /** Esmeraldas que le dejan cada turno las rutas que tiene con otros pueblos, las abriera quien las abriera. */
     private int trade(int player) {
         return caravans.stream().filter(caravan -> ownerOf(caravan.to()) != caravan.owner())
-                .mapToInt(caravan -> caravan.owner() == player ? Caravan.PROFIT : ownerOf(caravan.to()) == player ? Caravan.TOLL : 0).sum();
+                .mapToInt(caravan -> caravan.owner() == player ? Caravan.PROFIT + (diplomacy.isFriend(player, ownerOf(caravan.to())) ? Caravan.FRIENDLY_PROFIT : 0) : ownerOf(caravan.to()) == player ? Caravan.TOLL : 0).sum();
     }
 
     private int tributes(int player, boolean incoming) {
         return diplomacy.pacts(player, incoming).filter(article -> article.kind() == Article.Kind.TRIBUTE).mapToInt(Article::value).sum();
     }
 
-    private GameState withEmeralds(int player, int amount) {
+    GameState withEmeralds(int player, int amount) {
         List<Integer> hoards = new ArrayList<>(emeralds);
         while (hoards.size() <= player) {
             hoards.add(0);

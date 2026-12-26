@@ -113,7 +113,10 @@ class TextsTest {
             keys.addAll(List.of("agenda." + faction.id() + ".likes", "agenda." + faction.id() + ".dislikes"));
         }
         for (CityState city : CityState.values()) {
-            keys.addAll(List.of("city_state." + city.id(), "trade." + city.trade.id(), "trade." + city.trade.id() + ".desc"));
+            keys.addAll(List.of("city_state." + city.id(), "trade." + city.trade.id(), "trade." + city.trade.id() + ".desc", "trade." + city.trade.id() + ".friend", "trade." + city.trade.id() + ".ward"));
+        }
+        for (Errand.Kind kind : Errand.Kind.values()) {
+            keys.add("errand." + kind.id());
         }
         for (CityState.Share share : CityState.Share.values()) {
             keys.add("city_states." + share.id());

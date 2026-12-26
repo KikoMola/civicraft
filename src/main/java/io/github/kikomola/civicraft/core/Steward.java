@@ -309,6 +309,12 @@ final class Steward {
         if (city.industry().has(Project.MARKET) && view.ventures(-1, city, map).stream().anyMatch(venture -> view.isQuiet(venture, map))) {
             wishes.add(Project.MERCHANT);
         }
+        if (isBusiest(city)) {
+            // Lo que piden las ciudades-estado: con que lo haga una basta.
+            view.diplomacy().courts().stream().filter(court -> court.errand() != null && court.errand().kind() == Errand.Kind.BUILDING
+                    && view.diplomacy().isWelcome(player, court.owner())).map(court -> court.errand().project())
+                    .filter(project -> cities.stream().noneMatch(other -> isPlanned(other, project))).forEach(wishes::add);
+        }
         wishes.addAll(List.of(Project.MARKET, Project.WORKSHOP, Project.BARRACKS, Project.HARBOR, Project.TEMPLE));
         // El portal, en la ciudad que antes lo termine; las demas, a protegerla.
         boolean chosen = city == spaceport();

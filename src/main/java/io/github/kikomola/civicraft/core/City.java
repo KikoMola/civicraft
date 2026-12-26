@@ -331,7 +331,7 @@ public record City(int owner, int name, int tile, int population, int food, List
      */
     int surplus(BoardMap map, Nation nation, int extra) {
         Faction faction = nation.faction();
-        int income = extra + nation.bonus(this) + nation.goods(this) + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
+        int income = extra + nation.bonus(this) + nation.goods(this) + nation.larder(this) + faction.larder() + Math.max(CENTER_FOOD, faction.food(map.tile(tile).cleared()));
         for (int t : worked(map, nation)) {
             income += food(t, map, nation);
         }
@@ -371,7 +371,7 @@ public record City(int owner, int name, int tile, int population, int food, List
 
     /** Lo que aporta cada turno a la investigacion de su dueno. */
     public int science(BoardMap map, Nation nation) {
-        return BASE_SCIENCE + population + heritage(nation) + nation.bonus(this) + LIBRARY_SCIENCE[industry.level(Project.LIBRARY)]
+        return BASE_SCIENCE + population + heritage(nation) + nation.bonus(this) + nation.lore(this) + LIBRARY_SCIENCE[industry.level(Project.LIBRARY)]
                 + (industry.has(Project.LIBRARY) ? nation.research().libraryScience() : 0)
                 + districtYield(Project.CAMPUS, map) + (industry.has(Project.CAMPUS) ? nation.culture().campusScience() : 0);
     }

@@ -77,6 +77,11 @@ public final class Bot {
     /** Tropas que se quedan defendiendo una ciudad. */
     private final Set<Integer> guards = new HashSet<>();
     /** Clerigos que solo pueden seguir por mar. */
+    /** Cuantas ciudades-estado corteja a la vez, cuantos turnos ahorra para un regalo y con cuanto favor de menos renuncia a protegerla. */
+    private static final int SUITS = 2;
+    private static final int PATIENCE = 2;
+    private static final int HOPELESS = 30;
+
     private final Set<Integer> stranded = new HashSet<>();
     private final Map<Unit, Voyage> voyages = new HashMap<>();
     private final List<Deed> deeds = new ArrayList<>();
@@ -184,7 +189,9 @@ public final class Bot {
 
     private int worth(Caravan venture) {
         City to = view.cityAt(venture.to());
-        return to.owner() == player ? Math.max(1, YOUNG_CITY - to.population()) : Caravan.PROFIT + 1;
+        Errand errand = view.diplomacy().court(to.owner()).errand();
+        return to.owner() == player ? Math.max(1, YOUNG_CITY - to.population())
+                : Caravan.PROFIT + 1 + (!CityState.is(to.owner()) ? 0 : errand != null && errand.kind() == Errand.Kind.ROUTE ? 4 : 1);
     }
 
     /** Elige que ideas descubrir, con que gobierno y con que cartas. */
@@ -209,6 +216,9 @@ public final class Bot {
 
     /** Gasta las esmeraldas: primero en tierra para los habitantes que no la tengan y despues en lo que se este haciendo. */
     private void shop() {
+        if (woo()) {
+            return; // se ahorra para el regalo
+        }
         for (City city : cities()) {
             int plot = view.nextClaim(city, faction, map);
             int price = plot < 0 ? 0 : view.landPrice(city, plot, faction, map);
@@ -222,6 +232,36 @@ public final class Bot {
         for (City city : cities()) {
             act(match.state().buy(city.tile(), player, match.board().setup()));
         }
+    }
+
+    /** Le hace un regalo a una ciudad-estado que merezca la pena. @return si le falta poco para poder y prefiere esperar */
+    private boolean woo() {
+        int price = Court.price(view.turn());
+        int spare = view.emeraldsOf(player);
+        City target = suitable().stream().filter(city -> isTouched(view.diplomacy().court(city.owner()))).findFirst().orElse(null);
+        if (target == null || isAtWar() && spare < 2 * price) {
+            return false;
+        }
+        if (spare < price) {
+            return spare + PATIENCE * view.budget(player, faction, map).income() >= price;
+        }
+        act(match.parley(Parley.GIFT, player, target.owner()));
+        return false;
+    }
+
+    /** Las ciudades-estado por las que se interesa: las que ya le tienen mas ley y, si no, las mas cercanas. */
+    private List<City> suitable() {
+        return view.cities().stream().filter(city -> view.diplomacy().isWelcome(player, city.owner()))
+                .sorted(Comparator.<City>comparingInt(city -> distanceHome(city.tile()) - view.diplomacy().court(city.owner()).favor(player) / 4).thenComparingInt(City::tile))
+                .limit(SUITS).toList();
+    }
+
+    /** Si un regalo cunde: aun lo agradece bien, y falta para ser su amigo o para protegerla sin que otro ande muy por delante. */
+    private boolean isTouched(Court court) {
+        int favor = court.favor(player);
+        int leader = court.patron() >= 0 && court.patron() != player ? court.favor(court.patron()) : Court.PATRON;
+        int goal = leader - favor > HOPELESS ? Court.FRIEND : Math.max(leader, Court.PATRON);
+        return court.thanks(player) >= Court.GIFT / 2 && favor < goal + Court.GIFT / 2;
     }
 
     /** Si le sobran habitantes para las casillas que tiene. */
@@ -860,8 +900,9 @@ public final class Bot {
      * la suya. A los demas basta con la mitad de sus ciudades.
      */
     private boolean isHeathen(City city) {
-        return city.religion() != player && (city.owner() == player || ambition == Ambition.FAITH && !CityState.is(city.owner()) && view.turn() > skill.truce
-                && view.religionOf(city.owner()) != player);
+        return city.religion() != player && (city.owner() == player || ambition == Ambition.FAITH && (CityState.is(city.owner())
+                ? view.diplomacy().court(city.owner()).errand() != null && view.diplomacy().court(city.owner()).errand().kind() == Errand.Kind.FAITH
+                : view.turn() > skill.truce && view.religionOf(city.owner()) != player));
     }
 
     // --- Tropas ---

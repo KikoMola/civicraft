@@ -22,6 +22,8 @@ public record Caravan(int merchant, int owner, List<Integer> path, boolean retur
     /** Esmeraldas que da cada turno a quien la abre, si va a la ciudad de otro, y las que se lleva el otro. */
     public static final int PROFIT = 3;
     public static final int TOLL = 1;
+    /** Lo que da de mas a quien la abre si llega a una ciudad-estado amiga. */
+    public static final int FRIENDLY_PROFIT = 1;
     /** Comida y produccion que recibe cada turno una ciudad si se las mandan desde otra del mismo pueblo. */
     public static final int GOODS = 2;
     /** Esmeraldas que se lleva quien asalta a un comerciante. */

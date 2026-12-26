@@ -194,7 +194,8 @@ decir.
 - **Denuncia**: dice ante todos que no soportas a otro. A los 5 turnos ya le puedes declarar una guerra formal, y vale
   durante 30.
 - **Bárbaros**: no hablan con nadie.
-- **Ciudades-estado**: solo se les puede declarar la guerra u ofrecer la paz. Ver [más abajo](#ciudades-estado).
+- **Ciudades-estado**: se les puede hacer un regalo, declarar la guerra u ofrecer la paz. Ver [más
+  abajo](#ciudades-estado).
 
 | Lo que haces | Agravios |
 | --- | --- |
@@ -315,6 +316,35 @@ Al encontrar una aparece un aviso, y están todas en la pantalla **Pueblos** (N)
 | Canteros | Sillares, Canteral | Murallas reforzadas |
 
 Las reglas están en `core/CityStates.java`.
+
+### Favor
+
+Cada ciudad-estado le tiene a cada pueblo que conoce entre 0 y 100 de favor. Se ve en **Pueblos** (N), en la pestaña
+**Ciudades**.
+
+| Favor | Qué pasa |
+| --- | --- |
+| 30 | Es tu **amiga**: abre la frontera a tus tropas, tus rutas con ella dan 1 esmeralda más y tienes la ventaja de su oficio |
+| 60, y más que nadie | Es tu **protegida**: además ves lo que ella ve, usas sus recursos estratégicos y tienes la segunda ventaja. Solo la protege uno: para quitársela a otro hay que pasarlo |
+
+El favor se pierde a razón de 1 cada 2 turnos, y se gana así:
+
+- **Regalos**: cuestan tantas esmeraldas como turnos lleve la partida, y al menos 10. El primero da 12 de favor, el
+  siguiente 6 y los demás 3. Cada 10 turnos sin regalarle nada vuelve a valorarlos el doble.
+- **Rutas**: 1 por turno mientras un comerciante tuyo vaya a ella.
+- **Encargos**: cada 20 turnos pide algo que nadie haya hecho aún: una ruta, un campamento bárbaro arrasado, un recurso
+  estratégico, la paz con un amigo suyo, que la conviertan o cierto edificio. El primero que lo haga gana 25.
+
+Declararle la guerra a una lo deja en 0 con ella y quita 30 con todas las demás.
+
+| Oficio | Amiga | Protegida, además |
+| --- | --- | --- |
+| Herreros | Tus tropas cuestan un 10 % menos | Te manda una tropa cada 15 turnos |
+| Bibliotecarios | +2 de ciencia en la capital | Una chispa cada 15 turnos |
+| Clérigos | Tus clérigos dan un sermón más | Predica tu fe a las ciudades de alrededor |
+| Granjeros | +2 de comida en la capital | +2 de comida en todas tus ciudades |
+| Cartógrafos | Te enseña el mapa a 8 casillas a la redonda | Tus barcos mueven 1 más y se curan 20 por turno en su costa |
+| Canteros | Tus murallas cuestan un 15 % menos | Zonas y maravillas, un 10 % menos |
 
 ## Bárbaros
 

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * La partida entera: el estado real y lo que cada jugador sabe de el. Las ordenes se deciden con lo que sabe
@@ -41,14 +42,26 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         for (int player = 0; player < knowledge.size(); player++) {
             Knowledge known = knowledge.get(player);
             int viewer = player;
-            List<Integer> friends = state.diplomacy().allies(player);
-            boolean same = before != null && Sight.isUnchanged(player, before, state) && (before.diplomacy() == state.diplomacy() || friends.equals(before.diplomacy().allies(viewer)))
+            List<Integer> friends = informants(state.diplomacy(), player);
+            boolean same = before != null && Sight.isUnchanged(player, before, state) && (before.diplomacy() == state.diplomacy() || friends.equals(informants(before.diplomacy(), viewer)))
                     && friends.stream().allMatch(ally -> Sight.isUnchanged(ally, before, state));
             // Si tampoco ha cambiado ninguna ciudad, no hay nada nuevo que saber.
             next.add(same && before.cities() == state.cities() && before.camps().equals(state.camps()) && before.roads() == state.roads() ? known
                     : known.observing(player, state, same ? known.visible() : sight(player, friends), board.grid().tileCount()));
+            next.set(player, next.get(player).charting(charts(player)));
         }
         return new Match(board, state.with(introduced(next)), next, outcome != null ? outcome : Victory.reached(state, knowledge.size())).inspired(before);
+    }
+
+    /** Quienes le cuentan a un jugador lo que ven: sus aliados y las ciudades-estado que protege. */
+    private static List<Integer> informants(Diplomacy diplomacy, int player) {
+        return Stream.concat(diplomacy.allies(player).stream(), diplomacy.wards(player).stream()).toList();
+    }
+
+    /** Lo que le ensenan a un jugador los cartografos amigos: la tierra de alrededor de su ciudad. */
+    private List<Integer> charts(int player) {
+        return state.cities().stream().filter(city -> CityState.is(city.owner()) && CityState.of(city.owner()).trade == CityState.Trade.MAPMAKERS && state.diplomacy().isFriend(player, city.owner()))
+                .flatMap(city -> board.grid().within(city.tile(), CityStates.CHARTED).stream()).toList();
     }
 
     /** Lo que ve un jugador, con lo que le cuentan sus aliados. */
@@ -127,7 +140,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
 
     /** Esta partida en otro estado, una vez que todos lo han mirado. */
     public Match with(GameState next) {
-        return next == state ? this : new Match(board, (next.cities() == state.cities() ? next : next.curated()).razed(board.map()).bereft(board.map()), knowledge, outcome).observed(state);
+        return next == state ? this : new Match(board, (next.cities() == state.cities() && next.diplomacy().courts().equals(state.diplomacy().courts()) ? next : next.curated()).razed(board.map()).bereft(board.map()), knowledge, outcome).observed(state);
     }
 
     /** Un pueblo le dice algo a otro. Si es que si a un trato con mapas, tambien se los reparten. */

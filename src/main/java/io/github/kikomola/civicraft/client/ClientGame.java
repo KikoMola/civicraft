@@ -28,6 +28,7 @@ import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Diplomacy;
+import io.github.kikomola.civicraft.core.Errand;
 import io.github.kikomola.civicraft.core.Eureka;
 import io.github.kikomola.civicraft.core.Explorer;
 import io.github.kikomola.civicraft.core.Faction;
@@ -46,6 +47,7 @@ import io.github.kikomola.civicraft.core.Rehearsal;
 import io.github.kikomola.civicraft.core.Relation;
 import io.github.kikomola.civicraft.core.Nation;
 import io.github.kikomola.civicraft.core.Policy;
+import io.github.kikomola.civicraft.core.Court;
 import io.github.kikomola.civicraft.core.Culture;
 import io.github.kikomola.civicraft.core.Government;
 import io.github.kikomola.civicraft.core.Idea;
@@ -422,6 +424,7 @@ public final class ClientGame {
         reportRace(nextRace, next, battle != null ? battle.impact() : now);
         reportFaith(next, newViewer);
         reportDiplomacy(next.diplomacy());
+        reportCourts(next.diplomacy());
         reportCaravans(next);
         race = nextRace;
         GameState previous = state;
@@ -1560,6 +1563,50 @@ public final class ClientGame {
                 }
             }
         }
+    }
+
+    /** Avisa de lo que cambia con las ciudades-estado. {@link #state} es todavia el anterior. */
+    private void reportCourts(Diplomacy next) {
+        for (Court court : next.courts()) {
+            Court before = state.diplomacy().court(court.owner());
+            if (viewer < 0 || court.equals(before) || !next.haveMet(viewer, court.owner())) {
+                continue;
+            }
+            Component name = playerName(court.owner());
+            boolean sour = next.atWar(viewer, court.owner()); // en guerra, lo demas se sobreentiende
+            if (before.errand() != null && !before.errand().equals(court.errand())) {
+                int doer = IntStream.range(0, court.suits().size()).filter(player -> court.favor(player) >= before.favor(player) + Court.GIFT + Court.ROUTE
+                        || court.favor(player) == Court.MOST && before.favor(player) < Court.MOST).findFirst().orElse(-1);
+                if (doer >= 0) {
+                    notify(doer == viewer ? Component.translatable("civicraft.notice.errand.own", name, court.favor(viewer) - before.favor(viewer))
+                            : Component.translatable("civicraft.notice.errand.other", playerName(doer), name));
+                }
+            }
+            if (court.errand() != null && !court.errand().equals(before.errand()) && !sour) {
+                notify(Component.translatable("civicraft.notice.errand", name, errand(court.errand())));
+            }
+            if (court.patron() != before.patron() && (court.patron() == viewer || before.patron() == viewer)) {
+                boolean mine = court.patron() == viewer;
+                notify(mine ? Component.translatable("civicraft.notice.patron.own", name)
+                        : court.patron() < 0 ? Component.translatable("civicraft.notice.patron.lost", name)
+                        : Component.translatable("civicraft.notice.patron.taken", playerName(court.patron()), name));
+                BattleEffects.play(mine ? SoundEvents.VILLAGER_CELEBRATE : SoundEvents.VILLAGER_NO, 1);
+            } else if (court.isFriend(viewer) != before.isFriend(viewer) && !sour) {
+                notify(Component.translatable(court.isFriend(viewer) ? "civicraft.notice.court.friend" : "civicraft.notice.court.lost", name));
+                BattleEffects.play(court.isFriend(viewer) ? SoundEvents.VILLAGER_YES : SoundEvents.VILLAGER_NO, 1);
+            }
+        }
+    }
+
+    /** Lo que pide una ciudad-estado. */
+    public Component errand(Errand errand) {
+        String key = "civicraft.errand." + errand.kind().id();
+        return switch (errand.kind()) {
+            case RESOURCE -> Component.translatable(key, resourceName(errand.resource()));
+            case PEACE -> Component.translatable(key, playerName(errand.value()));
+            case BUILDING -> Component.translatable(key, projectName(errand.project(), Faction.NEUTRAL));
+            case CAMP, ROUTE, FAITH -> Component.translatable(key);
+        };
     }
 
     /** El pueblo de una ciudad tal y como es ahora. */
