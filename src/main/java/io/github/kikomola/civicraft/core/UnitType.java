@@ -8,6 +8,8 @@ public enum UnitType {
     BUILDER(2, 0, 0, 2),
     /** Predica en las ciudades, propias o ajenas. */
     CLERIC(3, 0, 0, 2),
+    /** Va y viene con su llama por una ruta comercial. */
+    MERCHANT(3, 0, 0, 2),
 
     // Exploradores, uno por faccion.
     CAMEL_SCOUT(4, 10, 1, 3),

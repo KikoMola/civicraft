@@ -147,6 +147,11 @@ public final class UnitModels {
             return new Stance(yaw, time, 0, 0, false, player, -1, cargo);
         }
 
+        /** La misma postura, pero la de una barca con alguien a bordo. */
+        Stance aboard(UnitType passenger) {
+            return new Stance(yaw, time, walk, strike, hurt, player, emerge, passenger);
+        }
+
         /** La misma postura mirando a otro lado. */
         Stance facing(float yaw) {
             return new Stance(yaw, time, walk, strike, hurt, player, emerge, cargo);
@@ -173,6 +178,7 @@ public final class UnitModels {
             case SETTLER -> villager(pose, buffers, faction, null, yaw, time, walk);
             case BUILDER -> armed(pose, buffers, faction, "mason", PICKAXE, yaw, time, walk, 0);
             case CLERIC -> armed(pose, buffers, faction, "cleric", BOOK, yaw, time, walk, 0);
+            case MERCHANT -> merchant(pose, buffers, faction, stance);
             case CAMEL_SCOUT -> camelRider(pose, buffers, faction, yaw, time, walk);
             case SNOW_GOLEM -> golem(pose, buffers, yaw, time, walk, stance.swing());
             case MILITIA -> soldier(pose, buffers, faction, stance);
@@ -324,6 +330,7 @@ public final class UnitModels {
             case COWS -> 9;
             case PARROT -> 13;
             case LLAMA -> 12;
+            case MERCHANT -> 10;
             case ARMADILLO -> 11.5F;
             case WOLVES, FOX -> 10.5F;
             case PANDA -> 11;
@@ -453,6 +460,17 @@ public final class UnitModels {
         Minecraft mc = Minecraft.getInstance();
         mc.getItemRenderer().renderStatic(tool, ItemDisplayContext.FIXED, LIGHT, OverlayTexture.NO_OVERLAY, pose, buffers,
                 mc.level, 0);
+        pose.popPose();
+    }
+
+    /** Un aldeano que tira de su llama. Van en fila, para caber los dos en la casilla. */
+    private static void merchant(PoseStack pose, MultiBufferSource buffers, Faction faction, Stance stance) {
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(stance.yaw));
+        pose.translate(0.25F, 0, 0.75F);
+        villager(pose, buffers, faction, "cartographer", 0, stance.time, stance.walk);
+        pose.translate(-0.45F, 0, -1.35F);
+        BeastModels.llama(pose, buffers, stance.facing(0).later(1));
         pose.popPose();
     }
 

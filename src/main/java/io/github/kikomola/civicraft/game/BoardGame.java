@@ -272,6 +272,12 @@ public final class BoardGame extends SavedData {
         return order == Order.EXPLORE ? replace(new Deed(match, match.explore(unitId, player), Table.OBSERVER)) : replace(state().order(unitId, order, player));
     }
 
+    /** Un comerciante abre una ruta hacia otra ciudad. */
+    public boolean trade(int player, int unitId, int city) {
+        begin();
+        return player != Table.OBSERVER && replace(match.trade(unitId, city, player));
+    }
+
     /** La unidad trabaja en la casilla que pisa: construye, repara o saquea. */
     public boolean work(int player, int unitId) {
         begin();

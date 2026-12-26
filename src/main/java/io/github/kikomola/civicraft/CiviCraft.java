@@ -38,7 +38,7 @@ public class CiviCraft {
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("19");
+        var registrar = event.registrar("20");
         registrar.playToClient(Payloads.Sync.TYPE, Payloads.Sync.CODEC,
                 (message, context) -> SyncReceiver.current.accept(message));
         registrar.playToServer(Payloads.MoveUnit.TYPE, Payloads.MoveUnit.CODEC, GameEvents::handleMove);
@@ -48,6 +48,7 @@ public class CiviCraft {
         registrar.playToServer(Payloads.Work.TYPE, Payloads.Work.CODEC, GameEvents::handleWork);
         registrar.playToServer(Payloads.Merge.TYPE, Payloads.Merge.CODEC, GameEvents::handleMerge);
         registrar.playToServer(Payloads.OrderUnit.TYPE, Payloads.OrderUnit.CODEC, GameEvents::handleOrder);
+        registrar.playToServer(Payloads.Trade.TYPE, Payloads.Trade.CODEC, GameEvents::handleTrade);
         registrar.playToServer(Payloads.Enqueue.TYPE, Payloads.Enqueue.CODEC, GameEvents::handleEnqueue);
         registrar.playToServer(Payloads.Buy.TYPE, Payloads.Buy.CODEC, GameEvents::handleBuy);
         registrar.playToServer(Payloads.BuyLand.TYPE, Payloads.BuyLand.CODEC, GameEvents::handleBuyLand);

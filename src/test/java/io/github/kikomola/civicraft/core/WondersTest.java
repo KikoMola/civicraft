@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -219,10 +220,10 @@ class WondersTest {
     void theyGiveCultureAndLegacyMakesThemShine() {
         City plain = city(0, HOME, Industry.EMPTY);
         City proud = city(0, HOME, built(Project.OMINOUS_CHAMBER, WEST, Project.DESERT_PYRAMID, EAST));
-        Nation plainly = new Nation(Faction.SIROCCO, WISE, CULTURED, -1);
+        Nation plainly = new Nation(Faction.SIROCCO, WISE, CULTURED, -1, Set.of());
         assertEquals(plain.culture(MAP, plainly) + 4, proud.culture(MAP, plainly));
         Culture legacy = CULTURED.adopting(Government.MONARCHY).enacting(Policy.LEGACY);
-        Nation heirs = new Nation(Faction.SIROCCO, WISE, new Culture(legacy.study(), legacy.government(), legacy.policies(), 0, false), -1);
+        Nation heirs = new Nation(Faction.SIROCCO, WISE, new Culture(legacy.study(), legacy.government(), legacy.policies(), 0, false), -1, Set.of());
         assertEquals(proud.culture(MAP, plainly) + 2, proud.culture(MAP, heirs));
         assertEquals(proud.science(MAP, plainly) + 2, proud.science(MAP, heirs));
         assertEquals(proud.emeralds(MAP, plainly) + 2, proud.emeralds(MAP, heirs));

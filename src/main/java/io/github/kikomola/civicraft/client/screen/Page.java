@@ -417,12 +417,13 @@ record Page(Enum<?> subject) {
             case DISTRICTS -> new Enum<?>[] {Project.CAMPUS, Project.INDUSTRIAL_QUARTER, Project.COMMERCIAL_QUARTER, Project.ARTS_PLAZA, Project.HOLY_SITE, Project.LIBRARY, Project.WORKSHOP, Project.MARKET, Relief.MOUNTAIN, Topic.WONDERS};
             case WONDERS -> Stream.concat(Stream.of(Project.values()).filter(Project::isWonder), Stream.of(Idea.LEGACY, Project.ARTS_PLAZA)).toArray(Enum<?>[]::new);
             case LAND -> new Enum<?>[] {UnitType.BUILDER, Improvement.Kind.FARM, Improvement.Kind.MINE, Improvement.Kind.PASTURE, Improvement.Kind.PLATFORM};
-            case ECONOMY -> new Enum<?>[] {Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
+            case ECONOMY -> new Enum<?>[] {Topic.ROUTES, Project.MARKET, Project.HARBOR, Technology.TRADE, Faction.PIGLINS, Topic.CITIES};
             case SCIENCE -> new Enum<?>[] {Project.LIBRARY, Project.CAMPUS, Technology.HUSBANDRY, Technology.MINING, Technology.FISHING, Technology.PRINTING, Technology.THE_END, Topic.CULTURE};
             case CULTURE -> new Enum<?>[] {Project.JUKEBOX, Project.THEATER, Project.MUSEUM, Project.ARTS_PLAZA, Project.HOLY_SITE, Idea.VILLAGE_CODE, Idea.FIRESIDE_TALES, Topic.GOVERNMENT};
             case GOVERNMENT -> new Enum<?>[] {Government.TRIBE, Government.AUTOCRACY, Government.OLIGARCHY, Government.REPUBLIC, Idea.FIRST_GOVERNMENTS, Idea.KINGDOMS, Idea.BUREAUCRACY, Topic.CULTURE};
             case DIPLOMACY -> new Enum<?>[] {Topic.COMBAT, Topic.RELIGION, Topic.RIVALS, Topic.DEALS, UnitType.CLERIC};
             case DEALS -> new Enum<?>[] {Topic.DIPLOMACY, Idea.BARTER, Idea.FIRST_GOVERNMENTS, Idea.CENSUS, Idea.MERCENARIES, Idea.NOBILITY};
+            case ROUTES -> new Enum<?>[] {UnitType.MERCHANT, Project.MARKET, Technology.TRADE, Topic.ECONOMY, Topic.DIPLOMACY};
             case COMBAT -> new Enum<?>[] {Topic.DIPLOMACY, Topic.SIEGE, Topic.UNIONS, UnitType.MILITIA, UnitType.ALLAY, UnitType.WITCH, UnitType.BREEZE, UnitType.EVOKER, Technology.ARCHERY, Technology.BREWING, Technology.ARMOR};
             case SIEGE -> new Enum<?>[] {Project.WALLS, Project.REINFORCED_WALLS, Project.OBSIDIAN_WALLS, Technology.ARCHERY, UnitType.WARDEN, UnitType.GHAST, UnitType.RAVAGER, UnitType.ELDER_GUARDIAN, Topic.AIRCRAFT};
             case AIRCRAFT -> new Enum<?>[] {UnitType.DRAGON, UnitType.WITHER, Project.ROOST, Technology.INVOCATION, Technology.SOUL_RITES, Technology.END_CRYSTALS, UnitType.GHAST};
@@ -491,6 +492,7 @@ record Page(Enum<?> subject) {
                 case GOVERNMENT -> Items.BELL;
                 case DIPLOMACY -> Items.WRITABLE_BOOK;
                 case DEALS -> Items.POPPY;
+                case ROUTES -> Items.LEAD;
                 case COMBAT -> Items.IRON_SWORD;
                 case SIEGE -> Items.STONE_BRICK_WALL;
                 case AIRCRAFT -> Items.DRAGON_BREATH;

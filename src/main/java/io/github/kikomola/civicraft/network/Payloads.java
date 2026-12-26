@@ -163,6 +163,20 @@ public final class Payloads {
         }
     }
 
+    /** Cliente a servidor: mandar a un comerciante a otra ciudad, desde la que este. */
+    public record Trade(int unit, int city) implements CustomPacketPayload {
+        public static final Type<Trade> TYPE = new Type<>(CiviCraft.id("trade"));
+        public static final StreamCodec<ByteBuf, Trade> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, Trade::unit,
+                ByteBufCodecs.VAR_INT, Trade::city,
+                Trade::new);
+
+        @Override
+        public Type<Trade> type() {
+            return TYPE;
+        }
+    }
+
     /** Cliente a servidor: encargar un proyecto a una ciudad. */
     public record Enqueue(int city, Project project, int site) implements CustomPacketPayload {
         public static final Type<Enqueue> TYPE = new Type<>(CiviCraft.id("enqueue"));

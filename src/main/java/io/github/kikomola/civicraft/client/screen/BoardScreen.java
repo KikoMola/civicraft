@@ -19,6 +19,7 @@ import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.ClientSettings;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.core.Camp;
+import io.github.kikomola.civicraft.core.Caravan;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.FoundingProblem;
@@ -180,9 +181,14 @@ public class BoardScreen extends Screen {
         }
     }
 
-    /** Fundar, construir, reparar o saquear: cada unidad tiene como mucho una accion en su casilla. */
+    /** Fundar, construir, reparar, saquear o comerciar: cada unidad tiene como mucho una accion en su casilla. */
     private static void act(ClientGame game) {
-        if (game.canTryFounding()) {
+        Unit merchant = game.merchant();
+        if (merchant != null && merchant.order() == Order.TRADE) {
+            game.dismiss();
+        } else if (merchant != null) {
+            Minecraft.getInstance().setScreen(new CaravanScreen(merchant.id()));
+        } else if (game.canTryFounding()) {
             game.foundCity();
         } else {
             game.work();
@@ -190,7 +196,7 @@ public class BoardScreen extends Screen {
     }
 
     private static boolean canAct(ClientGame game) {
-        return game.canTryFounding() || game.task() != null;
+        return game.canTryFounding() || game.task() != null || game.merchant() != null;
     }
 
     /** Con quien puede unirse la unidad seleccionada. Primero, aquello para lo que ya no falta nada. */
@@ -575,6 +581,9 @@ public class BoardScreen extends Screen {
             if (budget.bonds() != 0) {
                 lines.add(Component.translatable("civicraft.board.emeralds.bonds", budget.bonds()).getVisualOrderText());
             }
+            if (budget.trade() != 0) {
+                lines.add(Component.translatable("civicraft.board.emeralds.trade", budget.trade()).getVisualOrderText());
+            }
             if (budget.pacts() != 0) {
                 lines.add(Component.translatable("civicraft.board.emeralds.pacts", (budget.pacts() > 0 ? "+" : "") + budget.pacts()).getVisualOrderText());
             }
@@ -706,10 +715,10 @@ public class BoardScreen extends Screen {
                 ? strike.dealt() >= health ? "civicraft.strike.breaches" : "civicraft.strike.batters"
                 : strike.captured()
                 ? city != null ? "civicraft.strike.takes_city"
-                : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : "civicraft.strike.captures"
+                : victim.type() == UnitType.CLERIC ? "civicraft.strike.silences" : victim.type() == UnitType.MERCHANT ? "civicraft.strike.robs" : "civicraft.strike.captures"
                 : strike.targetFalls() ? city != null ? "civicraft.strike.breaks" : "civicraft.strike.kills"
                 : strike.pushedTo() >= 0 ? victim.type() == UnitType.CLERIC ? "civicraft.strike.shoos" : "civicraft.strike.pushes"
-                : "civicraft.strike.deals", strike.dealt(), health).withColor(GREEN));
+                : "civicraft.strike.deals", city == null && strike.captured() ? Caravan.LOOT : strike.dealt(), health).withColor(GREEN));
         if (strike.splash() > 0) {
             lines.add(Component.translatable("civicraft.strike.splash", ClientGame.unitName(game.state().unitAt(strike.behind())), strike.splash()).withColor(GREEN));
         }
@@ -1102,6 +1111,7 @@ public class BoardScreen extends Screen {
                     case SLEEP -> "civicraft.order.asleep";
                     case EXPLORE -> "civicraft.order.exploring";
                     case TRAVEL -> "civicraft.order.traveling";
+                    case TRADE -> "civicraft.order.trading";
                     default -> "civicraft.board.moves";
                 },
                         unit.movesLeft(), game.state().movement(unit))
@@ -1110,6 +1120,7 @@ public class BoardScreen extends Screen {
                 : unit.type() == UnitType.CLERIC ? Component.translatable("civicraft.unit.sermons", unit.charges())
                 : unit.type().isTransport() ? unit.cargo() == null ? Component.translatable("civicraft.unit.empty")
                 : Component.translatable("civicraft.unit.cargo", ClientGame.unitName(unit.cargo()))
+                : game.state().caravan(unit.id()) != null ? Component.translatable("civicraft.caravan.with", game.cityName(game.state().cityAt(game.state().caravan(unit.id()).to())))
                 : unit.type().isCivilian() ? Component.translatable("civicraft.unit.civilian")
                 : Component.translatable(unit.type().isRanged() ? "civicraft.unit.stats_ranged" : "civicraft.unit.stats", unit.health(), game.state().strength(unit, unit.tile(), game.board().setup(), game.board().map()));
         boolean fits = font.width(detail) <= w - 48;
@@ -1119,8 +1130,15 @@ public class BoardScreen extends Screen {
         }
         skip.active = unit.needsOrders();
         sleep.setMessage(Component.translatable(unit.order() == Order.SLEEP ? "civicraft.order.wake" : "civicraft.order.sleep"));
+        sleep.active = unit.order() != Order.TRADE;
         Task task = game.task();
-        if (task != null) {
+        if (game.merchant() != null) {
+            boolean trading = unit.order() == Order.TRADE;
+            boolean home = trading || game.state().depot(unit, game.board().map()) != null;
+            action.active = trading || home && !game.ventures().isEmpty();
+            action.setMessage(Component.translatable(trading ? "civicraft.caravan.close" : !home ? "civicraft.caravan.away"
+                    : game.ventures().isEmpty() ? "civicraft.caravan.none" : "civicraft.caravan.open"));
+        } else if (task != null) {
             action.active = task.problem() == null;
             action.setMessage(task.problem() == Task.Problem.MISSING_TECHNOLOGY
                     ? Component.translatable("civicraft.problem.missing_technology", ClientGame.technologyName(Technology.of(task.kind())))

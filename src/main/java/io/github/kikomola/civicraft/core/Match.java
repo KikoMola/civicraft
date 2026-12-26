@@ -127,7 +127,7 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
 
     /** Esta partida en otro estado, una vez que todos lo han mirado. */
     public Match with(GameState next) {
-        return next == state ? this : new Match(board, (next.cities() == state.cities() ? next : next.curated()).razed(board.map()), knowledge, outcome).observed(state);
+        return next == state ? this : new Match(board, (next.cities() == state.cities() ? next : next.curated()).razed(board.map()).bereft(board.map()), knowledge, outcome).observed(state);
     }
 
     /** Un pueblo le dice algo a otro. Si es que si a un trato con mapas, tambien se los reparten. */
@@ -290,12 +290,37 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         for (Unit unit : next.state.units()) {
             if (unit.order() == Order.EXPLORE) {
                 next = next.roam(unit.id(), trails);
+            } else if (unit.order() == Order.TRADE) {
+                next = next.trudge(unit.id(), trails);
             } else if (unit.order() == Order.TRAVEL) {
                 next = next.menaces(unit).isEmpty() ? next.advance(unit.id(), trails)
                         : next.with(next.state.order(unit.id(), Order.NONE, unit.owner()));
             }
         }
         return new Roaming(next, trails);
+    }
+
+    /** Anda lo que le toque por su ruta. */
+    private Match trudge(int unitId, List<Trail> trails) {
+        Unit unit = state.unit(unitId);
+        Caravan caravan = state.caravan(unitId);
+        if (unit == null || caravan == null) {
+            return this; // la han cortado mientras andaban los demas
+        }
+        List<Integer> walk = caravan.walk(state, state.movement(unit));
+        if (walk.size() < 2) {
+            return this;
+        }
+        trails.add(new Trail(unitId, walk));
+        return with(state.trudged(caravan, walk, board.map()));
+    }
+
+    /** Manda a un comerciante a otra ciudad, desde la propia en la que este. */
+    public Match trade(int unitId, int destination, int player) {
+        GameState view = view(player);
+        Unit merchant = view.unit(unitId);
+        return merchant == null || merchant.owner() != player ? this : view.ventures(merchant, board.map()).stream().filter(caravan -> caravan.to() == destination).findFirst()
+                .map(caravan -> with(state.trading(caravan))).orElse(this);
     }
 
     /** Sigue su camino mientras le queden movimientos. Si no puede llegar o ve acercarse a alguien, espera ordenes. */
@@ -389,6 +414,10 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
             return move(unitId, strike.from(), player);
         }
         GameState after = Eureka.kindled(state, strike, player, state.apply(strike));
+        Unit victim = state.unitAt(target);
+        if (victim != null && victim.type() == UnitType.MERCHANT && after.unit(victim.id()) == null) {
+            after = after.robbed(player);
+        }
         boolean conquest = strike.captured() && state.cityAt(target) != null;
         return with(conquest ? after.sacked(player, target, board.setup(), board.map()).resented(player, state.cityAt(target)) : after);
     }

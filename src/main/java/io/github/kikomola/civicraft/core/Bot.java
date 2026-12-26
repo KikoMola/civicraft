@@ -63,6 +63,8 @@ public final class Bot {
     private static final int COURTSHIP = 12;
     /** Lo mas que paga por una casilla: a partir de ahi le cunde mas gastarlo en lo que esten haciendo sus ciudades. */
     private static final int DEAR = 50;
+    /** Por debajo de cuantos habitantes prefiere mandar comida a una ciudad propia que ganar esmeraldas. */
+    private static final int YOUNG_CITY = 8;
 
     private final int player;
     private final Faction faction;
@@ -131,6 +133,9 @@ public final class Bot {
         for (Unit cleric : own(unit -> unit.type() == UnitType.CLERIC)) {
             preach(cleric);
         }
+        for (Unit merchant : own(unit -> unit.type() == UnitType.MERCHANT && unit.order() != Order.TRADE && unit.cargo() == null)) {
+            trade(merchant);
+        }
         for (Unit allay : own(unit -> unit.type() == UnitType.ALLAY)) {
             tend(allay);
         }
@@ -160,6 +165,26 @@ public final class Bot {
                 act(match.state().study(next, false, player));
             }
         }
+    }
+
+    /** Manda a un comerciante a donde mas falta haga: a una ciudad propia que aun este creciendo o, si no, a la de otro pueblo. */
+    private void trade(Unit merchant) {
+        List<Caravan> ventures = view.ventures(merchant, map).stream().filter(venture -> view.isQuiet(venture, map)).toList();
+        if (!ventures.isEmpty()) {
+            Caravan best = ventures.stream().max(Comparator.comparingInt(this::worth)).orElseThrow();
+            act(match.trade(merchant.id(), best.to(), player));
+            return;
+        }
+        City home = cities().stream().filter(city -> view.ventures(merchant.id(), city, map).stream().anyMatch(venture -> view.isQuiet(venture, map)))
+                .min(Comparator.comparingInt(city -> map.grid().distance(city.tile(), merchant.tile()))).orElse(null);
+        if (home != null && view.depot(merchant, map) != home) {
+            act(match.travel(merchant.id(), home.tile(), player));
+        }
+    }
+
+    private int worth(Caravan venture) {
+        City to = view.cityAt(venture.to());
+        return to.owner() == player ? Math.max(1, YOUNG_CITY - to.population()) : Caravan.PROFIT + 1;
     }
 
     /** Elige que ideas descubrir, con que gobierno y con que cartas. */
