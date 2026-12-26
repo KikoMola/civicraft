@@ -18,6 +18,7 @@ import java.util.function.IntToLongFunction;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.civicraft.core.Affair;
 import io.github.kikomola.civicraft.core.Assault;
 import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
@@ -1429,6 +1430,11 @@ public final class ClientGame {
         Minecraft.getInstance().setScreen(new PeoplesScreen(suitor(), false));
     }
 
+    /** Acuerda algo con una ciudad-estado. */
+    public void agree(Affair affair, int city, int target) {
+        PacketDistributor.sendToServer(new Payloads.Agree(affair, city, target));
+    }
+
     public void bargain(Deal deal, Verdict.Request request) {
         PacketDistributor.sendToServer(new Payloads.Bargain(deal, request));
     }
@@ -1473,6 +1479,12 @@ public final class ClientGame {
     private Component rally(Diplomacy next, Relation war) {
         for (int ally : new int[] {war.low(), war.high()}) {
             int attacker = war.other(ally);
+            Court.Hire hire = CityState.is(ally) ? next.court(ally).hire() : null;
+            if (hire != null && hire.foe() == attacker) {
+                return hire.by() == viewer ? Component.translatable("civicraft.notice.hired.own", playerName(ally), playerName(attacker))
+                        : attacker == viewer ? Component.translatable("civicraft.notice.hired.us", playerName(ally), playerName(hire.by()))
+                        : Component.translatable("civicraft.notice.hired", playerName(ally), playerName(attacker), playerName(hire.by()));
+            }
             for (int victim : state.diplomacy().allies(ally)) {
                 Relation cause = next.between(victim, attacker);
                 if (cause != null && cause.war() && cause.aggressor() == attacker && !state.atWar(victim, attacker)) {
@@ -1573,6 +1585,13 @@ public final class ClientGame {
                 continue;
             }
             Component name = playerName(court.owner());
+            if (court.taker() != before.taker()) {
+                boolean bought = court.taker() >= 0 && before.patron() == court.taker();
+                int hero = court.taker() >= 0 ? court.taker() : court.patron();
+                notify(Component.translatable("civicraft.notice.city_state." + (court.taker() < 0 ? "freed" : bought ? "joined" : "taken") + (hero == viewer ? ".own" : ""), name, playerName(hero)));
+                BattleEffects.play(hero == viewer && (bought || court.taker() < 0) ? SoundEvents.VILLAGER_CELEBRATE : SoundEvents.BELL_BLOCK, 1);
+                continue;
+            }
             boolean sour = next.atWar(viewer, court.owner()); // en guerra, lo demas se sobreentiende
             if (before.errand() != null && !before.errand().equals(court.errand())) {
                 int doer = IntStream.range(0, court.suits().size()).filter(player -> court.favor(player) >= before.favor(player) + Court.GIFT + Court.ROUTE

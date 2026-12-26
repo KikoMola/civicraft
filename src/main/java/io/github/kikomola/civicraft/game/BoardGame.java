@@ -7,6 +7,7 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.CiviCraft;
+import io.github.kikomola.civicraft.core.Affair;
 import io.github.kikomola.civicraft.core.Barbarians;
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.Bot;
@@ -353,6 +354,12 @@ public final class BoardGame extends SavedData {
             Bot.answer(match, rival).forEach(this::replace);
         }
         return true;
+    }
+
+    /** Un jugador acuerda algo con una ciudad-estado. */
+    public boolean agree(int player, Affair affair, int city, int target) {
+        begin();
+        return player != Table.OBSERVER && replace(state().agreed(affair, player, city, target, match.board().map()));
     }
 
     /** Un jugador le propone un trato a otro, o le pregunta que le parece. Las personas contestan cuando les toca; la maquina, en el momento. */

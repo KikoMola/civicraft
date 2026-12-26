@@ -326,13 +326,22 @@ public final class GameCodecs {
             Codec.INT.optionalFieldOf("gifted", 0).forGetter(Court.Suit::gifted)
     ).apply(i, Court.Suit::new));
 
+    private static final Codec<Court.Hire> HIRE = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("by").forGetter(Court.Hire::by),
+            Codec.INT.fieldOf("foe").forGetter(Court.Hire::foe),
+            Codec.INT.fieldOf("target").forGetter(Court.Hire::target),
+            Codec.INT.fieldOf("until").forGetter(Court.Hire::until)
+    ).apply(i, Court.Hire::new));
+
     private static final Codec<Court> COURT = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("owner").forGetter(Court::owner),
             SUIT.listOf().optionalFieldOf("suits", List.of()).forGetter(Court::suits),
             Codec.INT.optionalFieldOf("patron", -1).forGetter(Court::patron),
             Codec.INT.optionalFieldOf("since", 0).forGetter(Court::since),
-            ERRAND.optionalFieldOf("errand").forGetter(court -> Optional.ofNullable(court.errand()))
-    ).apply(i, (owner, suits, patron, since, errand) -> new Court(owner, suits, patron, since, errand.orElse(null))));
+            ERRAND.optionalFieldOf("errand").forGetter(court -> Optional.ofNullable(court.errand())),
+            HIRE.optionalFieldOf("hire").forGetter(court -> Optional.ofNullable(court.hire())),
+            Codec.INT.optionalFieldOf("taker", -1).forGetter(Court::taker)
+    ).apply(i, (owner, suits, patron, since, errand, hire, taker) -> new Court(owner, suits, patron, since, errand.orElse(null), hire.orElse(null), taker)));
 
     private static final Codec<Diplomacy> DIPLOMACY = RecordCodecBuilder.create(i -> i.group(
             enumCodec(Diplomacy.Footing.class).fieldOf("footing").forGetter(Diplomacy::footing),

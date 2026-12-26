@@ -9,6 +9,7 @@ import javax.annotation.Nullable;
 import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Look;
+import io.github.kikomola.civicraft.core.Affair;
 import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.City;
 import io.github.kikomola.civicraft.core.CityState;
@@ -24,6 +25,7 @@ import io.github.kikomola.civicraft.core.Race;
 import io.github.kikomola.civicraft.core.Relation;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
@@ -57,7 +59,7 @@ public class PeoplesScreen extends Screen {
     private boolean cities;
     /** Si ya se ha pulsado una vez declarar la guerra, y falta confirmarlo. */
     private boolean armed;
-    /** Lo mismo, con dejar de ser amigos. */
+    /** Lo mismo, con dejar de ser amigos o con quedarse con una ciudad-estado. */
     private boolean parting;
     private final List<UiButton> tabs = new ArrayList<>();
     private UiButton main;
@@ -158,7 +160,8 @@ public class PeoplesScreen extends Screen {
         }
         Relation relation = relation(game);
         main.visible = other.visible = relation != null && game.state().diplomacy().hasTalks() && game.state().isAlive(game.viewer());
-        denounce.visible = main.visible && !relation.war() && !cities;
+        denounce.visible = main.visible && !relation.war();
+        denounce.setTooltip(null);
         haggle.visible = main.visible || cities && chosen >= 0;
         if (cities) {
             refreshCity(game, relation);
@@ -212,11 +215,33 @@ public class PeoplesScreen extends Screen {
         main.active = other.active = relation != null && problem(game) == null;
         if (relation != null && !relation.war()) {
             int turn = game.state().turn();
+            Court court = game.state().diplomacy().court(chosen);
+            boolean hired = court.hire() != null && court.hire().by() == game.viewer();
+            List<City> targets = HireScreen.targets(game, chosen);
+            Affair.Problem reason = !court.isFriend(game.viewer()) ? Affair.Problem.COLD : targets.isEmpty() ? Affair.Problem.PEACE
+                    : targets.stream().allMatch(city -> game.state().problem(Affair.HIRE, game.viewer(), chosen, city.tile(), game.board().map()) == Affair.Problem.BUSY) ? Affair.Problem.BUSY : null;
+            denounce.setSelected(false);
+            denounce.active = reason == null;
+            denounce.setMessage(hired ? Component.translatable("civicraft.hire.change") : Component.translatable("civicraft.hire.button", court.hirePrice(game.viewer(), turn)));
+            denounce.setTooltip(reason == null ? null : Tooltip.create(Component.translatable("civicraft.hire.problem." + reason.name().toLowerCase(Locale.ROOT))));
+            if (isAnnexing(game)) {
+                Affair.Problem snag = game.state().problem(Affair.ANNEX, game.viewer(), chosen, -1, game.board().map());
+                parting &= snag == null;
+                other.active = snag == null;
+                other.setSelected(parting);
+                other.setMessage(snag == Affair.Problem.TOO_SOON ? Component.translatable("civicraft.annex.later", court.since() + Court.TRUST)
+                        : Component.translatable(parting ? "civicraft.annex.sure" : "civicraft.annex.button", game.state().annexPrice(game.viewer())));
+            }
             main.active = game.state().canGift(game.viewer(), chosen);
             main.setMessage(Component.translatable("civicraft.peoples.gift", Court.price(turn), game.state().diplomacy().court(chosen).thanks(game.viewer())));
         } else {
             main.setMessage(Component.translatable("civicraft.peoples.offer"));
         }
+    }
+
+    /** A quien se protege no se le declara la guerra desde aqui: se le propone que se una. */
+    private boolean isAnnexing(ClientGame game) {
+        return cities && !armed && game.state().diplomacy().court(chosen).patron() == game.viewer();
     }
 
     /** Lo que se sabe de la relacion con el elegido, o {@code null} si quien mira no juega. */
@@ -236,7 +261,9 @@ public class PeoplesScreen extends Screen {
     /** El boton del medio: denunciarlo ante todos o, si es un amigo, dejar de serlo. */
     private void speakOut(ClientGame game) {
         Relation relation = relation(game);
-        if (relation == null || relation.bond() == null) {
+        if (cities) {
+            minecraft.setScreen(new HireScreen(chosen));
+        } else if (relation == null || relation.bond() == null) {
             game.talk(chosen, Parley.DENOUNCE);
         } else if (parting) {
             parting = false;
@@ -257,6 +284,11 @@ public class PeoplesScreen extends Screen {
             game.talk(chosen, Parley.GIFT);
         } else if (first) {
             game.talk(chosen, relation.stand(game.viewer()).opens() ? Parley.CLOSE_BORDERS : Parley.OPEN_BORDERS);
+        } else if (isAnnexing(game)) {
+            if (parting) {
+                game.agree(Affair.ANNEX, chosen, -1);
+            }
+            parting = !parting;
         } else if (armed) {
             armed = false;
             game.talk(chosen, Parley.DECLARE_WAR);
@@ -406,8 +438,13 @@ public class PeoplesScreen extends Screen {
             y = Ui.paragraph(g, standing(game, relation), tx, y, tw, relation.war() ? RED : GREEN) + 4;
         }
         g.fill(tx, y, tx + tw, y + 1, Ui.BRONZE_DARK);
-        y = seen ? Ui.paragraph(g, Component.translatable("civicraft.trade." + name.trade.id() + ".desc"), tx, y + 5, tw, Ui.PARCHMENT) + 5
-                : Ui.paragraph(g, Component.translatable("civicraft.peoples.unseen"), tx, y + 5, tw, Ui.MUTED) + 5;
+        Court suit = game.state().diplomacy().court(chosen);
+        if (relation != null && !relation.war() && (suit.hire() != null || suit.errand() != null && suit.patron() >= 0 && suit.patron() != game.viewer())) {
+            y += 5; // no cabe todo, y esto es lo que menos cambia
+        } else {
+            y = seen ? Ui.paragraph(g, Component.translatable("civicraft.trade." + name.trade.id() + ".desc"), tx, y + 5, tw, Ui.PARCHMENT) + 5
+                    : Ui.paragraph(g, Component.translatable("civicraft.peoples.unseen"), tx, y + 5, tw, Ui.MUTED) + 5;
+        }
         if (seen) {
             int fy = sy + sh + 4;
             fy = figure(g, "population", String.valueOf(city.population()), sx, fy, sw);
@@ -419,11 +456,16 @@ public class PeoplesScreen extends Screen {
         if (advice != null) {
             y = Ui.paragraph(g, advice, tx, y, tw, Ui.GOLD) + 5;
         }
-        if (relation == null || relation.war() || armed) {
+        if (relation == null || relation.war() || armed || parting) {
             return;
         }
         Court court = game.state().diplomacy().court(chosen);
         y = renderFavor(g, game, court, tx, y, tw);
+        Court.Hire hire = court.hire();
+        if (hire != null) {
+            y = Ui.paragraph(g, Component.translatable(hire.by() == game.viewer() ? "civicraft.hire.ours" : "civicraft.hire.theirs", stranger(game, hire.foe()), hire.until(), stranger(game, hire.by())),
+                    tx, y, tw, Ui.GOLD) + 4;
+        }
         if (court.errand() != null) {
             int left = court.errand().turn() + Errand.TERM - game.state().turn();
             Ui.paragraph(g, Component.translatable("civicraft.peoples.errand", game.errand(court.errand()), Court.REWARD, left), tx, y, tw, Ui.TEAL);
@@ -453,12 +495,17 @@ public class PeoplesScreen extends Screen {
         }
         y += 12;
         if (patron >= 0) {
-            y = Ui.paragraph(g, Component.translatable("civicraft.peoples.patron", game.isAround(patron) ? game.playerName(patron) : Component.translatable("civicraft.peoples.patron.stranger"),
+            y = Ui.paragraph(g, Component.translatable("civicraft.peoples.patron", stranger(game, patron),
                     court.favor(patron)), x, y, w, Ui.MUTED) + 4;
         }
         String key = "civicraft.trade." + CityState.of(chosen).trade.id();
         y = perk(g, "civicraft.court.friend", Component.translatable(key + ".friend"), Court.FRIEND, court.isFriend(game.viewer()), x, y, w);
         return perk(g, "civicraft.court.ward", Component.translatable(key + ".ward"), Court.PATRON, ward, x, y, w) + 3;
+    }
+
+    private static Component stranger(ClientGame game, int player) {
+        return player == game.viewer() || game.isAround(player) && game.state().diplomacy().haveMet(game.viewer(), player) ? game.playerName(player)
+                : Component.translatable("civicraft.peoples.patron.stranger");
     }
 
     /** Lo que da ser su amigo o protegerla. */
@@ -478,6 +525,9 @@ public class PeoplesScreen extends Screen {
         if (relation.war()) {
             return problem(game) == Relation.Problem.TOO_SOON ? Component.translatable("civicraft.peoples.problem.too_soon", relation.since() + Relation.FIRST_TALKS)
                     : Component.translatable("civicraft.peoples.city_state.peace");
+        }
+        if (parting) {
+            return Component.translatable("civicraft.annex.cost", game.state().annexPrice(game.viewer()), Court.JEALOUSY);
         }
         Relation.Cause cause = game.state().diplomacy().cause(game.viewer(), chosen, game.state().turn(), false);
         return !armed ? null : Component.translatable("civicraft.peoples.city_state.war", cause.grievances / 2, GameState.CITY_STATE_TAKEN / 2)

@@ -260,7 +260,44 @@ public record Diplomacy(Footing footing, List<Relation> relations, List<Court> c
         for (Court court : courts) {
             next = court.owner() == victim ? next : next.with(court.earning(player, -Math.min(Court.SLIGHT, court.favor(player)), turn));
         }
-        return next;
+        // Quien la protegia tiene con que justificar una guerra.
+        int patron = court(victim).patron();
+        Relation relation = patron == player ? null : between(patron, player);
+        return relation == null ? next : next.with(relation.with(patron, relation.stand(patron).resenting(Math.max(Relation.JUST, next.between(patron, player).stand(patron).grudge()))));
+    }
+
+    /** Un pueblo se queda con una ciudad-estado. @param bought si ha sido por las buenas: a sus otros amigos no les hace gracia */
+    Diplomacy taking(int player, int owner, int turn, boolean bought) {
+        Diplomacy next = this;
+        for (Relation relation : bought ? relations : List.<Relation>of()) {
+            int friend = relation.involves(player) ? relation.other(player) : -1;
+            if (friend >= 0 && isFriend(friend, owner)) {
+                next = next.with(relation.with(friend, relation.stand(friend).resenting(relation.stand(friend).grudge() + Court.JEALOUSY)));
+            }
+        }
+        return next.with(court(owner).fallen(player, turn));
+    }
+
+    /** Una ciudad-estado vuelve a ser libre, en paz con todos y agradecida a un pueblo. */
+    Diplomacy freeing(int player, int owner, int turn) {
+        Diplomacy next = this;
+        for (Relation relation : relations) {
+            next = relation.involves(owner) ? next.with(Relation.of(relation.low(), relation.high(), false, turn)) : next;
+        }
+        return next.meeting(player, owner, turn).with(Court.of(owner).earning(player, Court.GRATITUDE, turn));
+    }
+
+    /** Una ciudad-estado entra en la guerra de otro. */
+    Diplomacy enlisting(int owner, Court.Hire hire, int turn) {
+        Diplomacy next = meeting(owner, hire.foe(), turn);
+        return next.with(next.between(owner, hire.foe()).atWar(-1, turn)).with(court(owner).forsaking(hire.foe(), turn).with(hire));
+    }
+
+    /** Se acaba la guerra a sueldo de una ciudad-estado. */
+    Diplomacy dismissing(int owner, int turn) {
+        Relation relation = between(owner, court(owner).hire().foe());
+        Diplomacy next = with(court(owner).with((Court.Hire) null));
+        return relation == null || !relation.war() ? next : next.with(relation.atPeace(turn));
     }
 
     /** Un pueblo arrasa un campamento, y se lo agradecen las ciudades-estado que lo hubieran pedido. */
@@ -358,7 +395,7 @@ public record Diplomacy(Footing footing, List<Relation> relations, List<Court> c
         for (Relation relation : relations) {
             if (relation.involves(culprit)) {
                 int witness = relation.other(culprit);
-                int share = witness == victim ? grievances : haveMet(witness, victim) && !atWar(witness, victim) ? grievances / 2 : 0;
+                int share = witness == victim ? grievances : haveMet(witness, victim) && !atWar(witness, victim) ? isFriend(witness, victim) && grievances == GameState.CITY_STATE_TAKEN ? grievances : grievances / 2 : 0;
                 next = share == 0 ? next : next.with(relation.with(witness, relation.stand(witness).resenting(relation.stand(witness).grudge() + share)));
             }
         }

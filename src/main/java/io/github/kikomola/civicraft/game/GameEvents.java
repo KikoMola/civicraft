@@ -187,6 +187,10 @@ public final class GameEvents {
         act(context, (game, player) -> game.talk(player, message.rival(), message.word()));
     }
 
+    public static void handleAgree(Payloads.Agree message, IPayloadContext context) {
+        act(context, (game, player) -> game.agree(player, message.affair(), message.city(), message.target()));
+    }
+
     public static void handleBargain(Payloads.Bargain message, IPayloadContext context) {
         ServerPlayer asker = (ServerPlayer) context.player();
         act(context, (game, player) -> {

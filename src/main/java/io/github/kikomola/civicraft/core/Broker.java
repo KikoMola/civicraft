@@ -73,7 +73,7 @@ final class Broker {
         }
         // Que se una a una guerra que ya tiene.
         if (view.culture(player).has(Article.Kind.WAR.idea)) {
-            view.diplomacy().enemies(player).stream().filter(foe -> match.state().isAlive(foe) && envoy.edge(foe) < 1.5)
+            view.diplomacy().enemies(player).stream().filter(foe -> !CityState.is(foe) && match.state().isAlive(foe) && envoy.edge(foe) < 1.5)
                     .min(Comparator.comparingDouble(envoy::edge))
                     .ifPresent(foe -> add(ideas, rival, new Article(Article.Kind.WAR, foe), Math.min(purse, SWORD_PRICE)));
         }

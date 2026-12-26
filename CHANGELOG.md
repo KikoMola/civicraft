@@ -7,8 +7,12 @@ En preparación.
 - **Ciudades-estado**: ciudades neutrales repartidas por el mapa, con su muralla, su guarnición y un oficio de seis.
   Comercian con todos, se defienden solas y se pueden tomar, aunque los demás te lo guardarán. Hay una por jugador; al
   crear la partida se pueden quitar o poner el doble. En las partidas de antes no hay.
-- **Favor**: con regalos, rutas y encargos te ganas a las ciudades-estado. Si es tu amiga, te da la ventaja de su oficio;
-  si eres quien más favor tiene, la proteges, ves lo que ve y usas sus recursos. Las máquinas también las cortejan.
+- **Favor**: con regalos, rutas y encargos te ganas a las ciudades-estado. Si es tu amiga, te da la ventaja de su
+  oficio; si eres quien más favor tiene, la proteges, ves lo que ve y usas sus recursos. Las máquinas también las
+  cortejan.
+- **Mercenarias**: a una ciudad-estado amiga le puedes pagar para que entre en tu guerra y decirle a por qué ciudad ir.
+  A la que lleves tiempo protegiendo le puedes proponer que se una a ti, y a la que otro había tomado, devolverle la
+  libertad.
 - Al cerrar una pantalla con un clic, ese clic ya no selecciona además lo que hubiera debajo en el tablero.
 
 ## 1.3.0
