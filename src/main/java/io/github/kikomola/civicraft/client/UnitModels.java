@@ -359,7 +359,12 @@ public final class UnitModels {
 
     /** El lider de la faccion: aldeano con oficio e insignia de maestro. */
     public static void leader(PoseStack pose, MultiBufferSource buffers, Faction faction, float yaw, float time) {
-        villager(pose, buffers, faction, Look.of(faction).leader(), yaw, time, 0);
+        leader(pose, buffers, faction, Look.of(faction).leader(), yaw, time);
+    }
+
+    /** Alguien de una faccion con otro oficio. Solo los aldeanos se distinguen por el. */
+    static void leader(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession, float yaw, float time) {
+        villager(pose, buffers, faction, Look.of(faction).people() == Look.People.VILLAGERS ? profession : Look.of(faction).leader(), yaw, time, 0);
     }
 
     static void villager(PoseStack pose, MultiBufferSource buffers, Faction faction, String profession,

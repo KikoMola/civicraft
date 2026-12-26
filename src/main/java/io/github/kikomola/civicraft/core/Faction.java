@@ -26,10 +26,14 @@ public enum Faction {
     /** Endermen. No son de ningun sitio: el terreno los frena menos que a nadie, y con sus perlas van de una ciudad suya a otra. */
     ENDERMEN(0x9A5FD0, UnitType.ENDERMAN, UnitType.ENDERMITES, UnitType.SHULKER),
     /** Los monstruos de los campamentos. No los lleva nadie; ver {@link Barbarians}. */
-    BARBARIANS(0x6F7A68, UnitType.SPIDER, UnitType.ZOMBIE, UnitType.CREEPER);
+    BARBARIANS(0x6F7A68, UnitType.SPIDER, UnitType.ZOMBIE, UnitType.CREEPER),
+    /** Las ciudades-estado. Ni ventajas ni tropas propias; ver {@link CityState}. */
+    NEUTRAL(0xCFC6AE, UnitType.MILITIA, UnitType.MILITIA, UnitType.IRON_GOLEM);
 
     /** Las que se pueden elegir. */
-    public static final List<Faction> PLAYABLE = Stream.of(values()).filter(faction -> faction != BARBARIANS).toList();
+    public static final List<Faction> PLAYABLE = Stream.of(values()).filter(faction -> faction.ordinal() < BARBARIANS.ordinal()).toList();
+    /** Las que se pueden elegir y los barbaros: todas las que tienen tropas propias. */
+    public static final List<Faction> ARMED = Stream.of(values()).filter(faction -> faction != NEUTRAL).toList();
 
     private static final int HOMELAND_FOOD = 2;
     private static final int STOUT_STRENGTH = 5;
@@ -68,12 +72,12 @@ public enum Faction {
             case TAIGA -> tile.feature() == Feature.FOREST;
             case RAIDERS -> tile.relief() == Relief.HILLS;
             case PIGLINS -> tile.feature() == Feature.JUNGLE;
-            case ENDERMEN, BARBARIANS -> false;
+            case ENDERMEN, BARBARIANS, NEUTRAL -> false;
         };
     }
 
     public boolean hasHomeland() {
-        return this != ENDERMEN && this != BARBARIANS;
+        return this != ENDERMEN && this != BARBARIANS && this != NEUTRAL;
     }
 
     /** Comida que saca la faccion de una casilla: sabe cultivar su terreno de origen aunque sea esteril. */

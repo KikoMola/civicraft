@@ -130,7 +130,7 @@ public class CaravanScreen extends Screen {
         g.fill(x + 11, y + 6, x + 21, y + 16, 0xFF000000 | GameSetup.playerColor(to.owner()));
         Ui.frame(g, x + 11, y + 6, 10, 10, 0xFF10131A);
         g.drawString(font, Ui.fit(game.cityName(to), DISTANCE - 32), x + 27, y + 3, lit ? Ui.GOLD : Ui.PARCHMENT, true);
-        Ui.scaled(g, own ? Component.translatable("civicraft.caravan.own") : game.playerName(to.owner()), x + 27, y + 13, Ui.smallTextScale(), Ui.MUTED);
+        Ui.scaled(g, own ? Component.translatable("civicraft.caravan.own") : game.ruler(to), x + 27, y + 13, Ui.smallTextScale(), Ui.MUTED);
         g.drawString(font, Component.translatable("civicraft.caravan.distance", venture.length()), x + DISTANCE, y + 7, Ui.TEAL, true);
         if (own) {
             gain(g, BREAD, Caravan.GOODS, GREEN, x + WIDTH - 98, y + 3);

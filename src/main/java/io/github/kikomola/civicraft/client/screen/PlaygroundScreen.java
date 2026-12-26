@@ -171,7 +171,7 @@ public class PlaygroundScreen extends Screen {
 
     private void changeFaction(int delta) {
         change(role -> {
-            Faction faction = Faction.values()[Math.floorMod(role.faction().ordinal() + delta, Faction.values().length)];
+            Faction faction = Faction.ARMED.get(Math.floorMod(role.faction().ordinal() + delta, Faction.ARMED.size()));
             return new Role(faction, role.isCity() ? null : counterpart(role, faction, last.world()), role.strong());
         });
     }

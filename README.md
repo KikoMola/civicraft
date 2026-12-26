@@ -18,8 +18,8 @@ habilidades propias, mapa cilíndrico con polos, cámara de tablero, minimapa, m
 ciudades que crecen, recursos y constructores, producción con colas, zonas, [maravillas](#maravillas) y tropas, combate,
 conquista de ciudades, murallas, unidades de asedio, niebla de guerra, tecnologías, barcos, religión, victorias militar,
 científica y religiosa, [diplomacia](#diplomacia), [multijugador](#multijugador), [rivales que lleva la
-máquina](#rivales), que hacen la guerra y buscan la victoria, [bárbaros](#bárbaros) para quien los quiera y una
-[enciclopedia](#ayuda) con consejos para quien empieza.
+máquina](#rivales), que hacen la guerra y buscan la victoria, [bárbaros](#bárbaros) para quien los quiera,
+[ciudades-estado](#ciudades-estado) neutrales y una [enciclopedia](#ayuda) con consejos para quien empieza.
 
 ## Facciones
 
@@ -194,6 +194,7 @@ decir.
 - **Denuncia**: dice ante todos que no soportas a otro. A los 5 turnos ya le puedes declarar una guerra formal, y vale
   durante 30.
 - **Bárbaros**: no hablan con nadie.
+- **Ciudades-estado**: solo se les puede declarar la guerra u ofrecer la paz. Ver [más abajo](#ciudades-estado).
 
 | Lo que haces | Agravios |
 | --- | --- |
@@ -202,6 +203,7 @@ decir.
 | Declararla con causa justa: le guardas 50 o más, o tiene una expedición de camino a El End | 0 |
 | Tomar su capital | 50 |
 | Tomar otra ciudad suya, si no era tuya de origen | 25 |
+| Tomar una ciudad-estado: te lo guardan, a la mitad, los pueblos que la conozcan | 40 |
 | Convertir a tu fe una ciudad suya | 10 |
 | Saquear una mejora | 3 |
 
@@ -282,6 +284,37 @@ quien le abre la suya y a quien le cae bien. Está en `core/Envoy.java`, y las r
 Con **Guerra total**, al elegir facción, o `totalWar` en el [servidor](#multijugador), nada de esto cuenta: todos contra
 todos desde el primer turno hasta el final. Las partidas guardadas de antes de la 1.3 siguen en guerra con todos, pero
 ya se puede firmar la paz.
+
+## Ciudades-estado
+
+Ciudades neutrales, de una sola ciudad cada una, que no crecen más allá de sus muros ni ganan partidas. Hay una por
+jugador, y al elegir facción se pueden quitar o poner el doble. También con `cityStates` en el
+[servidor](#multijugador). Con **Guerra total** no hay, y en las partidas guardadas de antes de la 1.4, tampoco.
+
+- **Dónde**: a 7 casillas o más de la salida de cualquiera y a 6 de otra, procurando que cada jugador tenga alguna
+  cerca. Si no caben todas, hay menos. Las casas y los trajes son los de la tierra en la que están, y en el Nether y El
+  End son de piglins y de endermen.
+- **Cómo son**: empiezan con 3 habitantes, muralla, una milicia y el edificio de su oficio. Mejoran su tierra, que llega
+  como mucho a 13 casillas, y saben lo que sepan al menos la mitad de los pueblos.
+- **Se defienden**: están en guerra con los bárbaros y con quien se la declare. Disparan desde la muralla, tienen hasta
+  3 tropas, que cambian por otras mejores con los años, y nunca se alejan más de 2 casillas. No declaran la guerra a
+  nadie, y si se les ofrece la paz, la firman.
+- **Comercio**: valen como destino de una [ruta comercial](#rutas-comerciales).
+- **Se pueden tomar**, y quien lo hace se queda con la ciudad y su edificio. No cuentan como capital para la victoria
+  militar ni como pueblo para la religiosa, y los demás te lo tendrán en cuenta.
+
+Al encontrar una aparece un aviso, y están todas en la pantalla **Pueblos** (N), en la pestaña **Ciudades**.
+
+| Oficio | Ciudades | Edificio |
+| --- | --- | --- |
+| Herreros | Yunquera, Fragual | Taller |
+| Bibliotecarios | Tintal, Legajo | Biblioteca |
+| Clérigos | Vísperas, Maitines | Templo |
+| Granjeros | Espigal, Trojes | Granero |
+| Cartógrafos | Portulano, Astrolabio | Mercado |
+| Canteros | Sillares, Canteral | Murallas reforzadas |
+
+Las reglas están en `core/CityStates.java`.
 
 ## Bárbaros
 
@@ -934,8 +967,8 @@ De 2 a 8 jugadores, según el tamaño del mapa. Todos necesitan el mod.
   menú Multijugador de Minecraft; si no sale, con la dirección del ordenador y el puerto que indica la pantalla.
 - **En un servidor dedicado**: pon `level-type=civicraft\:board` en `server.properties` antes de que se cree el mundo.
   La partida se configura en `config/civicraft-new-game.toml` (mundo, forma, tamaño, jugadores, facciones, nivel de los
-  rivales, bárbaros y semilla), que aparece al arrancar por primera vez. Los cambios valen para la siguiente partida:
-  para empezarla, borra la carpeta de la anterior con el servidor parado.
+  rivales, bárbaros, ciudades-estado y semilla), que aparece al arrancar por primera vez. Los cambios valen para la
+  siguiente partida: para empezarla, borra la carpeta de la anterior con el servidor parado.
 
 Quien entra ocupa el primer jugador libre, y lo conserva aunque se vaya: al volver sigue donde estaba. A quien no está
 no se le espera, y sus ciudades siguen con lo que tenían encargado. Si no queda sitio, se entra de observador y se ve

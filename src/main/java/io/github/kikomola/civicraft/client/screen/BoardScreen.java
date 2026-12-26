@@ -21,6 +21,7 @@ import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.Caravan;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Feature;
 import io.github.kikomola.civicraft.core.FoundingProblem;
 import io.github.kikomola.civicraft.core.Fusion;
@@ -95,6 +96,8 @@ public class BoardScreen extends Screen {
 
     private long lastFrame = Util.getMillis();
     private boolean draggingMinimap;
+    /** Si el boton del raton se apreto con esta pantalla abierta: al cerrar otra con un clic, se suelta aqui. */
+    private boolean aimed;
     private boolean panned;
     private int mapX;
     private int mapY;
@@ -458,7 +461,7 @@ public class BoardScreen extends Screen {
     private void renderPeoples(GuiGraphics g, ClientGame game, int mouseX, int mouseY) {
         boolean lit = overPeoples(game, mouseX, mouseY);
         int x = playersX(game);
-        boolean war = game.viewer() >= 0 && game.state().diplomacy().enemies(game.viewer()).stream().anyMatch(game.race()::isAlive);
+        boolean war = game.viewer() >= 0 && game.state().diplomacy().enemies(game.viewer()).stream().anyMatch(game::isAround);
         g.fill(x, CULTURE_Y, x + RESEARCH_HEIGHT + 2, CULTURE_Y + RESEARCH_HEIGHT, lit ? 0xFF33466A : Ui.INK);
         Ui.frame(g, x, CULTURE_Y, RESEARCH_HEIGHT + 2, RESEARCH_HEIGHT, lit || game.suitor() >= 0 ? Ui.GOLD : war ? 0xFFC24A3A : Ui.BRONZE);
         g.renderItem(new ItemStack(war ? Items.IRON_SWORD : Items.WRITABLE_BOOK), x + 2, CULTURE_Y + 1);
@@ -965,7 +968,8 @@ public class BoardScreen extends Screen {
             String population = String.valueOf(city.population());
             int box = Math.max(PLATE_HEIGHT, font.width(population) + 8);
             boolean capital = game.race().isCapital(city.tile());
-            int crown = capital ? Ui.CROWN_WIDTH + 4 : 0;
+            CityState free = CityState.of(city.owner());
+            int crown = capital ? Ui.CROWN_WIDTH + 4 : free != null ? 11 : 0;
             int faith = city.religion() < 0 ? 0 : FaithIcons.SMALL + 3;
             int w = box + crown + font.width(name) + faith + 10;
             int px = (int) (at.x * width) - w / 2;
@@ -977,9 +981,11 @@ public class BoardScreen extends Screen {
             int color = 0xFF000000 | GameSetup.playerColor(city.owner());
             g.fill(px, py, px + w, py + PLATE_HEIGHT, Ui.INK);
             g.fill(px, py, px + box, py + PLATE_HEIGHT, color);
-            g.drawString(font, population, px + (box - font.width(population) + 1) / 2, py + 4, 0xFFFFFFFF, true);
+            g.drawString(font, population, px + (box - font.width(population) + 1) / 2, py + 4, free != null ? 0xFF20160A : 0xFFFFFFFF, free == null);
             if (capital) {
                 Ui.crown(g, px + box + 5, py + 3, Ui.GOLD);
+            } else if (free != null) {
+                Ui.item(g, CityPanel.emblem(free.trade), px + box + 3, py + 1, 10);
             }
             g.drawString(font, name, px + box + 5 + crown, py + 3, Ui.PARCHMENT, true);
             if (faith > 0) {
@@ -1104,7 +1110,7 @@ public class BoardScreen extends Screen {
         g.fill(x + 5, y + 5, x + 37, y + 41, Ui.INK_LIGHT);
         Ui.frame(g, x + 5, y + 5, 32, 36, 0xFF000000 | GameSetup.playerColor(unit.owner()));
         g.enableScissor(x + 6, y + 6, x + 36, y + 40);
-        Diorama.portrait(g, unit, game.faction(unit.owner()), x + 6, y + 6, 1, Util.getMillis() % 3_600_000L / 1000F);
+        Diorama.portrait(g, unit, game.look(unit.owner()), x + 6, y + 6, 1, Util.getMillis() % 3_600_000L / 1000F);
         g.disableScissor();
         Component name = ClientGame.unitName(unit);
         Ui.scaled(g, name, x + 42, y + 8, Math.min(1, (w - 48F) / font.width(name)), Ui.GOLD);
@@ -1217,6 +1223,7 @@ public class BoardScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        aimed = true;
         ClientGame game = ClientGame.current();
         if (game != null) {
             game.touch();
@@ -1279,7 +1286,7 @@ public class BoardScreen extends Screen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         ClientGame game = ClientGame.current();
-        if (game != null && button == 0 && !draggingMinimap && !panned) {
+        if (game != null && button == 0 && aimed && !draggingMinimap && !panned) {
             City plate = plateAt(mouseX, mouseY);
             ClientGame.Pending pending = pendingAt(game, mouseX, mouseY);
             if (pending != null) {

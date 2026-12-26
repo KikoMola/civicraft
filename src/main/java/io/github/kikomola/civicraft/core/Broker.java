@@ -41,7 +41,7 @@ final class Broker {
         }
         for (Relation relation : view.diplomacy().relations()) {
             int rival = relation.involves(player) ? relation.other(player) : -1;
-            if (rival >= 0 && match.state().isAlive(rival) && relation.trade().offer() == null && Math.floorMod(view.turn() + player * 3 + rival * 5, ROUND) == 0) {
+            if (rival >= 0 && !CityState.is(rival) && match.state().isAlive(rival) && relation.trade().offer() == null && Math.floorMod(view.turn() + player * 3 + rival * 5, ROUND) == 0) {
                 Deal deal = ideas(relation, rival).stream().filter(idea -> match.state().isFeasible(idea, map)).filter(this::suits).findFirst().orElse(null);
                 if (deal != null) {
                     deals.add(deal);

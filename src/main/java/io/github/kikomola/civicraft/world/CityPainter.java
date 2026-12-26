@@ -12,6 +12,7 @@ import javax.annotation.Nullable;
 
 import io.github.kikomola.civicraft.core.Board;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.GameState;
 import io.github.kikomola.civicraft.core.HexGrid;
 import io.github.kikomola.civicraft.core.Project;
@@ -142,7 +143,7 @@ final class CityPainter {
 
     /** El de quien fundo la ciudad, la gobierne quien la gobierne. */
     private Style style(City city) {
-        return Style.of(board.setup().faction(city.founder()));
+        return Style.of(CityState.is(city.founder()) ? CityState.kin(board.map(), city.tile()) : board.setup().faction(city.founder()));
     }
 
     /** Centro de la casilla de una zona, en la copia mas cercana a {@code nearX}. */

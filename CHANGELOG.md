@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 1.4.0
+
+En preparación.
+
+- **Ciudades-estado**: ciudades neutrales repartidas por el mapa, con su muralla, su guarnición y un oficio de seis.
+  Comercian con todos, se defienden solas y se pueden tomar, aunque los demás te lo guardarán. Hay una por jugador; al
+  crear la partida se pueden quitar o poner el doble. En las partidas de antes no hay.
+- Al cerrar una pantalla con un clic, ese clic ya no selecciona además lo que hubiera debajo en el tablero.
+
 ## 1.3.0
 
 Diplomacia: guerra y paz, fronteras, líderes con carácter, tratos, alianzas y rutas comerciales. Las partidas de antes

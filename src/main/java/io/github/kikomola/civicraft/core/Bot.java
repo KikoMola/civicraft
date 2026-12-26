@@ -275,6 +275,9 @@ public final class Bot {
                 continue;
             }
             int rival = relation.other(player);
+            if (CityState.is(rival)) {
+                continue; // con las ciudades-estado se habla de otra manera
+            }
             Deal offer = relation.trade().offer();
             if (offer != null && offer.to() == player) {
                 act(match.parley(match.appraise(offer) >= 0 ? Parley.ACCEPT_DEAL : Parley.REFUSE_DEAL, player, rival));
@@ -296,7 +299,7 @@ public final class Bot {
         reply();
         Envoy envoy = envoy();
         for (Relation relation : view.diplomacy().relations()) {
-            if (relation.involves(player) && match.state().isAlive(relation.other(player))) {
+            if (relation.involves(player) && !CityState.is(relation.other(player)) && match.state().isAlive(relation.other(player))) {
                 int rival = relation.other(player);
                 if (relation.bond() != null && envoy.betrays(rival)) {
                     act(match.parley(Parley.PART, player, rival));
@@ -857,7 +860,7 @@ public final class Bot {
      * la suya. A los demas basta con la mitad de sus ciudades.
      */
     private boolean isHeathen(City city) {
-        return city.religion() != player && (city.owner() == player || ambition == Ambition.FAITH && view.turn() > skill.truce
+        return city.religion() != player && (city.owner() == player || ambition == Ambition.FAITH && !CityState.is(city.owner()) && view.turn() > skill.truce
                 && view.religionOf(city.owner()) != player);
     }
 

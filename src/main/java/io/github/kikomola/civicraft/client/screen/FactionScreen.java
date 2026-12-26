@@ -10,6 +10,7 @@ import io.github.kikomola.civicraft.CiviCraft;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Look;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.Skill;
@@ -41,6 +42,7 @@ public class FactionScreen extends Screen {
     private final List<UiButton> skills = new ArrayList<>();
     private UiButton barbarians;
     private UiButton totalWar;
+    private UiButton cityStates;
     private int rivalsTop;
 
     FactionScreen(SetupScreen parent, GameDraft draft) {
@@ -76,11 +78,14 @@ public class FactionScreen extends Screen {
         choose(draft.rivals);
         addRenderableWidget(new UiButton(MARGIN, height - 26, 60, 18, Component.translatable("gui.back"),
                 UiButton.Style.NORMAL, this::onClose));
-        int choice = Math.min(120, (width - MARGIN * 2 - 60 - 120 - 18) / 2);
+        int choice = Math.min(110, (width - MARGIN * 2 - 60 - 120 - 24) / 3);
         barbarians = addRenderableWidget(new UiButton(MARGIN + 66, height - 26, choice, 18,
                 Component.empty(), UiButton.Style.NORMAL, () -> allow(!draft.barbarians)));
         barbarians.setTooltip(Tooltip.create(Component.translatable("civicraft.barbarians.desc")));
         allow(draft.barbarians);
+        cityStates = addRenderableWidget(new UiButton(MARGIN + 78 + choice * 2, height - 26, choice, 18, Component.empty(), UiButton.Style.NORMAL,
+                () -> neighbours(CityState.Share.values()[(draft.cityStates.ordinal() + 1) % CityState.Share.values().length])));
+        neighbours(draft.cityStates);
         totalWar = addRenderableWidget(new UiButton(MARGIN + 72 + choice, height - 26, choice, 18,
                 Component.empty(), UiButton.Style.NORMAL, () -> rage(!draft.totalWar)));
         totalWar.setTooltip(Tooltip.create(Component.translatable("civicraft.total_war.desc")));
@@ -104,8 +109,16 @@ public class FactionScreen extends Screen {
         barbarians.setMessage(Component.translatable(camps ? "civicraft.barbarians.on" : "civicraft.barbarians.off"));
     }
 
+    private void neighbours(CityState.Share share) {
+        draft.cityStates = share;
+        cityStates.setSelected(share != CityState.Share.NONE);
+        cityStates.setMessage(Component.translatable("civicraft.city_states." + share.id()));
+        cityStates.setTooltip(Tooltip.create(Component.translatable("civicraft.city_states.desc")));
+    }
+
     private void rage(boolean everyone) {
         draft.totalWar = everyone;
+        cityStates.active = !everyone; // donde nadie habla con nadie, no las hay
         totalWar.setSelected(everyone);
         totalWar.setMessage(Component.translatable(everyone ? "civicraft.total_war.on" : "civicraft.total_war.off"));
     }

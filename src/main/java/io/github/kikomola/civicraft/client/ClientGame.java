@@ -25,6 +25,7 @@ import io.github.kikomola.civicraft.core.Bond;
 import io.github.kikomola.civicraft.core.Camp;
 import io.github.kikomola.civicraft.core.Caravan;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Deal;
 import io.github.kikomola.civicraft.core.Diplomacy;
 import io.github.kikomola.civicraft.core.Eureka;
@@ -479,7 +480,7 @@ public final class ClientGame {
         for (City city : next.cities()) {
             City before = previous.cityAt(city.tile());
             if (city.owner() != viewer) {
-                if (before == null) {
+                if (before == null && !CityState.is(city.owner())) { // de esas ya se avisa al conocerlas
                     notify(Component.translatable("civicraft.notice.sighted", cityName(city), playerName(city.owner())));
                 }
                 continue;
@@ -1068,8 +1069,21 @@ public final class ClientGame {
         if (player == Barbarians.OWNER) {
             return Component.translatable("civicraft.board.barbarians");
         }
+        if (CityState.is(player)) {
+            return Component.translatable("civicraft.city_state." + CityState.of(player).id());
+        }
         Table.Seat seat = table.seats().get(player);
         return seat.isFree() ? peopleName(player) : Component.literal(seat.name());
+    }
+
+    /** De quien es una ciudad: como {@link #playerName}, salvo que las ciudades-estado son suyas y se dice de que viven. */
+    public Component ruler(City city) {
+        return CityState.is(city.owner()) ? trade(CityState.of(city.owner())) : playerName(city.owner());
+    }
+
+    /** "Ciudad-estado de herreros". */
+    public static Component trade(CityState city) {
+        return Component.translatable("civicraft.trade." + city.trade.id());
     }
 
     /** El nombre de un pueblo, con su numero si hay otro igual. */
@@ -1392,6 +1406,22 @@ public final class ClientGame {
                 && (viewer < 0 || state.diplomacy().haveMet(viewer, player))).boxed().toList();
     }
 
+    /** Las ciudades-estado que conoce quien mira y siguen en pie; quien solo observa las conoce a todas. */
+    public List<Integer> neighbours() {
+        return state.cities().stream().map(City::owner).filter(CityState::is).filter(owner -> viewer < 0 || state.diplomacy().haveMet(viewer, owner)).distinct().sorted().toList();
+    }
+
+    /** Si alguien sigue en la partida, por lo que se sabe. */
+    public boolean isAround(int owner) {
+        return CityState.is(owner) ? neighbours().contains(owner) : race.isAlive(owner);
+    }
+
+    /** Cierra lo que haya abierto y lleva la vista a una ciudad. */
+    public void visit(City city) {
+        camera.lookAt(city.tile());
+        selectCity(city);
+    }
+
     public void openPeoples() {
         Minecraft.getInstance().setScreen(new PeoplesScreen(suitor(), false));
     }
@@ -1473,14 +1503,15 @@ public final class ClientGame {
     private void reportDiplomacy(Diplomacy next) {
         for (Relation relation : next.relations()) {
             Relation before = state.diplomacy().between(relation.low(), relation.high());
-            if (relation.equals(before) || !race.isAlive(relation.low()) || !race.isAlive(relation.high())) {
+            if (relation.equals(before) || before != null && !(isAround(relation.low()) && isAround(relation.high()))) {
                 continue;
             }
             boolean mine = relation.involves(viewer);
             int rival = mine ? relation.other(viewer) : -1;
             if (before == null) {
                 if (mine) {
-                    notify(Component.translatable("civicraft.notice.met", peopleName(rival)));
+                    notify(CityState.is(rival) ? Component.translatable("civicraft.notice.met.city_state", playerName(rival), trade(CityState.of(rival)))
+                            : Component.translatable("civicraft.notice.met", peopleName(rival)));
                 }
             } else if (relation.war() && !before.war()) {
                 notify(relation.aggressor() < 0 ? rally(next, relation) : relation.aggressor() == viewer ? Component.translatable("civicraft.notice.war.own", playerName(rival))
@@ -1661,6 +1692,9 @@ public final class ClientGame {
 
     /** Nombre de la ciudad. Si la faccion agota su lista, vuelve a empezar con un numero detras. */
     public Component cityName(City city) {
+        if (CityState.is(city.founder())) {
+            return playerName(city.founder());
+        }
         int round = city.name() / CITY_NAMES;
         MutableComponent name = Component.translatable(
                 "civicraft.city." + faction(city.founder()).id() + "." + city.name() % CITY_NAMES);
@@ -1706,6 +1740,12 @@ public final class ClientGame {
 
     public Faction faction(int player) {
         return board.setup().faction(player);
+    }
+
+    /** El pueblo con cuyo aspecto se dibuja a las tropas de alguien: las de las ciudades-estado visten como en su tierra. */
+    public Faction look(int owner) {
+        return CityState.is(owner) ? state.cities().stream().filter(city -> city.founder() == owner).findFirst()
+                .map(city -> CityState.kin(board.map(), city.tile())).orElse(Faction.NEUTRAL) : faction(owner);
     }
 
     @Nullable

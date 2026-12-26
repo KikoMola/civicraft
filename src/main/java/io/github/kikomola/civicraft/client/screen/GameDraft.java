@@ -6,6 +6,7 @@ import java.util.Random;
 
 import javax.annotation.Nullable;
 
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.MapShape;
@@ -24,6 +25,7 @@ final class GameDraft {
     Skill rivals = Skill.NORMAL;
     boolean barbarians;
     boolean totalWar;
+    CityState.Share cityStates = CityState.Share.ONE;
     /** Una entrada por jugador; {@code null} es faccion aleatoria. El humano es la 0. */
     final List<Faction> factions = new ArrayList<>();
 
@@ -78,6 +80,6 @@ final class GameDraft {
         Random random = new Random();
         List<Faction> resolved = factions.stream()
                 .map(f -> f != null ? f : Faction.PLAYABLE.get(random.nextInt(Faction.PLAYABLE.size()))).toList();
-        return new GameSetup(world, size, shape, seed(), resolved, rivals, barbarians, totalWar);
+        return new GameSetup(world, size, shape, seed(), resolved, rivals, barbarians, totalWar, cityStates);
     }
 }

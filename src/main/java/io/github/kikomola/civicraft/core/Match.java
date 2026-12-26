@@ -180,14 +180,14 @@ public record Match(Board board, GameState state, List<Knowledge> knowledge, Vic
         return new Verdict(fair, balance == Haggler.NEVER ? Verdict.Answer.NEVER : balance < 0 ? Verdict.Answer.NO : Verdict.Answer.YES, balance == Haggler.NEVER ? 0 : balance);
     }
 
-    /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo. */
+    /** El estado tal y como lo conoce un jugador. Quien solo observa lo ve todo, y los que no lleva nadie, tambien. */
     public GameState view(int player) {
-        return player == Table.OBSERVER || player == Barbarians.OWNER ? state : knowledge.get(player).view(player, state, board.grid());
+        return player == Table.OBSERVER || player >= Barbarians.OWNER ? state : knowledge.get(player).view(player, state, board.grid());
     }
 
     /** Si alguien ve ahora mismo una casilla. */
     public boolean sees(int player, int tile) {
-        return player == Table.OBSERVER || player == Barbarians.OWNER || knowledge.get(player).visible().get(tile);
+        return player == Table.OBSERVER || player >= Barbarians.OWNER || knowledge.get(player).visible().get(tile);
     }
 
     /**

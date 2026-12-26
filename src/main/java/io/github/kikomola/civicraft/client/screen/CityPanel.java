@@ -17,6 +17,7 @@ import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Look;
 import io.github.kikomola.civicraft.core.BoardMap;
 import io.github.kikomola.civicraft.core.City;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.GameSetup;
 import io.github.kikomola.civicraft.core.Industry;
@@ -145,9 +146,11 @@ final class CityPanel {
                 city.strength(game.state().unitAt(city.tile()), game.nation(city)));
         g.drawString(font, defense, right + WIDTH - 8 - font.width(defense), y + 8, Ui.MUTED, true);
         Component land = Component.translatable("civicraft.city.territory", city.territory().size());
-        g.drawString(font, own ? Component.translatable("civicraft.city.population", city.population())
-                : game.playerName(city.owner()), right + 8, y + 21, Ui.PARCHMENT, true);
-        g.drawString(font, land, right + WIDTH - (own ? 23 : 8) - font.width(land), own ? y + 90 : y + 21, Ui.PARCHMENT, true);
+        Component who = own ? Component.translatable("civicraft.city.population", city.population()) : game.ruler(city);
+        Ui.scaled(g, who, right + 8, y + 21, Math.min(1, (WIDTH - 16F) / font.width(who)), Ui.PARCHMENT);
+        if (!CityState.is(city.owner())) { // de que vive ocupa toda la linea
+            g.drawString(font, land, right + WIDTH - (own ? 23 : 8) - font.width(land), own ? y + 90 : y + 21, Ui.PARCHMENT, true);
+        }
         renderFaith(g, font, city, own ? y + 74 : y + 35, own, mouseX, mouseY);
         if (own) {
             renderStats(g, font, game, city, y, mouseX, mouseY);
@@ -522,6 +525,18 @@ final class CityPanel {
 
     static Component name(ClientGame game, City city, Project project) {
         return game.projectName(project, game.faction(city.owner()));
+    }
+
+    /** El icono de un oficio de las ciudades-estado. */
+    static ItemStack emblem(CityState.Trade trade) {
+        return new ItemStack(switch (trade) {
+            case SMITHS -> Items.ANVIL;
+            case SCHOLARS -> Items.BOOKSHELF;
+            case PRIESTS -> Items.CANDLE;
+            case FARMERS -> Items.WHEAT;
+            case MAPMAKERS -> Items.COMPASS;
+            case MASONS -> Items.STONE_BRICKS;
+        });
     }
 
     static Item icon(Project project, Faction faction) {
