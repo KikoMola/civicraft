@@ -2,7 +2,8 @@
 
 ## 1.3.0
 
-En preparación.
+Diplomacia: guerra y paz, fronteras, líderes con carácter, tratos, alianzas y rutas comerciales. Las partidas de antes
+siguen valiendo.
 
 - **Diplomacia**: los pueblos ya no están siempre en guerra. Se encuentran en paz, y con N se les declara la guerra, se
   les ofrece la paz o se les abre la frontera. Tras una guerra hay 10 turnos de tregua.
