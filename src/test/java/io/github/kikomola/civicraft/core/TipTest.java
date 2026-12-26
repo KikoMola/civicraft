@@ -2,6 +2,7 @@ package io.github.kikomola.civicraft.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -153,5 +154,16 @@ class TipTest {
             }
             assertEquals(met, known);
         }
+    }
+
+    @Test
+    void cityStatesAreIntroducedWhenAGiftIsPossible() {
+        int tintal = CityState.TINTAL.owner();
+        GameState calm = quiet();
+        GameState rich = new GameState(12, List.of(), List.of(calm.cities().getFirst(), city(tintal, FAR, 3, BUSY)), 0, calm.research(), List.of(), List.of(30), List.of(), List.of(), Fog.CLEAR);
+        GameState met = rich.with(Diplomacy.PEACE.meeting(0, tintal, 12));
+        assertEquals(Tip.COURT, next(met));
+        assertNotEquals(Tip.COURT, next(met.withEmeralds(0, 0)), "aun no puede regalarle nada");
+        assertNotEquals(Tip.COURT, next(rich.with(Diplomacy.PEACE)), "aun no se conocen");
     }
 }

@@ -942,7 +942,7 @@ levanta en una casilla propia. Se posan en ella, en las seis de alrededor o en e
 
 | Barco | Movimiento | Tecnología |
 | --- | --- | --- |
-| Barca con cofre | 4 | Pesca |
+| Barca con cofre | 6 | Pesca |
 | Delfín | 6 | Pesca |
 | Guardián | 5 | Carpintería |
 | Guardián anciano | 3 | Monumentos |
@@ -1051,8 +1051,9 @@ cuándo está en `core/Tip.java`, y los ya leídos se guardan en `config/civicra
 El botón **Pruebas** del menú principal abre un escenario sin partida ni mundo detrás, para ver animaciones y efectos.
 Se elige quién **actúa** y quién está **enfrente**: cualquier unidad de las ocho facciones o de los bárbaros, sola o en
 manada, o una ciudad con murallas o sin ellas. La ciudad puede tener al lado cualquier zona, barrio o maravilla, y ser
-**grande**, con todos los edificios al último nivel. Otro botón cambia la armadura de las tropas. Arriba se cambia de
-mundo, y abajo están las escenas:
+**grande**, con todos los edificios al último nivel. También puede ser una de las doce
+[ciudades-estado](#ciudades-estado). Otro botón cambia la armadura de las tropas. Arriba se cambia de mundo, y abajo
+están las escenas:
 
 - **Atacar** y **Defender**. Con **Mortal**, a quien recibe el golpe le queda un punto de vida, así que se ve cómo cae.
 - **Andar**, **Unirse**, **Emerger**, **Veneno**, **Levitar**, **Arrasar** un campamento, **Predicar**, **Partir** por

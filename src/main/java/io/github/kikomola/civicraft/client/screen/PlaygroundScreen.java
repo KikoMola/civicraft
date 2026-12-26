@@ -3,9 +3,11 @@ package io.github.kikomola.civicraft.client.screen;
 import java.util.List;
 import java.util.function.UnaryOperator;
 
+import io.github.kikomola.civicraft.client.ClientGame;
 import io.github.kikomola.civicraft.client.Diorama;
 import io.github.kikomola.civicraft.client.Guise;
 import io.github.kikomola.civicraft.client.Playground;
+import io.github.kikomola.civicraft.core.CityState;
 import io.github.kikomola.civicraft.core.Faction;
 import io.github.kikomola.civicraft.core.Project;
 import io.github.kikomola.civicraft.core.Rehearsal;
@@ -95,13 +97,13 @@ public class PlaygroundScreen extends Screen {
         addRenderableWidget(new UiButton(x + inner - 14, y, 14, 16, Component.literal("▶"), UiButton.Style.NORMAL, () -> changeFaction(1)));
         y += 20;
         Role role = chosen();
-        List<UnitType> roster = Rehearsal.roster(role.faction(), last.world());
+        List<UnitType> roster = role.isCity() ? List.of() : Rehearsal.roster(role.faction(), last.world());
         if (choosingRival) {
             UiButton unit = addRenderableWidget(new UiButton(x, y, half, 16, Component.translatable("civicraft.playground.unit"), UiButton.Style.NORMAL,
-                    () -> change(r -> r.isCity() ? new Role(r.faction(), roster.getFirst(), false) : r)));
+                    () -> change(r -> r.isCity() ? soldier(r.faction()) : r)));
             unit.setSelected(!role.isCity());
             UiButton city = addRenderableWidget(new UiButton(x + half + 4, y, half, 16, Component.translatable("civicraft.playground.city"), UiButton.Style.NORMAL,
-                    () -> change(r -> new Role(r.faction(), null, r.isCity() && r.strong()))));
+                    () -> change(r -> new Role(r.faction(), null, r.isCity() && r.strong(), r.free()))));
             city.setSelected(role.isCity());
             y += TAB;
         }
@@ -109,12 +111,12 @@ public class PlaygroundScreen extends Screen {
         for (int i = 0; i < cells(); i++) {
             int left = x + i % COLUMNS * STEP;
             int top = y + i / COLUMNS * STEP;
-            addRenderableWidget(role.isCity() ? new LandmarkCell(left, top, i == 0 ? null : landmarks.get(i - 1)) : new UnitCell(left, top, roster.get(i)));
+            addRenderableWidget(role.free() != null ? new FreeCell(left, top, CityState.values()[i]) : role.isCity() ? new LandmarkCell(left, top, i == 0 ? null : landmarks.get(i - 1)) : new UnitCell(left, top, roster.get(i)));
         }
         y += (cells() + COLUMNS - 1) / COLUMNS * STEP;
         String kind = role.isCity() ? "walls" : "herd";
         UiButton strong = addRenderableWidget(new UiButton(x, y, half, 16, Component.translatable("civicraft.playground." + kind), UiButton.Style.NORMAL,
-                () -> change(r -> new Role(r.faction(), r.unit(), !r.strong()))));
+                () -> change(r -> new Role(r.faction(), r.unit(), !r.strong(), r.free()))));
         strong.setSelected(role.strong());
         strong.active = role.isCity() || role.unit().isGregarious();
         strong.setTooltip(Tooltip.create(Component.translatable("civicraft.playground." + kind + ".about")));
@@ -140,7 +142,7 @@ public class PlaygroundScreen extends Screen {
 
     /** Lo que hay para elegir: unidades o, si es una ciudad, lo que puede tener al lado, que tambien puede ser nada. */
     private int cells() {
-        return chosen().isCity() ? 1 + Rehearsal.landmarks(last.world()).size() : Rehearsal.roster(chosen().faction(), last.world()).size();
+        return chosen().free() != null ? CityState.values().length : chosen().isCity() ? 1 + Rehearsal.landmarks(last.world()).size() : Rehearsal.roster(chosen().faction(), last.world()).size();
     }
 
     private Role chosen() {
@@ -171,9 +173,17 @@ public class PlaygroundScreen extends Screen {
 
     private void changeFaction(int delta) {
         change(role -> {
-            Faction faction = Faction.ARMED.get(Math.floorMod(role.faction().ordinal() + delta, Faction.ARMED.size()));
+            // Las ciudades-estado van detras de todas las facciones, y solo valen como ciudad.
+            int choices = Faction.ARMED.size() + (role.isCity() ? 1 : 0);
+            Faction faction = Faction.values()[Math.floorMod(role.faction().ordinal() + delta, choices)];
             return new Role(faction, role.isCity() ? null : counterpart(role, faction, last.world()), role.strong());
         });
+    }
+
+    /** La primera unidad de una faccion, o de la de enfrente si es de una ciudad-estado. */
+    private static Role soldier(Faction faction) {
+        Faction home = faction == Faction.NEUTRAL ? last.lead().faction() : faction;
+        return new Role(home, Rehearsal.roster(home, last.world()).getFirst(), false);
     }
 
     private void travel(World world) {
@@ -341,8 +351,12 @@ public class PlaygroundScreen extends Screen {
         return Util.getMillis() % 3_600_000L / 1000F;
     }
 
+    private static Component cityState(CityState city) {
+        return Component.translatable("civicraft.city_state." + city.id()).append("\n").append(ClientGame.trade(city));
+    }
+
     private static Component name(Role role) {
-        return role.isCity() ? Component.translatable("civicraft.playground.city") : Guise.unit(role.unit(), role.faction());
+        return role.free() != null ? cityState(role.free()) : role.isCity() ? Component.translatable("civicraft.playground.city") : Guise.unit(role.unit(), role.faction());
     }
 
     /** Uno de los dos papeles, con quien lo hace. */
@@ -373,7 +387,7 @@ public class PlaygroundScreen extends Screen {
                 g.pose().pushPose();
                 g.pose().translate(x + width / 2F - 12, y + 16, 0);
                 g.pose().scale(1.5F, 1.5F, 1.5F);
-                g.renderItem(icon(role.strong()), 0, 0);
+                g.renderItem(role.free() != null ? CityPanel.emblem(role.free().trade) : icon(role.strong()), 0, 0);
                 g.pose().popPose();
             } else {
                 Unit unit = Rehearsal.portrait(role, rival ? 1 : 0);
@@ -433,6 +447,27 @@ public class PlaygroundScreen extends Screen {
             g.fill(x, y, x + width, y + height, selected ? 0xFF3A3220 : isHoveredOrFocused() ? 0xFF33466A : Ui.INK_LIGHT);
             Ui.frame(g, x, y, width, height, selected ? Ui.GOLD : isHoveredOrFocused() ? Ui.PARCHMENT : Ui.BRONZE_DARK);
             g.renderItem(landmark == null ? PlaygroundScreen.icon(false) : new ItemStack(CityPanel.icon(landmark, last.rival().faction())), x + 2, y + 2);
+        }
+    }
+
+    /** Una de las ciudades-estado, con el emblema de su oficio. */
+    private final class FreeCell extends UiButton {
+        private final CityState city;
+
+        FreeCell(int x, int y, CityState city) {
+            super(x, y, CELL, CELL, cityState(city), Style.NORMAL, () -> change(role -> new Role(role.faction(), null, role.strong(), city)));
+            this.city = city;
+            setTooltip(Tooltip.create(getMessage()));
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean selected = last.rival().free() == city;
+            int x = getX();
+            int y = getY();
+            g.fill(x, y, x + width, y + height, selected ? 0xFF3A3220 : isHoveredOrFocused() ? 0xFF33466A : Ui.INK_LIGHT);
+            Ui.frame(g, x, y, width, height, selected ? Ui.GOLD : isHoveredOrFocused() ? Ui.PARCHMENT : Ui.BRONZE_DARK);
+            g.renderItem(CityPanel.emblem(city.trade), x + 2, y + 2);
         }
     }
 

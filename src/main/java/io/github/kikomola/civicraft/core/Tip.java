@@ -15,6 +15,8 @@ public enum Tip {
     HURT(Topic.COMBAT),
     /** Otro pueblo que se deja hablar. */
     MEET(Topic.DIPLOMACY),
+    /** Una ciudad-estado conocida a la que ya se le puede hacer un regalo. */
+    COURT(Topic.CITY_STATES),
     PRODUCE(Topic.PRODUCTION),
     RESEARCH(Topic.SCIENCE),
     EXPLORE(Topic.EXPLORING),
@@ -68,7 +70,9 @@ public enum Tip {
                     && other.owner() != Barbarians.OWNER && !other.type().isCivilian() && map.grid().distance(unit.tile(), other.tile()) <= NEARBY));
             case LAVA -> units(state, player).anyMatch(unit -> state.isScorched(unit, unit.tile(), map));
             case HURT -> units(state, player).anyMatch(unit -> unit.health() <= WEAK);
-            case MEET -> state.diplomacy().hasTalks() && state.diplomacy().relations().stream().anyMatch(relation -> relation.involves(player));
+            case MEET -> state.diplomacy().hasTalks() && state.diplomacy().relations().stream()
+                    .anyMatch(relation -> relation.involves(player) && !CityState.is(relation.other(player)));
+            case COURT -> state.cities().stream().map(City::owner).filter(CityState::is).anyMatch(owner -> state.canGift(player, owner));
             case PRODUCE -> !state.idleCities(player).isEmpty();
             case RESEARCH -> state.needsResearch(player);
             case EXPLORE -> units(state, player).anyMatch(unit -> unit.type().isScout() && unit.needsOrders());

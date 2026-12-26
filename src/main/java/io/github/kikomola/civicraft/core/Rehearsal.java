@@ -59,10 +59,16 @@ public record Rehearsal(Cast cast, Board board) {
      *
      * @param unit   quien lo hace, o {@code null} si es una ciudad
      * @param strong si es una manada o, siendo una ciudad, si tiene murallas
+     * @param free   la ciudad-estado que es, o {@code null} si es de un pueblo
      */
-    public record Role(Faction faction, UnitType unit, boolean strong) {
+    public record Role(Faction faction, UnitType unit, boolean strong, CityState free) {
         public Role {
             strong = strong && (unit == null || unit.isGregarious());
+            free = unit != null || faction != Faction.NEUTRAL ? null : free == null ? CityState.YUNQUERA : free;
+        }
+
+        public Role(Faction faction, UnitType unit, boolean strong) {
+            this(faction, unit, strong, null);
         }
 
         public boolean isCity() {
@@ -84,7 +90,7 @@ public record Rehearsal(Cast cast, Board board) {
      */
     public record Cast(World world, Role lead, Role rival, boolean mortal, int armor, boolean grown, Project landmark) {
         public Cast {
-            landmark = landmarks(world).contains(landmark) ? landmark : null;
+            landmark = rival.free == null && landmarks(world).contains(landmark) ? landmark : null; // las ciudades-estado no levantan zonas
         }
 
         public Cast(World world, Role lead, Role rival, boolean mortal) {
@@ -221,7 +227,9 @@ public record Rehearsal(Cast cast, Board board) {
         }
         Unit unit = lead(cast.mortal).movedTo(GRID.index(MARK - 2, STAGE), 0);
         GameState calm = state(List.of(unit), cities(Industry.EMPTY), List.of());
-        GameState before = new GameState(1, calm.units(), calm.cities(), 0, List.of(Research.NONE, Research.knowing(List.of(Technology.ARCHERY))), List.of(), List.of(0, 0), List.of(), List.of(), Fog.CLEAR);
+        City town = calm.cities().getFirst();
+        List<Research> known = IntStream.rangeClosed(0, town.owner()).mapToObj(i -> i == town.owner() ? Research.knowing(List.of(Technology.ARCHERY)) : Research.NONE).toList();
+        GameState before = new GameState(1, calm.units(), calm.cities(), 0, known, List.of(), List.of(0, 0), List.of(), List.of(), Fog.CLEAR);
         Strike strike = before.volley(before.cityAt(GRID.index(MARK, STAGE)), unit.tile(), board.setup(), board.map());
         return strike == null ? null : new Scene(before, before.apply(strike), NO_RACE, new Assault(strike, null, List.of(strike.from())), List.of());
     }
@@ -308,7 +316,7 @@ public record Rehearsal(Cast cast, Board board) {
 
     /** @param arriving si es el final del viaje en vez del principio */
     private Scene expedition(boolean arriving) {
-        if (!cast.rival.isCity()) {
+        if (!cast.rival.isCity() || cast.rival.free != null) {
             return null;
         }
         int gate = cast.landmark == null || cast.landmark == Project.END_PORTAL ? LOT : GRID.index(MARK + 1, STAGE);
@@ -379,9 +387,13 @@ public record Rehearsal(Cast cast, Board board) {
                 industry = industry.build(project, tile);
             }
         }
-        City city = new City(RIVAL, 0, tile, cast.grown ? CROWD : POPULATION, 0, GRID.within(tile, 1), industry, RIVAL, City.MAX_HEALTH, 0);
+        int owner = cast.rival.free == null ? RIVAL : cast.rival.free.owner();
+        if (cast.rival.free != null && (cast.rival.strong || cast.rival.free.trade != CityState.Trade.MASONS)) {
+            industry = industry.build(cast.rival.free.trade.building, tile);
+        }
+        City city = new City(owner, 0, tile, cast.grown ? CROWD : POPULATION, 0, GRID.within(tile, 1), industry, owner, City.MAX_HEALTH, 0);
         int walls = !cast.rival.strong ? 0 : cast.mortal ? 1 : city.maxWalls();
-        return new City(RIVAL, 0, tile, city.population(), 0, city.territory(), industry, RIVAL, cast.mortal && walls == 0 ? 1 : City.MAX_HEALTH, walls);
+        return new City(owner, 0, tile, city.population(), 0, city.territory(), industry, owner, cast.mortal && walls == 0 ? 1 : City.MAX_HEALTH, walls);
     }
 
     private static GameState state(List<Unit> units, List<City> cities, List<Camp> camps) {

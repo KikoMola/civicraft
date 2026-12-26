@@ -105,7 +105,7 @@ public enum UnitType {
     PHANTOM(3, 15, 1, 2, 0.1, Medium.AIR, Trait.NONE),
 
     /** Barca con cofre: lleva a una unidad de tierra. Tan indefensa como un civil. */
-    BOAT(4, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
+    BOAT(6, 0, 0, 2, 0, Medium.SEA, Trait.NONE),
     /** Barco ligero: escolta y caza barcas con su rayo. */
     GUARDIAN(5, 22, 2, 2, 0.3, Medium.SEA, Trait.NONE),
     /** Barco pesado: asedia desde el mar y deja a la ciudad con fatiga minera. */

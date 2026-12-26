@@ -157,4 +157,27 @@ class RehearsalTest {
         assertEquals(0, Rehearsal.of(new Cast(World.OVERWORLD, role(Faction.SIROCCO, UnitType.SETTLER), MILITIA, false, 3, false, null)).idle().unit(0).armor());
         assertEquals(0, Rehearsal.of(new Cast(World.OVERWORLD, role(Faction.BARBARIANS, UnitType.ZOMBIE), MILITIA, false, 3, false, null)).idle().unit(0).armor());
     }
+
+    @Test
+    void cityStatesPlayTheirPartToo() {
+        Role warden = role(Faction.SIROCCO, UnitType.WARDEN);
+        for (World world : World.values()) {
+            for (CityState state : CityState.values()) {
+                Role free = new Role(Faction.NEUTRAL, null, true, state);
+                Rehearsal rehearsal = Rehearsal.of(new Cast(world, warden, free, false, 0, false, Project.CAMPUS));
+                City city = rehearsal.idle().cities().getFirst();
+                assertEquals(state.owner(), city.owner());
+                assertEquals(state.owner(), city.founder());
+                assertTrue(city.industry().has(state.trade.building), state.id());
+                assertNull(rehearsal.cast().landmark(), "no levantan zonas");
+                assertTrue(rehearsal.acts().containsAll(List.of(Act.ATTACK, Act.DEFEND)), world + " " + state);
+                assertFalse(rehearsal.acts().contains(Act.DEPART) || rehearsal.acts().contains(Act.ARRIVE) || rehearsal.acts().contains(Act.RAISE));
+            }
+        }
+        Role open = new Role(Faction.NEUTRAL, null, false, CityState.CANTERAL);
+        assertEquals(0, with(warden, open, false).idle().cities().getFirst().walls());
+        assertEquals(0, with(warden, open, true).play(Act.ATTACK).after().cities().getFirst().owner());
+        assertNotNull(with(role(Faction.SIROCCO, UnitType.CLERIC), open, false).play(Act.PREACH));
+        assertNull(new Role(Faction.SAVANNA, null, false, CityState.TINTAL).free(), "es la ciudad de un pueblo");
+    }
 }
