@@ -295,14 +295,14 @@ class CultureTest {
     void botsRuleSensibly() {
         for (Ambition ambition : Ambition.values()) {
             GameState state = state(new Culture(Culture.knowing(ALL).study(), Government.TRIBE, List.of(), 0, true), List.of(city(0, HOME, 8, Map.of(Project.MARKET, HOME))));
-            Steward steward = new Steward(state, 0, Faction.SIROCCO, MAP, ambition, Skill.values()[0], 0, false);
+            Steward steward = new Steward(state, 0, Faction.SIROCCO, MAP, ambition, Skill.values()[0], 0, 0, 0);
             Government government = steward.government();
             assertTrue(government.idea == Idea.KINGDOMS, "el mejor de los que conoce: " + government);
             GameState ruled = state.adopt(government, 0);
-            List<Policy> cards = new Steward(ruled, 0, Faction.SIROCCO, MAP, ambition, Skill.values()[0], 0, false).policies();
+            List<Policy> cards = new Steward(ruled, 0, Faction.SIROCCO, MAP, ambition, Skill.values()[0], 0, 0, 0).policies();
             assertEquals(government.war + government.economy + government.wild + 1, cards.size(), "llena todos los huecos");
         }
-        Steward novice = new Steward(state(Culture.NONE, List.of(city(0, HOME, 1, Map.of()))), 0, Faction.SIROCCO, MAP, Ambition.CONQUEST, Skill.values()[0], 0, false);
+        Steward novice = new Steward(state(Culture.NONE, List.of(city(0, HOME, 1, Map.of()))), 0, Faction.SIROCCO, MAP, Ambition.CONQUEST, Skill.values()[0], 0, 0, 0);
         assertEquals(Government.TRIBE, novice.government());
         assertTrue(novice.ponder().era() >= 1);
         assertTrue(novice.policies().isEmpty());

@@ -51,6 +51,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
     private static final int MOST_CHARGE = 8;
     /** Lo que andan de mas los barcos de quien tiene un faro. */
     private static final int LIGHTHOUSE_MOVEMENT = 1;
+    /** Fuerza que pierde quien asalta la costa desde una barca. */
+    public static final int SURF = 8;
     /** Fuerza que gana quien ataca por cada otra tropa propia pegada a su objetivo, y hasta cuanta. */
     static final int SIEGE_STRENGTH = 3;
     static final int MOST_SIEGE = 6;
@@ -1323,6 +1325,9 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
      * alcance pero puede acercarse y aun le queda movimiento, se acerca. Hay que ver el objetivo.
      */
     public Strike strike(Unit unit, int target, GameSetup setup, BoardMap map) {
+        if (unit.type().isTransport()) {
+            return raid(unit, target, setup, map);
+        }
         City city = cityAt(target);
         Unit victim = unitAt(target);
         int rival = city != null ? city.owner() : victim != null ? victim.owner() : unit.owner();
@@ -1383,6 +1388,67 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 falls && !ranged && !explosive && (city == null || seizes) && canEnter(unit, target, map),
                 unit.type().trait == UnitType.Trait.RAM && city == null && !falls && taken < unit.health() ? shove(from, victim, map) : -1,
                 splash > 0 ? beyond : -1, splash), setup, map);
+    }
+
+    /**
+     * Lo que pasaria si quien va en una barca asaltase la costa: lucha con menos fuerza y sin sus artes, pero si gana salta a
+     * tierra. Quien dispara necesita suelo firme, asi que a bordo solo sirve para apresar civiles. El ataque lo hace la barca,
+     * que se acerca; los golpes se los lleva el pasajero.
+     */
+    private Strike raid(Unit boat, int target, GameSetup setup, BoardMap map) {
+        Unit raider = boat.cargo();
+        City city = cityAt(target);
+        Unit victim = unitAt(target);
+        int rival = city != null ? city.owner() : victim != null ? victim.owner() : boat.owner();
+        if (raider == null || !raider.type().isTroop() || raider.movesLeft() <= 0 || boat.movesLeft() <= 0 || raider.type().trait == UnitType.Trait.EXPLOSIVE
+                || rival == boat.owner() || !atWar(rival, boat.owner()) || !fog.isVisible(target) || !canEnter(raider, target, map)) {
+            return null;
+        }
+        boolean civilian = city == null && victim.type().isCivilian();
+        boolean walled = city != null && city.walls() > 0;
+        boolean seizes = raider.type().canSeize();
+        if (!civilian && raider.type().isRanged() || !seizes && city != null && !walled && city.health() == 0) {
+            return null;
+        }
+        int from = approach(boat, target, 1, map, setup.faction(boat.owner()));
+        if (from < 0) {
+            return null;
+        }
+        if (civilian) {
+            return new Strike(boat.id(), from, target, 0, 0, false, false, true, true, -1);
+        }
+        Culture culture = culture(boat.owner());
+        int attack = Math.max(1, strength(raider, from, setup, map) + siege(raider, target, map) + culture.zeal(rival) + comradeship(boat.owner(), rival) - SURF);
+        int defense = city != null ? city.strength(victim, nation(rival, setup.faction(rival))) : defense(victim, boat.owner(), setup, map);
+        int health = walled ? city.walls() : city != null ? city.health() : victim.health();
+        double weight = walled ? raider.type().siege * culture.wallDamage() : city == null && victim.type().trait == UnitType.Trait.ARMOR ? ARMOR : 1;
+        int dealt = Math.min(health, Math.max(1, (int) Math.round(Strike.damage(attack, defense) * weight)));
+        boolean falls = dealt >= health && !walled;
+        int taken = Math.min(raider.health() - (falls ? 1 : 0), Strike.damage(defense, attack));
+        return new Strike(boat.id(), from, target, dealt, taken, falls, taken >= raider.health(), falls && city != null && seizes,
+                falls && (city == null || seizes), -1);
+    }
+
+    /** Este estado tras un asalto desde una barca. Si apresa a un civil, le cede su sitio a bordo. */
+    private List<Unit> raided(Unit boat, Strike strike) {
+        Unit victim = unitAt(strike.target());
+        boolean city = cityAt(strike.target()) != null;
+        Unit raider = strike.attackerFalls() ? null : boat.cargo().hurt(strike.taken()).movedTo(strike.advances() ? strike.target() : strike.from(), 0).striking(0);
+        boolean spared = !city && strike.captured() && !victim.type().isTransport() && victim.type() != UnitType.CLERIC && victim.type() != UnitType.MERCHANT;
+        List<Unit> after = new ArrayList<>();
+        for (Unit unit : units) {
+            if (unit == boat) {
+                after.add(boat.movedTo(strike.from(), 0).carrying(!strike.advances() ? raider : spared ? victim.capturedBy(boat.owner()) : null));
+            } else if (unit != victim || city && !strike.captured()) {
+                after.add(unit);
+            } else if (!city && !strike.captured() && !strike.targetFalls()) {
+                after.add(unit.hurt(strike.dealt()));
+            }
+        }
+        if (strike.advances()) {
+            after.add(raider);
+        }
+        return after;
     }
 
     /** El wither que sale al paso de quien ataca volando desde lejos, o {@code null}: el mas fuerte de los del atacado que tengan el objetivo a su alcance. */
@@ -1541,7 +1607,8 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
         City city = cityAt(strike.target());
         Unit victim = unitAt(strike.target());
         List<Unit> after = new ArrayList<>();
-        for (Unit unit : units) {
+        boolean raid = attacker.type().isTransport();
+        for (Unit unit : raid ? List.<Unit>of() : units) {
             if (unit == attacker) {
                 if (!strike.attackerFalls()) {
                     int drained = unit.type().trait == UnitType.Trait.LEECH && city == null ? strike.dealt() / LEECHED : 0;
@@ -1574,7 +1641,7 @@ public record GameState(int turn, List<Unit> units, List<City> cities, int nextU
                 });
             }
         }
-        GameState next = withUnits(strike.behind() < 0 ? after : hit(after, strike.behind(), strike.splash()));
+        GameState next = withUnits(raid ? raided(attacker, strike) : strike.behind() < 0 ? after : hit(after, strike.behind(), strike.splash()));
         if (city == null) {
             return next;
         }

@@ -13,6 +13,12 @@ En preparación.
 - **Mercenarias**: a una ciudad-estado amiga le puedes pagar para que entre en tu guerra y decirle a por qué ciudad ir.
   A la que lleves tiempo protegiendo le puedes proponer que se una a ti, y a la que otro había tomado, devolverle la
   libertad.
+- **Asalto desde la barca**: una tropa de cuerpo a cuerpo puede atacar la costa sin haber desembarcado. Pega con menos
+  fuerza, pero si gana salta a tierra. Una playa ocupada ya no cierra una isla.
+- **Rivales** que cruzan el mar: el conquistador forma antes las tropas para la expedición y no se rinde si las playas
+  están llenas, y el predicador empieza por las ciudades que menos le van a costar.
+- **Carrera al End**: los rivales se alarman cuando alguien pone los ojos al portal, sin esperar a que salga la
+  expedición. Si hay un mar por medio, después ya no llegaban.
 - Al cerrar una pantalla con un clic, ese clic ya no selecciona además lo que hubiera debajo en el tablero.
 
 ## 1.3.0

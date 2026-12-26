@@ -275,12 +275,12 @@ en `core/Opinion.java` y `core/Agenda.java`.
 
 ### Los rivales
 
-La máquina contesta en el momento. Declara la guerra a quien está a punto de ganar o le ha convertido el pueblo y, si no
-tiene otra guerra, a quien le queda a mano y es bastante más débil; los conquistadores se conforman con que sea
-parecido. No atacan a quien les cae bien, y se atreven antes con quien no soportan, después de denunciarlo. Pide o
-acepta la paz cuando la guerra se alarga, cuando la va perdiendo o cuando tiene varias a la vez. Abre su frontera a
-quien le abre la suya y a quien le cae bien. Está en `core/Envoy.java`, y las reglas, en `core/Diplomacy.java` y
-`core/Relation.java`.
+La máquina contesta en el momento. Declara la guerra a quien está a punto de ganar (en la carrera al End, en cuanto pone
+los ojos al portal) o le ha convertido el pueblo y, si no tiene otra guerra, a quien le queda a mano y es bastante más
+débil; los conquistadores se conforman con que sea parecido. No atacan a quien les cae bien, y se atreven antes con
+quien no soportan, después de denunciarlo. Pide o acepta la paz cuando la guerra se alarga, cuando la va perdiendo o
+cuando tiene varias a la vez. Abre su frontera a quien le abre la suya y a quien le cae bien. Está en `core/Envoy.java`,
+y las reglas, en `core/Diplomacy.java` y `core/Relation.java`.
 
 Con **Guerra total**, al elegir facción, o `totalWar` en el [servidor](#multijugador), nada de esto cuenta: todos contra
 todos desde el primer turno hasta el final. Las partidas guardadas de antes de la 1.3 siguen en guerra con todos, pero
@@ -953,6 +953,10 @@ levanta en una casilla propia. Se posan en ella, en las seis de alrededor o en e
   su territorio pegada a tierra, sin recurso ni obra, y dejan de trabajarla. Los de guerra piden astillero.
 - **Embarcar**: se mueve una unidad de tierra a una barca vacía que tenga al alcance. Gasta su movimiento.
 - **Desembarcar**: desde el turno siguiente, con la barca seleccionada, clic derecho en una casilla verde de la orilla.
+- **Asaltar la costa**: si en la orilla hay un enemigo, una tropa de cuerpo a cuerpo puede atacarlo sin bajar de la
+  barca, con 8 de fuerza menos. Si lo vence salta a tierra, y si es una ciudad sin defensas, la toma. Los golpes se los
+  lleva la tropa, no la barca. Quien dispara necesita pisar tierra firme, pero sí puede capturar a un civil, que ocupa
+  su sitio a bordo.
 - Con un constructor a bordo, B levanta una plataforma sobre el pescado o la prismarina que haya debajo.
 - Una barca capturada cambia de dueño con su pasajero; una hundida se lo lleva al fondo.
 - Los guardianes disparan un rayo que tarda en cargarse. No toman ciudades.

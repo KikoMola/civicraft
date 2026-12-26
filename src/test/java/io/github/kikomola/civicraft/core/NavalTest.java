@@ -134,6 +134,74 @@ class NavalTest {
         assertSame(match, match.move(1, at(2), 0), "demasiado lejos");
     }
 
+    /** Una barca propia pegada a la orilla de enfrente, con un pasajero listo para bajar. */
+    private static Unit loaded(UnitType passenger) {
+        Unit raider = unit(0, passenger, 0, at(10));
+        return new Unit(1, UnitType.BOAT, 0, at(10), UnitType.BOAT.movement, Order.NONE, Unit.MAX_HEALTH, 0, raider, 0, false, false, false, -1, 0, false);
+    }
+
+    @Test
+    void troopsRaidTheShoreFromTheirBoat() {
+        Unit weak = unit(2, UnitType.MILITIA, 1, at(11)).hurt(95);
+        GameState state = state(NAVIGATOR, loaded(UnitType.IRON_GOLEM), weak);
+        assertFalse(state.landings(state.unit(1), MAP).contains(at(11)), "la orilla esta ocupada");
+        Strike strike = state.strike(state.unit(1), at(11), SETUP, MAP);
+        assertTrue(strike.targetFalls() && strike.advances());
+        GameState won = state.apply(strike);
+        assertEquals(at(11), won.unit(0).tile(), "salta a tierra");
+        assertEquals(0, won.unit(0).movesLeft());
+        assertNull(won.unit(1).cargo());
+        assertNull(won.unit(2));
+
+        GameState even = state(NAVIGATOR, loaded(UnitType.MILITIA), unit(2, UnitType.MILITIA, 1, at(11)));
+        Strike surf = even.strike(even.unit(1), at(11), SETUP, MAP);
+        GameState ashore = state(NAVIGATOR, unit(0, UnitType.MILITIA, 0, at(12)), unit(2, UnitType.MILITIA, 1, at(11)));
+        assertTrue(surf.dealt() < ashore.strike(ashore.unit(0), at(11), SETUP, MAP).dealt(), "con el agua por la cintura se pega menos");
+        GameState after = even.apply(surf);
+        assertEquals(Unit.MAX_HEALTH - surf.taken(), after.unit(1).cargo().health(), "el golpe se lo lleva el pasajero");
+        assertEquals(Unit.MAX_HEALTH, after.unit(1).health());
+        assertNull(after.strike(after.unit(1), at(11), SETUP, MAP), "una vez por turno");
+    }
+
+    @Test
+    void raidersMayDieAndTheirBoatFloats() {
+        Unit boat = loaded(UnitType.MILITIA);
+        boat = boat.carrying(boat.cargo().hurt(95));
+        GameState state = turn(state(NAVIGATOR, boat, unit(2, UnitType.IRON_GOLEM, 1, at(11))));
+        Strike strike = state.strike(state.unit(1), at(11), SETUP, MAP);
+        assertTrue(strike.attackerFalls());
+        GameState after = state.apply(strike);
+        assertNotNull(after.unit(1));
+        assertNull(after.unit(1).cargo());
+        assertNull(after.unit(0));
+    }
+
+    @Test
+    void whoeverIsTakenInARaidGoesAboard() {
+        GameState state = state(NAVIGATOR, loaded(UnitType.LLAMA), unit(2, UnitType.SETTLER, 1, at(11)));
+        GameState after = state.apply(state.strike(state.unit(1), at(11), SETUP, MAP));
+        assertEquals(at(11), after.unit(0).tile());
+        assertEquals(2, after.unit(1).cargo().id());
+        assertEquals(0, after.unit(1).cargo().owner());
+        assertEquals(2, after.units().size());
+
+        GameState guarded = state(NAVIGATOR, loaded(UnitType.LLAMA), unit(2, UnitType.MILITIA, 1, at(11)));
+        assertNull(guarded.strike(guarded.unit(1), at(11), SETUP, MAP), "a bordo no se dispara");
+    }
+
+    @Test
+    void raidersTakeCitiesWithoutDefenses() {
+        City broken = city(1, at(11), 3, Map.of()).hurt(City.MAX_HEALTH - 1);
+        GameState state = state(NAVIGATOR, List.of(broken), loaded(UnitType.IRON_GOLEM));
+        Strike strike = state.strike(state.unit(1), at(11), SETUP, MAP);
+        assertTrue(strike.captured());
+        GameState after = state.apply(strike);
+        assertEquals(0, after.cityAt(at(11)).owner());
+        assertEquals(at(11), after.unit(0).tile());
+        GameState far = state(NAVIGATOR, List.of(broken), loaded(UnitType.IRON_GOLEM).movedTo(at(10), 0));
+        assertNull(far.strike(far.unit(1), at(11), SETUP, MAP), "la barca ya no se mueve");
+    }
+
     @Test
     void sinkingOrCapturingABoatIncludesItsCargo() {
         Unit loaded = unit(1, UnitType.BOAT, 0, at(6)).carrying(unit(0, UnitType.SETTLER, 0, at(6)));

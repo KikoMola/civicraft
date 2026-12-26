@@ -41,6 +41,12 @@ public final class Bot {
     private static final int NUISANCE = 40;
     /** A que distancia de una ciudad ajena desembarca un clerigo. */
     private static final int PARISH = 3;
+    /** Lo que tira de un clerigo el pueblo que menos le falta por convertir, en sermones. */
+    private static final int FOCUS = 5;
+    /** Turnos de viaje que vale ahorrarse un sermon. */
+    private static final double SERMON_TOIL = 1.5;
+    /** Los que tiene que estar mas cerca una ciudad de otro pueblo para distraerse con ella. */
+    private static final int STRAY = 6;
     /** Movimiento que se gasta de mas con tal de no desembarcar entre tropas ajenas. */
     private static final int HOSTILE_SHORE = 8;
     /** Ciudades ajenas a las que va a la vez. */
@@ -74,6 +80,8 @@ public final class Bot {
     private final Skill skill;
     /** La campana de este turno al otro lado del mar, o {@code null}. */
     private General.Campaign crossing;
+    /** Si hay a donde cruzar pero faltan tropas, porque las que hay estan de guardia. */
+    private boolean recruiting;
     /** Tropas que se quedan defendiendo una ciudad. */
     private final Set<Integer> guards = new HashSet<>();
     /** Clerigos que solo pueden seguir por mar. */
@@ -388,7 +396,7 @@ public final class Bot {
     }
 
     private Steward steward() {
-        return new Steward(view, player, faction, map, ambition, skill, crossing != null ? General.LANDING_FORCE : 0, !stranded.isEmpty());
+        return new Steward(view, player, faction, map, ambition, skill, crossing != null ? General.FLEET : 0, stranded.size(), recruiting ? General.LANDING_FORCE : 0);
     }
 
     private Routes routes(Unit unit) {
@@ -557,22 +565,62 @@ public final class Bot {
 
     /** La playa libre mas cercana desde la que atacar la ciudad a la que se va, o {@code null}. */
     private Landfall beach(Routes routes) {
-        return crossing == null ? null : nearest(routes, land -> General.isBeach(crossing.steps(), land));
+        if (crossing == null) {
+            return null;
+        }
+        Landfall free = nearest(routes, land -> General.isBeach(crossing.steps(), land));
+        // Con todas ocupadas, hasta la mas cercana de las que hay que tomar al asalto.
+        return free != null ? free : nearest(routes, land -> General.isBeach(crossing.steps(), land), land -> view.unitAt(land) == null || view.unitAt(land).owner() != player);
     }
 
-    /** La costa mas cercana desde la que ir a predicar, o {@code null}. */
+    /** La costa desde la que ir a predicar a la ciudad que antes se convierta, contando el viaje, o {@code null}. */
     private Landfall mission(Routes routes) {
-        Set<Integer> parishes = new HashSet<>();
-        view.cities().stream().filter(city -> city.owner() != player && isHeathen(city)).forEach(city -> parishes.addAll(ring(city.tile(), 1, PARISH)));
-        return nearest(routes, parishes::contains);
+        int flock = flock();
+        Landfall best = null;
+        double least = Double.POSITIVE_INFINITY;
+        for (City city : view.cities()) {
+            if (city.owner() != player && isHeathen(city)) {
+                Landfall landfall = nearest(routes, Set.copyOf(ring(city.tile(), 1, PARISH))::contains);
+                double toil = landfall == null ? 0 : SERMON_TOIL * sermons(city) + (double) routes.cost(landfall.from()) / UnitType.BOAT.movement + (city.owner() == flock ? 0 : STRAY);
+                if (landfall != null && toil < least) {
+                    best = landfall;
+                    least = toil;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Los sermones que hacen falta para que una ciudad siga la fe propia. */
+    private int sermons(City city) {
+        return Math.ceilDiv(city.population() / 2 + 1 - city.faith().of(player), city.sermon(player, view.isGuarded(city, player)));
+    }
+
+    /** El pueblo que antes se convertiria, o -1: mejor terminar con uno que empezar con todos. */
+    private int flock() {
+        return IntStream.range(0, Barbarians.OWNER).filter(rival -> rival != player && view.cities().stream().anyMatch(city -> city.owner() == rival && isHeathen(city)))
+                .boxed().min(Comparator.<Integer>comparingDouble(this::resistance).thenComparingInt(rival -> rival)).orElse(-1);
+    }
+
+    /** Lo que cuesta que un pueblo siga la fe propia: los sermones de sus ciudades mas faciles, hasta tener mas de la mitad, y el viaje. */
+    private double resistance(int rival) {
+        List<City> all = view.cities().stream().filter(city -> city.owner() == rival).toList();
+        long missing = all.size() / 2 + 1 - all.stream().filter(city -> city.religion() == player).count();
+        int trip = all.stream().mapToInt(city -> distanceHome(city.tile())).min().orElse(0);
+        return SERMON_TOIL * all.stream().filter(city -> city.religion() != player).mapToInt(this::sermons).sorted().limit(missing).sum()
+                + (double) trip / UnitType.BOAT.movement;
     }
 
     /** El desembarco mas corto en una casilla libre de las que valen, o {@code null}. */
     private Landfall nearest(Routes routes, IntPredicate wanted) {
+        return nearest(routes, wanted, land -> !view.isTaken(land, player));
+    }
+
+    private Landfall nearest(Routes routes, IntPredicate wanted, IntPredicate open) {
         Landfall best = null;
         int least = Integer.MAX_VALUE;
         for (int land = 0; land < grid.tileCount(); land++) {
-            if (map.tile(land).isPassable() && wanted.test(land) && !view.isTaken(land, player)) {
+            if (map.tile(land).isPassable() && wanted.test(land) && open.test(land)) {
                 int water = quay(land, routes);
                 int cost = water < 0 ? Integer.MAX_VALUE : routes.cost(water) + (isDangerous(land) ? HOSTILE_SHORE : 0);
                 if (cost < least) {
@@ -878,17 +926,17 @@ public final class Bot {
      */
     private void preach(Unit cleric) {
         Routes routes = routes(cleric);
+        int flock = flock();
         int best = -1;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (City city : view.cities()) {
             if (!isHeathen(city)) {
                 continue;
             }
-            int missing = city.population() / 2 + 1 - city.faith().of(player);
-            int sermons = Math.ceilDiv(missing, city.sermon(player, view.isGuarded(city, player)));
+            int sermons = sermons(city);
             for (int tile : grid.within(city.tile(), Faith.EARSHOT)) {
                 if (routes.reaches(tile) && (view.unitAt(tile) == null || tile == cleric.tile())) {
-                    double score = (city.owner() == player ? 10 : 0) - sermons - 2.0 * routes.cost(tile) / cleric.type().movement;
+                    double score = (city.owner() == player ? 10 : city.owner() == flock ? FOCUS : 0) - sermons - 2.0 * routes.cost(tile) / cleric.type().movement;
                     if (score > bestScore) {
                         best = tile;
                         bestScore = score;
@@ -935,18 +983,20 @@ public final class Bot {
         while (true) {
             Strike best = null;
             double bestScore = 0;
-            for (Unit unit : own(u -> !u.type().isCivilian() && u.movesLeft() > 0)) {
+            for (Unit fighter : own(u -> (!u.type().isCivilian() || u.cargo() != null && u.cargo().type().isTroop()) && u.movesLeft() > 0)) {
+                boolean aboard = fighter.cargo() != null;
+                Unit unit = aboard ? fighter.cargo() : fighter;
                 boolean based = unit.type().isAircraft();
                 if (based && isWounded(unit)) {
                     continue; // que se reponga en su nido
                 }
-                int reach = based ? unit.type().range : unit.type().movement + unit.type().range;
+                int reach = based ? unit.type().range : aboard ? fighter.movesLeft() + 1 : unit.type().movement + unit.type().range;
                 boolean raiding = afield || based && isAtWar(); // no le hace falta que nadie salga de casa
                 for (Unit rival : view.units()) {
                     if ((view.atWar(rival.owner(), player) || isMissionary(rival)) && view.cityAt(rival.tile()) == null
                             && grid.distance(unit.tile(), rival.tile()) <= reach && (raiding && !unit.type().isScout() || isIntruder(unit, rival)
                             || rival.owner() == Barbarians.OWNER && !unit.type().isScout())) {
-                        Strike strike = match.strike(unit.id(), rival.tile(), player);
+                        Strike strike = match.strike(fighter.id(), rival.tile(), player);
                         double score = strike == null ? 0 : merit(strike, unit, rival, raiding || rival.owner() == Barbarians.OWNER ? BOLD : CAREFUL);
                         if (score > bestScore) {
                             best = strike;
@@ -956,7 +1006,7 @@ public final class Bot {
                 }
                 for (City city : view.cities()) {
                     if (view.atWar(city.owner(), player) && grid.distance(unit.tile(), city.tile()) <= reach && (raiding || !based)) {
-                        Strike strike = match.strike(unit.id(), city.tile(), player);
+                        Strike strike = match.strike(fighter.id(), city.tile(), player);
                         double score = strike == null ? 0 : merit(strike, unit, sieges.contains(city.tile()));
                         if (score > bestScore) {
                             best = strike;
@@ -1115,6 +1165,8 @@ public final class Bot {
                 rest.removeAll(host);
             }
             crossing = general.invasion(healthy(rest), own(unit -> unit.cargo() != null && !unit.cargo().type().isCivilian()), targets);
+            recruiting = fronts.isEmpty() && (crossing == null || crossing.stage() == General.Stage.MUSTER)
+                    && general.invasion(healthy(own(unit -> unit.type().isTroop())), List.of(), targets) != null;
             if (!fronts.isEmpty() && (crossing == null || crossing.stage() == General.Stage.MUSTER)) {
                 // Pudiendo ir a pie no se arma una flota: quienes sobran, con el primero.
                 crossing = null;

@@ -94,7 +94,8 @@ public record Eureka(int have, int need) {
      */
     static GameState kindled(GameState before, Strike strike, int player, GameState after) {
         City city = before.cityAt(strike.target());
-        Unit attacker = before.unit(strike.attacker());
+        Unit unit = before.unit(strike.attacker());
+        Unit attacker = unit != null && unit.type().isTransport() ? unit.cargo() : unit; // quien asalta es el pasajero
         Unit target = before.unitAt(strike.target());
         GameState next = after;
         if (city != null && city.walls() > 0 && strike.dealt() >= city.walls()) {

@@ -33,6 +33,9 @@ final class Battle {
     /** {@code null} si dispara una ciudad. */
     @Nullable
     final Unit attacker;
+    /** La barca desde la que asalta la costa, como estaba antes, o {@code null} si pisa tierra. */
+    @Nullable
+    final Unit boat;
     /** A quien pertenece quien ataca, o -1 si no se sabe. */
     final int owner;
     @Nullable
@@ -57,7 +60,9 @@ final class Battle {
     Battle(Strike strike, @Nullable Unit attacker, int owner, @Nullable Unit defender, @Nullable Unit second, @Nullable City city, @Nullable Unit guard, int reach,
             List<Integer> approach) {
         this.strike = strike;
-        this.attacker = attacker;
+        boolean raid = attacker != null && attacker.type().isTransport();
+        boat = raid ? attacker : null;
+        this.attacker = raid ? attacker.cargo().movedTo(strike.from(), 0) : attacker;
         this.owner = owner;
         this.defender = defender;
         this.second = second;
@@ -73,7 +78,7 @@ final class Battle {
 
     /** Si una unidad toma parte y hay que dibujarla como estaba. */
     boolean involves(Unit unit) {
-        return Stream.of(attacker, defender, second, guard).anyMatch(one -> one != null && one.id() == unit.id());
+        return Stream.of(attacker, boat, defender, second, guard).anyMatch(one -> one != null && one.id() == unit.id());
     }
 
     /** Capturar a un civil no lleva golpe. */
@@ -258,7 +263,7 @@ final class Battle {
         }
         if (now < inPosition()) {
             double progress = (double) (now - start) / MILLIS_PER_TILE;
-            return Actor.travelling(attacker, approach, progress);
+            return Actor.travelling(boat != null ? boat : attacker, approach, progress);
         }
         float after = aftermath();
         float swing = isPeaceful() ? 0 : Math.clamp((float) (now - inPosition()) / gesture(), 0, 1);
@@ -270,6 +275,12 @@ final class Battle {
         }
         return new Actor(attacker, strike.from(), strike.target(), lunge, false, swing,
                 strike.taken() > 0 && after > 0 && after < 0.3, strike.attackerFalls() ? after : 0);
+    }
+
+    /** La barca de quien asalta, vacia mientras el pelea, o {@code null} si aun va en ella. */
+    @Nullable
+    Actor boatNow() {
+        return boat == null || Clock.now() < inPosition() ? null : Actor.idle(boat.movedTo(strike.from(), 0).carrying(null));
     }
 
     Actor defenderNow() {
