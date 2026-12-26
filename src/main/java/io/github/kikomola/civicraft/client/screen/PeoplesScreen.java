@@ -406,7 +406,8 @@ public class PeoplesScreen extends Screen {
             y = Ui.paragraph(g, standing(game, relation), tx, y, tw, relation.war() ? RED : GREEN) + 4;
         }
         g.fill(tx, y, tx + tw, y + 1, Ui.BRONZE_DARK);
-        y = Ui.paragraph(g, Component.translatable("civicraft.trade." + name.trade.id() + ".desc"), tx, y + 5, tw, Ui.PARCHMENT) + 5;
+        y = seen ? Ui.paragraph(g, Component.translatable("civicraft.trade." + name.trade.id() + ".desc"), tx, y + 5, tw, Ui.PARCHMENT) + 5
+                : Ui.paragraph(g, Component.translatable("civicraft.peoples.unseen"), tx, y + 5, tw, Ui.MUTED) + 5;
         if (seen) {
             int fy = sy + sh + 4;
             fy = figure(g, "population", String.valueOf(city.population()), sx, fy, sw);
@@ -418,17 +419,14 @@ public class PeoplesScreen extends Screen {
         if (advice != null) {
             y = Ui.paragraph(g, advice, tx, y, tw, Ui.GOLD) + 5;
         }
-        if (relation == null || relation.war()) {
+        if (relation == null || relation.war() || armed) {
             return;
         }
         Court court = game.state().diplomacy().court(chosen);
         y = renderFavor(g, game, court, tx, y, tw);
         if (court.errand() != null) {
             int left = court.errand().turn() + Errand.TERM - game.state().turn();
-            y = Ui.paragraph(g, Component.translatable("civicraft.peoples.errand", game.errand(court.errand()), Court.REWARD, left), tx, y, tw, Ui.TEAL) + 5;
-        }
-        if (advice == null && !seen) {
-            Ui.paragraph(g, Component.translatable("civicraft.peoples.unseen"), tx, y, tw, Ui.MUTED);
+            Ui.paragraph(g, Component.translatable("civicraft.peoples.errand", game.errand(court.errand()), Court.REWARD, left), tx, y, tw, Ui.TEAL);
         }
     }
 
@@ -453,18 +451,19 @@ public class PeoplesScreen extends Screen {
             int mark = x + 1 + (w - 2) * step / Court.MOST;
             g.fill(mark, y, mark + 1, y + 7, Ui.BRONZE);
         }
-        y += 11;
-        y = Ui.paragraph(g, patron < 0 ? Component.translatable(ward ? "civicraft.peoples.patron.you" : "civicraft.peoples.patron.none")
-                : Component.translatable("civicraft.peoples.patron", game.isAround(patron) ? game.playerName(patron) : Component.translatable("civicraft.peoples.patron.stranger"), court.favor(patron)),
-                x, y, w, Ui.MUTED) + 5;
+        y += 12;
+        if (patron >= 0) {
+            y = Ui.paragraph(g, Component.translatable("civicraft.peoples.patron", game.isAround(patron) ? game.playerName(patron) : Component.translatable("civicraft.peoples.patron.stranger"),
+                    court.favor(patron)), x, y, w, Ui.MUTED) + 4;
+        }
         String key = "civicraft.trade." + CityState.of(chosen).trade.id();
-        y = perk(g, "civicraft.court.friend", Component.translatable(key + ".friend"), court.isFriend(game.viewer()), x, y, w);
-        return perk(g, "civicraft.court.ward", Component.translatable(key + ".ward"), ward, x, y, w) + 3;
+        y = perk(g, "civicraft.court.friend", Component.translatable(key + ".friend"), Court.FRIEND, court.isFriend(game.viewer()), x, y, w);
+        return perk(g, "civicraft.court.ward", Component.translatable(key + ".ward"), Court.PATRON, ward, x, y, w) + 3;
     }
 
     /** Lo que da ser su amigo o protegerla. */
-    private int perk(GuiGraphics g, String key, Component text, boolean on, int x, int y, int w) {
-        return Ui.paragraph(g, Component.translatable("civicraft.peoples.perk", Component.translatable(key), text), x, y, w, on ? GREEN : Ui.MUTED) + 3;
+    private int perk(GuiGraphics g, String key, Component text, int favor, boolean on, int x, int y, int w) {
+        return Ui.paragraph(g, Component.translatable("civicraft.peoples.perk", Component.translatable(key), favor, text), x, y, w, on ? GREEN : Ui.MUTED) + 3;
     }
 
     private int figure(GuiGraphics g, String key, String value, int x, int y, int w) {
@@ -667,7 +666,8 @@ public class PeoplesScreen extends Screen {
                     : relation.truceLeft(game.state().turn()) > 0 ? "civicraft.peoples.tag.truce" : "civicraft.peoples.tag.peace");
             if (CityState.is(player) && relation != null && !relation.war()) {
                 Court court = game.state().diplomacy().court(player);
-                state = Component.translatable(court.patron() == game.viewer() ? "civicraft.court.ward" : court.isFriend(game.viewer()) ? "civicraft.court.friend" : "civicraft.court.neutral");
+                state = Component.literal(court.patron() == game.viewer() ? "★ " + court.favor(game.viewer()) : String.valueOf(court.favor(game.viewer())))
+                        .withColor((court.patron() == game.viewer() ? Ui.GOLD : court.isFriend(game.viewer()) ? GREEN : Ui.MUTED) & 0xFFFFFF);
             }
             g.drawString(font, Ui.fit(game.playerName(player), width - 18 - font.width(state)), x + 9, y + (height - 8) / 2, on ? Ui.GOLD : Ui.PARCHMENT, true);
             g.drawString(font, state, x + width - 5 - font.width(state), y + (height - 8) / 2,
